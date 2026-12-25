@@ -81,6 +81,78 @@ describe('GET /api/account', () => {
     expect(body.authenticated).toBe(false);
   });
 
+  function mockThreespeakSession(parked: { data: unknown; error: { message: string } | null }) {
+    const filter = vi.fn(async () => parked);
+    const eqStatus = vi.fn(() => ({ filter }));
+    const eqUser = vi.fn(() => ({ eq: eqStatus }));
+    const select = vi.fn(() => ({ eq: eqUser }));
+    const from = vi.fn(() => ({ select }));
+    vi.mocked(createSupabaseServerClient).mockResolvedValue({
+      auth: {
+        getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: 'u1' } }, error: null }),
+        getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'sb-token' } }, error: null }),
+      },
+      from,
+    } as never);
+    vi.mocked(listSocialAccounts).mockResolvedValue([
+      {
+        id: 'rec-1',
+        provider: '3speak',
+        providerAccountId: 'projeto-europa',
+        accountName: 'Projeto Europa',
+        createdAt: '2024-01-01T00:00:00.000Z',
+        lastUsedAt: '2024-02-01T00:00:00.000Z',
+        accountMetadata: {},
+      },
+      {
+        id: 'rec-2',
+        provider: '3speak',
+        providerAccountId: 'alice',
+        accountName: 'Alice',
+        createdAt: '2024-01-01T00:00:00.000Z',
+        lastUsedAt: '2024-02-01T00:00:00.000Z',
+        accountMetadata: {},
+      },
+    ] as never);
+    return { from, select, eqUser, eqStatus, filter };
+  }
+
+  it('marks a 3Speak account paused when a publishing slot is parked on RC quota', async () => {
+    const query = mockThreespeakSession({
+      data: [{
+        publish_outcomes: [
+          { provider: '3speak', accountId: 'projeto-europa', code: 'rc_quota', status: 'retrying' },
+          { provider: '3speak', accountId: 'alice', code: 'rc_quota', status: 'failed' },
+        ],
+      }],
+      error: null,
+    });
+    const res = await GET(new Request('http://localhost/api/account'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { accounts: Array<{ providerAccountId: string; pausedReason?: string }> };
+    expect(ListSocialAccountsResponseSchema.safeParse(body).success).toBe(true);
+    expect(body.accounts[0]).toMatchObject({ providerAccountId: 'projeto-europa', pausedReason: 'rc_quota' });
+    expect(body.accounts[1]).not.toHaveProperty('pausedReason');
+    expect(query.from).toHaveBeenCalledWith('scheduled_posts');
+    expect(query.eqUser).toHaveBeenCalledWith('user_id', 'u1');
+    expect(query.eqStatus).toHaveBeenCalledWith('status', 'publishing');
+    expect(query.filter).toHaveBeenCalledWith('publish_outcomes', 'cs', '[{"code":"rc_quota","status":"retrying"}]');
+  });
+
+  it('lists 3Speak accounts without the badge when the parked lookup fails', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => '');
+    mockThreespeakSession({ data: null, error: { message: 'db down' } });
+    const res = await GET(new Request('http://localhost/api/account'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { accounts: Array<Record<string, unknown>> };
+    expect(body.accounts).toHaveLength(2);
+    expect(body.accounts[0]).not.toHaveProperty('pausedReason');
+    expect(warn).toHaveBeenCalledWith(
+      '[ACCOUNT] RC quota paused lookup failed, listing accounts without the badge',
+      expect.objectContaining({ reason: 'db down' }),
+    );
+  });
+
   it('maps youtube accounts with statistics', async () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue({
       auth: {

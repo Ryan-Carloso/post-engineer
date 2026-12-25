@@ -533,7 +533,7 @@ describe('GET query contracts', () => {
     expect(client.chain.contains).not.toHaveBeenCalled();
     expect(client.chain.or).toHaveBeenCalledTimes(1);
     expect(client.chain.or).toHaveBeenCalledWith(
-      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}]',
+      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}],publish_outcomes.cs.[{"code":"rc_quota"}]',
     );
   });
 

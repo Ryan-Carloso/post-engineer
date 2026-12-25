@@ -90,6 +90,7 @@ const ThreespeakAccountSchema = z.object({
   recordId: z.string(),
   providerAccountId: z.string(),
   accountName: z.string().nullable(),
+  pausedReason: z.literal('rc_quota').optional(),
   ...accountTimestamps,
 });
 

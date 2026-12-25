@@ -39,6 +39,16 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new ThreespeakError('upload_failed', '3Speak upload failed', { status: 503 })).errorCode).toBe('transient');
   });
 
+  it('maps Hive RC mana to rc_quota and upgrades a generic rejection to it', () => {
+    const error = new ThreespeakError('rc_quota', 'Hive RC mana is insufficient for this post.', { detail: 'has_mana' });
+    expect(classifyUploadAccountError(error)).toEqual({
+      error: 'Hive RC mana is insufficient for this post.',
+      errorCode: 'rc_quota',
+      detail: 'has_mana',
+    });
+    expect(classifyUploadAccountError(error, 'publish_rejected').errorCode).toBe('rc_quota');
+  });
+
   it('carries 3Speak Hive detail into the account failure', () => {
     expect(
       accountFailure('alice', new ThreespeakError('publish_failed', 'Hive request failed.', { detail: 'node exploded' })),

@@ -78,7 +78,6 @@ describe('workflow hygiene', () => {
     assert.deepEqual(
       workflows.map((workflow) => workflow.file).sort(),
       [
-        'api-error-quality.yml',
         'api-naming.yml',
         'ci-health.yml',
         'ci.yml',
@@ -88,30 +87,49 @@ describe('workflow hygiene', () => {
         'dead-code.yml',
         'dependency-audit.yml',
         'deploy.yml',
-        'dispatch-sync.yml',
         'duplication.yml',
-        'expiry-sync.yml',
         'file-size.yml',
         'frontend-ci.yml',
-        'i18n.yml',
         'main-ci-alert.yml',
-        'mcp-surface.yml',
-        'mcp-tool-guard.yml',
         'mutation.yml',
-        'no-masking.yml',
         'opencode-review.yml',
-        'provider-lists.yml',
-        'public-copy.yml',
-        'publish-required-fields.yml',
-        'rate-limits.yml',
+        'policy-lints.yml',
         'release-mcp.yml',
-        'route-validation.yml',
         'sonarjs.yml',
         'stale-cleanup.yml',
         'storybook.yml',
         'workflow-quality.yml',
       ],
       'a new workflow or a renamed one must be listed here, because the ruleset, ci-health and the alerting read these files',
+    );
+  });
+
+  it('keeps every consolidated policy check and its unit test running in policy-lints.yml', () => {
+    const policy = workflows.find((workflow) => workflow.file === 'policy-lints.yml').text;
+    const checks = [
+      'api-error-quality',
+      'dispatch-sync',
+      'expiry-sync',
+      'i18n',
+      'mcp-surface',
+      'mcp-tool-guard',
+      'no-masking',
+      'provider-lists',
+      'public-copy',
+      'publish-required-fields',
+      'rate-limits',
+      'route-validation',
+    ];
+    for (const check of checks) {
+      assert.ok(policy.includes(`node .github/scripts/${check}/check.mjs`), `${check} check must run`);
+      assert.ok(policy.includes(`.github/scripts/${check}/check.test.mjs`), `${check} unit tests must run`);
+    }
+    assert.ok(policy.includes('.github/scripts/ci-policy/workflow-invariants.test.mjs'), 'the guard test must run in the job it guards');
+    assert.ok(policy.includes('pnpm --filter post-engineer-mcp build'), 'mcp-surface needs the built server');
+    assert.match(
+      policy,
+      /^concurrency:\n {2}group: policy-lints-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2}cancel-in-progress: true$/m,
+      'superseded PR pushes must cancel the combined lint job',
     );
   });
 
@@ -137,6 +155,18 @@ describe('workflow hygiene', () => {
       }
     }
     assert.deepEqual(persisting, []);
+  });
+
+  it('caches ESLint results across frontend-ci lint runs', () => {
+    const frontend = workflows.find((workflow) => workflow.file === 'frontend-ci.yml').text;
+    const lint = jobBlock(frontend, 'lint');
+    assert.match(lint, /name: Restore ESLint cache\n\s+uses: actions\/cache\/restore@/);
+    assert.ok(lint.includes('pnpm exec eslint . --cache --cache-location .eslintcache --cache-strategy content'));
+    assert.match(lint, /name: Save ESLint cache\n\s+if: always\(\) && hashFiles\('apps\/web\/\.eslintcache'\) != ''/);
+    assert.match(lint, /uses: actions\/cache\/save@[^\n]+\n\s+with:\n\s+path: apps\/web\/\.eslintcache/);
+    assert.ok(readFileSync(path.join(REPOSITORY_ROOT, '.gitignore'), 'utf8').includes('apps/web/.eslintcache'));
+    const key = "eslint-web-${{ hashFiles('pnpm-lock.yaml', 'apps/web/eslint.config.mjs', 'tooling/eslint/**/*', '.github/scripts/**/eslint-*.mjs') }}-";
+    assert.equal(lint.split(`key: ${key}`).length - 1, 2, 'restore and save must share the same cache key');
   });
 
   it('declares permissions at the workflow level or on every job', () => {
@@ -184,11 +214,37 @@ describe('workflow hygiene', () => {
 
 describe('path-based job gating in ci.yml', () => {
   it('runs cypress, supabase-migrations and wakeup unless detection says exactly false, so a failed detection fails open', () => {
-    for (const [job, output] of [['cypress', 'cypress'], ['supabase-migrations', 'migrations'], ['wakeup', 'wakeup']]) {
+    const gated = [
+      ['cypress', 'cypress', 'needs: [ci-change-detection, cypress-build, cypress-shard]'],
+      ['cypress-build', 'cypress', 'needs: [ci-change-detection]'],
+      ['cypress-shard', 'cypress', 'needs: [ci-change-detection]'],
+      ['supabase-migrations', 'migrations', 'needs: [ci-change-detection]'],
+      ['wakeup', 'wakeup', 'needs: [ci-change-detection]'],
+    ];
+    for (const [job, output, needs] of gated) {
       const block = jobBlock(ci, job);
-      assert.match(block, /needs: \[ci-change-detection\]/, job);
+      assert.ok(block.includes(needs), job);
       assert.ok(block.includes(`if: \${{ !cancelled() && needs.ci-change-detection.outputs.${output} != 'false' }}`), job);
     }
+  });
+
+  it('splits Cypress into a shared instrumented build, parallel shards and an aggregator that still owns coverage-cypress', () => {
+    const build = jobBlock(ci, 'cypress-build');
+    assert.ok(build.includes('name: cypress-next-build'));
+    assert.ok(build.includes('include-hidden-files: true'));
+    const shards = jobBlock(ci, 'cypress-shard');
+    assert.match(shards, /fail-fast: false/);
+    assert.match(shards, /shard: \[1, 2, 3, 4\]/);
+    assert.ok(shards.includes('cypress-coverage-shard-${{ matrix.shard }}'));
+    assert.ok(shards.includes('cypress-ui-screenshots-shard-${{ matrix.shard }}'));
+    assert.ok(shards.includes('.github/scripts/cypress-e2e/shard.mjs'));
+    assert.ok(shards.includes('pnpm exec cypress run --spec "$specs"'));
+    assert.ok(shards.includes('.github/scripts/cypress-e2e/wait-for-build.mjs'), 'shards start setup while the build runs');
+    assert.match(shards, /permissions:\n {6}contents: read\n {6}actions: read/);
+    const aggregate = jobBlock(ci, 'cypress');
+    assert.ok(aggregate.includes('.github/scripts/cypress-e2e/merge-lcov.mjs'));
+    assert.ok(aggregate.includes('name: cypress-ui-screenshots-${{ github.sha }}'));
+    assert.ok(aggregate.includes('needs.cypress-shard.result'));
   });
 
   it('runs every gated job on each push to main', () => {

@@ -57,6 +57,8 @@ export const postsCalendarStrings = {
       '{provider} não publicou porque a conta atingiu o limite de envios. Isso costuma liberar sozinho.',
     failureUploadLimitDone:
       '{provider} não publicou porque a conta atingiu o limite de envios. Isso costuma liberar sozinho. As tentativas automáticas já acabaram; você pode remarcar mais tarde.',
+    failureRcQuota:
+      '{provider} não publicou porque a conta Hive não tem RC mana suficiente agora. O RC mana regenera sozinho, então esta publicação retoma automaticamente; fazer power up de HIVE é opcional.',
     publishedLate:
       '{provider} publicou este vídeo depois do horário marcado. O horário original já tinha passado, então ele saiu assim que o envio deu certo.',
     failureContentRejected:

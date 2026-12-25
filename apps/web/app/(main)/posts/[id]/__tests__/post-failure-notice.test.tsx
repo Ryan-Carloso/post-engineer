@@ -304,6 +304,30 @@ describe('PostFailureNotice', () => {
     expect(document.querySelector('[data-post-failure]')).toBeNull();
   });
 
+  it('explains a parked RC quota retry with localized copy and the retry time', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="publishing"
+        error={null}
+        retry={null}
+        providerFailures={[
+          {
+            provider: '3speak',
+            accountId: 'projeto-europa',
+            code: 'rc_quota',
+            status: 'retrying',
+            requiresUser: false,
+            notice: 'raw english',
+            nextRetryAt: '2026-12-26T12:00:00.000Z',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureRcQuota:{"provider":"3Speak"}');
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureRetryAt');
+  });
+
   it('shows the scheduled retry time and a retry-now button on a parked publishing slot', () => {
     render(
       <PostFailureNotice

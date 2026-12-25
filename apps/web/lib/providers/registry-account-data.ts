@@ -67,6 +67,7 @@ export interface ThreespeakAccountData {
   connectedAt: number;
   lastUsed: number;
   status?: AccountSyncStatus;
+  pausedReason?: 'rc_quota';
 }
 
 export interface RumbleAccountData {

@@ -86,6 +86,7 @@ export const accountsI18nPt = {
   threespeakSecurityHint:
       'Sua posting key é armazenada criptografada. Nunca cole sua senha owner, active ou master — só a posting key.',
   threespeakDisconnect: 'Desconectar',
+  threespeakRcQuotaPaused: 'Pausado — RC a regenerar, retoma sozinho',
   linkedinLabel: 'LinkedIn',
   linkedinDescription: 'Publique vídeos no seu perfil e nas páginas que administra.',
   linkedinConnectTitle: 'Conecte sua conta do LinkedIn',

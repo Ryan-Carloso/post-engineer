@@ -27,6 +27,18 @@ describe('failureSummary', () => {
     ).toBe(' YouTube may or may not have published. [code=publish_unknown]');
   });
 
+  it('quotes a parked RC quota failure with its code', () => {
+    expect(
+      failureSummary([
+        {
+          code: 'rc_quota',
+          requiresUser: false,
+          notice: '3Speak did not publish because the Hive account does not have enough RC mana right now.',
+        },
+      ]),
+    ).toBe(' 3Speak did not publish because the Hive account does not have enough RC mana right now. [code=rc_quota]');
+  });
+
   it('returns nothing when every failure was skipped', () => {
     expect(failureSummary([])).toBe('');
     expect(failureSummary([{ code: 'disconnected', requiresUser: true, notice: 'reconnect' }])).toBe('');

@@ -18,6 +18,7 @@ import {
   priorAttempts,
   processingOutcome,
   publishOutcome,
+  rcQuotaJitterSeconds,
   uploadPendingOutcome,
   upsertOutcome,
   userNotice,
@@ -165,6 +166,34 @@ describe('failOutcome', () => {
     expect(spent.notice).toContain('Automatic retries are finished');
     expect(waiting.notice).toBeNull();
     expect(spent.error).toBe('uploadLimitExceeded');
+  });
+
+  it('parks an RC quota failure for about a day without consuming an attempt', () => {
+    const item = outcome({ provider: '3speak', accountId: 'projeto-europa', attempts: 3 });
+    failOutcome(item, 'Hive RC mana is insufficient for this post.', 'rc_quota', NOW, 'has_mana: needs more RC');
+    expect(item).toMatchObject({
+      status: 'retrying',
+      code: 'rc_quota',
+      requiresUser: false,
+      notice: null,
+      attempts: 2,
+      error: 'Hive RC mana is insufficient for this post.',
+      detail: 'has_mana: needs more RC',
+    });
+    const waitMs = Date.parse(item.retryAt ?? '') - NOW.getTime();
+    expect(waitMs).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+    expect(waitMs).toBeLessThanOrEqual(26 * 60 * 60 * 1000);
+    expect(item.nextEventAt).toBe(item.retryAt);
+    expect(isDue(item, NOW)).toBe(false);
+    const again = outcome({ provider: '3speak', accountId: 'projeto-europa', attempts: 3 });
+    failOutcome(again, 'Hive RC mana is insufficient for this post.', 'rc_quota', NOW);
+    expect(again.retryAt).toBe(item.retryAt);
+    expect(rcQuotaJitterSeconds('projeto-europa', 'clip.mp4')).toBe(rcQuotaJitterSeconds('projeto-europa', 'clip.mp4'));
+    expect(rcQuotaJitterSeconds('projeto-europa', 'clip.mp4')).toBeGreaterThanOrEqual(0);
+    expect(rcQuotaJitterSeconds('projeto-europa', 'clip.mp4')).toBeLessThanOrEqual(2 * 60 * 60);
+    exhaustOutcome(item);
+    expect(item).toMatchObject({ status: 'retrying', code: 'rc_quota', requiresUser: false });
+    expect(classifyFailure('rc_quota')).toEqual({ code: 'rc_quota', requiresUser: false });
   });
 
   it('stores and honors a provider Retry-After on an upload limit wait', () => {
