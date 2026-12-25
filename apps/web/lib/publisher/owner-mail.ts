@@ -7,6 +7,18 @@ import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { isRecord } from '@/lib/publisher/types';
 import { SITE_URL } from '@/lib/seo';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import {
+  causeClaimKey,
+  claimBudget,
+  claimCause,
+  clearSuppressed,
+  dedupFailures,
+  isActionableFailure,
+  isClassifiedFailure,
+  listSuppressed,
+  recordSuppressed,
+  suppressedCauseLines,
+} from '@/lib/publisher/owner-mail-caps';
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const USER_AGENT = 'post-engineer/owner-alert';
@@ -149,8 +161,12 @@ async function lookupAccountNames(db: MailDb, userId: string): Promise<Map<strin
 }
 
 async function releaseClaim(db: MailDb, userId: string, key: string): Promise<void> {
-  const { error } = await db.rpc('release_owner_alert', { p_user_id: userId, p_dedup_key: key });
-  if (error !== null) logger.error('[OWNER_ALERT] release failed', new Error(error.message ?? 'release failed'));
+  try {
+    const { error } = await db.rpc('release_owner_alert', { p_user_id: userId, p_dedup_key: key });
+    if (error !== null) logger.error('[OWNER_ALERT] release failed', new Error(error.message ?? 'release failed'));
+  } catch (releaseError) {
+    logger.error('[OWNER_ALERT] release failed', releaseError);
+  }
 }
 
 interface DeliveryInput {
@@ -160,26 +176,40 @@ interface DeliveryInput {
   html: string;
   text: string;
   windowDays?: number;
+  failOpen?: boolean;
 }
 
-async function deliver(db: MailDb, settings: { apiKey: string; from: string }, input: DeliveryInput, deps?: OwnerMailDeps): Promise<void> {
-  const claimed = await db.rpc('claim_owner_alert', {
-    p_user_id: input.userId,
-    p_dedup_key: input.dedupKey,
-    p_window_days: input.windowDays ?? null,
-  });
-  if (claimed.error !== null) {
-    logger.error('[OWNER_ALERT] claim failed', new Error(claimed.error.message ?? 'claim failed'));
-    return;
+type DeliveryStatus = 'sent' | 'denied' | 'claim-error' | 'failed';
+
+async function claimSlot(db: MailDb, input: DeliveryInput): Promise<'claimed' | 'unclaimed' | 'denied' | 'claim-error'> {
+  try {
+    const claimed = await db.rpc('claim_owner_alert', {
+      p_user_id: input.userId,
+      p_dedup_key: input.dedupKey,
+      p_window_days: input.windowDays ?? null,
+    });
+    if (claimed.error !== null) {
+      logger.error('[OWNER_ALERT] claim failed', new Error(claimed.error.message ?? 'claim failed'));
+      return input.failOpen === true ? 'unclaimed' : 'claim-error';
+    }
+    return claimed.data === true ? 'claimed' : 'denied';
+  } catch (error) {
+    logger.error('[OWNER_ALERT] claim failed', error instanceof Error ? error : new Error('claim failed'));
+    return input.failOpen === true ? 'unclaimed' : 'claim-error';
   }
-  if (claimed.data !== true) return;
+}
+
+async function deliver(db: MailDb, settings: { apiKey: string; from: string }, input: DeliveryInput, deps?: OwnerMailDeps): Promise<DeliveryStatus> {
+  const slot = await claimSlot(db, input);
+  if (slot === 'denied' || slot === 'claim-error') return slot;
+  const slotClaimed = slot === 'claimed';
   try {
     const user = await db.auth.admin.getUserById(input.userId);
     const email = user.data?.user?.email?.trim() ?? '';
     if (user.error !== null && user.error !== undefined) throw new Error('owner lookup failed');
     if (email === '') {
-      await releaseClaim(db, input.userId, input.dedupKey);
-      return;
+      if (slotClaimed) await releaseClaim(db, input.userId, input.dedupKey);
+      return 'failed';
     }
     const response = await (deps?.fetch ?? fetch)(RESEND_URL, {
       method: 'POST',
@@ -199,15 +229,13 @@ async function deliver(db: MailDb, settings: { apiKey: string; from: string }, i
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {
-      await releaseClaim(db, input.userId, input.dedupKey);
+      if (slotClaimed) await releaseClaim(db, input.userId, input.dedupKey);
       logger.error('[OWNER_ALERT] Resend rejected the email', new Error(String(response.status)));
+      return 'failed';
     }
+    return 'sent';
   } catch (error) {
-    try {
-      await releaseClaim(db, input.userId, input.dedupKey);
-    } catch (releaseError) {
-      logger.error('[OWNER_ALERT] release failed', releaseError);
-    }
+    if (slotClaimed) await releaseClaim(db, input.userId, input.dedupKey);
     throw error;
   }
 }
@@ -226,6 +254,102 @@ function createDefaultDb(): MailDb {
   return createSupabaseServiceClient() as unknown as MailDb;
 }
 
+interface CappedMail {
+  userId: string;
+  slotKey: string;
+  subject: string;
+  failures: PublishFailure[];
+  links: Array<[string, string]>;
+  bits: (allowed: PublishFailure[], names: Map<string, string>, suppressedLines: string[]) => string[];
+}
+
+async function claimCauses(
+  db: MailDb,
+  userId: string,
+  failures: PublishFailure[],
+  actionable: boolean,
+): Promise<{ allowed: PublishFailure[]; suppressed: PublishFailure[]; causeClaims: string[] }> {
+  const allowed: PublishFailure[] = [];
+  const suppressed: PublishFailure[] = [];
+  const causeClaims: string[] = [];
+  for (const failure of failures) {
+    if (!isClassifiedFailure(failure)) {
+      allowed.push(failure);
+      continue;
+    }
+    const claim = await claimCause(db, userId, failure);
+    if (claim === 'claimed') {
+      causeClaims.push(causeClaimKey(failure));
+      allowed.push(failure);
+    } else if (claim === 'error' && actionable) {
+      allowed.push(failure);
+    } else {
+      suppressed.push(failure);
+    }
+  }
+  return { allowed, suppressed, causeClaims };
+}
+
+async function cappedNotify(mail: CappedMail, deps?: OwnerMailDeps): Promise<void> {
+  const settings = configured(deps);
+  if (settings === null) return;
+  const db = deps?.supabase ?? createDefaultDb();
+  const failures = dedupFailures(mail.failures);
+  const actionable = failures.length === 0 || failures.some(isActionableFailure);
+  let budgetKey: string | null = null;
+  if (!actionable) {
+    const budget = await claimBudget(db, mail.userId);
+    if (budget.state !== 'claimed') {
+      await recordSuppressed(db, mail.userId, failures);
+      return;
+    }
+    budgetKey = budget.key;
+  }
+  const { allowed, suppressed, causeClaims } = await claimCauses(db, mail.userId, failures, actionable);
+  const newSuppressedKeys = await recordSuppressed(db, mail.userId, suppressed);
+  const releaseCaps = async (): Promise<void> => {
+    if (budgetKey !== null) await releaseClaim(db, mail.userId, budgetKey);
+    for (const key of causeClaims) await releaseClaim(db, mail.userId, key);
+  };
+  if (failures.length > 0 && allowed.length === 0) {
+    await releaseCaps();
+    return;
+  }
+  const oldSuppressedKeys = await listSuppressed(db, mail.userId);
+  const names = failures.length > 0 ? await lookupAccountNames(db, mail.userId) : new Map<string, string>();
+  const stillFailing = suppressedCauseLines(oldSuppressedKeys, suppressed, allowed, names);
+  const section = stillFailing.length === 0 ? [] : ['Also still failing (not emailed again):', ...stillFailing];
+  const { html, text } = render(mail.subject, mail.bits(allowed, names, section), mail.links);
+  let status: DeliveryStatus;
+  try {
+    status = await deliver(
+      db,
+      settings,
+      { userId: mail.userId, dedupKey: mail.slotKey, subject: mail.subject, html, text, failOpen: actionable },
+      deps,
+    );
+  } catch (error) {
+    await releaseCaps();
+    logger.error('[OWNER_ALERT] send failed', new Error(error instanceof Error && error.name !== '' ? error.name : 'Error'));
+    return;
+  }
+  if (status === 'sent') {
+    const newKeys = new Set(newSuppressedKeys);
+    await clearSuppressed(db, mail.userId, oldSuppressedKeys.filter((key) => !newKeys.has(key)));
+    return;
+  }
+  await releaseCaps();
+  if (status === 'denied' || status === 'claim-error') {
+    await recordSuppressed(db, mail.userId, allowed);
+  }
+}
+
+function titlePersonaBits(title: string, persona: string | null): string[] {
+  const bits = [clean(title) || 'A scheduled post'];
+  if (persona !== null && clean(persona) !== '') bits.push(`Persona: ${clean(persona)}`);
+  return bits;
+}
+
 export interface PublishFailedMail {
   userId: string | null;
   slotId: string;
@@ -239,20 +363,26 @@ export interface PublishFailedMail {
 export async function notifyPublishFailed(mail: PublishFailedMail, deps?: OwnerMailDeps): Promise<void> {
   if (mail.userId === null || mail.slotId === '') return;
   const base = origin(deps);
-  const subject = 'A post could not be published';
-  const bits = [clean(mail.title) || 'A scheduled post'];
-  if (mail.persona !== null && clean(mail.persona) !== '') bits.push(`Persona: ${clean(mail.persona)}`);
-  bits.push(`What happened: ${reasonText(mail.reason, 'The post could not be published.')}`);
-  if (mail.failures.length > 0) {
-    const names = await lookupAccountNames(deps?.supabase ?? createDefaultDb(), mail.userId);
-    bits.push(...failureLines(mail.failures, names));
-  }
-  const { html, text } = render(subject, bits, [
-    ['Open the post', postLink(mail.slotId, base)],
-    ['Reconnect accounts', `${base}/accounts`],
-  ]);
   const attemptKey = mail.attempt === undefined ? '' : `:${mail.attempt}`;
-  await send({ userId: mail.userId, dedupKey: `publish:${mail.slotId}${attemptKey}`, subject, html, text }, deps);
+  await cappedNotify(
+    {
+      userId: mail.userId,
+      slotKey: `publish:${mail.slotId}${attemptKey}`,
+      subject: 'A post could not be published',
+      failures: mail.failures,
+      links: [
+        ['Open the post', postLink(mail.slotId, base)],
+        ['Reconnect accounts', `${base}/accounts`],
+      ],
+      bits: (allowed, names, section) => [
+        ...titlePersonaBits(mail.title, mail.persona),
+        `What happened: ${reasonText(mail.reason, 'The post could not be published.')}`,
+        ...failureLines(allowed, names),
+        ...section,
+      ],
+    },
+    deps,
+  );
 }
 
 export interface PublishPartialMail {
@@ -265,20 +395,27 @@ export interface PublishPartialMail {
 
 export async function notifyPublishPartial(mail: PublishPartialMail, deps?: OwnerMailDeps): Promise<void> {
   if (mail.userId === null || mail.slotId === '') return;
-  const names =
-    mail.failures.length > 0 ? await lookupAccountNames(deps?.supabase ?? createDefaultDb(), mail.userId) : new Map<string, string>();
-  const lines = failureLines(mail.failures, names);
-  if (lines.length === 0) return;
+  if (mail.failures.length === 0) return;
   const base = origin(deps);
-  const subject = 'A post did not reach every account';
-  const bits = [clean(mail.title) || 'A scheduled post'];
-  if (mail.persona !== null && clean(mail.persona) !== '') bits.push(`Persona: ${clean(mail.persona)}`);
-  bits.push('These accounts did not get the post:', ...lines);
-  const { html, text } = render(subject, bits, [
-    ['Open the post', postLink(mail.slotId, base)],
-    ['Reconnect accounts', `${base}/accounts`],
-  ]);
-  await send({ userId: mail.userId, dedupKey: `publish-partial:${mail.slotId}`, subject, html, text }, deps);
+  await cappedNotify(
+    {
+      userId: mail.userId,
+      slotKey: `publish-partial:${mail.slotId}`,
+      subject: 'A post did not reach every account',
+      failures: mail.failures,
+      links: [
+        ['Open the post', postLink(mail.slotId, base)],
+        ['Reconnect accounts', `${base}/accounts`],
+      ],
+      bits: (allowed, names, section) => [
+        ...titlePersonaBits(mail.title, mail.persona),
+        'These accounts did not get the post:',
+        ...failureLines(allowed, names),
+        ...section,
+      ],
+    },
+    deps,
+  );
 }
 
 export interface PublishRetryingMail {
@@ -294,19 +431,23 @@ export interface PublishRetryingMail {
 export async function notifyPublishRetrying(mail: PublishRetryingMail, deps?: OwnerMailDeps): Promise<void> {
   if (mail.userId === null || mail.slotId === '' || mail.retryAt === '') return;
   const base = origin(deps);
-  const subject = 'A post failed and will retry on its own';
-  const bits = [clean(mail.title) || 'A scheduled post'];
-  if (mail.persona !== null && clean(mail.persona) !== '') bits.push(`Persona: ${clean(mail.persona)}`);
-  bits.push(`What happened: ${reasonText(mail.reason, 'The post could not be published.')}`);
-  if (mail.failures.length > 0) {
-    const names = await lookupAccountNames(deps?.supabase ?? createDefaultDb(), mail.userId);
-    bits.push(...failureLines(mail.failures, names));
-  }
-  bits.push(
-    `We will retry automatically in 24 hours, at ${clean(mail.retryAt)}. You do not need to do anything. If it fails again, we will email you again.`,
+  await cappedNotify(
+    {
+      userId: mail.userId,
+      slotKey: `publish-retry:${mail.slotId}`,
+      subject: 'A post failed and will retry on its own',
+      failures: mail.failures,
+      links: [['Open the post', postLink(mail.slotId, base)]],
+      bits: (allowed, names, section) => [
+        ...titlePersonaBits(mail.title, mail.persona),
+        `What happened: ${reasonText(mail.reason, 'The post could not be published.')}`,
+        ...failureLines(allowed, names),
+        ...section,
+        `We will retry automatically at ${clean(mail.retryAt)}. You do not need to do anything.`,
+      ],
+    },
+    deps,
   );
-  const { html, text } = render(subject, bits, [['Open the post', postLink(mail.slotId, base)]]);
-  await send({ userId: mail.userId, dedupKey: `publish-retry:${mail.slotId}`, subject, html, text }, deps);
 }
 
 const THUMBNAIL_MAIL_WINDOW_DAYS = 1;
