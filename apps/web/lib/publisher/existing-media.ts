@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import { UPLOADS_BUCKET, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { URL_INGEST_PROVIDERS, type SlotMedia } from '@/lib/publisher/publish-accounts';
+import type { LoadedUpload } from '@/lib/publisher/publish-slot-plan';
 import { scrubErrorText, errorMessageOf } from '@/lib/publisher/scrub-error';
 import { StorageNotFoundError, type PublisherStore, type VideoUploadRecord } from '@/lib/publisher/store-types';
 import type { MediaCleanup, PublishSlot } from '@/lib/publisher/types';
@@ -73,8 +74,9 @@ export async function resolveExistingMedia(
   slot: PublishSlot,
   now: Date,
   resumed: boolean,
+  loadedUpload?: LoadedUpload,
 ): Promise<ResolvedMedia | null> {
-  if (slot.mediaKind === 'upload') return resolveUpload(store, failPermanently, slot, now, resumed);
+  if (slot.mediaKind === 'upload') return resolveUpload(store, failPermanently, slot, now, resumed, loadedUpload);
   if (slot.mediaKind === 'image') return resolveImage(store, failPermanently, slot);
   if (slot.mediaKind === 'text') return resolveText();
   return null;
@@ -167,6 +169,7 @@ async function resolveUpload(
   slot: PublishSlot,
   now: Date,
   resumed: boolean,
+  loadedUpload: LoadedUpload,
 ): Promise<ResolvedMedia | null> {
   const mediaRef = slot.mediaRef;
   if (mediaRef === null) {
@@ -177,7 +180,7 @@ async function resolveUpload(
     await failPermanently('scheduled video upload not found');
     return null;
   }
-  const row = await store.getVideoUpload(mediaRef);
+  const row = loadedUpload === undefined ? await store.getVideoUpload(mediaRef) : loadedUpload;
   if (row === null || row.user_id !== slot.userId) {
     await failPermanently('scheduled video upload not found');
     return null;
