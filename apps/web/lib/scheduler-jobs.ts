@@ -1,7 +1,6 @@
 import 'server-only';
 
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { collectPostMetrics, createPostMetricsStore } from '@/lib/metrics/post-metrics';
 import { fetchProviderCounters } from '@/lib/metrics/provider-counters';
 import { resolveYouTubeMetricsTarget } from '@/lib/metrics/youtube-account-resolution';
@@ -12,6 +11,7 @@ import { announcePublishScheduler, runPublishDueTick } from '@/lib/publisher/job
 import { sweepExpiredSlotMedia } from '@/lib/publisher/slot-media-sweep';
 import { purgeExpiredCaptionText } from '@/lib/post-captions/caption-store';
 import { createScheduler, type SchedulerHandle, type SchedulerJob } from '@/lib/scheduler';
+import { isSchedulerEnabled } from '@/lib/scheduler-enabled';
 import {
   createSupabaseVideoUploadStore,
   sweepExpiredVideoUploads,
@@ -26,6 +26,8 @@ import {
   releaseSchedulerLease,
   tryAcquireSchedulerLease,
 } from '@/lib/scheduler-lease';
+
+export { isSchedulerEnabled };
 
 async function runPostMetricsTick(): Promise<void> {
   const supabase = createSupabaseServiceClient();
@@ -128,14 +130,6 @@ export const SCHEDULER_JOBS: SchedulerJob[] = [
     run: runSocialTokenRefreshTick,
   },
 ];
-
-export function isSchedulerEnabled(): boolean {
-  if (isWakeupDispatch()) return false;
-  const flag = process.env.SCHEDULER_ENABLED;
-  if (flag === 'true') return true;
-  if (flag === 'false') return false;
-  return process.env.NODE_ENV === 'production';
-}
 
 export function startInternalScheduler(): SchedulerHandle | null {
   if (!isSchedulerEnabled()) return null;

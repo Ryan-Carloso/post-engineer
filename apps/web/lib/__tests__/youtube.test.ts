@@ -12,8 +12,8 @@ const { mockThumbSet, mockYoutube } = vi.hoisted(() => {
   return { mockThumbSet, mockYoutube };
 });
 
-vi.mock('googleapis', () => ({
-  google: { youtube: mockYoutube },
+vi.mock('googleapis/build/src/apis/youtube/index.js', () => ({
+  youtube: mockYoutube,
 }));
 
 vi.mock('@/lib/logger', () => ({

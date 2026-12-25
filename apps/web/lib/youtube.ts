@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { google } from 'googleapis';
+import { youtube } from 'googleapis/build/src/apis/youtube/index.js';
 import { withCallSignal } from '@/lib/call-signal';
 import type { OAuth2Client } from 'google-auth-library';
 import { Readable } from 'stream';
@@ -42,7 +42,7 @@ export interface YouTubeUploadOptions {
 }
 
 export function getYouTubeClient(authClient: OAuth2Client) {
-  return google.youtube({
+  return youtube({
     version: 'v3',
     auth: authClient
   } as never);
