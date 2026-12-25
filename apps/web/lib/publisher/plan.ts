@@ -393,13 +393,19 @@ export async function loadPlanAccountLimits(
   userId: string,
   schedule: Pick<PublishSchedule, 'providers' | 'accountIds'>,
 ): Promise<Record<string, AccountPublishLimits>> {
+  const loads = await Promise.allSettled(
+    schedule.providers.map(async (provider) => {
+      if (!isSocialProvider(provider) || provider === 'mastodon') return [];
+      const ids = schedule.accountIds[provider];
+      if (ids === undefined || ids === null || ids.length === 0) return [];
+      const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
+      return Object.entries(loaded).map(([accountId, value]) => ({ key: accountLimitKey(provider, accountId), value }));
+    }),
+  );
   const limits: Record<string, AccountPublishLimits> = {};
-  for (const provider of schedule.providers) {
-    if (!isSocialProvider(provider) || provider === 'mastodon') continue;
-    const ids = schedule.accountIds[provider];
-    if (ids === undefined || ids === null || ids.length === 0) continue;
-    const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
-    for (const [accountId, value] of Object.entries(loaded)) limits[accountLimitKey(provider, accountId)] = value;
+  for (const load of loads) {
+    if (load.status === 'rejected') throw load.reason;
+    for (const { key, value } of load.value) limits[key] = value;
   }
   return limits;
 }
