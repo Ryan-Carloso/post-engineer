@@ -1,24 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import type { TranslationKey } from '@/lib/i18n';
 import type { PostScriptFacts } from '@/lib/slot-detail';
 import { useI18n } from '@/lib/i18n/provider';
 import { Badge } from '@/components/ui/badge';
 import { DetailSection } from './detail-section';
 
+function scriptStatusKey(status: string): TranslationKey | null {
+  if (status === 'used') return 'posts.scriptStatusUsed';
+  if (status === 'in_production') return 'posts.scriptStatusInProduction';
+  if (status === 'ready') return 'posts.scriptStatusReady';
+  if (status === 'discarded') return 'posts.scriptStatusDiscarded';
+  return null;
+}
+
 export function ScriptSection({ script }: { script: PostScriptFacts | null }): React.JSX.Element | null {
   const { t } = useI18n();
   if (script === null) return null;
-  const statusLabel =
-    script.status === 'used'
-      ? t('posts.scriptStatusUsed')
-      : script.status === 'in_production'
-        ? t('posts.scriptStatusInProduction')
-        : script.status === 'ready'
-          ? t('posts.scriptStatusReady')
-          : script.status === 'discarded'
-            ? t('posts.scriptStatusDiscarded')
-            : script.status;
+  const key = scriptStatusKey(script.status);
+  const statusLabel = key === null ? script.status : t(key);
   return (
     <DetailSection
       label={t('posts.scriptTitle')}
