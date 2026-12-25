@@ -82,13 +82,13 @@ export class WhopStore {
   async connectionsForOwner(ownerId: string): Promise<WhopConnectionRow[]> {
     const { data, error } = await this.supabase.from('whop_connections').select('*').eq('owner_id', ownerId);
     if (error) throw error;
-    return data ?? [];
+    return data === null ? [] : data;
   }
 
   async allConnections(): Promise<WhopConnectionRow[]> {
     const { data, error } = await this.supabase.from('whop_connections').select('*').eq('status', 'connected');
     if (error) throw error;
-    return data ?? [];
+    return data === null ? [] : data;
   }
 
   async upsertConnection(row: Database['public']['Tables']['whop_connections']['Insert']): Promise<WhopConnectionRow> {
@@ -259,7 +259,7 @@ export class WhopStore {
     if (input.postId !== undefined) query = query.eq('post_id', input.postId);
     const { data, error } = await query;
     if (error) throw error;
-    return (data ?? []) as WhopLedgerRow[];
+    return (data === null ? [] : data) as WhopLedgerRow[];
   }
 
   async recordWebhookEvent(webhookId: string, eventType: string, businessId: string | null): Promise<boolean> {
