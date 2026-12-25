@@ -41,6 +41,7 @@ const SLOT_DETAIL = {
     slotAt: '2026-11-07T00:00:00Z',
     status: 'published',
     title: 'Gym',
+    description: null,
     error: null,
     publishedAt: '2026-11-07T00:01:00Z',
     publishLinks: [],
@@ -74,6 +75,7 @@ const SLOT_DETAIL = {
     publishMode: 'scheduled',
   },
   persona: null,
+  prompt: null,
   script: null,
   metrics: [],
 };

@@ -36,6 +36,8 @@ beforeEach(() => {
   afterCalls.length = 0;
 });
 
+import { logger } from '@/lib/logger';
+
 describe('POST /api/internal/collect-metrics', () => {
   const body = JSON.stringify({ key: `metrics:${USER}`, at: 1, version: 7 });
 
@@ -95,6 +97,14 @@ describe('POST /api/internal/collect-metrics', () => {
     expect((await POST(signedRequest(body))).status).toBe(503);
     expect(afterCalls).toEqual([]);
     answerMetricsFire.mockRejectedValue(new Error('db down'));
-    expect((await POST(signedRequest(body))).status).toBe(500);
+    vi.mocked(logger.error).mockClear();
+    const failed = await POST(signedRequest(body));
+    expect(failed.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[POST /api/internal/collect-metrics] 500 wake-up could not be handled; the Worker retries it',
+      expect.objectContaining({ message: 'db down' }),
+      expect.objectContaining({ route: 'POST /api/internal/collect-metrics', code: 'INTERNAL_ERROR', key: `metrics:${USER}` }),
+    );
   });
 });

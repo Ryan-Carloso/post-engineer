@@ -232,20 +232,23 @@ describe('validateRequiredPublishFields', () => {
     ).not.toThrow();
   });
 
-  it('rejects upload media without a content type', () => {
-    expect(() =>
-      validateRequiredPublishFields({
-        schedule: makeSchedule(),
-        title: 'Porto in one minute',
-        description: 'A short guide',
-        boundAccounts: { youtube: ['yt-1'] },
-        mediaKind: 'upload',
-        mediaRef: 'upload-1',
-        mediaContentType: null,
-        mediaSizeBytes: 12,
-        requireMedia: true,
-      }),
-    ).toThrow('youtube publish media is missing its kind or content type');
+  it('rejects upload media without a content type, whether null or omitted', () => {
+    const base = {
+      schedule: makeSchedule(),
+      title: 'Porto in one minute',
+      description: 'A short guide',
+      boundAccounts: { youtube: ['yt-1'] },
+      mediaKind: 'upload',
+      mediaRef: 'upload-1',
+      mediaSizeBytes: 12,
+      requireMedia: true,
+    };
+    expect(() => validateRequiredPublishFields({ ...base, mediaContentType: null })).toThrow(
+      'youtube publish media is missing its kind or content type',
+    );
+    expect(() => validateRequiredPublishFields(base)).toThrow(
+      'youtube publish media is missing its kind or content type',
+    );
   });
 
   it('accepts legacy upload media whose size is unknown while still enforcing known sizes', () => {
@@ -522,7 +525,25 @@ describe('Mastodon required fields and stored slot validation', () => {
         mediaRef: 'upload-1',
         requireMedia: true,
       }),
-    ).not.toThrow();
+    ).toThrow('mastodon publish media type or size could not be confirmed');
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        mediaContentType: 'video/mp4',
+      }),
+    ).toThrow('mastodon publish media type or size could not be confirmed');
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        mediaSizeBytes: 2048,
+      }),
+    ).toThrow('mastodon publish media type or size could not be confirmed');
   });
 
   it('accepts a stored Mastodon slot whose upload fits the instance limits', async () => {

@@ -70,6 +70,7 @@ export const postComposerStrings = {
     publishing: 'Publicando…',
     successScheduledTitle: 'Post agendado',
     successScheduledBody: 'Agendado para {date}.',
+    successScheduledBodyNoDate: 'A publicação foi agendada.',
     successAsapTitle: 'Post publicado',
     successQueuedTitle: 'Publicando agora',
     successQueuedBody: 'O post vai sair nos próximos instantes. Abra o post para ver o resultado de cada conta.',

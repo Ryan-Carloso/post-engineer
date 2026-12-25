@@ -7,6 +7,7 @@ const SLOT = {
   slotAt: '2026-12-11T18:00:00.000Z',
   status: 'ready',
   title: 'Myth busting',
+  description: null,
   error: null,
   publishedAt: null,
   publishLinks: [],
@@ -59,6 +60,7 @@ function detail(nativeAccounts: unknown) {
     slot: SLOT,
     schedule: SCHEDULE,
     persona: null,
+    prompt: null,
     script: null,
     metrics: [],
     nativeAccounts,
@@ -75,6 +77,27 @@ describe('nativeAccounts contract', () => {
   it('stays optional so an older route answer still parses', () => {
     expect(SlotDetailSchema.safeParse(detail(undefined)).success).toBe(true);
     expect(SlotDetailSchema.safeParse(detail([])).success).toBe(true);
+  });
+
+  it('keeps the post description and prompt facts returned by the detail routes', () => {
+    const prompt = { slug: 'my-skill', title: 'My Skill', version: 2, hash: null, source: 'user' as const };
+    const parsed = SlotDetailSchema.safeParse({
+      ...detail([]),
+      slot: { ...SLOT, description: 'Edited outside.' },
+      prompt,
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.slot.description).toBe('Edited outside.');
+    expect(parsed.data?.prompt).toEqual(prompt);
+    const post = GetPostResponseSchema.safeParse({
+      success: true,
+      ...detail([]),
+      slot: { ...SLOT, description: 'Edited outside.' },
+      prompt,
+    });
+    expect(post.success).toBe(true);
+    expect(post.data?.slot.description).toBe('Edited outside.');
+    expect(post.data?.prompt).toEqual(prompt);
   });
 
   it('rejects a network that does not schedule on its own side', () => {

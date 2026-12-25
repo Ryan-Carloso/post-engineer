@@ -404,7 +404,10 @@ export async function request(apiUrl, token, url, options = {}) {
     error.status = response.status;
     throw error;
   }
-  return response.json();
+  if (response.status === 204 || response.status === 205) return null;
+  if (typeof response.text !== 'function') return response.json();
+  const text = await response.text();
+  return text.trim() === '' ? null : JSON.parse(text);
 }
 
 function requiredEnv(name) {

@@ -214,6 +214,34 @@ describe('setPersonaDefaultAccounts', () => {
     ]);
   });
 
+  it('keeps the previous binding when inserting the new one fails', async () => {
+    const db = baseDb();
+    db.tables.persona_default_accounts = [
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+    ];
+    const realFrom = db.from.bind(db);
+    const failingDb = {
+      from(table: string) {
+        const chain = realFrom(table) as Record<string, unknown>;
+        if (table === 'persona_default_accounts') {
+          chain.insert = () => Promise.resolve({ data: null, error: { message: 'insert down' } });
+        }
+        return chain;
+      },
+    };
+    await expect(
+      setPersonaDefaultAccounts({
+        supabase: failingDb as never,
+        userId: USER,
+        personaId: PERSONA,
+        accounts: { bluesky: ['did:plc:a'] },
+      }),
+    ).rejects.toThrow('Failed to save persona default accounts: insert down');
+    expect(db.tables.persona_default_accounts).toEqual([
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+    ]);
+  });
+
   it('dedupes and trims ids, drops empties', async () => {
     const db = baseDb();
     const got = await setPersonaDefaultAccounts({

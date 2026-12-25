@@ -14,7 +14,8 @@ export type SlotThumbnail =
   | { ok: false; status: number; error: string; code: string };
 
 const VIDEO_UPLOAD_NOT_FOUND = 'VIDEO_UPLOAD_NOT_FOUND';
-const VIDEO_UPLOAD_SCHEDULED = 'VIDEO_UPLOAD_SCHEDULED';
+const VIDEO_UPLOAD_NOT_READY = 'VIDEO_UPLOAD_NOT_READY';
+const VIDEO_UPLOAD_CONSUMED = 'VIDEO_UPLOAD_CONSUMED';
 
 function refusal(status: number, error: string, code: string): SlotThumbnail {
   return { ok: false, status, error, code };
@@ -42,8 +43,11 @@ export async function readSlotThumbnail(
   if (row === null || row.user_id !== userId) {
     return refusal(404, 'Thumbnail upload not found.', VIDEO_UPLOAD_NOT_FOUND);
   }
-  if (row.status !== 'ready') {
-    return refusal(409, 'That thumbnail upload is not ready yet.', VIDEO_UPLOAD_SCHEDULED);
+  if (row.status === 'pending') {
+    return refusal(409, 'That thumbnail upload is not ready yet.', VIDEO_UPLOAD_NOT_READY);
+  }
+  if (row.status === 'consumed') {
+    return refusal(409, 'That thumbnail upload was already used.', VIDEO_UPLOAD_CONSUMED);
   }
   const issue = thumbnailRowIssue(row);
   if (issue !== null) return refusal(400, issue, THUMBNAIL_INVALID_CODE);

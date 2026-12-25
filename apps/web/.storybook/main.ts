@@ -16,6 +16,15 @@ const config: StorybookConfig = {
     };
     config.plugins = [...(config.plugins ?? []), tailwindcss()];
     config.esbuild = { ...config.esbuild, jsx: 'automatic' };
+    const existingAlias = config.resolve?.alias;
+    let presetAlias: { find: string | RegExp; replacement: string }[];
+    if (Array.isArray(existingAlias)) {
+      presetAlias = [...existingAlias];
+    } else if (existingAlias === undefined) {
+      presetAlias = [];
+    } else {
+      presetAlias = Object.entries(existingAlias).map(([find, replacement]) => ({ find, replacement }));
+    }
     config.resolve = {
       ...config.resolve,
       alias: [
@@ -38,9 +47,7 @@ const config: StorybookConfig = {
           replacement: path.join(webRoot, 'node_modules/next/dist/compiled/server-only/empty.js'),
         },
         { find: /^@\//, replacement: `${webRoot}/` },
-        ...(Array.isArray(config.resolve?.alias)
-          ? config.resolve.alias
-          : [{ find: config.resolve?.alias ?? {}, replacement: '' }]),
+        ...presetAlias,
       ],
     };
     return config;

@@ -32,8 +32,10 @@ function finishPopup(payload: Record<string, unknown>, flow: string | null): voi
       'post-engineer.oauth-popup-result',
       JSON.stringify({ at: Date.now(), flowId: flow, payload }),
     );
-  } catch {
-    return;
+  } catch (error) {
+    console.warn('[blogger-connect] failed to persist popup result', {
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
   window.close();
 }

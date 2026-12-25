@@ -141,9 +141,9 @@ function PersonaKitCards({ personaId }: { personaId: string }) {
 function PersonaKitSave({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
   const { t } = useI18n();
   const result = usePersonaStore((s) => s.result);
-  const needsAccount = result !== null && !result.success && result.error === t('publishing.mustSelectAccount');
+  const needsAccount = result !== null && !result.success && result.code === 'PERSONA_ACCOUNT_REQUIRED';
   const { formState: { errors } } = useFormContext();
-  const needsName = Boolean(errors.name) || (result !== null && !result.success && result.error === t('persona.errName'));
+  const needsName = Boolean(errors.name) || (result !== null && !result.success && result.code === 'PERSONA_NAME_REQUIRED');
   const accountsFailed = usePersonaStore((s) => s.publishingAccountsFailed);
 
   return (

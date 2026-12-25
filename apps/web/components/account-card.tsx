@@ -100,7 +100,8 @@ export default function AccountCard({
   onReconnect,
   fullName = false,
 }: AccountCardProps) {
-  const [thumbnailFailed, setThumbnailFailed] = useState(false);
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
+  const thumbnailFailed = thumbnail !== undefined && failedThumbnail === thumbnail;
   const cardRef = useRef<HTMLElement>(null);
   const labelRef = useRef<HTMLHeadingElement>(null);
   const secondaryRef = useRef<HTMLParagraphElement>(null);
@@ -171,7 +172,7 @@ export default function AccountCard({
           height={48}
           unoptimized={type === 'mastodon'}
           className="size-12 shrink-0 rounded-full object-cover ring-2 ring-card"
-          onError={() => setThumbnailFailed(true)}
+          onError={() => setFailedThumbnail(thumbnail ?? null)}
         />
       ) : (
         <span
@@ -235,7 +236,8 @@ const AccountAvatar = ({
   selected: boolean;
   unoptimized?: boolean;
 }) => {
-  const [failed, setFailed] = useState(false);
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
+  const failed = thumbnail !== undefined && failedThumbnail === thumbnail;
   const initials = nameInitials(name);
 
   return !thumbnail || failed ? (
@@ -256,7 +258,7 @@ const AccountAvatar = ({
       width={100}
       height={100}
       unoptimized={unoptimized}
-      onError={() => setFailed(true)}
+      onError={() => setFailedThumbnail(thumbnail ?? null)}
       className={cn('size-full scale-125 object-cover', !selected && 'grayscale')}
     />
   );

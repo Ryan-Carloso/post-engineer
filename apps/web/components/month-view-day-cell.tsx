@@ -269,7 +269,11 @@ export function MonthViewDayCell({
                       event={slot.event}
                       roundedLeft={slot.roundedLeft}
                       roundedRight={slot.roundedRight}
-                      isSelected={selectedEventId === slot.event.id}
+                      isSelected={
+                        selectedEventId === slot.event.id ||
+                        resizeEventId === slot.event.id
+                      }
+                      isGhost={dragEventId === slot.event.id}
                       isResizing={resizeEventId === slot.event.id}
                       detailsTriggerProps={detailsTriggerProps(slot.event.id)}
                       onClick={onEventClick}

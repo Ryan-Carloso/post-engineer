@@ -56,7 +56,7 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 const FACEBOOK_MIN_LEAD_MS = 10 * MINUTE_MS;
 const FACEBOOK_VIDEO_MAX_MONTHS = 6;
 const FACEBOOK_FEED_MAX_DAYS = 30;
-const FANVUE_MAX_MONTHS = 12;
+export const FANVUE_SCHEDULE_MAX_LEAD_MS = 365 * DAY_MS;
 
 export type NativeWindow = 'native' | 'alarm';
 export type FacebookNativeKind = 'video' | 'feed' | 'photo';
@@ -166,7 +166,7 @@ export function fanvueNativeWindow(publishAtIso: string, now: Date): NativeWindo
   const publishAt = Date.parse(publishAtIso);
   if (Number.isNaN(publishAt)) return 'alarm';
   if (publishAt <= now.getTime()) return 'alarm';
-  return publishAt <= addMonths(now, FANVUE_MAX_MONTHS).getTime() ? 'native' : 'alarm';
+  return publishAt <= now.getTime() + FANVUE_SCHEDULE_MAX_LEAD_MS ? 'native' : 'alarm';
 }
 
 export function youtubeNativeWindow(): NativeWindow {

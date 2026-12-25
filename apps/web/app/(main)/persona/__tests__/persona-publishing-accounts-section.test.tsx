@@ -283,6 +283,17 @@ describe('PersonaPublishingAccountsSection', () => {
     expect(await screen.findByText('Could not load the publishing accounts.')).toBeInTheDocument();
   });
 
+  it('shows the localized load error instead of a JSON parse error for a non-JSON failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+    }));
+    render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
+    expect(await screen.findByText('Could not load the publishing accounts.')).toBeInTheDocument();
+    expect(screen.queryByText(/Unexpected token/)).not.toBeInTheDocument();
+  });
+
   it('notifies the session-expiry handler when the defaults GET answers 401', async () => {
     const notify = vi.mocked(notifyIfSessionExpired);
     notify.mockClear();
@@ -708,7 +719,11 @@ describe('PersonaPublishingAccountsSection — draft mode (issue #572)', () => {
 
   it('shows the must-select error after a failed create submit', () => {
     vi.stubGlobal('fetch', vi.fn());
-    usePersonaStore.getState().setResult({ success: false, error: 'Select at least one account to publish to.' });
+    usePersonaStore.getState().setResult({
+      success: false,
+      error: 'Select at least one account to publish to.',
+      code: 'PERSONA_ACCOUNT_REQUIRED',
+    });
     render(<PersonaPublishingAccountsSection />);
 
     expect(screen.getByText('Select at least one account to publish to.')).toBeInTheDocument();

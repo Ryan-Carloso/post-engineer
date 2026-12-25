@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { uploadRumbleVideo, RUMBLE_TITLE_MAX_LENGTH, RUMBLE_VIDEO_MAX_BYTES } from '@/lib/rumble';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
@@ -75,7 +76,13 @@ export async function handleRumbleUpload(
         signal,
       });
 
-      await touchSocialAccount(supabase, ownerUserId, 'rumble', accountId);
+      await touchSocialAccountAfterPublish(
+        '[publish-rumble] last_used_at touch failed after publishing',
+        supabase,
+        ownerUserId,
+        'rumble',
+        accountId,
+      );
       results.push({
         accountId,
         success: true,

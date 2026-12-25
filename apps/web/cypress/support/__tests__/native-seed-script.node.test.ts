@@ -168,6 +168,12 @@ describe('the native E2E seed script', () => {
     await expect(readSeededSlot('', seedEnv(baseUrl))).rejects.toThrow(/needs a slot id/);
   });
 
+  it('refuses to read a slot off a local Supabase stack', async () => {
+    await expect(
+      readSeededSlot(seedScenarioOf('edit').slotId, seedEnv('https://project.supabase.co')),
+    ).rejects.toThrow(/only touches a local Supabase stack/);
+  });
+
   it('moves the access of the E2E user through the profile row', async () => {
     seen = [];
     const result = await setE2EAccess({ until: '2020-01-01T00:00:00Z' }, seedEnv(baseUrl));

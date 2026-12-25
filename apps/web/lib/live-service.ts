@@ -106,9 +106,15 @@ function defaultDecrypt(encrypted: string): LiveConnection {
   return { streamUrl, streamKey };
 }
 
+function scopeAllowsPersona(caller: LiveCaller, personaId: string): boolean {
+  if (caller.scopedPersonaIds === null) return true;
+  const key = personaId.toLowerCase();
+  return caller.scopedPersonaIds.some((id) => id.toLowerCase() === key);
+}
+
 function scopeAllowsSession(caller: LiveCaller, session: LiveSessionRow): boolean {
   if (caller.scopedPersonaIds === null) return true;
-  return session.persona_id !== null && caller.scopedPersonaIds.includes(session.persona_id);
+  return session.persona_id !== null && scopeAllowsPersona(caller, session.persona_id);
 }
 
 export class LiveService {
@@ -141,7 +147,7 @@ export class LiveService {
   ): Promise<LiveOutcome<LiveSessionResponse> | null> {
     const store = this.deps.store;
     if (caller.scopedPersonaIds !== null) {
-      if (personaId === null || !caller.scopedPersonaIds.includes(personaId)) {
+      if (personaId === null || !scopeAllowsPersona(caller, personaId)) {
         return failure(403, 'This API key cannot access this persona.', 'PERSONA_SCOPE_DENIED');
       }
       for (const destination of body.destinations) {
@@ -163,7 +169,7 @@ export class LiveService {
 
   async create(caller: LiveCaller, body: CreateLiveBody): Promise<LiveOutcome<LiveSessionResponse>> {
     const store = this.deps.store;
-    const personaId = body.personaId === undefined ? null : body.personaId;
+    const personaId = body.personaId === undefined ? null : body.personaId.toLowerCase();
     const scopeFailure = await this.checkCreateScope(caller, body, personaId);
     if (scopeFailure !== null) return scopeFailure;
     const active = await store.findActiveSession(caller.userId);

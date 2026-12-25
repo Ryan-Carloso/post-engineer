@@ -66,6 +66,13 @@ function evaluateVitest(coberturaPath, uiFiles) {
     [...parseCobertura(xml)].map(([name, v]) => [normalizeWebPath(name), v]),
   );
   const agg = aggregateCoverage(perFile, uiFiles);
+  if (agg.missing.length > 0) {
+    return {
+      status: 'missing',
+      reason: `vitest cobertura report is missing changed UI files: ${agg.missing.join(', ')}`,
+      missing: agg.missing,
+    };
+  }
   if (agg.total === 0) return { status: 'na', reason: 'no coverable lines in changed UI files' };
   const pct = (agg.covered * 100) / agg.total;
   return {
@@ -106,6 +113,15 @@ function evaluateCypress(lcovPath, coberturaPath, uiFiles) {
         missing.push(file);
       }
     }
+  }
+  if (missing.length > 0) {
+    return {
+      status: 'missing',
+      reason: `cypress coverage report is missing in-scope UI files: ${missing.join(', ')}`,
+      inScope,
+      exempt,
+      missing,
+    };
   }
   if (total === 0) {
     return { status: 'na', reason: 'no coverable lines in in-scope UI files', inScope, exempt, missing };

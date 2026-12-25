@@ -2,13 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
-  AuthError,
   HttpStatusError,
-  NetworkError,
-  TimeoutError,
-  UploadError,
-  ValidationError,
-  getStatusCode,
   surfaceAppErrorMessage,
 } from '@/lib/errors';
 import { classifyAccountBreak, httpStatusOf, isMetaInvalidToken, isUnauthorizedError } from '@/lib/account-break';
@@ -140,14 +134,9 @@ describe('client queries do not retry a 4xx', () => {
     );
   });
 
-  it('maps each error class to its status and hides a transport TypeError', () => {
+  it('hides a transport TypeError and empty messages', () => {
     fc.assert(
       fc.property(fc.string({ minLength: 1, maxLength: 20, unit: 'binary-ascii' }), (message) => {
-        expect(getStatusCode(new ValidationError(message))).toBe(400);
-        expect(getStatusCode(new AuthError(message))).toBe(401);
-        expect(getStatusCode(new TimeoutError(message, 10))).toBe(408);
-        expect(getStatusCode(new NetworkError(message))).toBe(503);
-        expect(getStatusCode(new UploadError(message, 'upload'))).toBe(500);
         expect(surfaceAppErrorMessage(new TypeError(message), 'generic')).toBe('generic');
         expect(surfaceAppErrorMessage(new Error(message), 'generic')).toBe(message);
         expect(surfaceAppErrorMessage(new Error(''), 'generic')).toBe('generic');

@@ -366,6 +366,23 @@ describe('MyPromptsSection', () => {
     expect(window.navigator.clipboard.writeText).not.toHaveBeenCalled();
   });
 
+  it('clears a stale copy failure when opening and closing the prompt form', async () => {
+    stored = [own('mine', 'private')];
+    failDetail = true;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderSection();
+    const row = await screen.findByTestId('user-prompt-mine');
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
+
+    fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
+    expect(await screen.findByTestId('user-prompt-form')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('keeps the prompt and shows an error when deleting fails', async () => {
     stored = [own('mine', 'private')];
     vi.spyOn(window, 'confirm').mockReturnValue(true);

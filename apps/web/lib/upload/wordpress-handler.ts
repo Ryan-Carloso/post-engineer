@@ -1,7 +1,8 @@
 import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/videos';
 import { WordpressError } from '@/lib/errors';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
@@ -237,11 +238,13 @@ async function publishWordpressAccount(input: WordpressPublishInput): Promise<Wo
     throw withUploadedMediaNote(error, uploaded.id);
   }
 
-  try {
-    await touchSocialAccount(supabase, ownerUserId, 'wordpress', accountId);
-  } catch {
-    void 0;
-  }
+  await touchSocialAccountAfterPublish(
+    '[publish-wordpress] last_used_at touch failed after publishing',
+    supabase,
+    ownerUserId,
+    'wordpress',
+    accountId,
+  );
   return {
     accountId,
     success: true,

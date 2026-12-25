@@ -235,6 +235,13 @@ interface PostRequestBody {
   isReshareDisabledByAuthor: boolean;
 }
 
+export class LinkedinPublishResponseError extends LinkedinError {
+  constructor(message: string, statusCode: number) {
+    super(message, statusCode);
+    this.name = 'LinkedinPublishResponseError';
+  }
+}
+
 async function createPost(
   accessToken: string,
   requestBody: PostRequestBody,
@@ -254,7 +261,12 @@ async function createPost(
     );
   }
   const body = (await response.json().catch(() => ({}))) as { id?: string };
-  return body.id ?? response.headers.get('x-restli-id') ?? 'urn:li:share:unknown';
+  const headerId = response.headers.get('x-restli-id');
+  const postId = typeof body.id === 'string' && body.id !== '' ? body.id : headerId;
+  if (postId === null || postId === '') {
+    throw new LinkedinPublishResponseError('LINKEDIN_POST_FAILED: missing post id', 502);
+  }
+  return postId;
 }
 
 export async function createLinkedInMemberPost(

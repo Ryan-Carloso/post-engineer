@@ -90,7 +90,7 @@ function mockSupabase(overrides: {
       return {
         select: vi.fn(() => ({
           single: vi.fn(async () => ({
-            data: { id: 'persona-uuid-1', ...values },
+            data: { id: '11111111-1111-4111-8111-111111111111', ...values },
             error: overrides.insertError ?? null,
           })),
         })),
@@ -108,7 +108,7 @@ function mockSupabase(overrides: {
       return {
         eq: vi.fn(() => ({
           eq: vi.fn(() => ({
-            maybeSingle: vi.fn(async () => ({ data: { id: 'persona-uuid-1' }, error: null })),
+            maybeSingle: vi.fn(async () => ({ data: { id: '11111111-1111-4111-8111-111111111111' }, error: null })),
           })),
         })),
       };
@@ -130,9 +130,15 @@ function mockSupabase(overrides: {
   };
 
   const bindingFrom = {
-    delete: vi.fn(() => ({
-      eq: vi.fn(async () => ({ error: null })),
+    select: vi.fn(() => ({
+      eq: vi.fn(async () => ({ data: [], error: null })),
     })),
+    delete: vi.fn(() => {
+      const builder: Record<string, unknown> = {};
+      builder.eq = vi.fn(() => builder);
+      builder.then = (resolve: (value: unknown) => void) => resolve({ error: null });
+      return builder;
+    }),
     insert: vi.fn((values: Record<string, unknown> | Array<Record<string, unknown>>) => {
       bindingRows.push(...(Array.isArray(values) ? values : [values]));
       return { error: overrides.bindingError ?? null };
@@ -480,6 +486,7 @@ interface PatchOverrides {
   existing?: Record<string, unknown> | null;
   uploadError?: { message: string } | null;
   updateError?: { message: string } | null;
+  selectError?: { code?: string; message: string } | null;
 }
 
 function mockSupabaseForDelete(deleteError: { code?: string; message: string } | null) {
@@ -500,7 +507,7 @@ function mockSupabaseForDelete(deleteError: { code?: string; message: string } |
               limit: vi.fn(async () => ({ data: [], error: null, count: 0 })),
             })),
             single: vi.fn(async () => ({
-              data: { id: 'persona-uuid-1', photo_path: null },
+              data: { id: '11111111-1111-4111-8111-111111111111', photo_path: null },
               error: null,
             })),
             then: (resolve: (v: unknown) => void) => {
@@ -531,7 +538,7 @@ function mockSupabaseForPatch(overrides: PatchOverrides = {}) {
   const existing =
     overrides.existing === undefined
       ? {
-        id: 'persona-uuid-1',
+        id: '11111111-1111-4111-8111-111111111111',
         user_id: USER_ID,
         name: 'Antiga',
         photo_path: `${USER_ID}/foto-antiga.png`,
@@ -555,7 +562,10 @@ function mockSupabaseForPatch(overrides: PatchOverrides = {}) {
     select: vi.fn(() => ({
       eq: vi.fn(() => ({
         eq: vi.fn(() => ({
-          single: vi.fn(async () => ({ data: existing, error: null })),
+          single: vi.fn(async () => ({
+            data: overrides.selectError ? null : existing,
+            error: overrides.selectError ?? null,
+          })),
         })),
       })),
     })),
@@ -619,7 +629,7 @@ describe('PATCH /api/persona', () => {
       error: NextResponse.json({ success: false }, { status: 401 }),
     });
 
-    const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Nova' }));
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: 'Nova' }));
 
     expect(res.status).toBe(401);
   });
@@ -644,15 +654,41 @@ describe('PATCH /api/persona', () => {
   it('returns 404 when the persona does not exist or is not the user\'s', async () => {
     mockSupabaseForPatch({ existing: null });
 
-    const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Nova' }));
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: 'Nova' }));
 
     expect(res.status).toBe(404);
+  });
+
+  it('returns 400 for a non-UUID personaId', async () => {
+    mockSupabaseForPatch();
+
+    const res = await PATCH(patchRequest('not-a-uuid', { name: 'Nova' }));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'personaId must be a UUID.', field: 'personaId' });
+  });
+
+  it('returns 404 only for PGRST116 and 500 with a log for other lookup errors', async () => {
+    mockSupabaseForPatch({ selectError: { code: 'PGRST116', message: 'not found' } });
+    expect((await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: 'Nova' }))).status).toBe(404);
+
+    const lookupError = { code: '57014', message: 'statement timeout' };
+    mockSupabaseForPatch({ selectError: lookupError });
+    const errorSpy = vi.spyOn(logger, 'error').mockReturnValue('log-id');
+    try {
+      const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: 'Nova' }));
+      expect(res.status).toBe(500);
+      expect(errorSpy).toHaveBeenCalledWith('[api/persona] persona lookup failed', lookupError);
+      expect(await res.json()).toMatchObject({ error: 'Failed to load persona.', code: 'INTERNAL_ERROR' });
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('returns 400 when nothing is sent to update', async () => {
     mockSupabaseForPatch();
 
-    const res = await PATCH(patchRequest('persona-uuid-1'));
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111'));
 
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string; code?: string };
@@ -664,7 +700,7 @@ describe('PATCH /api/persona', () => {
   it('atualiza apenas o nome', async () => {
     const { updated } = mockSupabaseForPatch();
 
-    const res = await PATCH(patchRequest('persona-uuid-1', { name: '  Novo Nome  ' }));
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: '  Novo Nome  ' }));
     const body = (await res.json()) as { success: boolean };
 
     expect(res.status).toBe(200);
@@ -677,10 +713,10 @@ describe('PATCH /api/persona', () => {
   it('nova foto substitui a antiga: sobe arquivo novo e remove o antigo', async () => {
     const { uploaded, removed, updated } = mockSupabaseForPatch();
 
-    const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Com Foto', photoUploadId: PHOTO_UPLOAD_ID }));
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: 'Com Foto', photoUploadId: PHOTO_UPLOAD_ID }));
 
     expect(res.status).toBe(200);
-    expect(uploaded[0].path).toBe(`${USER_ID}/persona-uuid-1/photo.png`);
+    expect(uploaded[0].path).toBe(`${USER_ID}/11111111-1111-4111-8111-111111111111/photo.png`);
     expect(updated[0]).toMatchObject({ photo_path: uploaded[0].path });
     expect(removed).toContain(`${USER_ID}/foto-antiga.png`);
   });
@@ -688,7 +724,7 @@ describe('PATCH /api/persona', () => {
   it('refuses a photo file in the form and names the signed upload flow', async () => {
     const { uploaded } = mockSupabaseForPatch();
 
-    const res = await PATCH(patchRequest('persona-uuid-1', {}, [photo()]));
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', {}, [photo()]));
 
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error: string; code?: string };
@@ -700,14 +736,14 @@ describe('PATCH /api/persona', () => {
   it('returns 500 when update fails with a non-23514 error', async () => {
     mockSupabaseForPatch({ updateError: { message: 'rls blocked' } });
 
-    const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Nova' }));
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: 'Nova' }));
 
     expect(res.status).toBe(500);
   });
 
   describe('preservação de dados não editados', () => {
     const PERSONA_COMPLETA = {
-      id: 'persona-uuid-1',
+      id: '11111111-1111-4111-8111-111111111111',
       user_id: USER_ID,
       name: 'Ana Original',
       photo_path: `${USER_ID}/foto-original.png`,
@@ -717,7 +753,7 @@ describe('PATCH /api/persona', () => {
     it('changing only the name uploads no new file', async () => {
       const { uploaded } = mockSupabaseForPatch({ existing: PERSONA_COMPLETA });
 
-      await PATCH(patchRequest('persona-uuid-1', { name: 'Só Nome' }));
+      await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name: 'Só Nome' }));
 
       expect(uploaded).toEqual([]);
     });
@@ -730,6 +766,17 @@ describe('DELETE /api/persona', () => {
     vi.clearAllMocks();
   });
 
+  it('returns 400 for a non-UUID personaId', async () => {
+    mockSupabaseForDelete(null);
+
+    const res = await DELETE(
+      new Request('http://localhost/api/persona?personaId=not-a-uuid', { method: 'DELETE' }),
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'personaId must be a UUID.', field: 'personaId' });
+  });
+
   it('retorna 500 quando o delete falha', async () => {
     mockSupabaseForDelete({
       code: '23503',
@@ -737,7 +784,7 @@ describe('DELETE /api/persona', () => {
     });
 
     const res = await DELETE(
-      new Request('http://localhost/api/persona?personaId=persona-uuid-1', { method: 'DELETE' }),
+      new Request('http://localhost/api/persona?personaId=11111111-1111-4111-8111-111111111111', { method: 'DELETE' }),
     );
     const body = (await res.json()) as { success: boolean };
 

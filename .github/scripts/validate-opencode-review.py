@@ -25,6 +25,9 @@ import yaml
 
 WORKFLOW = Path(__file__).resolve().parent.parent / "workflows" / "opencode-review.yml"
 RACE_SCRIPT = Path(__file__).resolve().parent / "review-race.sh"
+REVIEW_DIR = Path(__file__).resolve().parent.parent / "review"
+PROMPT = REVIEW_DIR / "review-prompt.md"
+NOTOOLS_PROMPT = REVIEW_DIR / "review-prompt-notools.md"
 
 FAILURES: list[str] = []
 
@@ -219,8 +222,9 @@ def main() -> int:
         "free models still run without paid keys",
         "free models only" in text,
     )
-    prompt_path = Path(__file__).resolve().parent.parent / "review" / "review-prompt.md"
+    prompt_path = PROMPT
     prompt = prompt_path.read_text()
+    notools_prompt = NOTOOLS_PROMPT.read_text()
     check(
         "prompt requires verbatim code quotes",
         "verbatim" in prompt,
@@ -246,7 +250,7 @@ def main() -> int:
         "zero `### CRITICAL|MAJOR|MINOR` finding headings" in prompt
         and "No material findings." in prompt,
     )
-    review_dir = prompt_path.parent
+    review_dir = REVIEW_DIR
     english = "Write the entire review in English."
     for name in (
         "review-prompt.md",
@@ -275,10 +279,11 @@ def main() -> int:
         "mechanical checks section appended to the comment",
         "## Mechanical checks" in text,
     )
+    test_coverage_instruction = "flag new or changed production logic that ships without test coverage"
     check(
         "prompt no longer asks the LLM to flag test coverage",
-        "flag new or changed production logic that ships without test coverage"
-        not in text,
+        test_coverage_instruction not in prompt.lower()
+        and test_coverage_instruction not in notools_prompt.lower(),
         "test-coverage flagging moved to the mechanical checks script",
     )
     check(

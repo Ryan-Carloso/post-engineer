@@ -15,7 +15,8 @@ import {
 } from '@/lib/mastodon';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
@@ -201,7 +202,14 @@ async function publishMastodonAccount(input: {
       ? await createMastodonStatus(statusInput)
       : await createMastodonStatus(statusInput, { signal });
     throwIfAborted(signal);
-    await touchSocialAccount(supabase, ownerUserId, 'mastodon', accountId);
+    throwIfAborted(signal);
+    await touchSocialAccountAfterPublish(
+      '[upload-content/mastodon] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      'mastodon',
+      accountId,
+    );
     throwIfAborted(signal);
     const permalink = published.url ?? published.uri;
     return {

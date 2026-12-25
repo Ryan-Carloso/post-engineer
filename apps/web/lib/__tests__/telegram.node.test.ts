@@ -227,6 +227,12 @@ describe('publishToTelegram', () => {
     const error = await caught(publishToTelegram({ botToken: TOKEN, chatId: '-1', kind: 'video', file, filename: 'f', caption: '' }));
     expect(error.message).toContain('invalid publish response');
   });
+
+  it('rejects a publish reply whose chat has no id', async () => {
+    fetchMock.mockResolvedValue(reply({ ok: true, result: { message_id: 9, chat: {} } }));
+    const error = await caught(publishToTelegram({ botToken: TOKEN, chatId: '-1', kind: 'video', file, filename: 'f', caption: '' }));
+    expect(error.message).toContain('invalid publish response');
+  });
 });
 
 describe('telegramPostUrl', () => {

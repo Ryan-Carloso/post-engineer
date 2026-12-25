@@ -170,6 +170,20 @@ describe('PersonaBibleSection', () => {
     expect(screen.queryByText(enDictionary.personaBible.errSave)).not.toBeInTheDocument();
   });
 
+  it('keeps the user edits when a save fails and the snapshot is restored', async () => {
+    stubFetch({
+      get: () => Response.json({ success: true, bible: STORED, bibleUpdatedAt: null }),
+      put: () => Response.json({ success: false, error: 'db down' }, { status: 500 }),
+    });
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
+    const edited = '## Tone\n\nedited but not saved\n';
+    fireEvent.change(markdown(), { target: { value: edited } });
+    fireEvent.click(screen.getByTestId('persona-bible-save'));
+    expect(await screen.findByText(enDictionary.personaBible.errSave)).toBeInTheDocument();
+    expect(markdown()).toHaveValue(edited);
+  });
+
   it('offers a retry when the bible cannot be loaded', async () => {
     let fail = true;
     stubFetch({

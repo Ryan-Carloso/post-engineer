@@ -379,6 +379,15 @@ describe('LiveService.create', () => {
       destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
     });
     expect(bound.ok).toBe(true);
+    const upperStore = new FakeStore();
+    upperStore.bindings.add(`${PERSONA}:youtube:channel-1`);
+    const upper = await makeService(upperStore).create(scoped, {
+      title: 'Live',
+      personaId: PERSONA.toUpperCase(),
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(upper.ok).toBe(true);
+    if (upper.ok) expect(upper.value.session.personaId).toBe(PERSONA);
   });
 });
 

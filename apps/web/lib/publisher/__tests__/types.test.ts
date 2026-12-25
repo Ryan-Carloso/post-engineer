@@ -159,6 +159,14 @@ describe('loadOutcomes', () => {
       },
     ]);
     expect(outcome).toMatchObject({
+      provider: 'mastodon',
+      accountId: 'mastodon.social:1',
+      status: 'retrying',
+      code: 'upload_limit',
+      detail: 'HTTP 429 retry later',
+      idempotencyKey: 'slot:mastodon:key',
+      retryAfterSeconds: 3600,
+      retryAt: 'r',
     });
     expect(loadOutcomes([
       { detail: '', idempotencyKey: '', retryAfterSeconds: -5 },

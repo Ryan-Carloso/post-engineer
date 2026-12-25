@@ -14,7 +14,11 @@ export function ScriptSection({ script }: { script: PostScriptFacts | null }): R
       ? t('posts.scriptStatusUsed')
       : script.status === 'in_production'
         ? t('posts.scriptStatusInProduction')
-        : script.status;
+        : script.status === 'ready'
+          ? t('posts.scriptStatusReady')
+          : script.status === 'discarded'
+            ? t('posts.scriptStatusDiscarded')
+            : script.status;
   return (
     <DetailSection
       label={t('posts.scriptTitle')}

@@ -159,7 +159,11 @@ export async function publishToTelegram(input: TelegramPublishInput): Promise<Te
   if (typeof result.message_id !== 'number' || !isRecord(result.chat)) {
     throw new TelegramError('publish_failed', 'TELEGRAM_API_ERROR: invalid publish response', 502);
   }
-  return { messageId: result.message_id, chatId: String(result.chat.id) };
+  const chatId = result.chat.id;
+  if (typeof chatId !== 'number' && (typeof chatId !== 'string' || chatId === '')) {
+    throw new TelegramError('publish_failed', 'TELEGRAM_API_ERROR: invalid publish response', 502);
+  }
+  return { messageId: result.message_id, chatId: String(chatId) };
 }
 
 export function telegramPostUrl(username: string | null, messageId: number): string | null {

@@ -272,6 +272,44 @@ describe('HashnodeAccountsSection', () => {
     expect(screen.getByTestId('hashnode-manual-publication-input')).toHaveValue('pub-2');
   });
 
+  it('ignores publications that land after the PAT was edited', async () => {
+    let resolveFirst!: (response: unknown) => void;
+    const firstResponse = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => firstResponse)
+      .mockImplementationOnce(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, publications: MULTIPLE }),
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<HashnodeAccountsSection />);
+    openDialogAndFill('pat-a');
+    fireEvent.click(screen.getByTestId('hashnode-load-publications-button'));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestBodyAt(fetchMock, 0)).toEqual({ pat: 'pat-a' });
+
+    fireEvent.change(screen.getByTestId('hashnode-pat-input'), { target: { value: 'pat-b' } });
+    expect(screen.getByTestId('hashnode-load-publications-button')).toBeEnabled();
+    resolveFirst({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, publications: SINGLE }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByTestId('hashnode-publication-select')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('hashnode-connect-error')).not.toBeInTheDocument();
+    expect(screen.getByTestId('hashnode-load-publications-button')).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId('hashnode-load-publications-button'));
+    await waitFor(() => expect(screen.getByTestId('hashnode-publication-select')).toBeInTheDocument());
+    expect(requestBodyAt(fetchMock, 1)).toEqual({ pat: 'pat-b' });
+    expect(screen.getByTestId('hashnode-multiple-publications')).toBeInTheDocument();
+  });
+
   it('disconnects a publication after confirmation', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
     vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);

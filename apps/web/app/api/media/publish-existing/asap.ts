@@ -188,6 +188,23 @@ function mediaErrorResponse(error: unknown, ctx: PublishExistingContext): NextRe
   if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
     return apiErrorResponse(error.status, error.message, { route: ctx.route, code: error.code });
   }
+  if (error instanceof PartialPublishError) {
+    const publishes = error.publishes.map((publish) => ({
+      ...publish,
+      success: publish.results.some((result) => result.success),
+    }));
+    return apiErrorResponse(500, error.message, {
+      route: ctx.route,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      cause: error.cause,
+      extra: {
+        mode: 'asap',
+        mediaKind: ctx.input.media.kind,
+        publishes,
+        logId: ctx.logId,
+      },
+    });
+  }
   return buildUploadErrorResponse(error, ctx.logId, ctx.startTime);
 }
 
@@ -297,6 +314,12 @@ export async function publishExistingMediaAsap(ctx: PublishExistingContext, ledg
     }
     return asapResponse(ctx.input, ctx.userId, ctx.logId, publishes, false, ctx.copyWarning);
   } catch (error) {
+    if (error instanceof PartialPublishError) {
+      const anyPublished = error.publishes.some((publish) => publish.results.some((result) => result.success));
+      if (anyPublished && ctx.input.scriptId !== undefined) {
+        await markVideoScriptUsed(ctx.supabase, ctx.userId, ctx.input.scriptId, 'publish-existing');
+      }
+    }
     return mediaErrorResponse(error, ctx);
   }
 }

@@ -8,6 +8,7 @@ import {
   oauthPopupResponse,
   resolveOAuthRedirectUri,
   setFanvueCodeVerifierCookie,
+  verifyOAuthNonce,
 } from '@/lib/oauth-utils';
 import { OAUTH_POPUP_RESULT_STORAGE_KEY } from '@/lib/oauth/popup';
 
@@ -63,6 +64,22 @@ describe('OAuth redirect resolution', () => {
       provider: 'linkedin',
       redirectUri: 'http://localhost:3434/callback',
     });
+  });
+});
+
+describe('verifyOAuthNonce', () => {
+  it('returns false instead of throwing when equal JS lengths have different UTF-8 byte lengths', () => {
+    const request = new NextRequest('https://post-engineer.com/api/google-oauth/callback', {
+      headers: { cookie: 'oauth_state_nonce=\u00e9a' },
+    });
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'ab' })).toBe(false);
+  });
+
+  it('accepts a matching nonce', () => {
+    const request = new NextRequest('https://post-engineer.com/api/google-oauth/callback', {
+      headers: { cookie: 'oauth_state_nonce=nonce-1' },
+    });
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' })).toBe(true);
   });
 });
 

@@ -529,9 +529,22 @@ describe('InstagramService', () => {
         mockGet.mockResolvedValueOnce({ data: { status_code: 'ERROR' } });
 
         const service = new InstagramService();
-        await expect(
-          service.publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true),
-        ).rejects.toMatchObject({ name: 'InstagramApiError', remoteTerminal: true });
+        const error = await service
+          .publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true)
+          .catch((caught: unknown) => caught);
+        expect(error).toMatchObject({ name: 'InstagramApiError', statusCode: 400, remoteTerminal: true });
+      });
+
+      it('treats an EXPIRED container as terminal without polling again', async () => {
+        mockPost.mockResolvedValueOnce({ data: { id: 'expired-container' } });
+        mockGet.mockResolvedValueOnce({ data: { status_code: 'EXPIRED' } });
+
+        const service = new InstagramService();
+        const error = await service
+          .publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true)
+          .catch((caught: unknown) => caught);
+        expect(error).toMatchObject({ name: 'InstagramApiError', statusCode: 400, remoteTerminal: true });
+        expect(mockGet).toHaveBeenCalledTimes(1);
       });
     });
 

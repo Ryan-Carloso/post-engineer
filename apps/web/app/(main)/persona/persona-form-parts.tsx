@@ -50,10 +50,12 @@ export function usePersonaEditForm(editingPersonaId: string | null) {
   useEffect(() => {
     if (editingPersonaId !== null) return;
     const store = usePersonaStore.getState();
+    store.resetForm();
     store.setPublishingAccounts(emptyPersonaDefaultAccounts());
     store.setLoadedPublishingAccounts(emptyPersonaDefaultAccounts());
     store.setPublishingAccountsLoaded(true);
-  }, [editingPersonaId]);
+    methods.reset({ name: '' });
+  }, [editingPersonaId, methods]);
 
   return { methods, personasQuery, editingPersona };
 }
@@ -124,11 +126,8 @@ export const PersonaNameField = () => {
         className={INPUT_CLASS}
         {...register('name')}
       />
-      {errors.name ? (
+      {errors.name || (result && !result.success && result.code === 'PERSONA_NAME_REQUIRED') ? (
         <InlineFieldError className="mt-1" message={t('persona.errName')} />
-      ) : null}
-      {result && !result.success && result.error === t('persona.errName') ? (
-        <InlineFieldError message={result.error} />
       ) : null}
     </div>
   );
@@ -175,8 +174,8 @@ export const PersonaFeedback = () => {
   }
 
   if (
-    result.error === t('persona.errName') ||
-    result.error === t('publishing.mustSelectAccount')
+    result.code === 'PERSONA_NAME_REQUIRED' ||
+    result.code === 'PERSONA_ACCOUNT_REQUIRED'
   ) {
     return null;
   }

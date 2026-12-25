@@ -62,6 +62,7 @@ const SlotPostSchema = z.object({
   slotAt: z.string(),
   status: z.string(),
   title: z.string().nullable(),
+  description: z.string().nullable(),
   error: z.string().nullable(),
   publishedAt: z.string().nullable(),
   publishLinks: z.array(PublishLinkSchema),
@@ -113,6 +114,14 @@ const PostScriptSchema = z.object({
   status: z.string(),
 });
 
+const PostPromptFactsSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  version: z.number().nullable(),
+  hash: z.string().nullable(),
+  source: z.enum(['official', 'user']),
+});
+
 const PostMetricEntrySchema = MetricsRowSchema.extend({
   collected: z.boolean(),
 });
@@ -141,6 +150,7 @@ export const SlotDetailSchema = z.object({
   slot: SlotPostSchema,
   schedule: SlotScheduleSchema,
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
+  prompt: PostPromptFactsSchema.nullable(),
   script: PostScriptSchema.nullable(),
   metrics: PostMetricsSchema,
   dailyMetrics: PostDailyMetricsSchema.optional(),
@@ -153,6 +163,7 @@ export const GetPostResponseSchema = z.object({
   slot: SlotPostSchema,
   schedule: SlotScheduleSchema,
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
+  prompt: PostPromptFactsSchema.nullable(),
   script: PostScriptSchema.nullable(),
   metrics: PostMetricsSchema,
   dailyMetrics: PostDailyMetricsSchema.optional(),

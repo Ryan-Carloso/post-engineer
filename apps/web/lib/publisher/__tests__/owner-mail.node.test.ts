@@ -93,7 +93,8 @@ describe('notifyPublishFailed', () => {
     );
     const { text } = sentBody(fetchMock);
     expect(text).toContain('Rumble — ru-9');
-    expect(text).toContain('Fanvue — Fanvue — x');
+    expect(text).toContain('Fanvue — x');
+    expect(text).not.toContain('Fanvue — Fanvue');
   });
 
   it('uses the Tumblr label and blog name for failure lines', async () => {

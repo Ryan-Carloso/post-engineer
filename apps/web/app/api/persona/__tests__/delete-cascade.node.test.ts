@@ -63,15 +63,15 @@ import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-uuid-1';
 const OTHER_USER = 'user-uuid-2';
-const PERSONA_ID = 'persona-uuid-1';
-const OTHER_PERSONA = 'persona-uuid-2';
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_PERSONA = '22222222-2222-4222-8222-222222222222';
 
 type Row = Record<string, unknown>;
 
 function baseTables(): Record<string, Row[]> {
   return {
     personas: [
-      { id: PERSONA_ID, name: 'Ryan', user_id: USER_ID, photo_path: 'user-uuid-1/persona-uuid-1/photo.png' },
+      { id: PERSONA_ID, name: 'Ryan', user_id: USER_ID, photo_path: 'user-uuid-1/11111111-1111-4111-8111-111111111111/photo.png' },
       { id: OTHER_PERSONA, name: 'Other', user_id: OTHER_USER, photo_path: null },
     ],
     schedules: [
@@ -324,7 +324,7 @@ describe('DELETE /api/persona cascade', () => {
     expect(afterResults).toHaveLength(1);
     expect(afterResults[0]).toBeInstanceOf(Promise);
     await afterResults[0];
-    expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
+    expect(removed).toEqual([['user-uuid-1/11111111-1111-4111-8111-111111111111/photo.png']]);
   });
 
   it('removes the persona photo from storage after the rows are gone', async () => {
@@ -332,7 +332,7 @@ describe('DELETE /api/persona cascade', () => {
     const res = await del(PERSONA_ID);
     expect(res.status).toBe(200);
     await flushAfterCallbacks();
-    expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
+    expect(removed).toEqual([['user-uuid-1/11111111-1111-4111-8111-111111111111/photo.png']]);
   });
 
   it('emits persona_deleted once as the user with counts and no sensitive data', async () => {

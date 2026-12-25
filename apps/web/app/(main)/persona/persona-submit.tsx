@@ -115,13 +115,13 @@ function firstSubmitError(
   state: PersonaStoreState,
   editingPersonaId: string | null,
   t: Translate,
-): { error: string; field: string } | null {
-  if (!state.name.trim()) return { error: t('persona.errName'), field: 'name' };
+): { error: string; field: string; code: string } | null {
+  if (!state.name.trim()) return { error: t('persona.errName'), field: 'name', code: 'PERSONA_NAME_REQUIRED' };
   if (totalBoundAccounts(state.publishingAccounts) === 0) {
-    return { error: t('publishing.mustSelectAccount'), field: 'accounts' };
+    return { error: t('publishing.mustSelectAccount'), field: 'accounts', code: 'PERSONA_ACCOUNT_REQUIRED' };
   }
   const cardCheck = validateIdentityCardText(state.identityCardDraft);
-  if (!cardCheck.ok) return { error: t(cardCheck.errorKey), field: 'identity-card' };
+  if (!cardCheck.ok) return { error: t(cardCheck.errorKey), field: 'identity-card', code: 'PERSONA_IDENTITY_CARD_INVALID' };
   return null;
 }
 
@@ -149,7 +149,7 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
     const state = usePersonaStore.getState();
     const submitError = firstSubmitError(state, editingPersonaId, t);
     if (submitError !== null) {
-      state.setResult({ success: false, error: submitError.error });
+      state.setResult({ success: false, error: submitError.error, code: submitError.code });
       scrollToErrorField(submitError.field);
       return;
     }

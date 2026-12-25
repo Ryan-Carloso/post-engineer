@@ -17,6 +17,7 @@ import {
   parseStatusPersonaId,
   parseStatusRange,
   RANGE_MAX_SLOTS,
+  RANGE_MAX_SPAN_DAYS,
   RANGE_STATUSES,
 } from '@/lib/contracts/schedule';
 import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
@@ -105,10 +106,8 @@ async function visibleSchedules(
   return { kind: 'only', scheduleIds };
 }
 
-function machineRangeError(params: URLSearchParams, isMachine: boolean, rangeKind: string): string | null {
-  if (!isMachine || rangeKind !== 'range') return null;
-  const machineRange = parseStatusRange(params, MACHINE_RANGE_MAX_SPAN_DAYS);
-  return machineRange.kind === 'error' ? machineRange.message : null;
+function rangeSpanDays(isMachine: boolean): number {
+  return isMachine ? MACHINE_RANGE_MAX_SPAN_DAYS : RANGE_MAX_SPAN_DAYS;
 }
 
 function presentRangeRows(
@@ -173,9 +172,9 @@ async function rangeResponse(
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const params = new URL(request.url).searchParams;
-  const range = parseStatusRange(params);
-  if (range.kind === 'error') {
-    return apiErrorResponse(400, range.message, { route: 'GET /api/schedule/status', field: 'range' });
+  const syntax = parseStatusRange(params, Number.POSITIVE_INFINITY);
+  if (syntax.kind === 'error') {
+    return apiErrorResponse(400, syntax.message, { route: 'GET /api/schedule/status', field: 'range' });
   }
   const persona = parseStatusPersonaId(params);
   if (persona.kind === 'error') {
@@ -184,9 +183,9 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
   const isMachine = auth.isApiKey === true || auth.isOAuth === true;
-  const machineError = machineRangeError(params, isMachine, range.kind);
-  if (machineError !== null) {
-    return apiErrorResponse(400, machineError, { route: 'GET /api/schedule/status', field: 'range' });
+  const range = parseStatusRange(params, rangeSpanDays(isMachine));
+  if (range.kind === 'error') {
+    return apiErrorResponse(400, range.message, { route: 'GET /api/schedule/status', field: 'range' });
   }
   const limited = await applyRateLimit(request, profileForCaller(auth, CALLER_RATE_LIMITS.scheduleStatus), auth.userId);
   if (limited) return limited;

@@ -5,6 +5,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import type { OAuthProvider } from '@/lib/providers/registry';
 import { isOAuthProvider } from '@/lib/providers/registry';
+import { secretsMatch } from '@/lib/secrets';
 
 const OAUTH_NONCE_COOKIE = 'oauth_state_nonce';
 
@@ -116,9 +117,8 @@ export function verifyOAuthNonce(
   const stateNonce = statePayload?.nonce;
 
   if (!cookieNonce || !stateNonce) return false;
-  if (cookieNonce.length !== stateNonce.length) return false;
 
-  return crypto.timingSafeEqual(Buffer.from(cookieNonce), Buffer.from(stateNonce));
+  return secretsMatch(cookieNonce, stateNonce);
 }
 
 export function decodeOAuthState(state: string | null): OAuthStatePayload | null {

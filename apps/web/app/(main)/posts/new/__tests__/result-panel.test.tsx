@@ -94,6 +94,8 @@ describe('ResultPanel', () => {
   it('renders the scheduled success without a slot link when there are no slots', () => {
     renderPanel({ ...SCHEDULED, slots: [] });
     expect(screen.getByText('composer.successScheduledTitle')).toBeInTheDocument();
+    expect(screen.getByText('composer.successScheduledBodyNoDate')).toBeInTheDocument();
+    expect(screen.queryByText(/composer.successScheduledBody\(/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'composer.successViewPost' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'composer.successScheduledAction' })).toHaveAttribute(
       'href',

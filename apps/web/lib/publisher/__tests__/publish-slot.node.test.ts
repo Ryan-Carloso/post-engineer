@@ -1048,7 +1048,7 @@ describe('publishSlot', () => {
 
 it('exhausted transient retries park the slot for one retry in 24 hours and mail the owner', async () => {
   const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
-  const { deps, store } = build(publish);
+  const { deps, store, events } = build(publish);
   const prior = { ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2), retryAt: NOW.toISOString() };
   const published = await publishSlot(deps, makeSlot({ attempts: 2, outcomes: [prior], resumed: true }));
 
@@ -1069,6 +1069,11 @@ it('exhausted transient retries park the slot for one retry in 24 hours and mail
   expect(deps.mailRetrying).toHaveBeenCalledWith(
     expect.objectContaining({ userId: USER_ID, slotId: SLOT_ID, retryAt }),
   );
+  expect(events.find(([name]) => name === 'video_publish_failed')?.[1]).toMatchObject({
+    retryable: true,
+    error_code: 'transient',
+    failed_provider: 'youtube',
+  });
 });
 
 it('a failure after the 24 hour retry fails for good and mails again', async () => {
@@ -1126,6 +1131,33 @@ it('mixed permanent and exhausted failures fail for good instead of promising a 
   expect(store.updates.at(-1)).toMatchObject({ status: 'failed', publish_not_before: null });
   expect(deps.mailRetrying).not.toHaveBeenCalled();
   expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ slotId: SLOT_ID }));
+});
+
+describe('provider response outcome detail', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('drops whitespace-only provider detail and caps long detail at 300 characters', async () => {
+    const whitespace = build(
+      vi.fn<PublishFn>(async () =>
+        completed([{ accountId: 'yt-1', success: false, error: 'rejected', errorCode: 'publish_rejected', detail: '   ' }]),
+      ),
+    );
+    await publishSlot(whitespace.deps, makeSlot());
+    const whitespaceOutcome = (whitespace.store.updates.at(-1)?.publish_outcomes as Array<Record<string, unknown>>)[0];
+    expect(whitespaceOutcome).not.toHaveProperty('detail');
+
+    const long = build(
+      vi.fn<PublishFn>(async () =>
+        completed([{ accountId: 'yt-1', success: false, error: 'rejected', errorCode: 'publish_rejected', detail: 'x'.repeat(450) }]),
+      ),
+    );
+    await publishSlot(long.deps, makeSlot());
+    const longOutcome = (long.store.updates.at(-1)?.publish_outcomes as Array<Record<string, unknown>>)[0];
+    expect(typeof longOutcome?.detail).toBe('string');
+    expect(String(longOutcome?.detail)).toHaveLength(300);
+  });
 });
 
 describe('failSlotPermanently', () => {

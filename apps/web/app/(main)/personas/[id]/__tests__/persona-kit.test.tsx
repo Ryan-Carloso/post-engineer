@@ -113,7 +113,7 @@ describe('PersonaKit', () => {
 
   it('points to the accounts area when saving needs an account', () => {
     navigation.segment = 'identidade';
-    store.state.result = { success: false, error: 'publishing.mustSelectAccount' };
+    store.state.result = { success: false, error: 'publishing.mustSelectAccount', code: 'PERSONA_ACCOUNT_REQUIRED' };
     render(<PersonaKit personaId="p-1" />);
     expect(screen.getByRole('link', { name: 'personaKit.goToContas' })).toHaveAttribute('href', '/personas/p-1/contas');
   });

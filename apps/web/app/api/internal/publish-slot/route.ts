@@ -1,7 +1,6 @@
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { after, NextResponse } from 'next/server';
 import { readWakeupFire } from '@/lib/dispatch/fire-request';
-import { logger } from '@/lib/logger';
 import { apiErrorResponse } from '@/lib/api-error';
 import { createRunOneDeps } from '@/lib/publisher/fired-slot';
 import { answerFiredSlot } from '@/lib/publisher/run-one';
@@ -21,12 +20,12 @@ export const POST = withApiErrorReporting(
       if (answer.status === 202) after(answer.work);
       return NextResponse.json({ outcome: answer.outcome }, { status: answer.status });
     } catch (error) {
-      logger.error('[publish-slot] wake-up could not be handled; the Worker retries it', error, {
-        key: fire.key,
-      });
       return apiErrorResponse(500, 'publish wake-up failed', {
         route: 'POST /api/internal/publish-slot',
         code: 'INTERNAL_ERROR',
+        cause: error,
+        logMessage: 'wake-up could not be handled; the Worker retries it',
+        metadata: { key: fire.key },
       });
     }
   },

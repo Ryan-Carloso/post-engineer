@@ -43,6 +43,9 @@ async function getHandler(request: NextRequest) {
   if (!callbackAuth.ok) {
     return errorPopup(ERROR_CODES.BLOGGER_AUTHORIZATION_FAILED);
   }
+  if (callbackAuth.redirectUri === undefined || callbackAuth.redirectUri === '') {
+    return errorPopup(ERROR_CODES.BLOGGER_AUTHORIZATION_FAILED);
+  }
 
   let token;
   try {
@@ -65,9 +68,6 @@ async function getHandler(request: NextRequest) {
     return errorPopup(ERROR_CODES.BLOGGER_CONNECT_FAILED);
   }
 
-  if (callbackAuth.redirectUri === undefined || callbackAuth.redirectUri === '') {
-    return errorPopup(ERROR_CODES.BLOGGER_AUTHORIZATION_FAILED);
-  }
   const pending = createBloggerPendingState();
   try {
     await storeBloggerPendingSelection(createSupabaseServiceClient(), {

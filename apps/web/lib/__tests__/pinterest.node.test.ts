@@ -283,6 +283,32 @@ describe('publishPinterestVideo', () => {
     expect(body).not.toHaveProperty('cover_image_key_frame_time');
   });
 
+  it('honors the signal while polling media', async () => {
+    const controller = new AbortController();
+    const sleep = vi.fn(async () => {
+      controller.abort();
+    });
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse(registerResponse()))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse({ media_id: 'm-1', status: 'processing' }));
+    await expect(
+      publishPinterestVideo({
+        accessToken: 'at-1',
+        boardId: 'b1',
+        video,
+        filename: 'clip.mp4',
+        contentType: 'video/mp4',
+        signal: controller.signal,
+        sleep,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(1);
+    const poll = call(2);
+    expect(poll.init.signal?.aborted).toBe(true);
+  });
+
   it('throws when media processing fails', async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse(registerResponse()))

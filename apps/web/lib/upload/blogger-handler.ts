@@ -4,7 +4,8 @@ import { BloggerError } from '@/lib/errors';
 import { createBloggerPost } from '@/lib/blogger';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { refreshAccountTokenNow } from '@/lib/social-token-refresh-deps';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import { accountFailure } from '@/lib/upload/account-error';
@@ -81,7 +82,7 @@ async function refreshAccessToken(
 ): Promise<{ ok: true; accessToken: string } | { ok: false; failure: ContentUploadAccountResult }> {
   const refresh = await refreshAccountTokenNow(accountRowId);
   if (refresh !== 'refreshed' && refresh !== 'row_changed') {
-    return { ok: false, failure: forcedRefreshFailure(accountRowId, refresh) };
+    return { ok: false, failure: forcedRefreshFailure(accountId, refresh) };
   }
   const refreshed = await getSocialAccountTokens(supabase, ownerUserId, 'blogger', accountId);
   const accessToken = accessTokenOf(refreshed.tokens, accountId, ownerUserId);
@@ -123,7 +124,13 @@ async function publishBloggerAccount(
       published = await publishOnce();
     }
 
-    await touchSocialAccount(supabase, ownerUserId, 'blogger', accountId);
+    await touchSocialAccountAfterPublish(
+      '[publish-blogger] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      'blogger',
+      accountId,
+    );
     return {
       accountId,
       success: true,

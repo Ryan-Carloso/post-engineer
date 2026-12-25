@@ -82,6 +82,10 @@ printf 'next\n' > "$REPO/VERSION"
 if out="$(bash "$VERSION_SCRIPT" "$REPO" 2>&1)"; then fail "malformed VERSION must fail, got: $out"; else
   if grep -q 'is not MAJOR.MINOR' <<< "$out"; then pass "malformed VERSION fails loudly"; else fail "malformed VERSION error text: $out"; fi
 fi
+printf '1.52.5\n' > "$REPO/VERSION"
+if out="$(bash "$VERSION_SCRIPT" "$REPO" 2>&1)"; then fail "VERSION with a patch component must fail, got: $out"; else
+  if grep -q 'is not MAJOR.MINOR' <<< "$out"; then pass "VERSION with a patch component fails loudly"; else fail "patch VERSION error text: $out"; fi
+fi
 printf '1.52\n' > "$REPO/VERSION"
 
 echo "--- never publish below npm latest ---"

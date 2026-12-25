@@ -62,6 +62,18 @@ export interface NaiveDateTime {
 
 const NAIVE_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) {
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    return leap ? 29 : 28;
+  }
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+function isCalendarDate(year: number, month: number, day: number): boolean {
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
+}
+
 export function parseNaiveDateTime(value: string): NaiveDateTime | null {
   const match = NAIVE_RE.exec(value.trim());
   if (!match) return null;
@@ -71,7 +83,7 @@ export function parseNaiveDateTime(value: string): NaiveDateTime | null {
   const hour = Number(match[4]);
   const minute = Number(match[5]);
   const second = match[6] === undefined ? 0 : Number(match[6]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  if (!isCalendarDate(year, month, day)) return null;
   if (hour > 23 || minute > 59 || second > 59) return null;
   return { year, month, day, hour, minute, second };
 }
@@ -87,6 +99,13 @@ export function parseZonedDateTime(value: unknown, timeZone: string): Date | nul
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (hasExplicitOffset(trimmed)) {
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+    if (dateMatch !== null) {
+      const year = Number(dateMatch[1]);
+      const month = Number(dateMatch[2]);
+      const day = Number(dateMatch[3]);
+      if (!isCalendarDate(year, month, day)) return null;
+    }
     const parsed = new Date(trimmed);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
@@ -101,23 +120,6 @@ export function parseZonedDateTime(value: unknown, timeZone: string): Date | nul
     timeZone,
     parts.second,
   );
-}
-
-export function datePartsInTimezone(
-  date: Date,
-  timeZone: string,
-): { year: number; month: number; day: number } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-      .formatToParts(date)
-      .map((part) => [part.type, part.value]),
-  );
-  return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) };
 }
 
 export function utcToZonedInputValue(iso: string, timeZone: string): string | null {

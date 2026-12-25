@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import { providerLabel, type PublishUserNotice } from '@/lib/publish-user-notice';
+import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import { InlineFieldError } from '@/components/ui/form-field';
 
 export function PublishAccountNotices({
@@ -32,6 +33,8 @@ function noticeText(
       | 'posts.userNoticeSiteUrl'
       | 'posts.userNoticeReconnect'
       | 'posts.userNoticeUnknown'
+      | 'posts.failureRetriesExhausted'
+      | 'posts.failureUnknown'
       | 'posts.failureSuspended'
       | 'posts.failureScopes'
       | 'posts.failurePermissionDenied'
@@ -40,7 +43,7 @@ function noticeText(
       | 'posts.failurePlanRequired'
       | 'posts.failurePublicationPermission'
       | 'posts.failurePublicationNotFound',
-    vars: { provider: string },
+    vars: { provider: string; attempts?: number },
   ) => string,
   notice: PublishUserNotice,
 ): string {
@@ -62,5 +65,8 @@ function noticeText(
     return t('posts.userNoticeReconnect', { provider });
   }
   if (notice.code === 'publish_unknown') return t('posts.userNoticeUnknown', { provider });
-  return notice.notice;
+  if (notice.code === 'retries_exhausted') {
+    return t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS });
+  }
+  return t('posts.failureUnknown', { provider });
 }

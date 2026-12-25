@@ -50,7 +50,6 @@ export default defineConfig({
           'app/providers.tsx',
           'components/**/*.tsx',
           'lib/api.ts',
-          'lib/hooks.ts',
           'lib/i18n/**/*.{ts,tsx}',
           'lib/store.ts',
           'lib/ui.tsx',

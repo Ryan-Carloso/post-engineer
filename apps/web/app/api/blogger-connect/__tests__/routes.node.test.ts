@@ -261,12 +261,15 @@ describe('GET /api/blogger-connect/callback', () => {
     expect(h.reportProfileFetchFailed).toHaveBeenCalledTimes(3);
   });
 
-  it('fails before storing pending state when the flow has no redirect uri', async () => {
+  it('fails before exchanging the code or storing pending state when the flow has no redirect uri', async () => {
     h.readSocialCallback.mockResolvedValueOnce({ ok: true, code: 'auth-code', userId: 'user-1' });
     await expect((await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json()).resolves.toMatchObject({
       type: 'blogger-oauth-error',
       data: { code: 'BLOGGER_AUTHORIZATION_FAILED' },
     });
+    expect(h.exchangeBloggerCode).not.toHaveBeenCalled();
+    expect(h.fetchBloggerUserBlogs).not.toHaveBeenCalled();
+    expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
     expect(h.storeBloggerPendingSelection).not.toHaveBeenCalled();
   });
 });

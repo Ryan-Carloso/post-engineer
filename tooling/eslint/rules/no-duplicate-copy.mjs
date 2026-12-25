@@ -171,7 +171,7 @@ export default {
           elseBranches.set(id, 'else');
           const elseConstraints = new Map(constraints);
           if (node.test.type === 'BinaryExpression' && (node.test.operator === '===' || node.test.operator === '==')) {
-            for (const [key] of equalityConstraints(node.test)) elseConstraints.set(key, `!${String(constraints.get(key) ?? '')}`);
+            for (const [key, value] of equalityConstraints(node.test)) elseConstraints.set(key, `!${value}`);
           }
           scanForJsx(node.alternate, elseBranches, elseConstraints);
           return;
@@ -218,7 +218,7 @@ export default {
             const elseBranches = new Map(currentBranches);
             elseBranches.set(id, 'else');
             const elseConstraints = new Map(currentConstraints);
-            for (const [key] of equalityConstraints(statement.test)) elseConstraints.set(key, `!${String(currentConstraints.get(key) ?? '')}`);
+            for (const [key, value] of equalityConstraints(statement.test)) elseConstraints.set(key, `!${value}`);
             currentBranches = elseBranches;
             currentConstraints = elseConstraints;
             continue;
@@ -269,7 +269,7 @@ export default {
           const alternateBranches = new Map(branches);
           alternateBranches.set(id, 'alternate');
           const alternateConstraints = new Map(constraints);
-          for (const [key] of equalityConstraints(expr.test)) alternateConstraints.set(key, `!${String(constraints.get(key) ?? '')}`);
+          for (const [key, value] of equalityConstraints(expr.test)) alternateConstraints.set(key, `!${value}`);
           handleChildExpression(expr.alternate, alternateBranches, alternateConstraints);
           return;
         }

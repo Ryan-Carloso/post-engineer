@@ -57,15 +57,9 @@ describe('logger', () => {
     expect(printed).toContain('[upload-url]');
   });
 
-  it('logOAuth* cover start/callback/success/error', () => {
+  it('logOAuthError logs the OAuth failure', () => {
     const logId = 'id';
-    logger.logOAuthStart(logId);
-    logger.logOAuthCallback(logId, 'code-1');
-    logger.logOAuthCallback(logId);
-    logger.logOAuthSuccess(logId, { access_token: 'a', refresh_token: 'r' });
-    logger.logOAuthSuccess(logId, {});
     logger.logOAuthError(logId, new Error('oauth boom'));
-    expect(console.log).toHaveBeenCalledTimes(5);
     expect(console.error).toHaveBeenCalledTimes(1);
   });
 

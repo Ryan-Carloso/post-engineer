@@ -8,6 +8,7 @@ export interface CopyPromptState {
   copiedSlug: string | null;
   loadingSlug: string | null;
   failure: PromptCallFailure | null;
+  clearFailure: () => void;
   copyPrompt: (slug: string) => Promise<void>;
 }
 
@@ -30,5 +31,11 @@ export function useCopyPrompt(): CopyPromptState {
     setLastCopied(slug);
   };
 
-  return { copiedSlug: copied ? lastCopied : null, loadingSlug, failure, copyPrompt };
+  return {
+    copiedSlug: copied ? lastCopied : null,
+    loadingSlug,
+    failure,
+    clearFailure: () => setFailure(null),
+    copyPrompt,
+  };
 }

@@ -145,6 +145,38 @@ test('an update spreading a variable that holds a dangerous status is a sink', (
   assert.match(violations[0].message, /^scheduled-posts-update/);
 });
 
+test('an update spreading an unknown payload inside an object is a sink', () => {
+  const text = `
+    export async function create(supabase, fields) {
+      await supabase.from('scheduled_posts').update({ title: fields.title, ...fields });
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /^scheduled-posts-update/);
+});
+
+test('an update spreading an unknown expression inside an object is a sink', () => {
+  const text = `
+    export async function create(supabase, fields) {
+      await supabase.from('scheduled_posts').update({ ...fields.payload() });
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /^scheduled-posts-update/);
+});
+
+test('an update spreading a known local safe object is not a sink', () => {
+  const text = `
+    export async function create(supabase, fields) {
+      const safe = { title: fields.title, status: 'draft' };
+      await supabase.from('scheduled_posts').update({ ...safe });
+    }
+  `;
+  assert.deepEqual(findViolations([scanSource(EXAMPLE_FILE, text)], []), []);
+});
+
 test('a later dangerous assignment to a reused variable name is still a sink', () => {
   const text = `
     export async function first(supabase) {
