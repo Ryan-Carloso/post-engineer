@@ -40,7 +40,8 @@ export function formatScaledDecimal(scaled: bigint): string {
   const negative = scaled < 0n;
   const absolute = negative ? -scaled : scaled;
   const whole = absolute / 10000n;
-  const fraction = (absolute % 10000n).toString().padStart(4, '0').replace(/0+$/, '');
+  let fraction = (absolute % 10000n).toString().padStart(4, '0');
+  while (fraction.endsWith('0')) fraction = fraction.slice(0, -1);
   const body = fraction === '' ? `${whole}.00` : `${whole}.${fraction.padEnd(2, '0')}`;
   return negative && scaled !== 0n ? `-${body}` : body;
 }
@@ -161,11 +162,14 @@ export function extractWhopEvent(payload: unknown): WhopEventData {
   const isRefund = eventType.startsWith('refund.');
   const isDispute = eventType.startsWith('dispute.');
   const total = data.total ?? data.amount;
-  const amount = isDispute
-    ? typeof data.amount === 'number' && Number.isFinite(data.amount)
-      ? formatScaledDecimal(BigInt(Math.round(data.amount)) * 10000n)
-      : moneyAmount(data.amount)
-    : moneyAmount(total);
+  let amount: string | null;
+  if (isDispute && typeof data.amount === 'number' && Number.isFinite(data.amount)) {
+    amount = formatScaledDecimal(BigInt(Math.round(data.amount)) * 10000n);
+  } else if (isDispute) {
+    amount = moneyAmount(data.amount);
+  } else {
+    amount = moneyAmount(total);
+  }
   const fee = moneyAmount(data.fee);
   return {
     eventType,
@@ -194,8 +198,8 @@ export function pkceChallenge(verifier: string): string {
 export function slugifyProductTitle(title: string): string {
   const slug = title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/[^a-z0-9]/g, '-').replace(/-{2,}/g, '-')
+    .replace(/^-/, '').replace(/-$/, '')
     .slice(0, 80);
   return slug === '' ? 'product' : slug;
 }

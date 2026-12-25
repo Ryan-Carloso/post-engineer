@@ -79,3 +79,35 @@ export function summarizeSales(rows: WhopLedgerRow[], days: number) {
     ),
   };
 }
+
+export function validateCreateProductInput(title: string, variants: VariantInput[]): void {
+  if (title.trim().length === 0 || title.length > 80) {
+    throw new WhopServiceError('VALIDATION_FAILED', 'title must be 1 to 80 characters.', 400);
+  }
+  if (variants.length === 0 || variants.length > 10) {
+    throw new WhopServiceError('VALIDATION_FAILED', 'variants must contain 1 to 10 pricing variants.', 400);
+  }
+  for (const variant of variants) validateVariantInput(variant);
+}
+
+export function variantRequestBody(
+  businessId: string,
+  productId: string,
+  personaId: string,
+  variant: VariantInput,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    account_id: businessId,
+    product_id: productId,
+    currency: variant.currency,
+    billing_type: variant.renewalPrice === undefined ? 'one_time' : 'renewal',
+    initial_price: Number(variant.initialPrice),
+    visibility: 'visible',
+    metadata: { persona_id: personaId },
+  };
+  if (variant.title !== undefined) body.title = variant.title;
+  if (variant.renewalPrice !== undefined) body.renewal_price = Number(variant.renewalPrice);
+  if (variant.billingPeriodDays !== undefined) body.billing_period = variant.billingPeriodDays;
+  if (variant.trialPeriodDays !== undefined) body.trial_period_days = variant.trialPeriodDays;
+  return body;
+}

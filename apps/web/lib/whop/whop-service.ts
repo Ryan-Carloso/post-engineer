@@ -21,9 +21,9 @@ import {
   whopApi,
 } from './whop-client';
 import { WhopStore, type WhopConnectionRow } from './whop-store';
-import { summarizeSales, validateVariantInput, type VariantInput } from './whop-sales';
+import { summarizeSales, validateCreateProductInput, variantRequestBody, type VariantInput } from './whop-sales';
 
-export { summarizeSales, validateVariantInput };
+export { summarizeSales, validateVariantInput, validateCreateProductInput } from './whop-sales';
 export type { VariantInput };
 
 export { WhopServiceError } from './whop-errors';
@@ -76,7 +76,9 @@ export class WhopService {
     }
     const tokens = await exchangeWhopCode(code, verifier, businessId);
     const account = await whopApi(tokens.accessToken, 'GET', `/accounts/${businessId}`);
-    const businessName = typeof account.title === 'string' ? account.title : typeof account.name === 'string' ? account.name : null;
+    let businessName: string | null = null;
+    if (typeof account.title === 'string') businessName = account.title;
+    else if (typeof account.name === 'string') businessName = account.name;
     const previous = await this.store.connectionForPersona(row.persona_id);
     return this.store.upsertConnection({
       owner_id: row.owner_id,
@@ -191,13 +193,7 @@ export class WhopService {
     variants: VariantInput[];
     createdByKeyId?: string;
   }) {
-    if (input.title.trim().length === 0 || input.title.length > 80) {
-      throw new WhopServiceError('VALIDATION_FAILED', 'title must be 1 to 80 characters.', 400);
-    }
-    if (input.variants.length === 0 || input.variants.length > 10) {
-      throw new WhopServiceError('VALIDATION_FAILED', 'variants must contain 1 to 10 pricing variants.', 400);
-    }
-    for (const variant of input.variants) validateVariantInput(variant);
+    validateCreateProductInput(input.title, input.variants);
     const connection = await this.requireConnection(input.ownerId, input.personaId);
     const token = await this.accessToken(connection);
     const slug = slugifyProductTitle(input.title);
@@ -234,6 +230,23 @@ export class WhopService {
       if (productId === null) throw new WhopServiceError('WHOP_CREATE_FAILED', 'Whop did not return a product id.', 502);
       await this.store.updateIntent(intent.id, { product_id: productId, status: 'product_created' });
     }
+    const variantIds = await this.createVariants(token, connection, input, intent, productId);
+    await this.store.updateIntent(intent.id, { variant_ids: variantIds, status: 'completed' });
+    return {
+      productId,
+      variantIds,
+      businessId: connection.business_id,
+      nextStep: 'The user must pick one variant in the Post Engineer UI before tracked checkout links can be created.',
+    };
+  }
+
+  private async createVariants(
+    token: string,
+    connection: WhopConnectionRow,
+    input: { personaId: string; variants: VariantInput[] },
+    intent: { id: string; idempotency_key: string; variant_ids: unknown },
+    productId: string,
+  ): Promise<string[]> {
     const existingVariantIds = Array.isArray(intent.variant_ids)
       ? intent.variant_ids.filter((value): value is string => typeof value === 'string')
       : [];
@@ -244,19 +257,7 @@ export class WhopService {
         token,
         'POST',
         '/variants',
-        {
-          account_id: connection.business_id,
-          product_id: productId,
-          ...(variant.title === undefined ? {} : { title: variant.title }),
-          currency: variant.currency,
-          billing_type: variant.renewalPrice === undefined ? 'one_time' : 'renewal',
-          initial_price: Number(variant.initialPrice),
-          ...(variant.renewalPrice === undefined ? {} : { renewal_price: Number(variant.renewalPrice) }),
-          ...(variant.billingPeriodDays === undefined ? {} : { billing_period: variant.billingPeriodDays }),
-          ...(variant.trialPeriodDays === undefined ? {} : { trial_period_days: variant.trialPeriodDays }),
-          visibility: 'visible',
-          metadata: { persona_id: input.personaId },
-        },
+        variantRequestBody(connection.business_id, productId, input.personaId, variant),
         `${intent.idempotency_key}-variant-${index}`,
       );
       const variantId = typeof created.id === 'string' ? created.id : null;
@@ -264,13 +265,7 @@ export class WhopService {
       variantIds.push(variantId);
       await this.store.updateIntent(intent.id, { variant_ids: variantIds, status: 'product_created' });
     }
-    await this.store.updateIntent(intent.id, { variant_ids: variantIds, status: 'completed' });
-    return {
-      productId,
-      variantIds,
-      businessId: connection.business_id,
-      nextStep: 'The user must pick one variant in the Post Engineer UI before tracked checkout links can be created.',
-    };
+    return variantIds;
   }
 
   async createCheckoutLink(input: { ownerId: string; personaId: string; postId: string; variantId: string }) {
@@ -302,14 +297,10 @@ export class WhopService {
       `checkout-${input.postId}-${input.variantId}`,
     );
     const checkoutId = typeof created.id === 'string' ? created.id : null;
-    const url =
-      typeof created.purchase_url === 'string'
-        ? created.purchase_url
-        : typeof created.url === 'string'
-          ? created.url
-          : checkoutId === null
-            ? null
-            : `https://whop.com/checkout/${checkoutId}`;
+    let url: string | null = null;
+    if (typeof created.purchase_url === 'string') url = created.purchase_url;
+    else if (typeof created.url === 'string') url = created.url;
+    else if (checkoutId !== null) url = `https://whop.com/checkout/${checkoutId}`;
     if (checkoutId === null || url === null) {
       throw new WhopServiceError('WHOP_CREATE_FAILED', 'Whop did not return a checkout configuration.', 502);
     }
@@ -368,13 +359,11 @@ export class WhopService {
     if (event.paymentId === null) return;
     const attribution = await this.attributionFor(event);
     const succeeded = event.eventType === 'payment.succeeded';
-    const kind = succeeded
-      ? attribution === null
-        ? 'uncredited'
-        : classifyBillingReason(event.billingReason)
-      : event.eventType === 'payment.failed'
-        ? 'failed_payment'
-        : 'pending_payment';
+    let kind: string;
+    if (succeeded && attribution === null) kind = 'uncredited';
+    else if (succeeded) kind = classifyBillingReason(event.billingReason);
+    else if (event.eventType === 'payment.failed') kind = 'failed_payment';
+    else kind = 'pending_payment';
     const credited = succeeded && attribution !== null && attribution.credited && kind !== 'uncredited';
     const inserted = await this.store.insertLedger({
       owner_id: attribution?.ownerId ?? null,
