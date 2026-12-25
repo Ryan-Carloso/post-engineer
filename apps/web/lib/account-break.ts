@@ -54,7 +54,7 @@ function ghostCode(error: unknown): string | null {
 function isDeadGoogleGrant(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const record = error as Record<string, unknown>;
-  if (record.name === 'AuthError' && record.authType === 'refresh_rejected') return true;
+  if (record.name === 'AuthError' && record.authType === 'dead_grant') return true;
   const response = typeof record.response === 'object' && record.response !== null
     ? (record.response as Record<string, unknown>)
     : {};

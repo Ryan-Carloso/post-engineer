@@ -72,7 +72,7 @@ describe('isUnauthorizedError', () => {
   });
 
   it('is true for a dead Google refresh grant', () => {
-    expect(isUnauthorizedError({ name: 'AuthError', authType: 'refresh_rejected' })).toBe(true);
+    expect(isUnauthorizedError({ name: 'AuthError', authType: 'dead_grant' })).toBe(true);
     expect(isUnauthorizedError({ response: { status: 400, data: { error: 'invalid_grant' } } })).toBe(true);
     expect(isUnauthorizedError({ name: 'AuthError', authType: 'invalid_token' })).toBe(false);
   });

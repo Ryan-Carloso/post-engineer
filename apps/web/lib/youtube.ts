@@ -104,7 +104,7 @@ export async function refreshYoutubeTokenFromPayload(
 ): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> {
   const refreshToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
   if (refreshToken === '') {
-    throw new AuthError('YouTube refresh token is missing. Reconnect the channel.', 'refresh_rejected');
+    throw new AuthError('YouTube refresh token is missing. Reconnect the channel.', 'dead_grant');
   }
   const oauth2Client = await createGoogleOAuth2Client();
   oauth2Client.setCredentials({ refresh_token: refreshToken });
@@ -116,12 +116,12 @@ export async function refreshYoutubeTokenFromPayload(
       ? (error as { response?: { data?: { error?: unknown } } }).response?.data?.error
       : undefined;
     if (code === 'invalid_grant') {
-      throw new AuthError('YouTube refresh token was rejected. Reconnect the channel.', 'refresh_rejected');
+      throw new AuthError('YouTube refresh token was rejected. Reconnect the channel.', 'dead_grant');
     }
     throw error;
   }
   if (typeof credentials.access_token !== 'string' || credentials.access_token === '') {
-    throw new AuthError('YouTube token refresh returned no access token.', 'refresh_rejected');
+    throw new AuthError('YouTube token refresh returned no access token.', 'dead_grant');
   }
   const expiresInSeconds = typeof credentials.expiry_date === 'number'
     ? Math.floor((credentials.expiry_date - Date.now()) / 1000)

@@ -52,7 +52,7 @@ describe('refreshYoutubeTokenFromPayload', () => {
   it('fails as a rejected grant when no refresh token is stored, without calling Google', async () => {
     await expect(refreshYoutubeTokenFromPayload({ access_token: 'at-1' })).rejects.toMatchObject({
       name: 'AuthError',
-      authType: 'refresh_rejected',
+      authType: 'dead_grant',
     });
     expect(refreshAccessToken).not.toHaveBeenCalled();
   });
@@ -62,7 +62,7 @@ describe('refreshYoutubeTokenFromPayload', () => {
 
     await expect(refreshYoutubeTokenFromPayload({ refresh_token: 'rt-1' })).rejects.toMatchObject({
       name: 'AuthError',
-      authType: 'refresh_rejected',
+      authType: 'dead_grant',
     });
   });
 
@@ -78,7 +78,7 @@ describe('refreshYoutubeTokenFromPayload', () => {
 
     await expect(refreshYoutubeTokenFromPayload({ refresh_token: 'rt-1' })).rejects.toMatchObject({
       name: 'AuthError',
-      authType: 'refresh_rejected',
+      authType: 'dead_grant',
     });
   });
 });
