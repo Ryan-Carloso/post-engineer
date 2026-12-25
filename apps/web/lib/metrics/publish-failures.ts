@@ -383,10 +383,13 @@ export async function fetchPublishFailures(
   const cutoff = new Date(periodCutoff(query.period, now));
   const batches: Array<Array<Record<string, unknown>>> = [];
   let truncated = scheduleScope.kind === 'ids' || scheduleScope.kind === 'none-persona' ? scheduleScope.truncated : false;
-  for (const status of ['failed', 'published'] as const) {
-    const batch = await fetchPostsForStatus(supabase, userId, status, cutoff, scheduleScope);
-    batches.push(batch.records);
-    truncated = truncated || batch.truncated;
+  const settled = await Promise.allSettled(
+    (['failed', 'published'] as const).map((status) => fetchPostsForStatus(supabase, userId, status, cutoff, scheduleScope)),
+  );
+  for (const result of settled) {
+    if (result.status === 'rejected') throw result.reason;
+    batches.push(result.value.records);
+    truncated = truncated || result.value.truncated;
   }
   const slice = mergePostRecords(batches);
   if (slice.length === 0) return { ...emptyPareto(query.period), truncated };
