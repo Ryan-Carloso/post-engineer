@@ -78,7 +78,6 @@ describe('workflow hygiene', () => {
     assert.deepEqual(
       workflows.map((workflow) => workflow.file).sort(),
       [
-        'api-error-quality.yml',
         'api-naming.yml',
         'ci-health.yml',
         'ci.yml',
@@ -88,30 +87,49 @@ describe('workflow hygiene', () => {
         'dead-code.yml',
         'dependency-audit.yml',
         'deploy.yml',
-        'dispatch-sync.yml',
         'duplication.yml',
-        'expiry-sync.yml',
         'file-size.yml',
         'frontend-ci.yml',
-        'i18n.yml',
         'main-ci-alert.yml',
-        'mcp-surface.yml',
-        'mcp-tool-guard.yml',
         'mutation.yml',
-        'no-masking.yml',
         'opencode-review.yml',
-        'provider-lists.yml',
-        'public-copy.yml',
-        'publish-required-fields.yml',
-        'rate-limits.yml',
+        'policy-lints.yml',
         'release-mcp.yml',
-        'route-validation.yml',
         'sonarjs.yml',
         'stale-cleanup.yml',
         'storybook.yml',
         'workflow-quality.yml',
       ],
       'a new workflow or a renamed one must be listed here, because the ruleset, ci-health and the alerting read these files',
+    );
+  });
+
+  it('keeps every consolidated policy check and its unit test running in policy-lints.yml', () => {
+    const policy = workflows.find((workflow) => workflow.file === 'policy-lints.yml').text;
+    const checks = [
+      'api-error-quality',
+      'dispatch-sync',
+      'expiry-sync',
+      'i18n',
+      'mcp-surface',
+      'mcp-tool-guard',
+      'no-masking',
+      'provider-lists',
+      'public-copy',
+      'publish-required-fields',
+      'rate-limits',
+      'route-validation',
+    ];
+    for (const check of checks) {
+      assert.ok(policy.includes(`node .github/scripts/${check}/check.mjs`), `${check} check must run`);
+      assert.ok(policy.includes(`.github/scripts/${check}/check.test.mjs`), `${check} unit tests must run`);
+    }
+    assert.ok(policy.includes('.github/scripts/ci-policy/workflow-invariants.test.mjs'), 'the guard test must run in the job it guards');
+    assert.ok(policy.includes('pnpm --filter post-engineer-mcp build'), 'mcp-surface needs the built server');
+    assert.match(
+      policy,
+      /^concurrency:\n {2}group: policy-lints-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2}cancel-in-progress: true$/m,
+      'superseded PR pushes must cancel the combined lint job',
     );
   });
 
