@@ -124,6 +124,7 @@ describe('workflow hygiene', () => {
       assert.ok(policy.includes(`node .github/scripts/${check}/check.mjs`), `${check} check must run`);
       assert.ok(policy.includes(`.github/scripts/${check}/check.test.mjs`), `${check} unit tests must run`);
     }
+    assert.ok(policy.includes('.github/scripts/ci-policy/workflow-invariants.test.mjs'), 'the guard test must run in the job it guards');
     assert.ok(policy.includes('pnpm --filter post-engineer-mcp build'), 'mcp-surface needs the built server');
     assert.match(
       policy,

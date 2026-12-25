@@ -46,6 +46,7 @@ jobs:
         run: |-
           set -euo pipefail
           node --test \
+            .github/scripts/ci-policy/workflow-invariants.test.mjs \
             .github/scripts/api-error-quality/check.test.mjs \
             .github/scripts/dispatch-sync/check.test.mjs \
             .github/scripts/expiry-sync/check.test.mjs \
