@@ -111,7 +111,7 @@ describe('resyncTokenAlarmWith', () => {
 
   it('sets nothing for a deleted account or another provider', async () => {
     const h = alarmHarness(
-      { social_accounts: { other: { provider: 'youtube', token_expires_at: EXPIRES.toISOString() } } },
+      { social_accounts: { other: { provider: 'linkedin', token_expires_at: EXPIRES.toISOString() } } },
       { now: NOW },
     );
     expect(await resyncTokenAlarmWith(h.deps, ACCOUNT, NOW)).toBe('none');

@@ -62,6 +62,10 @@ function baseDeps(
       instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
       threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
       tumblr: refresher,
+      youtube: vi.fn(async () => ({ accessToken: 'yt', expiresInSeconds: 100 })),
+      facebook: vi.fn(async () => ({ accessToken: 'fb', expiresInSeconds: 100 })),
+      pinterest: vi.fn(async () => ({ accessToken: 'pin', expiresInSeconds: 100 })),
+      fanvue: vi.fn(async () => ({ accessToken: 'fv', expiresInSeconds: 100 })),
       blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
     },
     isUnauthorized: isUnauthorizedError,
@@ -87,7 +91,7 @@ describe('Tumblr token refresh rotation', () => {
     const report = await refreshExpiringSocialTokens(deps);
 
     const expiresAt = new Date(NOW.getTime() + 2_520 * 1000);
-    expect(refresher).toHaveBeenCalledWith(candidate.tokens);
+    expect(refresher).toHaveBeenCalledWith(candidate.tokens, candidate);
     expect(saveRefreshed).toHaveBeenCalledWith(
       candidate,
       {
@@ -232,6 +236,10 @@ describe('token refresh single-flight lease', () => {
         instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
         threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
         tumblr: refresher,
+        youtube: vi.fn(async () => ({ accessToken: 'yt', expiresInSeconds: 100 })),
+        facebook: vi.fn(async () => ({ accessToken: 'fb', expiresInSeconds: 100 })),
+        pinterest: vi.fn(async () => ({ accessToken: 'pin', expiresInSeconds: 100 })),
+        fanvue: vi.fn(async () => ({ accessToken: 'fv', expiresInSeconds: 100 })),
         blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
       },
       isUnauthorized: isUnauthorizedError,
@@ -284,6 +292,10 @@ describe('token refresh single-flight lease', () => {
         tumblr: vi.fn(async () => {
           throw error;
         }),
+        youtube: vi.fn(async () => ({ accessToken: 'yt', expiresInSeconds: 100 })),
+        facebook: vi.fn(async () => ({ accessToken: 'fb', expiresInSeconds: 100 })),
+        pinterest: vi.fn(async () => ({ accessToken: 'pin', expiresInSeconds: 100 })),
+        fanvue: vi.fn(async () => ({ accessToken: 'fv', expiresInSeconds: 100 })),
         blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
       },
       isUnauthorized: isUnauthorizedError,
@@ -314,6 +326,10 @@ describe('token refresh single-flight lease', () => {
         instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
         threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
         tumblr: vi.fn(async () => ({ accessToken: 'new', refreshToken: 'r2', expiresInSeconds: 2_520 })),
+        youtube: vi.fn(async () => ({ accessToken: 'yt', expiresInSeconds: 100 })),
+        facebook: vi.fn(async () => ({ accessToken: 'fb', expiresInSeconds: 100 })),
+        pinterest: vi.fn(async () => ({ accessToken: 'pin', expiresInSeconds: 100 })),
+        fanvue: vi.fn(async () => ({ accessToken: 'fv', expiresInSeconds: 100 })),
         blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
       },
       isUnauthorized: isUnauthorizedError,

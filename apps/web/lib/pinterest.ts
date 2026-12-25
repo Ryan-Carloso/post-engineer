@@ -142,6 +142,21 @@ export async function refreshPinterestAccessToken(refreshToken: string): Promise
   return exchangeToken({ grant_type: 'refresh_token', refresh_token: refreshToken });
 }
 
+export async function refreshPinterestTokenFromPayload(
+  tokens: { access_token?: unknown; refresh_token?: unknown },
+): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> {
+  const refreshToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
+  if (refreshToken === '') {
+    throw new PinterestError('PINTEREST_TOKEN_FAILED: refresh token is missing. Reconnect the account.', 401);
+  }
+  const refreshed = await refreshPinterestAccessToken(refreshToken);
+  return {
+    accessToken: refreshed.access_token,
+    ...(typeof refreshed.refresh_token === 'string' && refreshed.refresh_token !== '' ? { refreshToken: refreshed.refresh_token } : {}),
+    expiresInSeconds: refreshed.expires_in,
+  };
+}
+
 export interface PinterestUserProfile {
   id: string;
   username: string | null;

@@ -44,9 +44,13 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
     .filter((candidate) => onlyId === undefined || candidate.id === onlyId)
     .slice(0, limit));
   const saveRefreshed = vi.fn(async () => save);
+  const youtube = vi.fn(async () => ({ accessToken: 'new-yt-token', expiresInSeconds: 3600 }));
   const instagram = vi.fn(async () => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
   const threads = vi.fn(async () => ({ accessToken: 'new-th-token', expiresInSeconds: 5_184_000 }));
   const blogger = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> => ({ accessToken: 'new-bg-token', expiresInSeconds: 3600 }));
+  const facebook = vi.fn(async () => ({ accessToken: 'new-fb-page-token', refreshToken: 'new-fb-user-token', expiresInSeconds: 5_184_000 }));
+  const pinterest = vi.fn(async () => ({ accessToken: 'new-pin-token', refreshToken: 'new-pin-refresh', expiresInSeconds: 2_592_000 }));
+  const fanvue = vi.fn(async () => ({ accessToken: 'new-fv-token', refreshToken: 'new-fv-refresh', expiresInSeconds: 3600 }));
   const tumblr = vi.fn(async () => ({
     accessToken: 'new-tu-token',
     refreshToken: 'new-tu-refresh',
@@ -58,7 +62,7 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const logger = { info: vi.fn(), error: vi.fn() };
   const deps: TokenRefreshDeps = {
     store: { listExpiring, saveRefreshed },
-    refreshers: { instagram, threads, tumblr, blogger },
+    refreshers: { youtube, instagram, threads, facebook, pinterest, fanvue, tumblr, blogger },
     isUnauthorized: isUnauthorizedError,
     reportBroken,
     rearm,
@@ -66,42 +70,33 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
     logger,
     now: () => NOW,
   };
-  return { deps, listExpiring, saveRefreshed, instagram, threads, tumblr, blogger, reportBroken, rearm, track, logger };
+  return { deps, listExpiring, saveRefreshed, youtube, instagram, threads, facebook, pinterest, fanvue, tumblr, blogger, reportBroken, rearm, track, logger };
 }
 
 describe('refreshExpiringSocialTokens', () => {
   it('lists each provider tokens that expire inside its own window, one past the batch limit', async () => {
     const { deps, listExpiring } = makeDeps([]);
     await refreshExpiringSocialTokens(deps);
-    expect(listExpiring).toHaveBeenNthCalledWith(
-      1,
-      ['instagram'],
-      null,
-      new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
-      TOKEN_REFRESH_BATCH_LIMIT + 1,
-    );
-    expect(listExpiring).toHaveBeenNthCalledWith(
-      2,
-      ['threads'],
-      null,
-      new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
-      TOKEN_REFRESH_BATCH_LIMIT + 1,
-    );
-    expect(listExpiring).toHaveBeenNthCalledWith(
-      3,
-      ['tumblr'],
-      null,
-      new Date(NOW.getTime() + TUMBLR_TOKEN_REFRESH_WINDOW_MS),
-      TOKEN_REFRESH_BATCH_LIMIT + 1,
-    );
-    expect(listExpiring).toHaveBeenNthCalledWith(
-      4,
-      ['blogger'],
-      null,
-      new Date(NOW.getTime() + BLOGGER_TOKEN_REFRESH_WINDOW_MS),
-      TOKEN_REFRESH_BATCH_LIMIT + 1,
-    );
-    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['instagram', 'threads', 'tumblr', 'blogger']);
+    const windows: Array<[string, number]> = [
+      ['youtube', BLOGGER_TOKEN_REFRESH_WINDOW_MS],
+      ['instagram', TOKEN_REFRESH_WINDOW_MS],
+      ['threads', TOKEN_REFRESH_WINDOW_MS],
+      ['facebook', TOKEN_REFRESH_WINDOW_MS],
+      ['pinterest', TOKEN_REFRESH_WINDOW_MS],
+      ['fanvue', BLOGGER_TOKEN_REFRESH_WINDOW_MS],
+      ['tumblr', TUMBLR_TOKEN_REFRESH_WINDOW_MS],
+      ['blogger', BLOGGER_TOKEN_REFRESH_WINDOW_MS],
+    ];
+    windows.forEach(([provider, windowMs], index) => {
+      expect(listExpiring).toHaveBeenNthCalledWith(
+        index + 1,
+        [provider],
+        null,
+        new Date(NOW.getTime() + windowMs),
+        TOKEN_REFRESH_BATCH_LIMIT + 1,
+      );
+    });
+    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['youtube', 'instagram', 'threads', 'facebook', 'pinterest', 'fanvue', 'tumblr', 'blogger']);
   });
 
   it('returns the shorter refresh window only for Blogger and Tumblr', () => {
@@ -118,8 +113,8 @@ describe('refreshExpiringSocialTokens', () => {
 
     const report = await refreshExpiringSocialTokens(deps);
 
-    expect(instagram).toHaveBeenCalledWith(ig.tokens);
-    expect(threads).toHaveBeenCalledWith(th.tokens);
+    expect(instagram).toHaveBeenCalledWith(ig.tokens, ig);
+    expect(threads).toHaveBeenCalledWith(th.tokens, th);
     const expiresAt = new Date(NOW.getTime() + 5_184_000 * 1000);
     expect(saveRefreshed).toHaveBeenNthCalledWith(
       1,
@@ -148,7 +143,7 @@ describe('refreshExpiringSocialTokens', () => {
 
     const report = await refreshExpiringSocialTokens(deps);
 
-    expect(refreshBlogger).toHaveBeenCalledWith(blogger.tokens);
+    expect(refreshBlogger).toHaveBeenCalledWith(blogger.tokens, blogger);
     const expiresAt = new Date(NOW.getTime() + 3600 * 1000);
     expect(saveRefreshed).toHaveBeenCalledWith(
       blogger,
