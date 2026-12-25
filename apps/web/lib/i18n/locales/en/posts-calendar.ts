@@ -56,6 +56,8 @@ export const postsCalendarStrings = {
       '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own.',
     failureUploadLimitDone:
       '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.',
+    failureRcQuota:
+      '{provider} did not publish because the Hive account does not have enough RC mana right now. RC mana regenerates on its own, so this post will resume automatically; powering up HIVE is optional.',
     publishedLate:
       '{provider} published this video after the scheduled time. The original time had already passed, so it went out as soon as the upload succeeded.',
     failureContentRejected:

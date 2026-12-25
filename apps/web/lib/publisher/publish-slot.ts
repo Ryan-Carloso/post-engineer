@@ -58,6 +58,8 @@ export function failedOutcomes(outcomes: AccountOutcome[] | undefined): PublishF
       provider: outcome.provider,
       accountId: outcome.accountId,
       reason: outcome.notice ? outcome.notice : providerFailureNotice(outcome.provider, outcome.code ?? '', true),
+      ...(outcome.code === null ? {} : { code: outcome.code }),
+      requiresUser: outcome.requiresUser,
     }));
 }
 
@@ -237,18 +239,48 @@ async function waitForPublishTime(
   });
 }
 
+function rcQuotaParkedKey(outcome: AccountOutcome): string {
+  return `${outcome.provider}\u0000${outcome.accountId}\u0000${outcome.video}`;
+}
+
+function parkedRcQuotaOutcomes(outcomes: AccountOutcome[]): AccountOutcome[] {
+  return outcomes.filter((outcome) => outcome.status === 'retrying' && outcome.code === 'rc_quota');
+}
+
 async function keepForRetry(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   result: Awaited<ReturnType<typeof publishSlotAccounts>>,
+  parkedBefore: ReadonlySet<string>,
 ): Promise<void> {
   await holdSlot(deps, slot, result, soonestRetry(result.outcomes, deps.clock()));
+  await keepMediaForRetry(deps, slot.id);
   deps.track(
     'video_publish_failed',
     publishFailedProperties(slot, result.failureReason, {
       retryable: true,
       attempts: result.maxAttempts,
       ...classifiedFailureFields(result.outcomes, true),
+    }),
+  );
+  const parked = parkedRcQuotaOutcomes(result.outcomes).filter((outcome) => !parkedBefore.has(rcQuotaParkedKey(outcome)));
+  if (parked.length === 0) return;
+  const retryAt = soonestRetry(parked, deps.clock());
+  await runAfterResponse('owner retry mail', () =>
+    deps.mailRetrying({
+      userId: slot.userId,
+      slotId: slot.id,
+      title: slot.title ?? '',
+      reason: providerFailureNotice(parked[0]?.provider ?? '3speak', 'rc_quota'),
+      persona: slot.schedule.personaName,
+      failures: parked.map((outcome) => ({
+        provider: outcome.provider,
+        accountId: outcome.accountId,
+        reason: providerFailureNotice(outcome.provider, 'rc_quota'),
+        code: 'rc_quota',
+        requiresUser: false,
+      })),
+      retryAt,
     }),
   );
 }
@@ -367,6 +399,7 @@ async function publishResolvedSlot(
   const dayRetryUsed = slot.outcomes.some((outcome) => outcome.dayRetryUsed === true && outcome.status !== 'published');
   const syncDispatch = deps.syncDispatch;
   const before = snapshotFailedOutcomes(slot.outcomes);
+  const parkedBefore = new Set(parkedRcQuotaOutcomes(slot.outcomes).map(rcQuotaParkedKey));
   const result = await publishSlotAccounts({
     slot,
     media,
@@ -399,7 +432,7 @@ async function publishResolvedSlot(
   }
   if (result.anyRetrying) {
     reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
-    await keepForRetry(deps, slot, result);
+    await keepForRetry(deps, slot, result, parkedBefore);
     return false;
   }
 

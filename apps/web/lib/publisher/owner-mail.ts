@@ -17,6 +17,8 @@ export interface PublishFailure {
   provider: string;
   accountId: string;
   reason: string;
+  code?: string;
+  requiresUser?: boolean;
 }
 
 interface QueryResult {

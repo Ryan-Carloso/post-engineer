@@ -221,7 +221,7 @@ describe('publishSlot', () => {
       slotId: SLOT_ID,
       title: 'Porto in one minute',
       persona: 'Maya',
-      failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.' }],
+      failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.', code: 'publish_rejected', requiresUser: false }],
     });
   });
 
@@ -307,7 +307,7 @@ describe('publishSlot', () => {
       expect.objectContaining({
         userId: USER_ID,
         slotId: SLOT_ID,
-        failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.' }],
+        failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.', code: 'publish_rejected', requiresUser: false }],
       }),
     );
     expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('❌ Slot failed — persona: Maya | title: Porto in one minute | reason: all providers failed: youtube'));
@@ -338,6 +338,48 @@ describe('publishSlot', () => {
     ]);
     expect(events.some((event) => event[0] === 'publish_provider_failed' && event[1].error_code === 'upload_limit' && event[1].terminal === false && event[1].attempts === 1)).toBe(true);
     expect(JSON.stringify(events)).not.toContain('uploadLimitExceeded');
+  });
+
+  it('parks a partial publish whose only failure is Hive RC quota, keeps media and mails the retry once', async () => {
+    const publish = vi.fn<PublishFn>(async (input) =>
+      input.provider === 'youtube'
+        ? completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }])
+        : completed([{
+            accountId: 'projeto-europa',
+            success: false,
+            error: 'Hive RC mana is insufficient for this post.',
+            errorCode: 'rc_quota',
+            detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
+          }]),
+    );
+    const { deps, store } = build(publish, {
+      personaBoundAccounts: vi.fn(async () => ({ youtube: ['yt-1'], '3speak': ['projeto-europa'] })),
+    });
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['youtube', '3speak'],
+        accountIds: { ...emptyAccountIds(), youtube: ['yt-1'], '3speak': ['projeto-europa'] },
+      }),
+    });
+    const published = await publishSlot(deps, slot);
+    expect(published).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'publishing' });
+    const outcomes = store.updates.at(-1)?.publish_outcomes as Array<Record<string, unknown>>;
+    const parked = outcomes.find((outcome) => outcome.provider === '3speak');
+    expect(parked).toMatchObject({ status: 'retrying', code: 'rc_quota', requiresUser: false, attempts: 0, notice: null });
+    const waitMs = Date.parse(String(parked?.retryAt)) - NOW.getTime();
+    expect(waitMs).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+    expect(waitMs).toBeLessThanOrEqual(26 * 60 * 60 * 1000);
+    expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
+    expect(deps.mailPartial).not.toHaveBeenCalled();
+    expect(deps.mailFailed).not.toHaveBeenCalled();
+    expect(deps.mailRetrying).toHaveBeenCalledTimes(1);
+    expect(deps.mailRetrying).toHaveBeenCalledWith(expect.objectContaining({
+      userId: USER_ID,
+      slotId: SLOT_ID,
+      retryAt: parked?.retryAt,
+      failures: [expect.objectContaining({ provider: '3speak', accountId: 'projeto-europa', code: 'rc_quota', requiresUser: false })],
+    }));
   });
 
   it('waits for the provider Retry-After when it is later than the scheduled upload-limit backoff', async () => {
@@ -1143,7 +1185,7 @@ describe('failSlotPermanently', () => {
     await failSlotPermanently(deps, makeSlot(), 'done', { attempts: 2, emitFailedEvent: false, outcomes: [outcome] });
     expect(events).toEqual([]);
     expect(store.updates[0]).toMatchObject({ publish_attempts: 2, publish_outcomes: [expect.objectContaining({ accountId: 'yt-1' })] });
-    expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.' }] }));
+    expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.', code: 'transient', requiresUser: false }] }));
   });
 
   it('keeps video_publish_started when a planned native upload never settles', async () => {
@@ -1216,7 +1258,7 @@ describe('failedOutcomes', () => {
     const failed = { ...blankOutcome('youtube', 'a', 'v', 1), status: 'failed', error: 'x' };
     const retrying = blankOutcome('youtube', 'b', 'v', 1);
     expect(failedOutcomes([failed, retrying])).toEqual([
-      { provider: 'youtube', accountId: 'a', reason: 'YouTube did not publish.' },
+      { provider: 'youtube', accountId: 'a', reason: 'YouTube did not publish.', code: 'transient', requiresUser: false },
     ]);
     expect(failedOutcomes(undefined)).toEqual([]);
     expect(failedOutcomes([{ ...failed, error: null }])[0]!.reason).toBe('YouTube did not publish.');
@@ -1241,6 +1283,8 @@ describe('failedOutcomes', () => {
       reason:
         'Mastodon did not publish because its API address is unavailable or refused publishing. ' +
         'Check the account instance URL or reconnect the account.',
+      code: 'endpoint_unavailable',
+      requiresUser: true,
     });
     expect(JSON.stringify(failure)).not.toContain('sekrit123');
     expect(JSON.stringify(failure)).not.toContain('<html>');
