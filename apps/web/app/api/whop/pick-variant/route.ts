@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { requireWebSession } from '@/lib/request-auth';
 import { WhopStore } from '@/lib/whop/whop-store';
-import { parseWhopBody, personaIdSchema, whopErrorResponse, whopService, whopWebSession } from '@/lib/whop/whop-route';
+import { parseWhopBody, personaIdSchema, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
 
 const ROUTE = 'POST /api/whop/pick-variant';
 const BodySchema = z
@@ -15,8 +16,9 @@ const BodySchema = z
   .strict();
 
 async function postHandler(request: Request): Promise<NextResponse> {
-  const auth = await whopWebSession(request, ROUTE);
-  if (auth instanceof NextResponse) return auth;
+  const session = await requireWebSession(request);
+  if (session.error || !session.auth) return session.error ?? NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+  const auth = session.auth;
   const limited = await applyRateLimit(request, RATE_LIMITS.whopPickVariant, auth.userId);
   if (limited) return limited;
   const body = await parseWhopBody(request, BodySchema, ROUTE);

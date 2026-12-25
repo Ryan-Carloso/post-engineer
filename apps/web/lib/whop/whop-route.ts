@@ -6,19 +6,10 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { isPersonaAllowed } from '@/lib/api-keys';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { personaRouteSession, type PersonaRouteAuth } from '@/lib/persona-route-auth';
-import { requireWebSession } from '@/lib/request-auth';
 import { WhopServiceError } from './whop-errors';
 import { WhopService } from './whop-service';
 
 export const whopService = new WhopService();
-
-export async function whopWebSession(request: Request, route: string): Promise<PersonaRouteAuth | NextResponse> {
-  const session = await requireWebSession(request);
-  if (session.error || !session.auth) {
-    return session.error ?? apiErrorResponse(401, 'Authentication required.', { route });
-  }
-  return session.auth;
-}
 
 export async function whopCaller(request: Request, route: string): Promise<PersonaRouteAuth | NextResponse> {
   return personaRouteSession(request, route);

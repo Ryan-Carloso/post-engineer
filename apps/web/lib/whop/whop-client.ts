@@ -31,7 +31,7 @@ export function whopConfig(): { clientId: string; clientSecret: string; webhookS
 export function whopRedirectUri(): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
   if (!appUrl) throw new Error('NEXT_PUBLIC_APP_URL is not defined');
-  return `${appUrl.replace(/\/$/, '')}/api/whop/callback`;
+  return `${appUrl.replace(/\/$/, '')}/api/whop-auth/callback`;
 }
 
 export function buildWhopAuthorizeUrl(input: {
