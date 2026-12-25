@@ -296,14 +296,14 @@ jobs:
 
       - name: Enable coverage instrumentation
         run: |
-          cat > .babelrc <<'EOF_BABELRC'
+          cat > .babelrc <<'EOF'
           {
             "presets": [
               ["next/babel", {"preset-env": {"exclude": ["transform-typeof-symbol", "transform-unicode-regex", "transform-unicode-property-regex", "transform-async-to-generator", "transform-regenerator"]}}]
             ],
             "plugins": ["istanbul"]
           }
-          EOF_BABELRC
+          EOF
 
       - name: Restore Next.js build cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -337,12 +337,13 @@ jobs:
           retention-days: 1
 
   cypress-shard:
-    needs: [ci-change-detection, cypress-build]
+    needs: [ci-change-detection]
     if: ${{ !cancelled() && needs.ci-change-detection.outputs.cypress != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -424,6 +425,20 @@ jobs:
 
       - name: Install Cypress binary
         run: pnpm exec cypress install
+
+      - name: Wait for the instrumented build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          node "$GITHUB_WORKSPACE/.github/scripts/cypress-e2e/wait-for-build.mjs" \
+            --repo "$REPOSITORY" \
+            --run-id "$RUN_ID" \
+            --artifact cypress-next-build \
+            --job cypress-build
 
       - name: Download instrumented build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

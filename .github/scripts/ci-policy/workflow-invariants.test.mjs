@@ -187,7 +187,7 @@ describe('path-based job gating in ci.yml', () => {
     const gated = [
       ['cypress', 'cypress', 'needs: [ci-change-detection, cypress-build, cypress-shard]'],
       ['cypress-build', 'cypress', 'needs: [ci-change-detection]'],
-      ['cypress-shard', 'cypress', 'needs: [ci-change-detection, cypress-build]'],
+      ['cypress-shard', 'cypress', 'needs: [ci-change-detection]'],
       ['supabase-migrations', 'migrations', 'needs: [ci-change-detection]'],
       ['wakeup', 'wakeup', 'needs: [ci-change-detection]'],
     ];
@@ -209,6 +209,8 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(shards.includes('cypress-ui-screenshots-shard-${{ matrix.shard }}'));
     assert.ok(shards.includes('.github/scripts/cypress-e2e/shard.mjs'));
     assert.ok(shards.includes('pnpm exec cypress run --spec "$specs"'));
+    assert.ok(shards.includes('.github/scripts/cypress-e2e/wait-for-build.mjs'), 'shards start setup while the build runs');
+    assert.match(shards, /permissions:\n {6}contents: read\n {6}actions: read/);
     const aggregate = jobBlock(ci, 'cypress');
     assert.ok(aggregate.includes('.github/scripts/cypress-e2e/merge-lcov.mjs'));
     assert.ok(aggregate.includes('name: cypress-ui-screenshots-${{ github.sha }}'));
