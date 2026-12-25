@@ -147,6 +147,8 @@ describe('workflow hygiene', () => {
     assert.match(lint, /name: Save ESLint cache\n\s+if: always\(\) && hashFiles\('apps\/web\/\.eslintcache'\) != ''/);
     assert.match(lint, /uses: actions\/cache\/save@[^\n]+\n\s+with:\n\s+path: apps\/web\/\.eslintcache/);
     assert.ok(readFileSync(path.join(REPOSITORY_ROOT, '.gitignore'), 'utf8').includes('apps/web/.eslintcache'));
+    const key = "eslint-web-${{ hashFiles('pnpm-lock.yaml', 'apps/web/eslint.config.mjs', 'tooling/eslint/**/*', '.github/scripts/**/eslint-*.mjs') }}-";
+    assert.equal(lint.split(`key: ${key}`).length - 1, 2, 'restore and save must share the same cache key');
   });
 
   it('declares permissions at the workflow level or on every job', () => {
