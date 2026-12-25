@@ -117,8 +117,10 @@ describe('GET /api/facebook-auth/callback', () => {
     ownerAuth();
     vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue({ accessToken: 'user-long-tok', expiresInSeconds: 5184000 });
     vi.mocked(fetchFacebookPages).mockResolvedValue(PAGES);
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
 
     const body = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
+    nowSpy.mockRestore();
 
     expect(body.type).toBe('facebook-oauth-success');
     expect(body.data.account.pages).toEqual([
@@ -134,8 +136,8 @@ describe('GET /api/facebook-auth/callback', () => {
       providerAccountId: '111',
       accountName: 'Page One',
       accountMetadata: { name: 'Page One', category: 'Media', profilePictureUrl: 'https://scontent.xx.fbcdn.net/1.jpg', followersCount: 5 },
-      tokens: { access_token: 'ptok-111', refresh_token: 'user-long-tok', token_type: 'bearer', expiry_date: expect.any(Number) },
-      tokenExpiresAt: expect.any(Date),
+      tokens: { access_token: 'ptok-111', refresh_token: 'user-long-tok', token_type: 'bearer', expiry_date: 1_700_000_000_000 + 5184000 * 1000 },
+      tokenExpiresAt: new Date(1_700_000_000_000 + 5184000 * 1000),
     });
     expect(vi.mocked(upsertSocialAccount).mock.calls[1][1]).toMatchObject({
       providerAccountId: '222',
