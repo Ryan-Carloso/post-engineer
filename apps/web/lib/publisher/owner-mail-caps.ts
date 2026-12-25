@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
 import type { MailDb, PublishFailure } from '@/lib/publisher/owner-mail';
 
-export const CAUSE_CAP_WINDOW_DAYS = 5;
+const CAUSE_CAP_WINDOW_DAYS = 5;
 
 const ACTIONABLE_CODES: ReadonlySet<string> = new Set([
   'token_expired',
@@ -34,16 +34,20 @@ export function isClassifiedFailure(failure: PublishFailure): boolean {
   return failure.code !== undefined && failure.code !== '' && !UNCLASSIFIED_CODES.has(failure.code);
 }
 
-export function failureCauseKey(failure: PublishFailure): string {
-  return `${failure.provider}\u0000${failure.accountId}\u0000${failure.code ?? ''}`;
+function failureCode(failure: PublishFailure): string {
+  return failure.code === undefined ? '' : failure.code;
+}
+
+function failureCauseKey(failure: PublishFailure): string {
+  return `${failure.provider}\u0000${failure.accountId}\u0000${failureCode(failure)}`;
 }
 
 export function causeClaimKey(failure: PublishFailure): string {
-  return `publish-cause:${failure.provider}:${failure.accountId}:${failure.code ?? ''}`;
+  return `publish-cause:${failure.provider}:${failure.accountId}:${failureCode(failure)}`;
 }
 
-export function suppressedKey(failure: PublishFailure): string {
-  return `suppressed:${failure.provider}:${failure.accountId}:${failure.code ?? ''}`;
+function suppressedKey(failure: PublishFailure): string {
+  return `suppressed:${failure.provider}:${failure.accountId}:${failureCode(failure)}`;
 }
 
 export function dedupFailures(failures: PublishFailure[]): PublishFailure[] {
@@ -58,21 +62,21 @@ export function dedupFailures(failures: PublishFailure[]): PublishFailure[] {
   return deduped;
 }
 
-export interface SuppressedCause {
+interface SuppressedCause {
   key: string;
   provider: string;
   accountId: string;
   code: string;
 }
 
-export function parseSuppressedKey(key: string): SuppressedCause | null {
+function parseSuppressedKey(key: string): SuppressedCause | null {
   if (!key.startsWith('suppressed:')) return null;
   const parts = key.slice('suppressed:'.length).split(':');
   if (parts.length < 3) return null;
-  const provider = parts[0] ?? '';
-  const code = parts[parts.length - 1] ?? '';
+  const provider = parts[0];
+  const code = parts[parts.length - 1];
   const accountId = parts.slice(1, -1).join(':');
-  if (provider === '' || code === '') return null;
+  if (provider === undefined || provider === '' || code === undefined || code === '') return null;
   return { key, provider, accountId, code };
 }
 
@@ -155,7 +159,7 @@ export function suppressedCauseLines(
       key: suppressedKey(failure),
       provider: failure.provider,
       accountId: failure.accountId,
-      code: failure.code ?? '',
+      code: failureCode(failure),
     })),
   ];
   for (const cause of causes) {

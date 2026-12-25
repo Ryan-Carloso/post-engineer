@@ -270,7 +270,7 @@ async function keepForRetry(
     deps.mailRetrying({
       userId: slot.userId,
       slotId: slot.id,
-      title: slot.title ?? '',
+      title: slot.title === null ? '' : slot.title,
       reason: providerFailureNotice(parked[0]?.provider ?? '3speak', 'rc_quota'),
       persona: slot.schedule.personaName,
       failures: parked.map((outcome) => ({
