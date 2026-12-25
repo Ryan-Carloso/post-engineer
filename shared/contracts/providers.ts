@@ -49,7 +49,7 @@ export function isAccountProvider(value: unknown): value is AccountProvider {
 
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
 
-export type ProviderTokenRenewal = 'refresh-token' | 'session-refresh' | 'stored-credential';
+type ProviderTokenRenewal = 'refresh-token' | 'session-refresh' | 'stored-credential';
 export const PROVIDER_TOKEN_RENEWAL = {
   youtube: 'refresh-token',
   instagram: 'refresh-token',
