@@ -99,6 +99,45 @@ export async function createGoogleOAuth2Client(redirectUriOverride?: string): Pr
   return oauth2Client;
 }
 
+export async function refreshYoutubeTokenFromPayload(
+  tokens: { access_token?: unknown; refresh_token?: unknown },
+): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> {
+  const refreshToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
+  if (refreshToken === '') {
+    throw new AuthError('YouTube refresh token is missing. Reconnect the channel.', 'invalid_token');
+  }
+  const oauth2Client = await createGoogleOAuth2Client();
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
+  let credentials;
+  try {
+    credentials = (await oauth2Client.refreshAccessToken()).credentials;
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'response' in error
+      ? (error as { response?: { status?: unknown } }).response?.status
+      : undefined;
+    const code = typeof error === 'object' && error !== null && 'response' in error
+      ? (error as { response?: { data?: { error?: unknown } } }).response?.data?.error
+      : undefined;
+    if (status === 401 || code === 'invalid_grant') {
+      throw new AuthError('YouTube refresh token was rejected. Reconnect the channel.', 'invalid_token');
+    }
+    throw error;
+  }
+  if (typeof credentials.access_token !== 'string' || credentials.access_token === '') {
+    throw new AuthError('YouTube token refresh returned no access token.', 'invalid_token');
+  }
+  const expiresInSeconds = typeof credentials.expiry_date === 'number'
+    ? Math.floor((credentials.expiry_date - Date.now()) / 1000)
+    : 3600;
+  return {
+    accessToken: credentials.access_token,
+    ...(typeof credentials.refresh_token === 'string' && credentials.refresh_token !== ''
+      ? { refreshToken: credentials.refresh_token }
+      : {}),
+    expiresInSeconds,
+  };
+}
+
 export const GOOGLE_OAUTH_SCOPES = [
   'openid',
   'profile',

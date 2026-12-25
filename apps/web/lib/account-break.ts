@@ -51,6 +51,12 @@ function ghostCode(error: unknown): string | null {
   return record.code;
 }
 
+function isDeadGoogleGrant(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const record = error as Record<string, unknown>;
+  return record.name === 'AuthError' && record.authType === 'invalid_token';
+}
+
 export function isUnauthorizedError(error: unknown): boolean {
   if (error instanceof HashnodeError) return error.code === 'unauthorized';
   if (error instanceof TumblrError) {
@@ -59,6 +65,7 @@ export function isUnauthorizedError(error: unknown): boolean {
   }
   const ghost = ghostCode(error);
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
+  if (isDeadGoogleGrant(error)) return true;
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
   if (NAMED_UNAUTHORIZED_CODES.some(([name, code]) => isNamedCode(error, name, code))) return true;

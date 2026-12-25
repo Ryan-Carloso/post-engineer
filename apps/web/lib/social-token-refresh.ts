@@ -7,9 +7,10 @@ export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 export const TOKEN_REFRESH_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
 export const TUMBLR_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 export const BLOGGER_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
+export const SHORT_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 
 const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
-  youtube: TOKEN_REFRESH_WINDOW_MS,
+  youtube: SHORT_TOKEN_REFRESH_WINDOW_MS,
   instagram: TOKEN_REFRESH_WINDOW_MS,
   bluesky: TOKEN_REFRESH_WINDOW_MS,
   linkedin: TOKEN_REFRESH_WINDOW_MS,
@@ -18,7 +19,7 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   pinterest: TOKEN_REFRESH_WINDOW_MS,
   '3speak': TOKEN_REFRESH_WINDOW_MS,
   rumble: TOKEN_REFRESH_WINDOW_MS,
-  fanvue: TOKEN_REFRESH_WINDOW_MS,
+  fanvue: SHORT_TOKEN_REFRESH_WINDOW_MS,
   telegram: TOKEN_REFRESH_WINDOW_MS,
   tumblr: TUMBLR_TOKEN_REFRESH_WINDOW_MS,
   ghost: TOKEN_REFRESH_WINDOW_MS,
@@ -78,7 +79,7 @@ export interface TokenRefreshStore {
   releaseLease?(accountId: string, ownerId: string): Promise<void>;
 }
 
-export type TokenRefresher = (tokens: SocialTokenPayload) => Promise<RefreshedToken>;
+export type TokenRefresher = (tokens: SocialTokenPayload, candidate: TokenRefreshCandidate) => Promise<RefreshedToken>;
 
 interface TokenRefreshLogger {
   info(message: string, metadata?: Record<string, unknown>): void;
@@ -177,7 +178,7 @@ async function refreshCandidateOnce(
   try {
     const refreshed = validateRefreshed(
       candidate.provider,
-      await deps.refreshers[candidate.provider](candidate.tokens),
+      await deps.refreshers[candidate.provider](candidate.tokens, candidate),
     );
     const expiresAt = new Date(deps.now().getTime() + refreshed.expiresInSeconds * 1000);
     const nextTokens: SocialTokenPayload = {

@@ -8,6 +8,7 @@ import {
   fetchFacebookPages,
   getFacebookVideoInsights,
   publishFacebookMedia,
+  refreshFacebookTokenFromPayload,
 } from '@/lib/facebook';
 import { FacebookError } from '@/lib/errors';
 
@@ -61,12 +62,12 @@ describe('buildFacebookAuthorizationUrl', () => {
 });
 
 describe('exchangeFacebookCodeForToken', () => {
-  it('swaps the code for a short-lived token, then a long-lived one, and returns only the long-lived token', async () => {
+  it('swaps the code for a short-lived token, then a long-lived one, and returns it with its expiry', async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
       .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 100 }));
 
-    await expect(exchangeFacebookCodeForToken('code-1')).resolves.toBe('long');
+    await expect(exchangeFacebookCodeForToken('code-1')).resolves.toEqual({ accessToken: 'long', expiresInSeconds: 100 });
 
     const first = call(0);
     expect(`${first.url.origin}${first.url.pathname}`).toBe('https://graph.facebook.com/v23.0/oauth/access_token');
@@ -89,7 +90,7 @@ describe('exchangeFacebookCodeForToken', () => {
   it('sends the redirect override used on the consent screen', async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
-      .mockResolvedValueOnce(jsonResponse({ access_token: 'long' }));
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 100 }));
     await exchangeFacebookCodeForToken('code-1', 'http://localhost/cb');
     expect(new URLSearchParams(String(call(0).init.body)).get('redirect_uri')).toBe('http://localhost/cb');
   });
@@ -114,9 +115,61 @@ describe('exchangeFacebookCodeForToken', () => {
     await expect(exchangeFacebookCodeForToken('code-1')).rejects.toThrow('FACEBOOK_TOKEN_FAILED: status 502');
   });
 
+  it('fails when the long-lived exchange carries no usable expires_in', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'short' })).mockResolvedValueOnce(jsonResponse({ access_token: 'long' }));
+    await expect(exchangeFacebookCodeForToken('code-1')).rejects.toThrow('FACEBOOK_TOKEN_FAILED: missing expires_in');
+    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'short' })).mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 0 }));
+    await expect(exchangeFacebookCodeForToken('code-1')).rejects.toThrow('FACEBOOK_TOKEN_FAILED: missing expires_in');
+  });
+
   it('fails before any request when the secret is missing', async () => {
     vi.stubEnv('FACEBOOK_CLIENT_SECRET', undefined);
     await expect(exchangeFacebookCodeForToken('code-1')).rejects.toThrow('FACEBOOK_CLIENT_SECRET');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('refreshFacebookTokenFromPayload', () => {
+  it('exchanges the stored user token, then returns the same Page token with the new user token', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'user-new', expires_in: 5184000 }))
+      .mockResolvedValueOnce(jsonResponse({
+        data: [
+          { id: '999', name: 'Other', access_token: 'ptok-999' },
+          { id: '111', name: 'Page One', access_token: 'ptok-111-new' },
+        ],
+      }));
+
+    await expect(
+      refreshFacebookTokenFromPayload({ access_token: 'ptok-111-old', refresh_token: 'user-old' }, '111'),
+    ).resolves.toEqual({ accessToken: 'ptok-111-new', refreshToken: 'user-new', expiresInSeconds: 5184000 });
+
+    const exchangeBody = new URLSearchParams(String(call(0).init.body));
+    expect(exchangeBody.get('grant_type')).toBe('fb_exchange_token');
+    expect(exchangeBody.get('fb_exchange_token')).toBe('user-old');
+    expect(authHeader(call(1).init)).toBe('Bearer user-new');
+  });
+
+  it('fails loudly when the Page is no longer in the managed list', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'user-new', expires_in: 5184000 }))
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: '999', name: 'Other', access_token: 'ptok-999' }] }));
+
+    const error = await refreshFacebookTokenFromPayload(
+      { access_token: 'ptok-111-old', refresh_token: 'user-old' },
+      '111',
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(FacebookError);
+    expect((error as FacebookError).statusCode).toBe(401);
+    expect((error as FacebookError).message).toContain('111');
+  });
+
+  it('fails as unauthorized for a legacy row with no stored user token', async () => {
+    const error = await refreshFacebookTokenFromPayload({ access_token: 'ptok-111-old' }, '111').catch(
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(FacebookError);
+    expect((error as FacebookError).statusCode).toBe(401);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 });

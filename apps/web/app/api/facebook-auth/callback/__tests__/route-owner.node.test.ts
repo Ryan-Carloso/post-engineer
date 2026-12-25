@@ -56,7 +56,7 @@ function connectUrlState(ownerId: string): { store: FakeOAuthStateStore; hash: s
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue('long');
+  vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue({ accessToken: 'long', expiresInSeconds: 5184000 });
   vi.mocked(fetchFacebookPages).mockResolvedValue([
     { id: '42', name: 'Ana Page', category: null, pictureUrl: null, followersCount: null, pageAccessToken: 'ptok' },
   ]);

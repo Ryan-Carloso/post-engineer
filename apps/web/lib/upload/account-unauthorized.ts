@@ -29,11 +29,16 @@ export function reportAccountUnauthorized(
   error: unknown,
 ): void {
   if (isUnauthorizedError(error)) {
+    const record = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {};
+    const providerCode = typeof record.providerCode === 'number' ? record.providerCode : undefined;
+    const providerSubcode = typeof record.providerSubcode === 'number' ? record.providerSubcode : undefined;
     trackApiEvent(PUBLISH_ACCOUNT_UNAUTHORIZED_EVENT, {
       provider,
       account_id: accountId,
       user_id: ownerUserId,
       status: httpStatusOf(error) ?? 401,
+      ...(providerCode === undefined ? {} : { provider_code: providerCode }),
+      ...(providerSubcode === undefined ? {} : { provider_subcode: providerSubcode }),
     });
   }
   const breakClass = classifyAccountBreak(error);

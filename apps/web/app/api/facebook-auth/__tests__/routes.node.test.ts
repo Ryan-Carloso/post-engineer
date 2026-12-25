@@ -113,9 +113,9 @@ describe('GET /api/facebook-auth/start', () => {
 });
 
 describe('GET /api/facebook-auth/callback', () => {
-  it('persists every managed Page as its own account with its Page token and no expiry', async () => {
+  it('persists every managed Page with its Page token, the user token as refresh credential and the real expiry', async () => {
     ownerAuth();
-    vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue('user-long-tok');
+    vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue({ accessToken: 'user-long-tok', expiresInSeconds: 5184000 });
     vi.mocked(fetchFacebookPages).mockResolvedValue(PAGES);
 
     const body = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
@@ -134,8 +134,8 @@ describe('GET /api/facebook-auth/callback', () => {
       providerAccountId: '111',
       accountName: 'Page One',
       accountMetadata: { name: 'Page One', category: 'Media', profilePictureUrl: 'https://scontent.xx.fbcdn.net/1.jpg', followersCount: 5 },
-      tokens: { access_token: 'ptok-111', token_type: 'bearer' },
-      tokenExpiresAt: null,
+      tokens: { access_token: 'ptok-111', refresh_token: 'user-long-tok', token_type: 'bearer', expiry_date: expect.any(Number) },
+      tokenExpiresAt: expect.any(Date),
     });
     expect(vi.mocked(upsertSocialAccount).mock.calls[1][1]).toMatchObject({
       providerAccountId: '222',
@@ -151,7 +151,7 @@ describe('GET /api/facebook-auth/callback', () => {
 
   it('reports an account that manages no Page instead of connecting nothing silently', async () => {
     ownerAuth();
-    vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue('user-long-tok');
+    vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue({ accessToken: 'user-long-tok', expiresInSeconds: 5184000 });
     vi.mocked(fetchFacebookPages).mockResolvedValue([]);
     const body = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
     expect(body.type).toBe('facebook-oauth-error');

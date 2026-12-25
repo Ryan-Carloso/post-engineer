@@ -392,10 +392,10 @@ describe('social-token-refresh tick', () => {
   it('maps every provider refresh answer to the shared shape', async () => {
     const { refreshDeps } = await runTick();
 
-    await expect(refreshDeps.refreshers.instagram({ access_token: 'ig-old' })).resolves.toEqual({ accessToken: 'ig-new', expiresInSeconds: 100 });
-    await expect(refreshDeps.refreshers.threads({ access_token: 'th-old' })).resolves.toEqual({ accessToken: 'th-new', expiresInSeconds: 200 });
-    await expect(refreshDeps.refreshers.tumblr({ access_token: 'tu-old', refresh_token: 'tu-refresh-1' })).resolves.toEqual({ accessToken: 'tu-new', refreshToken: 'tu-refresh-2', expiresInSeconds: 2520 });
-    await expect(refreshDeps.refreshers.blogger({ access_token: 'bg-old', refresh_token: 'bg-refresh' })).resolves.toEqual({ accessToken: 'bg-new', expiresInSeconds: 300 });
+    await expect(refreshDeps.refreshers.instagram({ access_token: 'ig-old' }, { id: 'row-1', userId: 'u1', provider: 'instagram', providerAccountId: 'a1', tokens: { access_token: 'x' }, updatedAt: 't' })).resolves.toEqual({ accessToken: 'ig-new', expiresInSeconds: 100 });
+    await expect(refreshDeps.refreshers.threads({ access_token: 'th-old' }, { id: 'row-1', userId: 'u1', provider: 'instagram', providerAccountId: 'a1', tokens: { access_token: 'x' }, updatedAt: 't' })).resolves.toEqual({ accessToken: 'th-new', expiresInSeconds: 200 });
+    await expect(refreshDeps.refreshers.tumblr({ access_token: 'tu-old', refresh_token: 'tu-refresh-1' }, { id: 'row-1', userId: 'u1', provider: 'instagram', providerAccountId: 'a1', tokens: { access_token: 'x' }, updatedAt: 't' })).resolves.toEqual({ accessToken: 'tu-new', refreshToken: 'tu-refresh-2', expiresInSeconds: 2520 });
+    await expect(refreshDeps.refreshers.blogger({ access_token: 'bg-old', refresh_token: 'bg-refresh' }, { id: 'row-1', userId: 'u1', provider: 'instagram', providerAccountId: 'a1', tokens: { access_token: 'x' }, updatedAt: 't' })).resolves.toEqual({ accessToken: 'bg-new', expiresInSeconds: 300 });
     expect(refreshThreadsToken).toHaveBeenCalledWith('th-old');
     expect(refreshTumblrTokenFromPayload).toHaveBeenCalledWith({ access_token: 'tu-old', refresh_token: 'tu-refresh-1' });
   });

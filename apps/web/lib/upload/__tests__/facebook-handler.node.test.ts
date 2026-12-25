@@ -40,7 +40,7 @@ function formData(overrides: { caption?: string | null; video?: File | null; ids
 }
 
 function tokens(value: Record<string, unknown>): never {
-  return { tokens: value } as never;
+  return { tokens: value, account: { id: 'row-1', tokenExpiresAt: null } } as never;
 }
 
 beforeEach(() => {
