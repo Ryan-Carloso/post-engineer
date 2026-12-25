@@ -15,6 +15,7 @@ import {
   type NativeSyncSlot,
 } from '@/lib/native/sync';
 import {
+  loadLiveNativeSlotIds,
   loadNativeSyncSlot,
   loadNativeSyncSlotsOfAccount,
   loadNativeSyncSlotsOfSchedule,
@@ -100,10 +101,9 @@ export async function cancelNativeOnSchedules(
   scheduleIds: readonly string[],
   userId: string,
 ): Promise<NextResponse | null> {
-  const supabase = createSupabaseServiceClient();
-  for (const scheduleId of scheduleIds) {
-    const slots = await loadNativeSyncSlotsOfSchedule(supabase, scheduleId, userId);
-    const failure = await cancelAll(route, slots);
+  const slotIds = await loadLiveNativeSlotIds(createSupabaseServiceClient(), scheduleIds, userId);
+  for (const slotId of slotIds) {
+    const failure = await cancelNativeOnSlot(route, slotId, userId);
     if (failure !== null) return failure;
   }
   return null;

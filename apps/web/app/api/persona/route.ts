@@ -28,6 +28,7 @@ import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { idBatches, readAllIds } from '@/lib/supabase/id-batches';
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -245,10 +246,12 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   const service = createSupabaseServiceClient();
   const completedSteps: string[] = [];
+  let slotsDeleted = 0;
   const cascadeFail = (step: string, error: unknown): NextResponse => {
     logger.error(`[api/persona] cascade delete failed at ${step}`, error, {
       personaId,
       completedSteps,
+      slotsDeleted,
     });
     return apiErrorResponse(500, 'Failed to delete persona.', {
       route: ROUTE,
@@ -256,32 +259,33 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     });
   };
 
-  const { data: scheduleRows, error: schedulesError } = await supabase
-    .from('schedules')
-    .select('id')
-    .eq('persona_id', personaId)
-    .eq('user_id', user.id);
-  if (schedulesError) return cascadeFail('schedules-select', schedulesError);
-  const scheduleIds = (scheduleRows ?? [])
-    .map((row) => (typeof row === 'object' && row !== null ? (row as { id: unknown }).id : null))
-    .filter((id): id is string => typeof id === 'string');
+  let scheduleIds: string[];
+  try {
+    scheduleIds = await readAllIds(() =>
+      supabase.from('schedules').select('id', { count: 'exact' }).eq('persona_id', personaId).eq('user_id', user.id),
+    );
+  } catch (error) {
+    return cascadeFail('schedules-select', error);
+  }
 
-  const nativeFailure = await cancelNativeOnSchedules(ROUTE, scheduleIds, user.id);
-  if (nativeFailure !== null) return nativeFailure;
-
-  let slotsDeleted = 0;
-  if (scheduleIds.length > 0) {
+  try {
+    const nativeFailure = await cancelNativeOnSchedules(ROUTE, scheduleIds, user.id);
+    if (nativeFailure !== null) return nativeFailure;
+  } catch (error) {
+    return cascadeFail('native-cancel', error);
+  }
+  for (const batch of idBatches(scheduleIds)) {
     const { data: deletedSlots, error: slotsError, count: slotsCount } = await service
       .from('scheduled_posts')
       .delete({ count: 'exact' })
-      .in('schedule_id', scheduleIds)
+      .in('schedule_id', batch)
       .eq('user_id', user.id)
       .select('id');
     if (slotsError) return cascadeFail('scheduled_posts', slotsError);
-    slotsDeleted = slotsCount ?? 0;
-    completedSteps.push('scheduled_posts');
+    slotsDeleted += slotsCount ?? 0;
     await syncSlotsDispatch(deletedSlotIds(deletedSlots));
   }
+  completedSteps.push('scheduled_posts');
 
   const { error: schedulesDeleteError, count: schedulesCount } = await service
     .from('schedules')

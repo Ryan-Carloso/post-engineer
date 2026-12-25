@@ -2,15 +2,20 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getNativeAdapter } from '@/lib/native/adapter';
-import type { NativeSyncDeps, NativeSyncSlot, NativeOutcome } from '@/lib/native/sync';
+import { CANCELLABLE_STATUSES, type NativeSyncDeps, type NativeSyncSlot, type NativeOutcome } from '@/lib/native/sync';
 import { createPublisherStore } from '@/lib/publisher/store';
 import { loadOutcomes } from '@/lib/publisher/types';
+import { mapIdBatches, readAllIds } from '@/lib/supabase/id-batches';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const SLOT_COLUMNS =
   'id, user_id, slot_at, publish_not_before, media_kind, title, description, youtube_tags, publish_outcomes';
 
 const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'publishing', 'failed', 'expired'];
+
+const LIVE_NATIVE_FILTER = CANCELLABLE_STATUSES.map(
+  (status) => `publish_outcomes.cs.${JSON.stringify([{ native: { status } }])}`,
+).join(',');
 
 interface SlotRow {
   id: string;
@@ -87,6 +92,24 @@ export async function loadNativeSyncSlotsOfSchedule(
     .eq('user_id', userId);
   if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
   return slotsOf(data);
+}
+
+export async function loadLiveNativeSlotIds(
+  supabase: SupabaseClient,
+  scheduleIds: readonly string[],
+  userId: string,
+): Promise<string[]> {
+  const batches = await mapIdBatches(scheduleIds, (batch) =>
+    readAllIds(() =>
+      supabase
+        .from('scheduled_posts')
+        .select('id', { count: 'exact' })
+        .in('schedule_id', batch)
+        .eq('user_id', userId)
+        .or(LIVE_NATIVE_FILTER),
+    ),
+  );
+  return batches.flat();
 }
 
 export function nativeOutcomeOf(

@@ -48,6 +48,9 @@ const BASE_TABLES: TableData = {
   ],
 };
 
+const SERVER_ROW_CAP = 1000;
+const MAX_IDS_IN_URL = 400;
+
 function makeClient(
   tables: Record<string, Array<Record<string, unknown>>>,
   errorOn?: string,
@@ -66,7 +69,12 @@ function makeClient(
         return builder;
       }),
       in: vi.fn((col: string, vals: unknown[]) => {
+        if (vals.length > MAX_IDS_IN_URL) throw new Error('URL too long');
         predicates.push((row) => vals.includes(row[col]));
+        return builder;
+      }),
+      gt: vi.fn((col: string, val: string) => {
+        predicates.push((row) => String(row[col]) > val);
         return builder;
       }),
       order: vi.fn(() => builder),
@@ -93,8 +101,9 @@ function makeClient(
           return;
         }
         resolve({
-          data: limit === null ? rows : rows.slice(0, limit),
+          data: rows.slice(0, Math.min(limit ?? SERVER_ROW_CAP, SERVER_ROW_CAP)),
           error: null,
+          count: rows.length,
         });
       },
     };
@@ -151,6 +160,30 @@ describe('GET /api/persona/delete-preview', () => {
     expect(Object.keys(body.counts).sort()).toEqual(['failedSlots', 'publishedSlots', 'schedules', 'upcomingSlots']);
   });
 
+  it('counts every post of a persona with more posts than one request can carry', async () => {
+    const statuses = ['ready', 'published', 'published', 'failed', 'publishing', 'cancelled'];
+    const schedules = Array.from({ length: 1500 }, (_, index) => ({
+      id: `big-${String(index).padStart(5, '0')}`,
+      persona_id: PERSONA_ID,
+      user_id: USER_ID,
+    }));
+    getClient({
+      ...BASE_TABLES,
+      schedules,
+      scheduled_posts: schedules.map(({ id }, index) => ({
+        id: `post-${id}`,
+        schedule_id: id,
+        status: statuses[index % statuses.length],
+        user_id: USER_ID,
+      })),
+    });
+    const res = await GET(new Request(`http://localhost/api/persona/delete-preview?personaId=${PERSONA_ID}`));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      counts: { schedules: 1500, upcomingSlots: 500, publishedSlots: 500, failedSlots: 250 },
+    });
+  });
+
   it('returns 400 when personaId is missing', async () => {
     getClient();
     const res = await GET(new Request('http://localhost/api/persona/delete-preview'));
@@ -178,8 +211,8 @@ describe('GET /api/persona/delete-preview', () => {
     expect(body.code).toBe('PERSONA_SCOPE_DENIED');
   });
 
-  it('returns 500 with INTERNAL_ERROR when a count query fails', async () => {
-    getClient(BASE_TABLES, 'schedules');
+  it.each(['schedules', 'scheduled_posts'])('returns 500 with INTERNAL_ERROR when the %s query fails', async (table) => {
+    getClient(BASE_TABLES, table);
     const res = await GET(
       new Request(`http://localhost/api/persona/delete-preview?personaId=${PERSONA_ID}`),
     );

@@ -17,6 +17,7 @@ import { youtubeThumbnailUrl } from '@/lib/publish-embed';
 import { resolveCustomThumbnailUrl } from '@/lib/post-detail-media';
 import { loadPostThumbnailTags } from '@/lib/post-thumbnail-tags';
 import { loadPostsSpokenText } from '@/lib/post-captions/spoken-text';
+import { mapIdBatches, readAllIds } from '@/lib/supabase/id-batches';
 import {
   CONTEXT_METRIC_COLUMNS,
   ContextMetricRowSchema,
@@ -42,7 +43,7 @@ const ContextPostRowSchema = z.object({
 
 type ContextPostRow = z.infer<typeof ContextPostRowSchema>;
 
-const IdRowsSchema = z.array(z.object({ id: z.string().min(1) }));
+const BaselineRowsSchema = z.array(z.object({ id: z.string().min(1), published_at: z.string() }));
 
 function excerpt(text: string | null, max: number): string | null {
   if (text === null) return null;
@@ -52,31 +53,84 @@ function excerpt(text: string | null, max: number): string | null {
 }
 
 async function personaScheduleIds(supabase: SupabaseClient, userId: string, personaId: string): Promise<string[] | null> {
-  const schedules = await supabase.from('schedules').select('id').eq('user_id', userId).eq('persona_id', personaId);
-  const rows = IdRowsSchema.safeParse(schedules.data);
-  if (schedules.error || !rows.success) {
-    logger.error('[persona-context] schedule lookup failed', { personaId, code: schedules.error?.code });
+  try {
+    return await readAllIds(() =>
+      supabase.from('schedules').select('id', { count: 'exact' }).eq('user_id', userId).eq('persona_id', personaId),
+    );
+  } catch (error) {
+    logger.error('[persona-context] schedule lookup failed', { personaId, error: errorText(error) });
     return null;
   }
-  return rows.data.map((row) => row.id);
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function newestFirst(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return -1;
+  if (b === null) return 1;
+  return a > b ? -1 : 1;
+}
+
+async function newestAcrossBatches<Column extends string, Row extends Record<Column, string | null>>(
+  scheduleIds: string[],
+  limit: number,
+  timeColumn: Column,
+  read: (batch: string[]) => Promise<Row[]>,
+): Promise<Row[]> {
+  const pages = await mapIdBatches(scheduleIds, read);
+  const rows = pages.flat();
+  if (pages.length > 1) rows.sort((a, b) => newestFirst(a[timeColumn], b[timeColumn]));
+  return rows.slice(0, limit);
 }
 
 async function baselinePostIds(supabase: SupabaseClient, userId: string, scheduleIds: string[]): Promise<string[] | null> {
-  const baseline = await supabase
-    .from('scheduled_posts')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('status', 'published')
-    .in('schedule_id', scheduleIds)
-    .not('published_at', 'is', null)
-    .order('published_at', { ascending: false })
-    .limit(PERSONA_CONTEXT_LIFT_BASELINE_POSTS);
-  const rows = IdRowsSchema.safeParse(baseline.data);
-  if (baseline.error || !rows.success) {
-    logger.error('[persona-context] baseline lookup failed', { code: baseline.error?.code });
+  try {
+    const rows = await newestAcrossBatches(scheduleIds, PERSONA_CONTEXT_LIFT_BASELINE_POSTS, 'published_at', async (batch) => {
+      const { data, error } = await supabase
+        .from('scheduled_posts')
+        .select('id, published_at')
+        .eq('user_id', userId)
+        .eq('status', 'published')
+        .in('schedule_id', batch)
+        .not('published_at', 'is', null)
+        .order('published_at', { ascending: false })
+        .limit(PERSONA_CONTEXT_LIFT_BASELINE_POSTS);
+      if (error) throw new Error(error.message);
+      return BaselineRowsSchema.parse(data);
+    });
+    return rows.map((row) => row.id);
+  } catch (error) {
+    logger.error('[persona-context] baseline lookup failed', { error: errorText(error) });
     return null;
   }
-  return rows.data.map((row) => row.id);
+}
+
+async function newestPosts(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string,
+  scheduleIds: string[],
+  limit: number,
+): Promise<ContextPostRow[] | null> {
+  try {
+    return await newestAcrossBatches(scheduleIds, limit, 'slot_at', async (batch) => {
+      const { data, error } = await supabase
+        .from('scheduled_posts')
+        .select('id, title, description, status, slot_at, published_at, publish_outcomes, thumbnail_upload_id')
+        .eq('user_id', userId)
+        .in('schedule_id', batch)
+        .order('slot_at', { ascending: false })
+        .limit(limit);
+      if (error) throw new Error(error.message);
+      return z.array(ContextPostRowSchema).parse(data);
+    });
+  } catch (error) {
+    logger.error('[persona-context] post lookup failed', { personaId, error: errorText(error) });
+    return null;
+  }
 }
 
 function parseMetricRows(result: { data: unknown; error: { code?: string; message: string } | null }, what: string): ContextMetricRow[] {
@@ -144,19 +198,8 @@ export async function recentPersonaPosts(
   const scheduleIds = await personaScheduleIds(supabase, userId, personaId);
   if (scheduleIds === null) return null;
   if (scheduleIds.length === 0) return [];
-  const posts = await supabase
-    .from('scheduled_posts')
-    .select('id, title, description, status, slot_at, published_at, publish_outcomes, thumbnail_upload_id')
-    .eq('user_id', userId)
-    .in('schedule_id', scheduleIds)
-    .order('slot_at', { ascending: false })
-    .limit(limit);
-  const parsed = z.array(ContextPostRowSchema).safeParse(posts.data);
-  if (posts.error || !parsed.success) {
-    logger.error('[persona-context] post lookup failed', { personaId, code: posts.error?.code });
-    return null;
-  }
-  const rows = parsed.data;
+  const rows = await newestPosts(supabase, userId, personaId, scheduleIds, limit);
+  if (rows === null) return null;
   if (rows.length === 0) return [];
   const postIds = rows.map((row) => row.id);
   const baseline = await baselinePostIds(supabase, userId, scheduleIds);
@@ -194,7 +237,7 @@ export async function recentPersonaPosts(
   } catch (error) {
     logger.error('[persona-context] post facts lookup failed', {
       personaId,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
     return null;
   }
