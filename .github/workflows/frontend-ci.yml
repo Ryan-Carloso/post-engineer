@@ -36,7 +36,7 @@ jobs:
 
       - name: Lint the full web app
         working-directory: apps/web
-        run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json lib app && pnpm exec eslint . --cache --cache-location .eslintcache
+        run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json lib app && pnpm exec eslint . --cache --cache-location .eslintcache --cache-strategy content
 
       - name: Save ESLint cache
         if: always() && hashFiles('apps/web/.eslintcache') != ''

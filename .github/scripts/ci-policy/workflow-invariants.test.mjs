@@ -143,7 +143,7 @@ describe('workflow hygiene', () => {
     const frontend = workflows.find((workflow) => workflow.file === 'frontend-ci.yml').text;
     const lint = jobBlock(frontend, 'lint');
     assert.match(lint, /name: Restore ESLint cache\n\s+uses: actions\/cache\/restore@/);
-    assert.ok(lint.includes('pnpm exec eslint . --cache --cache-location .eslintcache'));
+    assert.ok(lint.includes('pnpm exec eslint . --cache --cache-location .eslintcache --cache-strategy content'));
     assert.match(lint, /name: Save ESLint cache\n\s+if: always\(\) && hashFiles\('apps\/web\/\.eslintcache'\) != ''/);
     assert.match(lint, /uses: actions\/cache\/save@[^\n]+\n\s+with:\n\s+path: apps\/web\/\.eslintcache/);
     assert.ok(readFileSync(path.join(REPOSITORY_ROOT, '.gitignore'), 'utf8').includes('apps/web/.eslintcache'));
