@@ -345,12 +345,12 @@ describe('publishSlot', () => {
       input.provider === 'youtube'
         ? completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }])
         : completed([{
-            accountId: 'projeto-europa',
-            success: false,
-            error: 'Hive RC mana is insufficient for this post.',
-            errorCode: 'rc_quota',
-            detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
-          }]),
+          accountId: 'projeto-europa',
+          success: false,
+          error: 'Hive RC mana is insufficient for this post.',
+          errorCode: 'rc_quota',
+          detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
+        }]),
     );
     const { deps, store } = build(publish, {
       personaBoundAccounts: vi.fn(async () => ({ youtube: ['yt-1'], '3speak': ['projeto-europa'] })),
