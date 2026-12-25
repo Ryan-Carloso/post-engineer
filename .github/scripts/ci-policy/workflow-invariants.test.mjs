@@ -184,11 +184,35 @@ describe('workflow hygiene', () => {
 
 describe('path-based job gating in ci.yml', () => {
   it('runs cypress, supabase-migrations and wakeup unless detection says exactly false, so a failed detection fails open', () => {
-    for (const [job, output] of [['cypress', 'cypress'], ['supabase-migrations', 'migrations'], ['wakeup', 'wakeup']]) {
+    const gated = [
+      ['cypress', 'cypress', 'needs: [ci-change-detection, cypress-build, cypress-shard]'],
+      ['cypress-build', 'cypress', 'needs: [ci-change-detection]'],
+      ['cypress-shard', 'cypress', 'needs: [ci-change-detection, cypress-build]'],
+      ['supabase-migrations', 'migrations', 'needs: [ci-change-detection]'],
+      ['wakeup', 'wakeup', 'needs: [ci-change-detection]'],
+    ];
+    for (const [job, output, needs] of gated) {
       const block = jobBlock(ci, job);
-      assert.match(block, /needs: \[ci-change-detection\]/, job);
+      assert.ok(block.includes(needs), job);
       assert.ok(block.includes(`if: \${{ !cancelled() && needs.ci-change-detection.outputs.${output} != 'false' }}`), job);
     }
+  });
+
+  it('splits Cypress into a shared instrumented build, parallel shards and an aggregator that still owns coverage-cypress', () => {
+    const build = jobBlock(ci, 'cypress-build');
+    assert.ok(build.includes('name: cypress-next-build'));
+    assert.ok(build.includes('include-hidden-files: true'));
+    const shards = jobBlock(ci, 'cypress-shard');
+    assert.match(shards, /fail-fast: false/);
+    assert.match(shards, /shard: \[1, 2, 3, 4\]/);
+    assert.ok(shards.includes('cypress-coverage-shard-${{ matrix.shard }}'));
+    assert.ok(shards.includes('cypress-ui-screenshots-shard-${{ matrix.shard }}'));
+    assert.ok(shards.includes('.github/scripts/cypress-e2e/shard.mjs'));
+    assert.ok(shards.includes('pnpm exec cypress run --spec "$specs"'));
+    const aggregate = jobBlock(ci, 'cypress');
+    assert.ok(aggregate.includes('.github/scripts/cypress-e2e/merge-lcov.mjs'));
+    assert.ok(aggregate.includes('name: cypress-ui-screenshots-${{ github.sha }}'));
+    assert.ok(aggregate.includes('needs.cypress-shard.result'));
   });
 
   it('runs every gated job on each push to main', () => {

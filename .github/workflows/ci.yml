@@ -50,7 +50,7 @@ jobs:
           node-version: '22'
 
       - name: Test CI policy and reporting scripts
-        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/schema-drift/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
+        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-e2e/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/schema-drift/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
 
       - name: Enforce flake quarantine deadlines
         run: node .github/scripts/ci-policy/check-quarantine.mjs
@@ -238,13 +238,115 @@ jobs:
           echo "migrations=true" >> "$GITHUB_OUTPUT"
           echo "wakeup=true" >> "$GITHUB_OUTPUT"
 
-  cypress:
+  cypress-build:
     needs: [ci-change-detection]
     if: ${{ !cancelled() && needs.ci-change-detection.outputs.cypress != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      E2E_TEST_EMAIL: e2e@post-engineer.test
+      E2E_TEST_PASSWORD: local-e2e-password
+      NEXT_PUBLIC_APP_URL: http://localhost:3434
+      MCP_RESOURCE: http://localhost:3434/mcp
+      TOKEN_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      NEXT_PUBLIC_POSTHOG_HOST: https://example.posthog.com
+      NEXT_PUBLIC_POSTHOG_KEY: dummy-posthog-key
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
+      SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
+      CYPRESS_COVERAGE: "1"
+      CYPRESS_CAPTURE_UI_SCREENSHOTS: "true"
+      TESTING: "1"
+      E2E_FAKE_NETWORKS: "1"
+      E2E_FAKE_NETWORKS_PORT: "3457"
+      SCHEDULER_ENABLED: "false"
+      WAKEUP_URL: https://wakeup.e2e.invalid
+      WAKEUP_API_TOKEN: e2e-wakeup-token
+      WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set build metadata
+        run: |
+          {
+            echo "VERSION=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/VERSION")"
+            echo "BUILD=${{ github.run_number }}"
+            echo "COMMIT=$(git rev-parse --short HEAD)"
+          } >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.22.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Enable coverage instrumentation
+        run: |
+          cat > .babelrc <<'EOF_BABELRC'
+          {
+            "presets": [
+              ["next/babel", {"preset-env": {"exclude": ["transform-typeof-symbol", "transform-unicode-regex", "transform-unicode-property-regex", "transform-async-to-generator", "transform-regenerator"]}}]
+            ],
+            "plugins": ["istanbul"]
+          }
+          EOF_BABELRC
+
+      - name: Restore Next.js build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-build-cypress-coverage-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-cypress-coverage-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-build-cypress-coverage-
+
+      - name: Instrumented production build
+        run: pnpm build
+
+      - name: Save Next.js build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-build-cypress-coverage-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+
+      - name: Upload instrumented build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cypress-next-build
+          path: |
+            apps/web/.next
+            !apps/web/.next/cache
+            !apps/web/.next/standalone
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  cypress-shard:
+    needs: [ci-change-detection, cypress-build]
+    if: ${{ !cancelled() && needs.ci-change-detection.outputs.cypress != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       E2E_TEST_EMAIL: e2e@post-engineer.test
       E2E_TEST_PASSWORD: local-e2e-password
@@ -323,35 +425,11 @@ jobs:
       - name: Install Cypress binary
         run: pnpm exec cypress install
 
-      - name: Enable coverage instrumentation
-        run: |
-          cat > .babelrc <<'EOF'
-          {
-            "presets": [
-              ["next/babel", {"preset-env": {"exclude": ["transform-typeof-symbol", "transform-unicode-regex", "transform-unicode-property-regex", "transform-async-to-generator", "transform-regenerator"]}}]
-            ],
-            "plugins": ["istanbul"]
-          }
-          EOF
-
-      - name: Restore Next.js build cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Download instrumented build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: apps/web/.next/cache
-          key: next-build-cypress-coverage-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: |
-            next-build-cypress-coverage-${{ hashFiles('pnpm-lock.yaml') }}-
-            next-build-cypress-coverage-
-
-      - name: Instrumented production build
-        run: pnpm build
-
-      - name: Save Next.js build cache
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/.next/cache
-          key: next-build-cypress-coverage-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          name: cypress-next-build
+          path: apps/web/.next
 
       - name: Start app server
         shell: bash
@@ -373,19 +451,70 @@ jobs:
           tail -50 /tmp/next-start.log || true
           exit 1
 
-      - name: Run Cypress E2E suite with coverage
-        run: pnpm exec cypress run
+      - name: Run Cypress E2E shard
+        env:
+          SHARD: ${{ matrix.shard }}
+          TOTAL_SHARDS: '4'
+        run: |
+          set -euo pipefail
+          specs="$(node "$GITHUB_WORKSPACE/.github/scripts/cypress-e2e/shard.mjs" \
+            --root "$GITHUB_WORKSPACE/apps/web" \
+            --shard "$SHARD" \
+            --total "$TOTAL_SHARDS")"
+          if [[ -z "$specs" ]]; then
+            echo "Cypress shard ${SHARD}/${TOTAL_SHARDS} has no specs"
+            exit 0
+          fi
+          echo "Running Cypress shard ${SHARD}/${TOTAL_SHARDS}: ${specs}"
+          pnpm exec cypress run --spec "$specs"
 
-      - name: Upload Cypress before/after screenshots
+      - name: Upload shard coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cypress-ui-screenshots-${{ github.sha }}
+          name: cypress-coverage-shard-${{ matrix.shard }}
+          path: apps/web/coverage/lcov.info
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload shard Cypress screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cypress-ui-screenshots-shard-${{ matrix.shard }}
           path: apps/web/cypress/screenshots
           if-no-files-found: ignore
           retention-days: 30
 
+  cypress:
+    needs: [ci-change-detection, cypress-build, cypress-shard]
+    if: ${{ !cancelled() && needs.ci-change-detection.outputs.cypress != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: cypress-coverage-shard-*
+          path: /tmp/cypress-cov-shards
+
+      - name: Merge shard coverage
+        run: |
+          set -euo pipefail
+          if find /tmp/cypress-cov-shards -name lcov.info 2>/dev/null | grep -q .; then
+            node .github/scripts/cypress-e2e/merge-lcov.mjs --dir /tmp/cypress-cov-shards --out apps/web/coverage/lcov.info
+          else
+            echo "No shard lcov reports to merge"
+          fi
+
       - name: Upload E2E coverage to Codecov
+        if: hashFiles('apps/web/coverage/lcov.info') != ''
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: apps/web/coverage/lcov.info
@@ -401,6 +530,49 @@ jobs:
           path: apps/web/coverage/lcov.info
           if-no-files-found: warn
           retention-days: 7
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: cypress-ui-screenshots-shard-*
+          path: /tmp/cypress-shots
+
+      - name: Merge shard screenshots
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p apps/web/cypress/screenshots
+          if [[ -d /tmp/cypress-shots ]]; then
+            for dir in /tmp/cypress-shots/*/; do
+              [[ -d "$dir" ]] || continue
+              cp -R "$dir"/. apps/web/cypress/screenshots/
+            done
+          fi
+
+      - name: Upload Cypress before/after screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cypress-ui-screenshots-${{ github.sha }}
+          path: apps/web/cypress/screenshots
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Fail if the Cypress build or any shard failed
+        if: always()
+        env:
+          BUILD_RESULT: ${{ needs.cypress-build.result }}
+          SHARD_RESULT: ${{ needs.cypress-shard.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_RESULT" != "success" ]]; then
+            echo "::error::cypress-build did not succeed (${BUILD_RESULT})"
+            exit 1
+          fi
+          if [[ "$SHARD_RESULT" != "success" ]]; then
+            echo "::error::one or more cypress shards failed (${SHARD_RESULT})"
+            exit 1
+          fi
 
   supabase-migrations:
     needs: [ci-change-detection]
