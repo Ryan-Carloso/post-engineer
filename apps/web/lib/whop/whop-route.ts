@@ -69,4 +69,4 @@ export function whopErrorResponse(error: unknown, route: string): NextResponse {
   return apiErrorResponse(502, 'Whop request failed. Please retry.', { route, code: 'WHOP_UPSTREAM_FAILED', cause: error });
 }
 
-export const personaIdSchema = z.string().uuid();
+export { personaIdSchema } from './whop-schemas';

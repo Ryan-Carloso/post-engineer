@@ -10,7 +10,7 @@ interface PostSales {
 export function PostWhopRevenue({ personaId, postId }: { personaId: string | null; postId: string }) {
   const { t } = useI18n();
   const [loaded, setLoaded] = useState<{ key: string; sales: PostSales | null } | null>(null);
-  const salesKey = `${personaId ?? ''}:${postId}`;
+  const salesKey = (personaId === null ? '' : personaId) + ':' + postId;
   const sales = loaded !== null && loaded.key === salesKey ? loaded.sales : null;
 
   useEffect(() => {
