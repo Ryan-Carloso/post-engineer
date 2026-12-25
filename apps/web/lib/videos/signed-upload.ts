@@ -2,6 +2,7 @@ import 'server-only';
 
 import { randomUUID } from 'node:crypto';
 
+import { runAfterResponse } from '@/lib/after-response';
 import { detectMagicMimeType } from '@/lib/media/magic-bytes';
 import type { MediaFile } from '@/lib/storage/media-file';
 import {
@@ -179,10 +180,7 @@ export async function mintVideoUpload(
   now: Date,
   kind: SignedUploadKind = 'media',
 ): Promise<MintedVideoUpload> {
-  try {
-    await sweepExpiredVideoUploads(store, storage, now);
-  } catch {
-  }
+  await runAfterResponse('expired video upload sweep', () => sweepExpiredVideoUploads(store, storage, now));
   const id = randomUUID();
   const storagePath = `${userId}/${KIND_DIRECTORIES[kind]}/${id}.${EXTENSIONS[input.contentType]}`;
   const ttlMs = kind === 'persona_photo' ? PERSONA_PHOTO_UPLOAD_TTL_MS : VIDEO_UPLOAD_TTL_MS;
