@@ -157,6 +157,18 @@ describe('workflow hygiene', () => {
     assert.deepEqual(persisting, []);
   });
 
+  it('caches ESLint results across frontend-ci lint runs', () => {
+    const frontend = workflows.find((workflow) => workflow.file === 'frontend-ci.yml').text;
+    const lint = jobBlock(frontend, 'lint');
+    assert.match(lint, /name: Restore ESLint cache\n\s+uses: actions\/cache\/restore@/);
+    assert.ok(lint.includes('pnpm exec eslint . --cache --cache-location .eslintcache --cache-strategy content'));
+    assert.match(lint, /name: Save ESLint cache\n\s+if: always\(\) && hashFiles\('apps\/web\/\.eslintcache'\) != ''/);
+    assert.match(lint, /uses: actions\/cache\/save@[^\n]+\n\s+with:\n\s+path: apps\/web\/\.eslintcache/);
+    assert.ok(readFileSync(path.join(REPOSITORY_ROOT, '.gitignore'), 'utf8').includes('apps/web/.eslintcache'));
+    const key = "eslint-web-${{ hashFiles('pnpm-lock.yaml', 'apps/web/eslint.config.mjs', 'tooling/eslint/**/*', '.github/scripts/**/eslint-*.mjs') }}-";
+    assert.equal(lint.split(`key: ${key}`).length - 1, 2, 'restore and save must share the same cache key');
+  });
+
   it('declares permissions at the workflow level or on every job', () => {
     const missing = [];
     for (const { file, text } of workflows) {
