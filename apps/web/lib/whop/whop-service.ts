@@ -198,6 +198,10 @@ export class WhopService {
     const token = await this.accessToken(connection);
     const slug = slugifyProductTitle(input.title);
     let intent = await this.store.intentFor(input.personaId, slug);
+    if (intent !== null && intent.business_id !== connection.business_id) {
+      await this.store.deleteIntent(intent.id);
+      intent = null;
+    }
     if (intent === null) {
       intent = await this.store.insertIntent({
         owner_id: input.ownerId,

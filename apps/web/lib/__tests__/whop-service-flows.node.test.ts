@@ -238,7 +238,7 @@ describe('whop products and checkout links', () => {
       fakeStore({
         personaOwner: async () => 'owner-1',
         connectionForPersona: async () => connection(),
-        intentFor: async () => ({ id: 'intent-1', idempotency_key: 'key-1', product_id: 'prod_9', variant_ids: [] }),
+        intentFor: async () => ({ id: 'intent-1', idempotency_key: 'key-1', business_id: 'biz_1', product_id: 'prod_9', variant_ids: [] }),
         updateIntent: async () => undefined,
       }),
     );

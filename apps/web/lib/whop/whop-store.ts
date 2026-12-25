@@ -177,6 +177,11 @@ export class WhopStore {
     return data;
   }
 
+  async deleteIntent(id: string): Promise<void> {
+    const { error } = await this.supabase.from('whop_creation_intents').delete().eq('id', id);
+    if (error) throw error;
+  }
+
   async updateIntent(id: string, patch: Database['public']['Tables']['whop_creation_intents']['Update']): Promise<void> {
     const { error } = await this.supabase
       .from('whop_creation_intents')

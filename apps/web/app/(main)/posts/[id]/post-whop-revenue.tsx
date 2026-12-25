@@ -16,7 +16,7 @@ export function PostWhopRevenue({ personaId, postId }: { personaId: string | nul
   useEffect(() => {
     if (personaId === null) return;
     let cancelled = false;
-    void fetch(`/api/whop/sales?personaId=${personaId}&postId=${postId}&days=30`, {
+    void fetch(`/api/whop/sales?personaId=${encodeURIComponent(personaId)}&postId=${encodeURIComponent(postId)}&days=30`, {
       signal: AbortSignal.timeout(15_000),
     })
       .then(async (response) => (response.ok ? ((await response.json()) as PostSales) : null))
