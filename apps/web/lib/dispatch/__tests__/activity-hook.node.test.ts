@@ -114,7 +114,7 @@ describe('runActivityHookWith', () => {
         { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
         { id: 'acct-2', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
         { id: 'acct-3', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'blogger' },
-        { id: 'acct-4', expiresAt: '2030-01-06T00:00:00.000Z', provider: 'youtube' },
+        { id: 'acct-4', expiresAt: '2030-01-06T00:00:00.000Z', provider: 'linkedin' },
       ]),
     });
     const report = await runActivityHookWith(h.deps, USER);

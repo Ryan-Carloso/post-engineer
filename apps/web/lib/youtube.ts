@@ -112,13 +112,10 @@ export async function refreshYoutubeTokenFromPayload(
   try {
     credentials = (await oauth2Client.refreshAccessToken()).credentials;
   } catch (error) {
-    const status = typeof error === 'object' && error !== null && 'response' in error
-      ? (error as { response?: { status?: unknown } }).response?.status
-      : undefined;
     const code = typeof error === 'object' && error !== null && 'response' in error
       ? (error as { response?: { data?: { error?: unknown } } }).response?.data?.error
       : undefined;
-    if (status === 401 || code === 'invalid_grant') {
+    if (code === 'invalid_grant') {
       throw new AuthError('YouTube refresh token was rejected. Reconnect the channel.', 'refresh_rejected');
     }
     throw error;

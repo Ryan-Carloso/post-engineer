@@ -152,7 +152,7 @@ export async function refreshPinterestTokenFromPayload(
   const refreshed = await refreshPinterestAccessToken(refreshToken);
   return {
     accessToken: refreshed.access_token,
-    ...(refreshed.refresh_token === null ? {} : { refreshToken: refreshed.refresh_token }),
+    ...(typeof refreshed.refresh_token === 'string' && refreshed.refresh_token !== '' ? { refreshToken: refreshed.refresh_token } : {}),
     expiresInSeconds: refreshed.expires_in,
   };
 }

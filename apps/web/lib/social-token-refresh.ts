@@ -7,7 +7,7 @@ export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 export const TOKEN_REFRESH_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
 export const TUMBLR_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 export const BLOGGER_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
-export const SHORT_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
+const SHORT_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 
 const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   youtube: SHORT_TOKEN_REFRESH_WINDOW_MS,
