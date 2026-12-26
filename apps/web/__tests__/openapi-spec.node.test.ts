@@ -134,7 +134,7 @@ describe('public/openapi.json', () => {
     const persona = operation.parameters?.find((parameter) => parameter.name === 'personaId');
     expect(persona?.required).toBe(false);
     expect(persona?.schema.format).toBe('uuid');
-    expect(persona?.description).toContain('never widens');
+    expect(persona?.description).toContain('Compare only the videos of this persona');
   });
 
   it('takes the native resync provider enum from the shared native list', () => {

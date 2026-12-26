@@ -56,6 +56,6 @@ describe('takeUploadedPhoto', () => {
     expect(taken.ok).toBe(false);
     if (taken.ok) return;
     expect(taken.response.status).toBe(500);
-    expect(logger.error).toHaveBeenCalledWith('[api/persona] photo upload failed', expect.any(Error), { uploadId: 'up-1' });
+    expect(logger.error).toHaveBeenCalledWith('[api/persona] photo upload failed', expect.any(Error), { upload_id: 'up-1' });
   });
 });

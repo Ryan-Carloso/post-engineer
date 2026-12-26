@@ -37,7 +37,7 @@ export async function resolvePublishAiLabel(
     .maybeSingle();
   if (personaError) {
     if (ledger !== null) await releaseAsapLedger(ledger, personaError);
-    logger.error('[publish-existing] persona ai_label lookup failed', personaError, { userId });
+    logger.error('[publish-existing] persona ai_label lookup failed', personaError, { user_id: userId });
     return {
       ok: false,
       response: apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {

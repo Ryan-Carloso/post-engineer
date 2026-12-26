@@ -9,8 +9,8 @@ export const helpConnectAccounts: DocPage = {
     pt: 'Ligue suas contas sociais para publicar vídeos nelas automaticamente.',
     en: 'Connect your social accounts to publish videos to them automatically.',
   },
-  updatedAt: '2026-12-20',
-  contentHash: '6de14cf5b5a4afafe83cbf0b2f22b4d1f83a77f5efaf5343bafc45fabb37dd72',
+  updatedAt: '2026-12-26',
+  contentHash: 'c53c728d791854741a660e316c9ba0280ac568232e26aecb31513a2cdc1d63e2',
   blocks: [
     {
       kind: 'paragraph',

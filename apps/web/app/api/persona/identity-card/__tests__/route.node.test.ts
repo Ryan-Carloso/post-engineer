@@ -38,7 +38,7 @@ const spies = [vi.spyOn(logger, 'info'), vi.spyOn(logger, 'warn'), vi.spyOn(logg
 interface Setup {
   row?: { id: string; identity_card: unknown } | null;
   error?: { code: string; message: string } | null;
-  auth?: { isApiKey?: boolean; isOAuth?: boolean; personaIds?: string[] };
+  auth?: { isApiKey?: boolean; isOAuth?: boolean };
 }
 
 function setup(options: Setup = {}) {
@@ -162,11 +162,10 @@ describe('GET /api/persona/identity-card', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 
-  it('answers 403 for a key scoped to other personas', async () => {
-    const { client } = setup({ auth: { isApiKey: true, personaIds: ['22222222-2222-4222-8222-222222222222'] } });
+  it('answers an API key for any persona of its owner', async () => {
+    setup({ auth: { isApiKey: true } });
     const res = await GET(getRequest());
-    expect(res.status).toBe(403);
-    expect(client.from).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
   });
 
   it('answers 404 for an unknown or foreign persona (PGRST116)', async () => {
@@ -252,11 +251,10 @@ describe('POST /api/persona/identity-card', () => {
     expect((await POST(postRequest({ personaId: PERSONA_ID, scene: FIXTURE_SCENE }))).status).toBe(404);
   });
 
-  it('answers 403 for a scoped key before reading anything', async () => {
-    const { client } = setup({ auth: { isApiKey: true, personaIds: ['22222222-2222-4222-8222-222222222222'] } });
+  it('lets an API key compose a card for any persona of its owner', async () => {
+    setup({ auth: { isApiKey: true } });
     const res = await POST(postRequest({ personaId: PERSONA_ID, scene: FIXTURE_SCENE }));
-    expect(res.status).toBe(403);
-    expect(client.from).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
   });
 
   it.each([

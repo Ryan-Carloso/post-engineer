@@ -2,11 +2,10 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
-import { selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
+import { fetchPostsUpTo, selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
 import { META_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { classifyProviderError } from '@/lib/upload/provider-error-class';
 import { METRICS_NONE, isFailureCategory, type FailureCategory, type PublishFailureBar, type PublishFailuresQuery } from './metrics-query';
-import { postInPersonaScope } from './post-scope';
 
 export const PARETO_TOP_LIMIT = 8;
 const PARETO_OTHER_CATEGORY: FailureCategory = 'other';
@@ -126,7 +125,6 @@ function periodCutoff(period: PublishFailuresQuery['period'], now: Date): number
 function postInScope(
   post: FailurePostInput,
   query: PublishFailuresQuery,
-  scope: ReadonlyArray<string> | null,
   cutoff: number,
 ): boolean {
   if (post.status !== 'failed' && post.status !== 'published') return false;
@@ -137,7 +135,7 @@ function postInScope(
   } else if (query.personaId !== null && post.personaId !== query.personaId) {
     return false;
   }
-  return postInPersonaScope(post.personaId, scope);
+  return true;
 }
 
 function countOutcome(
@@ -162,15 +160,13 @@ export function computePublishFailurePareto(input: {
   posts: FailurePostInput[];
   query: PublishFailuresQuery;
   now: Date;
-  personaIds?: ReadonlyArray<string> | null;
   truncated?: boolean;
 }): PublishFailurePareto {
   const { query, now } = input;
-  const scope = input.personaIds ?? null;
   const cutoff = periodCutoff(query.period, now);
   const counts = new Map<string, FailureCount>();
   for (const post of input.posts) {
-    if (!postInScope(post, query, scope, cutoff)) continue;
+    if (!postInScope(post, query, cutoff)) continue;
     for (const entry of post.outcomes) countOutcome(counts, entry, query);
   }
   const total = [...counts.values()].reduce((sum, bar) => sum + bar.count, 0);
@@ -214,16 +210,10 @@ function toFailurePost(
   };
 }
 
-function scopeContradictsFilter(query: PublishFailuresQuery, scope: ReadonlyArray<string> | null): boolean {
-  if (scope === null) return false;
-  if (query.personaId === METRICS_NONE) return true;
-  return query.personaId !== null && query.personaId !== METRICS_NONE && !scope.includes(query.personaId);
-}
-
-function postsScope(query: PublishFailuresQuery, scope: ReadonlyArray<string> | null): PersonaScope | null {
+function postsScope(query: PublishFailuresQuery): PersonaScope | null {
   if (query.personaId === METRICS_NONE) return { personaIds: [], withUnassigned: true };
   if (query.personaId !== null) return { personaIds: [query.personaId], withUnassigned: false };
-  return scope === null ? null : { personaIds: scope, withUnassigned: false };
+  return null;
 }
 
 async function fetchPostsForStatus(
@@ -234,16 +224,19 @@ async function fetchPostsForStatus(
   scope: PersonaScope | null,
 ): Promise<{ records: Array<Record<string, unknown>>; truncated: boolean }> {
   const columns = 'id, status, slot_at, publish_outcomes';
-  const { data, error } = await selectPosts(supabase, scope, scope === null ? columns : `${columns}, persona_id`)
-    .eq('user_id', userId)
-    .eq('status', status)
-    .gte('slot_at', cutoff.toISOString())
-    .contains('publish_outcomes', FAILED_OUTCOME)
-    .order('slot_at', { ascending: false })
-    .order('id', { ascending: true })
-    .limit(FAILURE_POSTS_LIMIT + 1);
-  if (error) throw new Error(`publish failures lookup failed: ${error.message}`);
-  const records = Array.isArray(data) ? data : [];
+  const { data, error } = await fetchPostsUpTo(
+    () =>
+      selectPosts(supabase, scope, scope === null ? columns : `${columns}, persona_id`)
+        .eq('user_id', userId)
+        .eq('status', status)
+        .gte('slot_at', cutoff.toISOString())
+        .contains('publish_outcomes', FAILED_OUTCOME)
+        .order('slot_at', { ascending: false })
+        .order('id', { ascending: true }),
+    FAILURE_POSTS_LIMIT + 1,
+  );
+  if (error) throw new Error(`publish failures lookup failed: ${(error as { message: string }).message}`);
+  const records = data;
   return { records: records.slice(0, FAILURE_POSTS_LIMIT), truncated: records.length > FAILURE_POSTS_LIMIT };
 }
 
@@ -267,11 +260,8 @@ export async function fetchPublishFailures(
   userId: string,
   query: PublishFailuresQuery,
   now: Date,
-  options?: { personaIds?: ReadonlyArray<string> | null },
 ): Promise<PublishFailurePareto> {
-  const scope = options?.personaIds ?? null;
-  if (scopeContradictsFilter(query, scope) || scope?.length === 0) return emptyPareto(query.period);
-  const readScope = postsScope(query, scope);
+  const readScope = postsScope(query);
   const cutoff = new Date(periodCutoff(query.period, now));
   const batches: Array<Array<Record<string, unknown>>> = [];
   let truncated = false;
@@ -293,7 +283,6 @@ export async function fetchPublishFailures(
     posts,
     query,
     now,
-    personaIds: scope,
     truncated,
   });
 }

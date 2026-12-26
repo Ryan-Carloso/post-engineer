@@ -111,7 +111,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       await reportProfileFetchFailed('3speak', 'connect', upsertError ?? new Error('Could not save the 3Speak account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the 3Speak account.', 'POST /api/threespeak-connect', {
         cause: upsertError,
-        metadata: { userId: auth.userId },
+        metadata: { user_id: auth.userId },
       });
     }
 
@@ -128,7 +128,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     }
     return routeErrorResponse(500, 'Could not connect the 3Speak account.', 'POST /api/threespeak-connect', {
       cause: error,
-      metadata: { userId: auth.userId },
+      metadata: { user_id: auth.userId },
       logMessage: '3Speak connection failed.',
     });
   }

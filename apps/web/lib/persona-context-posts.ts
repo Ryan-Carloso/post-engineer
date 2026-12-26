@@ -55,7 +55,7 @@ async function personaScheduleIds(supabase: SupabaseClient, userId: string, pers
   const schedules = await supabase.from('schedules').select('id').eq('user_id', userId).eq('persona_id', personaId);
   const rows = IdRowsSchema.safeParse(schedules.data);
   if (schedules.error || !rows.success) {
-    logger.error('[persona-context] schedule lookup failed', { personaId, code: schedules.error?.code });
+    logger.error('[persona-context] schedule lookup failed', { persona_id: personaId, code: schedules.error?.code });
     return null;
   }
   return rows.data.map((row) => row.id);
@@ -122,7 +122,7 @@ async function readLiftViews(
     .limit(PERSONA_CONTEXT_METRIC_ROW_CAP + 1);
   const rows = parseMetricRows(result, 'lift metrics');
   if (rows.length > PERSONA_CONTEXT_METRIC_ROW_CAP) {
-    logger.warn('[persona-context] lift metrics truncated, lift left empty', { personaId, cap: PERSONA_CONTEXT_METRIC_ROW_CAP });
+    logger.warn('[persona-context] lift metrics truncated, lift left empty', { persona_id: personaId, cap: PERSONA_CONTEXT_METRIC_ROW_CAP });
     return null;
   }
   return liftViewsByPost(rows);
@@ -153,7 +153,7 @@ export async function recentPersonaPosts(
     .limit(limit);
   const parsed = z.array(ContextPostRowSchema).safeParse(posts.data);
   if (posts.error || !parsed.success) {
-    logger.error('[persona-context] post lookup failed', { personaId, code: posts.error?.code });
+    logger.error('[persona-context] post lookup failed', { persona_id: personaId, code: posts.error?.code });
     return null;
   }
   const rows = parsed.data;
@@ -193,7 +193,7 @@ export async function recentPersonaPosts(
     });
   } catch (error) {
     logger.error('[persona-context] post facts lookup failed', {
-      personaId,
+      persona_id: personaId,
       error: error instanceof Error ? error.message : String(error),
     });
     return null;

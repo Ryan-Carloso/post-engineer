@@ -33,8 +33,8 @@ function authenticatedAs(userId: string, extra: Record<string, unknown> = {}): v
   requireSupabaseSession.mockResolvedValue({ auth: { userId, accessToken: 't', ...extra }, error: null });
 }
 
-function scopedKeyOf(userId: string): void {
-  authenticatedAs(userId, { isApiKey: true, personaIds: [] });
+function apiKeyOf(userId: string): void {
+  authenticatedAs(userId, { isApiKey: true, keyId: 'key-1' });
 }
 
 function signedOut(status = 401): void {
@@ -136,11 +136,13 @@ describe('GET /api/prompts', () => {
     expect(body.prompts.filter((entry) => entry.slug === 'clash')).toEqual([expect.objectContaining({ source: 'own' })]);
   });
 
-  it('does not show a persona-scoped key the account private prompts', async () => {
+  it('shows an API key the account private prompts, as own', async () => {
     seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Mine', body: 'a' }]);
-    scopedKeyOf(ALICE);
-    const body = (await (await listPrompts(request('/api/prompts'))).json()) as { prompts: Array<{ slug: string }> };
-    expect(body.prompts.map((entry) => entry.slug)).not.toContain('mine');
+    apiKeyOf(ALICE);
+    const body = (await (await listPrompts(request('/api/prompts'))).json()) as { prompts: Array<{ slug: string; source: string }> };
+    expect(body.prompts.filter((entry) => entry.slug === 'mine')).toEqual([
+      expect.objectContaining({ slug: 'mine', source: 'own' }),
+    ]);
   });
 
   it('filters the list by search words across slug and title, case-insensitively', async () => {
@@ -301,15 +303,13 @@ describe('GET /api/prompts', () => {
     expect(db.queries).toEqual([]);
   });
 
-  it('keeps the persona filter empty for persona-scoped API keys', async () => {
+  it('serves the persona filter to API keys like any signed-in caller', async () => {
     const db = seedDb([{ id: PROMPT_LINKED, owner_id: ALICE, slug: 'linked', title: 'Linked', body: 'a' }]);
     db.linkPromptPersona(PROMPT_LINKED, PERSONA);
-    for (const personaIds of [[], [PERSONA]]) {
-      authenticatedAs(ALICE, { isApiKey: true, personaIds });
-      const body = (await (await listPrompts(request(`/api/prompts?personaId=${PERSONA}`))).json()) as { prompts: unknown[] };
-      expect(body.prompts).toEqual([]);
-    }
-    expect(db.queries.some((query) => query.startsWith('persona_prompts '))).toBe(false);
+    apiKeyOf(ALICE);
+    const body = (await (await listPrompts(request(`/api/prompts?personaId=${PERSONA}`))).json()) as { prompts: Array<{ slug: string }> };
+    expect(body.prompts.map((entry) => entry.slug)).toEqual(['linked']);
+    expect(db.queries).toContain(`persona_prompts select prompt_id eq persona_id=${PERSONA}`);
   });
 
   it('rejects an unknown kind with 400 before reading the database', async () => {
@@ -331,12 +331,12 @@ describe('GET /api/prompts', () => {
     expect(db.queries).toEqual([]);
   });
 
-  it('shows a persona-scoped key the account own public prompt, as community', async () => {
+  it('shows an API key the account own public prompt once, as own', async () => {
     seedDb([{ owner_id: ALICE, slug: 'mine-shared', title: 'Mine shared', body: 'Community text', visibility: 'public' }]);
-    scopedKeyOf(ALICE);
+    apiKeyOf(ALICE);
     const body = (await (await listPrompts(request('/api/prompts'))).json()) as { prompts: Array<{ slug: string; source: string }> };
     expect(body.prompts.filter((entry) => entry.slug === 'mine-shared')).toEqual([
-      { slug: 'mine-shared', title: 'Mine shared', source: 'community', visibility: 'public', kind: 'general', verified: false },
+      { slug: 'mine-shared', title: 'Mine shared', source: 'own', visibility: 'public', kind: 'general', verified: false },
     ]);
   });
 
@@ -535,11 +535,11 @@ describe('POST /api/prompts', () => {
     expect(db.queries).toEqual([]);
   });
 
-  it('returns 403 to a persona-scoped key before touching the database', async () => {
+  it('lets an API key create a prompt for its owner', async () => {
     const db = seedDb();
-    scopedKeyOf(ALICE);
-    expect((await createPrompt(request('/api/prompts', { method: 'POST', body: valid }))).status).toBe(403);
-    expect(db.queries).toEqual([]);
+    apiKeyOf(ALICE);
+    expect((await createPrompt(request('/api/prompts', { method: 'POST', body: valid }))).status).toBe(201);
+    expect(db.rows).toHaveLength(1);
   });
 
   it('applies the write rate limit to the caller', async () => {
@@ -648,10 +648,12 @@ describe('GET /api/prompts/[slug]', () => {
     expect(await response.json()).toMatchObject({ success: false, code: 'PROMPT_NOT_FOUND' });
   });
 
-  it('keeps a persona-scoped key away from the account private prompts', async () => {
+  it('serves the account private prompt to an API key, as own', async () => {
     seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Mine', body: 'secret text' }]);
-    scopedKeyOf(ALICE);
-    expect((await getPrompt(request('/api/prompts/mine'), slugContext('mine'))).status).toBe(404);
+    apiKeyOf(ALICE);
+    const response = await getPrompt(request('/api/prompts/mine'), slugContext('mine'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ prompt: { slug: 'mine', source: 'own', visibility: 'private' } });
   });
 });
 
@@ -730,13 +732,14 @@ describe('PATCH /api/prompts/[slug]', () => {
     expect(db.rows[0]).toMatchObject({ title: 'Bobs', body: 'Community text', owner_id: BOB });
   });
 
-  it('answers 401 to a caller with no credentials and 403 to a persona-scoped key, without querying', async () => {
+  it('answers 401 to a caller with no credentials without querying, and lets an API key edit', async () => {
     const db = seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Old', body: 'old' }]);
     signedOut();
     expect((await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { title: 'New' }, credentials: false }), slugContext('mine'))).status).toBe(401);
-    scopedKeyOf(ALICE);
-    expect((await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { title: 'New' } }), slugContext('mine'))).status).toBe(403);
     expect(db.queries).toEqual([]);
+    apiKeyOf(ALICE);
+    expect((await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { title: 'New' } }), slugContext('mine'))).status).toBe(200);
+    expect(db.rows[0].title).toBe('New');
   });
 });
 
@@ -757,13 +760,14 @@ describe('DELETE /api/prompts/[slug]', () => {
     expect(db.rows).toHaveLength(1);
   });
 
-  it('answers 401 to a caller with no credentials and 403 to a persona-scoped key, keeping the prompt', async () => {
+  it('answers 401 to a caller with no credentials keeping the prompt, and lets an API key delete', async () => {
     const db = seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Mine', body: 'a' }]);
     signedOut();
     expect((await deletePrompt(request('/api/prompts/mine', { method: 'DELETE', credentials: false }), slugContext('mine'))).status).toBe(401);
-    scopedKeyOf(ALICE);
-    expect((await deletePrompt(request('/api/prompts/mine', { method: 'DELETE' }), slugContext('mine'))).status).toBe(403);
     expect(db.rows).toHaveLength(1);
+    apiKeyOf(ALICE);
+    expect((await deletePrompt(request('/api/prompts/mine', { method: 'DELETE' }), slugContext('mine'))).status).toBe(200);
+    expect(db.rows).toEqual([]);
   });
 });
 

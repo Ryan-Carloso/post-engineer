@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { logger } from '@/lib/logger';
@@ -130,10 +129,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const schedule = await loadSchedule(supabase, scheduleId, auth.userId);
   if (schedule.kind === 'response') return schedule.response;
-  if (schedule.schedule.persona_id !== null && !isPersonaAllowed(auth.personaIds, schedule.schedule.persona_id)) {
-    return apiErrorResponse(403, 'This API key does not have access to this schedule.', { route: ROUTE });
-  }
-
   const posts = await loadPosts(supabase, scheduleId, auth.userId);
   if (posts.kind === 'response') return posts.response;
 

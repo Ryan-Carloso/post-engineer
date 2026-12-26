@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 describe('GET /api/experiments', () => {
-  it('compares the caller prompts for the default 7d window, unscoped', async () => {
+  it('compares the caller prompts for the default 7d window, all personas', async () => {
     const response = await get();
     expect(response.status).toBe(200);
     const body: unknown = await response.json();
@@ -59,10 +59,10 @@ describe('GET /api/experiments', () => {
     expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ window: '28d' });
   });
 
-  it('scopes a persona-scoped key to its well-formed persona ids', async () => {
-    signedIn({ isApiKey: true, personaIds: [PERSONA, 'not-a-uuid'] });
+  it('compares all personas for an API key with no requested persona', async () => {
+    signedIn({ isApiKey: true, keyId: 'key-1' });
     await get();
-    expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: [PERSONA] });
+    expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: null });
   });
 
   it('narrows a signed-in user to the requested persona', async () => {
@@ -70,10 +70,10 @@ describe('GET /api/experiments', () => {
     expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: [PERSONA] });
   });
 
-  it('never widens a scoped key to a persona outside its scope', async () => {
-    signedIn({ isApiKey: true, personaIds: [PERSONA] });
+  it('narrows an API key to the requested persona', async () => {
+    signedIn({ isApiKey: true, keyId: 'key-1' });
     await get('?personaId=99999999-2222-4333-8444-555555555555');
-    expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: [] });
+    expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: ['99999999-2222-4333-8444-555555555555'] });
   });
 
   it('rejects a malformed personaId with 400 before any read', async () => {

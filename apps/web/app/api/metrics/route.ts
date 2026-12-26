@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
@@ -10,7 +9,6 @@ import { isSocialProvider } from '@/lib/providers/registry';
 import {
   METRICS_NONE,
   METRICS_ROW_LIMIT,
-  UUID,
   ageHoursOf,
   isAnalyticsStatus,
   isProvisional,
@@ -34,14 +32,8 @@ interface MetricsFilterable<TSelf> {
 function applyMetricsFilters<TSelect extends MetricsFilterable<TSelect>>(
   select: TSelect,
   query: MetricsQuery,
-  scopedPersonaIds: string[] | null,
 ): TSelect {
   let filtered = select;
-  if (scopedPersonaIds !== null) {
-    filtered = scopedPersonaIds.length > 0
-      ? filtered.or(`persona_id.in.(${scopedPersonaIds.join(',')}),persona_id.is.null`)
-      : filtered.is('persona_id', null);
-  }
   if (query.personaId === METRICS_NONE) filtered = filtered.is('persona_id', null);
   else if (query.personaId !== null) filtered = filtered.eq('persona_id', query.personaId);
   if (query.accountId !== null) filtered = filtered.eq('account_id', query.accountId);
@@ -76,14 +68,9 @@ async function getHandler(request: Request): Promise<NextResponse> {
     .eq('user_id', auth.userId)
     .eq('metrics_window', query.window);
 
-  const scopedPersonaIds = isScopedApiKey(auth)
-    ? (auth.personaIds ?? []).filter((id) => UUID.test(id))
-    : null;
-  const select = applyMetricsFilters(baseSelect, query, scopedPersonaIds);
+  const select = applyMetricsFilters(baseSelect, query);
 
-  const coveragePromise = fetchCoverage(supabase, auth.userId, query, new Date(), {
-    personaIds: scopedPersonaIds,
-  }).catch((error: unknown) => {
+  const coveragePromise = fetchCoverage(supabase, auth.userId, query, new Date()).catch((error: unknown) => {
     logger.error('[api/metrics] coverage lookup failed', error);
     return { items: [], networks: [], truncated: false };
   });
@@ -93,7 +80,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
     auth.userId,
     {
       personaId: query.personaId,
-      personaIds: scopedPersonaIds,
       ...(query.postId !== null ? { postId: query.postId } : {}),
     },
     { provider: query.provider, accountId: query.accountId },

@@ -93,7 +93,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       await reportProfileFetchFailed('bluesky', 'connect', upsertError ?? new Error('Could not save the Bluesky account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Bluesky account.', 'POST /api/bluesky-connect', {
         cause: upsertError,
-        metadata: { userId: auth.userId },
+        metadata: { user_id: auth.userId },
       });
     }
 
@@ -110,7 +110,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     }
     return routeErrorResponse(500, 'Could not connect the Bluesky account.', 'POST /api/bluesky-connect', {
       cause: error,
-      metadata: { userId: auth.userId },
+      metadata: { user_id: auth.userId },
       logMessage: 'Bluesky connection failed.',
     });
   }

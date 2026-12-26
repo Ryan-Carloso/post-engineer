@@ -1,15 +1,32 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { SpinnerIcon } from '@/lib/ui';
+import { logClientError } from '@/lib/client-logger';
 import { cn } from '@/lib/utils';
 import { ProviderIcon } from '@/components/provider-icon';
-import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
+import { LoadingCenter } from '@/components/ui/loading-center';
 import type { MetricsRowView } from '@/lib/metrics/metrics-query';
 import { useRetentionCurveQuery } from '@/lib/metrics/metrics-dashboard';
 import { RetentionDropNote } from './retention-drop-note';
 import { Badge } from '@/components/ui/badge';
+
+function RetentionCurveLoadError(): React.ReactElement {
+  const { t } = useI18n();
+  return <p role="alert" className="text-xs text-destructive">{t('metrics.curveError')}</p>;
+}
+
+function chartLoadFailed(error: unknown): typeof RetentionCurveLoadError {
+  logClientError('[metrics] retention chart failed to load', error);
+  return RetentionCurveLoadError;
+}
+
+const RetentionCurveChart = dynamic(
+  () => import('@/components/ui/retention-curve-chart').then((module) => module.RetentionCurveChart, chartLoadFailed),
+  { loading: () => <LoadingCenter className="h-56 py-0" /> },
+);
 
 interface MetricsRowProps {
   row: MetricsRowView;

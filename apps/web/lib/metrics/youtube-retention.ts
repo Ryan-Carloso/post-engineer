@@ -35,7 +35,7 @@ export async function youtubeRetention(
   const snippet = videoSnippet(videoInfo);
   if (snippet.channelId !== target.accountId) {
     logger.warn('[post-metrics] video is not on the account channel; analytics skipped', {
-      accountId: target.accountId,
+      account_id: target.accountId,
       externalId: target.externalId,
     });
     return emptySnapshot('not_owned');

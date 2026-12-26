@@ -136,7 +136,6 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   facebook: (record) => readString(record, 'postId'),
   pinterest: (record) => readString(record, 'postId'),
   '3speak': (record) => readString(record, 'postId'),
-  rumble: (record) => readString(record, 'postId'),
   fanvue: (record) => readString(record, 'postId'),
   telegram: (record) => readString(record, 'postId'),
   tumblr: (record) => readString(record, 'postId'),
@@ -195,7 +194,7 @@ function recordSnapshotFailure(
     logger.info('[post-metrics] snapshot skipped: account gone', {
       postId: post.id,
       provider: target.provider,
-      accountId: target.accountId,
+      account_id: target.accountId,
     });
     return false;
   }
@@ -203,7 +202,7 @@ function recordSnapshotFailure(
     logger.info('[post-metrics] snapshot skipped: insights not available for this post/account', {
       postId: post.id,
       provider: target.provider,
-      accountId: target.accountId,
+      account_id: target.accountId,
       status,
       metaCode,
     });
@@ -214,7 +213,7 @@ function recordSnapshotFailure(
       postId: post.id,
       provider: target.provider,
       externalId: target.externalId,
-      accountId: target.accountId,
+      account_id: target.accountId,
       status,
       metaCode,
     });
@@ -268,7 +267,7 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
             postId: post.id,
             provider: target.provider,
             externalId: target.externalId,
-            accountId: target.accountId,
+            account_id: target.accountId,
           });
           continue;
         }

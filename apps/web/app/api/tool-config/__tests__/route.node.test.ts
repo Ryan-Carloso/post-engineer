@@ -41,14 +41,14 @@ const URL = 'http://localhost:3434/api/tool-config';
 
 function authed() {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: 'u1', isApiKey: false, isOAuth: false, keyId: null, personaIds: null },
+    auth: { userId: 'u1', isApiKey: false, isOAuth: false, keyId: null },
     error: null,
   } as unknown as Awaited<ReturnType<typeof requireSupabaseSession>>);
 }
 
-function authedWithKey(personaIds: string[] | null) {
+function authedWithKey() {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: 'u1', isApiKey: true, isOAuth: false, keyId: 'k1', personaIds },
+    auth: { userId: 'u1', isApiKey: true, isOAuth: false, keyId: 'k1' },
     error: null,
   } as unknown as Awaited<ReturnType<typeof requireSupabaseSession>>);
 }
@@ -72,27 +72,14 @@ describe('GET /api/tool-config', () => {
     expect(getToolConfig).not.toHaveBeenCalled();
   });
 
-  it('denies a persona-scoped API key on GET', async () => {
-    authedWithKey(['persona-a']);
-    const res = await GET(new Request(URL));
-    expect(res.status).toBe(403);
-    expect(getToolConfig).not.toHaveBeenCalled();
-  });
-
-  it('denies an empty-scope API key on GET', async () => {
-    authedWithKey([]);
-    const res = await GET(new Request(URL));
-    expect(res.status).toBe(403);
-    expect(getToolConfig).not.toHaveBeenCalled();
-  });
-
-  it('allows an unscoped API key on GET', async () => {
-    authedWithKey(null);
+  it('allows an API key on GET', async () => {
+    authedWithKey();
     vi.mocked(getToolConfig).mockResolvedValue(null);
     const res = await GET(new Request(URL));
     expect(res.status).toBe(200);
     expect(getToolConfig).toHaveBeenCalledTimes(1);
   });
+
 
   it('returns the unconfigured shape when the user has no row', async () => {
     authed();
@@ -162,11 +149,17 @@ describe('PUT /api/tool-config', () => {
     expect(saveToolConfig).not.toHaveBeenCalled();
   });
 
-  it('denies a persona-scoped API key on PUT', async () => {
-    authedWithKey(['persona-a']);
-    const res = await PUT(new Request(URL, { method: 'PUT', body: '{}' }));
-    expect(res.status).toBe(403);
-    expect(saveToolConfig).not.toHaveBeenCalled();
+  it('allows an API key on PUT', async () => {
+    authedWithKey();
+    vi.mocked(saveToolConfig).mockResolvedValue({
+      searchTool: null,
+      stockSources: [],
+      keysPresent: { tavily: false, exa: false, pexels: false, pixabay: false, coverr: false },
+      keysLast4: { tavily: null, exa: null, pexels: null, pixabay: null, coverr: null },
+    });
+    const res = await PUT(new Request(URL, { method: 'PUT', body: JSON.stringify({ searchTool: null, stockSources: [], keys: {} }) }));
+    expect(res.status).toBe(200);
+    expect(saveToolConfig).toHaveBeenCalledTimes(1);
   });
 
   it('returns 400 on invalid JSON', async () => {

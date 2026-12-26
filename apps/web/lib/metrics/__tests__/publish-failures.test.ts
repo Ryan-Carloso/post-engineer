@@ -42,9 +42,8 @@ function post(overrides: Partial<FailurePostInput> = {}): FailurePostInput {
 function compute(
   posts: FailurePostInput[],
   overrides: Partial<PublishFailuresQuery> = {},
-  scope: ReadonlyArray<string> | null = null,
 ): ReturnType<typeof computePublishFailurePareto> {
-  return computePublishFailurePareto({ posts, query: query(overrides), now: NOW, personaIds: scope });
+  return computePublishFailurePareto({ posts, query: query(overrides), now: NOW });
 }
 
 describe('failureCategoryOf', () => {
@@ -263,7 +262,7 @@ describe('computePublishFailurePareto', () => {
     expect(result.bars.every((bar) => bar.category === 'auth')).toBe(true);
   });
 
-  it('enforces the persona filter and the scoped api-key persona list', () => {
+  it('enforces the requested persona filter and includes every persona without one', () => {
     const posts = [
       post({ id: 'own', personaId: PERSONA }),
       post({ id: 'other', personaId: OTHER_PERSONA }),
@@ -271,8 +270,6 @@ describe('computePublishFailurePareto', () => {
     ];
     expect(compute(posts, { personaId: PERSONA }).total).toBe(1);
     expect(compute(posts, { personaId: '^@none' }).total).toBe(1);
-    expect(compute(posts, {}, [PERSONA]).total).toBe(1);
-    expect(compute(posts, {}, []).total).toBe(0);
     expect(compute(posts).total).toBe(3);
   });
 
@@ -306,9 +303,14 @@ function fakeClient(tables: Record<string, { data: unknown; error: unknown }>) {
     for (const method of ['select', 'eq', 'gte', 'in', 'order', 'is', 'or', 'contains']) {
       builder[method] = vi.fn((...args: unknown[]) => { calls.push({ table, method, args }); return builder; });
     }
-    builder.limit = vi.fn(async (...args: unknown[]) => {
-      calls.push({ table, method: 'limit', args });
-      return tables[table] ?? { data: [], error: null };
+    builder.range = vi.fn(async (...args: unknown[]) => {
+      calls.push({ table, method: 'range', args });
+      const result = tables[table] ?? { data: [], error: null };
+      const [from, to] = args as [number, number];
+      const data = Array.isArray(result.data)
+        ? result.data.slice(from, Math.min(to + 1, from + SERVER_ROW_CAP))
+        : result.data;
+      return { data, error: result.error };
     });
     return builder;
   });
@@ -341,24 +343,24 @@ describe('fetchPublishFailures', () => {
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['status', 'failed'] });
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['status', 'published'] });
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'gte', args: ['slot_at', '2026-09-24T12:00:00.000Z'] });
-    const postLimits = calls.filter((call) => call.table === 'scheduled_posts' && call.method === 'limit');
-    expect(postLimits).toEqual([
-      { table: 'scheduled_posts', method: 'limit', args: [5001] },
-      { table: 'scheduled_posts', method: 'limit', args: [5001] },
+    const postRanges = calls.filter((call) => call.table === 'scheduled_posts' && call.method === 'range');
+    expect(postRanges).toEqual([
+      { table: 'scheduled_posts', method: 'range', args: [0, 999] },
+      { table: 'scheduled_posts', method: 'range', args: [0, 999] },
     ]);
     expect(result.total).toBe(1);
     expect(result.bars[0]).toEqual({ provider: 'youtube', category: 'auth', count: 1, cumulativePct: 100 });
   });
 
-  it('scopes a persona-scoped key in SQL before the posts cap', async () => {
+  it('applies a requested persona filter in SQL before the posts cap', async () => {
     const { client, calls, from } = fakeClient({
       scheduled_posts_by_persona: { data: [postRecord()], error: null },
     });
-    const result = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
+    const result = await fetchPublishFailures(client, 'user-1', query({ personaId: PERSONA }), NOW);
     expect(from.mock.calls).toEqual([['scheduled_posts_by_persona'], ['scheduled_posts_by_persona']]);
     expect(calls).toContainEqual({ table: 'scheduled_posts_by_persona', method: 'in', args: ['persona_id', [PERSONA]] });
     const scopeIndex = calls.findIndex((call) => call.method === 'in' && call.args[0] === 'persona_id');
-    const limitIndex = calls.findIndex((call) => call.method === 'limit');
+    const limitIndex = calls.findIndex((call) => call.method === 'range');
     expect(scopeIndex).toBeGreaterThanOrEqual(0);
     expect(limitIndex).toBeGreaterThan(scopeIndex);
     expect(result.total).toBe(1);
@@ -386,31 +388,37 @@ describe('fetchPublishFailures', () => {
         publish_outcomes: [failsAt(index) ? outcome() : { ...outcome(), status: 'published' }],
       })),
     }) as unknown as SupabaseClient;
-    const scenarios: Array<{ query: PublishFailuresQuery; personaIds: string[] | null; total: number }> = [
-      { query: query(), personaIds: null, total: 30 },
-      { query: query({ personaId: PERSONA }), personaIds: null, total: 10 },
-      { query: query({ personaId: '^@none' }), personaIds: null, total: 10 },
-      { query: query(), personaIds: [PERSONA], total: 10 },
-      { query: query({ personaId: PERSONA }), personaIds: [PERSONA, OTHER_PERSONA], total: 10 },
-      { query: query({ personaId: OTHER_PERSONA }), personaIds: [PERSONA], total: 0 },
-      { query: query({ personaId: '^@none' }), personaIds: [PERSONA], total: 0 },
+    const scenarios: Array<{ query: PublishFailuresQuery; total: number }> = [
+      { query: query(), total: 30 },
+      { query: query({ personaId: PERSONA }), total: 10 },
+      { query: query({ personaId: '^@none' }), total: 10 },
     ];
     for (const scenario of scenarios) {
-      const result = await fetchPublishFailures(client, 'user-1', scenario.query, NOW, { personaIds: scenario.personaIds });
+      const result = await fetchPublishFailures(client, 'user-1', scenario.query, NOW);
       expect(result).toMatchObject({ total: scenario.total, truncated: false });
     }
   });
 
-  it('hides other personas failures from a persona-scoped key', async () => {
-    const { client, from } = fakeClient({
-      scheduled_posts_by_persona: { data: [postRecord({ persona_id: OTHER_PERSONA })], error: null },
+  it('includes failures from every persona when no persona filter is requested', async () => {
+    const { client } = fakeClient({
+      scheduled_posts: { data: [postRecord({ persona_id: OTHER_PERSONA })], error: null },
     });
-    const scoped = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
-    expect(scoped.total).toBe(0);
-    from.mockClear();
-    const emptyScope = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [] });
-    expect(emptyScope.total).toBe(0);
-    expect(from).not.toHaveBeenCalled();
+    const result = await fetchPublishFailures(client, 'user-1', query(), NOW);
+    expect(result.total).toBe(1);
+  });
+
+  it('counts failures past the 1000-row server cap instead of truncating silently', async () => {
+    const TOTAL = SERVER_ROW_CAP + 500;
+    const client = postsTableFake({
+      schedules: Array.from({ length: TOTAL }, (_, index) => ({ id: `s${index}`, user_id: 'user-1', persona_id: PERSONA })),
+      posts: Array.from({ length: TOTAL }, (_, index) => ({
+        id: `post-${index}`, user_id: 'user-1', schedule_id: `s${index}`, status: 'failed',
+        slot_at: new Date(NOW.getTime() - (TOTAL - index) * 60_000).toISOString(),
+        publish_outcomes: [outcome()],
+      })),
+    }) as unknown as SupabaseClient;
+    const result = await fetchPublishFailures(client, 'user-1', query(), NOW);
+    expect(result).toMatchObject({ total: TOTAL, truncated: false });
   });
 
   it('throws when the posts lookup fails', async () => {
@@ -436,7 +444,7 @@ describe('fetchPublishFailures', () => {
         if (column === 'status') status = value === 'published' ? 'published' : 'failed';
         return builder;
       };
-      builder.limit = () => {
+      builder.range = () => {
         started.push(status);
         return pending[status].promise;
       };

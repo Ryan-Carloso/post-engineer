@@ -30,8 +30,8 @@ function fakeClient(tables: Record<string, { data: unknown; error: unknown }>) {
     for (const method of ['select', 'eq', 'gte', 'in', 'order', 'is', 'or', 'contains']) {
       builder[method] = vi.fn((...args: unknown[]) => { calls.push({ table, method, args }); return builder; });
     }
-    builder.limit = vi.fn(async (...args: unknown[]) => {
-      calls.push({ table, method: 'limit', args });
+    builder.range = vi.fn(async (...args: unknown[]) => {
+      calls.push({ table, method: 'range', args });
       return tables[table] ?? { data: [], error: null };
     });
     return builder;
@@ -133,30 +133,17 @@ describe('GET /api/metrics/publish-failures', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it('hides other personas failures from a persona-scoped api key', async () => {
+  it('returns failures of every persona of the owner to an api key', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: SESSION_USER, isApiKey: true, personaIds: [PERSONA] },
+      auth: { userId: SESSION_USER, isApiKey: true },
       error: null,
     } as never);
     fakeClient({
-      scheduled_posts_by_persona: { data: [postRecord({ persona_id: OTHER_PERSONA })], error: null },
+      scheduled_posts: { data: [postRecord({ persona_id: OTHER_PERSONA })], error: null },
     });
     const response = await get('?period=28d');
     const body = (await response.json()) as { total: number };
     expect(response.status).toBe(200);
-    expect(body.total).toBe(0);
-  });
-
-  it('still returns the totals for a null-scope api key', async () => {
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: SESSION_USER, isApiKey: true, personaIds: null },
-      error: null,
-    } as never);
-    fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-    });
-    const response = await get('?period=28d');
-    const body = (await response.json()) as { total: number };
     expect(body.total).toBe(1);
   });
 });

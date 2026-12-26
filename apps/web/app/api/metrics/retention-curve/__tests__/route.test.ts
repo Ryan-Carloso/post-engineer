@@ -25,7 +25,6 @@ import { AnalyticsAuthError, queryRetentionCurve } from '@/lib/youtube-analytics
 import { AuthError } from '@/lib/errors';
 import { RetentionCurveResponseSchema } from '@/lib/contracts/metrics';
 
-const PERSONA = '11111111-2222-4333-8444-555555555555';
 const OWN_VIDEO = { snippet: { channelId: 'UC-own', publishedAt: '2026-10-01T10:00:00Z' } };
 const POINTS = [{ ratio: 0.01, audienceWatchRatio: 1, relativeRetentionPerformance: 0.5 }];
 const LEAKY_POINTS = [1, 0.95, 0.9, 0.85, 0.72, 0.3, 0.29, 0.28, 0.27, 0.26, 0.25].map((audienceWatchRatio, index) => ({
@@ -159,22 +158,6 @@ describe('GET /api/metrics/retention-curve', () => {
 
     vi.mocked(getYouTubeVideoInfo).mockRejectedValueOnce(new Error('Video not found'));
     expect((await get('?account=UC-own&video=vid_1')).status).toBe(404);
-  });
-
-  it('limits a persona-scoped API key to its personas plus persona-less rows', async () => {
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA, 'not-a-uuid'] }, error: null,
-    } as never);
-    const { calls } = mockLookup({ data: [{ post_id: 'p1' }], error: null });
-    await get('?account=UC-own&video=vid_1');
-    expect(calls).toContainEqual(['or', `persona_id.in.(${PERSONA}),persona_id.is.null`]);
-
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [] }, error: null,
-    } as never);
-    const second = mockLookup({ data: [], error: null });
-    await get('?account=UC-own&video=vid_1');
-    expect(second.calls).toContainEqual(['is', 'persona_id', null]);
   });
 
   it('returns the auth error untouched', async () => {

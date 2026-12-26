@@ -10,6 +10,8 @@ export function scrollToErrorField(field?: string): void {
 
   if (!target) return;
 
+  target.closest('details')?.setAttribute('open', '');
+
   if (typeof target.scrollIntoView === 'function') {
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }

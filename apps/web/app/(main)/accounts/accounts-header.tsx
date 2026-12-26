@@ -2,10 +2,8 @@
 
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import { useRefreshAccountProfilesMutation } from '@/lib/account-profile-refresh';
 import { useI18n } from '@/lib/i18n/provider';
-import { AccountsIcon } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 type RefreshStatus = 'idle' | 'pending' | 'done' | 'error';
@@ -24,8 +22,9 @@ export function AccountsHeader(): React.ReactElement {
     <div className="flex w-full flex-col items-start gap-1 sm:w-auto sm:items-end">
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
+        className="text-muted-text hover:bg-sunken hover:text-ink"
         onClick={() => mutation.mutate()}
         disabled={status === 'pending'}
         data-testid="accounts-refresh-profiles"
@@ -44,12 +43,9 @@ export function AccountsHeader(): React.ReactElement {
     </div>
   );
   return (
-    <PageHeader
-      variant="dark"
-      icon={<AccountsIcon />}
-      title={t('accounts.title')}
-      description={t('accounts.subtitle')}
-      actions={refreshColumn}
-    />
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-2xl font-semibold tracking-tight text-ink">{t('accounts.title')}</h2>
+      {refreshColumn}
+    </header>
   );
 }

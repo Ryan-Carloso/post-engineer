@@ -18,12 +18,10 @@ export async function fetchLast24h(
   supabase: SupabaseClient,
   userId: string,
   query: Last24hQuery,
-  options?: { personaIds?: ReadonlyArray<string> | null },
 ): Promise<Last24hComputed> {
   if (query.provider !== null && query.provider !== 'youtube') return EMPTY;
   const posts = await loadLivePosts(supabase, userId, {
     personaId: query.personaId,
-    personaIds: options?.personaIds ?? null,
   });
   return computeLastDay(await youtubeSeriesFor(supabase, userId, posts, query.accountId, { refresh: 'background' }));
 }

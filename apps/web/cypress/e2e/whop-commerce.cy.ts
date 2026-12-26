@@ -1,7 +1,7 @@
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
-  pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [],
+  pinterest: [], '3speak': [], fanvue: [], telegram: [], tumblr: [], ghost: [],
   wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [], kick: [],
 };
 
@@ -24,9 +24,7 @@ describe('Whop commerce on the persona', () => {
       statusCode: 200,
       body: { success: true, defaults: EMPTY_ACCOUNTS },
     });
-    cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
     cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: null, bibleUpdatedAt: null } });
-    cy.intercept('GET', '/api/persona/memory*', { statusCode: 200, body: { success: true, memories: [], total: 0 } });
     cy.intercept('GET', '/api/whop/status*', {
       statusCode: 200,
       body: {
@@ -49,8 +47,8 @@ describe('Whop commerce on the persona', () => {
   });
 
   it('shows the connected Whop business, picked variant and revenue', () => {
-    cy.visit(`/personas/${PERSONA_ID}/contas`);
-    cy.contains('Whop', { timeout: 15_000 }).scrollIntoView();
+    cy.visit(`/personas/${PERSONA_ID}`);
+    cy.get('[data-testid=persona-whop] summary', { timeout: 15_000 }).scrollIntoView().click();
     cy.contains('CheckTheFilings').should('be.visible');
     cy.contains('plan_alerts').should('be.visible');
     cy.contains('27.00 USD').should('be.visible');

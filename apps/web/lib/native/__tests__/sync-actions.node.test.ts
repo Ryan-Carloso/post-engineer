@@ -321,7 +321,7 @@ describe('cancelNativeOnAccountDisconnect', () => {
 
     expect(logger.warn).toHaveBeenCalledWith(
       '[native] a scheduled item stayed on the network after the account was disconnected',
-      expect.objectContaining({ slotId: 'slot-1', provider: 'youtube', accountId: 'acct-yt' }),
+      expect.objectContaining({ slotId: 'slot-1', provider: 'youtube', account_id: 'acct-yt' }),
     );
     expect(syncSlotDispatch).not.toHaveBeenCalled();
   });

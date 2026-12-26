@@ -3,7 +3,6 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiErrorResponse } from '@/lib/api-error';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { personaRouteSession, type PersonaRouteAuth } from '@/lib/persona-route-auth';
 import { WhopServiceError } from './whop-errors';
@@ -18,17 +17,6 @@ export function whopService(): WhopService {
 
 export async function whopCaller(request: Request, route: string): Promise<PersonaRouteAuth | NextResponse> {
   return personaRouteSession(request, route);
-}
-
-export function scopedPersona(auth: PersonaRouteAuth, personaId: string, route: string): string | NextResponse {
-  if (!isPersonaAllowed(auth.personaIds ?? null, personaId)) {
-    return apiErrorResponse(403, 'This API key cannot access this persona.', {
-      route,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-      field: 'personaId',
-    });
-  }
-  return personaId;
 }
 
 export async function parseWhopBody<T extends z.ZodType>(

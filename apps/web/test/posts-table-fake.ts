@@ -10,7 +10,7 @@ export const SERVER_ROW_CAP = 1000;
 const MAX_IDS_IN_URL = 400;
 
 const VIEW_SQL = readFileSync(
-  join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '171_scheduled-posts-by-persona.sql'),
+  join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '173_scheduled-posts-by-persona.sql'),
   'utf8',
 );
 const VIEW_COLUMNS = new Set([...VIEW_SQL.matchAll(/^ {4}sp?\.(\w+),?$/gm)].map((match) => match[1]));
@@ -61,6 +61,7 @@ export function postsTableFake({ posts, schedules }: { posts: FakeRow[]; schedul
     const sorts: { column: string; ascending: boolean }[] = [];
     let columns: string[] = [];
     let limit = SERVER_ROW_CAP;
+    let rangeFrom = 0;
     let error: { message: string } | null = null;
     const answer = () => {
       if (error !== null) return { data: null, error };
@@ -73,7 +74,7 @@ export function postsTableFake({ posts, schedules }: { posts: FakeRow[]; schedul
           }
           return 0;
         })
-        .slice(0, Math.min(limit, SERVER_ROW_CAP))
+        .slice(rangeFrom, rangeFrom + Math.min(limit, SERVER_ROW_CAP))
         .map((row) => Object.fromEntries(columns.filter((column) => column in row).map((column) => [column, row[column]])));
       return { data, error: null };
     };
@@ -104,6 +105,11 @@ export function postsTableFake({ posts, schedules }: { posts: FakeRow[]; schedul
       },
       limit: (count: number) => {
         limit = count;
+        return builder;
+      },
+      range: (from: number, to: number) => {
+        rangeFrom = from;
+        limit = to - from + 1;
         return builder;
       },
       then: <T>(resolve: (value: ReturnType<typeof answer>) => T) => Promise.resolve(answer()).then(resolve),

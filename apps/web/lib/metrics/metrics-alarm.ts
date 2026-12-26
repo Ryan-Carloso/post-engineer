@@ -68,7 +68,7 @@ export async function syncMetricsAlarm(
     deps = defaultDeps();
   } catch (error) {
     logger.warn('[dispatch] metrics alarm not set; wake-up is not configured', {
-      userId,
+      user_id: userId,
       error: error instanceof Error ? error.message : 'unknown error',
     });
     return 'failed';

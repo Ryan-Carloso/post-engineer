@@ -12,14 +12,14 @@ export async function resetYouTubeRetentionWindows(userId: string, channelId: st
     });
     if (error) {
       logger.error('[youtube-oauth] retention windows reset failed', {
-        userId,
+        user_id: userId,
         channelId,
         error: error.message,
       });
     }
   } catch (error) {
     logger.error('[youtube-oauth] retention windows reset threw', {
-      userId,
+      user_id: userId,
       channelId,
       error: error instanceof Error ? error.message : String(error),
     });

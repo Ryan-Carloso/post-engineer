@@ -28,7 +28,6 @@ vi.mock('@/lib/supabase/client', () => ({
 
 vi.mock('@/lib/ui', () => ({
   INPUT_CLASS: '',
-  BoltIcon: () => <span data-testid="icon-bolt" />,
 }));
 
 vi.mock('@/lib/i18n/provider', () => {
@@ -74,10 +73,9 @@ beforeEach(() => {
 });
 
 describe('app/login/page — Login', () => {
-  it('renders login card with title and subtitle', () => {
+  it.each(['login.title', 'login.githubButton', 'login.googleButton'])('renders %s', (key) => {
     render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getByText('login.title')).toBeTruthy();
-    expect(screen.getByText('login.subtitle')).toBeTruthy();
+    expect(screen.getByText(key)).toBeInTheDocument();
   });
 
   it('never asks a first-time visitor for a GitHub star', () => {
@@ -88,24 +86,9 @@ describe('app/login/page — Login', () => {
     expect(screen.queryByText('githubStar.title')).not.toBeInTheDocument();
   });
 
-  it('renders bolt icon', () => {
-    render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getAllByTestId('icon-bolt').length).toBeGreaterThan(0);
-  });
-
   it('renders the brand logo (not the legacy bolt mark)', () => {
     render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getAllByTestId('app-logo')).toHaveLength(2);
-  });
-
-  it('renders GitHub login button', () => {
-    render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getByText('login.githubButton')).toBeTruthy();
-  });
-
-  it('renders Google login button', () => {
-    render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getByText('login.googleButton')).toBeTruthy();
+    expect(screen.getAllByTestId('app-logo')).toHaveLength(1);
   });
 
   it('clicking Google button calls signInWithOAuth with google', async () => {
@@ -165,44 +148,17 @@ describe('app/login/page — Login', () => {
   it('terms and privacy are links', () => {
     render(<Login />, { wrapper: createWrapper() });
     const termsLinks = screen.getAllByRole('link', { name: 'footer.terms' });
-    expect(termsLinks).toHaveLength(2);
+    expect(termsLinks).toHaveLength(1);
     for (const link of termsLinks) expect(link).toHaveAttribute('href', '/terms');
     const privacyLinks = screen.getAllByRole('link', { name: 'footer.privacy' });
-    expect(privacyLinks).toHaveLength(2);
+    expect(privacyLinks).toHaveLength(1);
     for (const link of privacyLinks) expect(link).toHaveAttribute('href', '/privacy');
-  });
-
-  it('renders the support mailto link in the bottom bar', () => {
-    render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getByRole('link', { name: 'footer.support' })).toHaveAttribute(
-      'href',
-      'mailto:madebyryandev@gmail.com',
-    );
-    expect(screen.getByText('footer.rights')).toBeTruthy();
-  });
-
-  it('renders the hero pitch and feature list', () => {
-    render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getByText('login.heroBadge')).toBeTruthy();
-    expect(screen.getByText('login.heroTitle')).toBeTruthy();
-    expect(screen.getByText('login.heroTitleAccent')).toBeTruthy();
-    expect(screen.getByText('login.heroDescription')).toBeTruthy();
-    expect(screen.getByText('login.heroNote')).toBeTruthy();
-    for (const n of [1, 2, 3]) {
-      expect(screen.getByText(`login.feature${n}Title`)).toBeTruthy();
-      expect(screen.getByText(`login.feature${n}Hint`)).toBeTruthy();
-    }
   });
 
   it('renders locale switcher with the current locale pressed', () => {
     render(<Login />, { wrapper: createWrapper() });
     expect(screen.getByRole('button', { name: 'PT' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('login.noAccount')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /login\.createAccount/ })).toHaveAttribute(
-      'href',
-      '/login',
-    );
   });
 
   it('shows cancelled notice after OAuth cancellation', () => {

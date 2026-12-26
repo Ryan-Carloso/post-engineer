@@ -85,7 +85,6 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   facebook: 'providerAccountId',
   pinterest: 'providerAccountId',
   '3speak': 'providerAccountId',
-  rumble: 'providerAccountId',
   fanvue: 'providerAccountId',
   telegram: 'providerAccountId',
   tumblr: 'providerAccountId',

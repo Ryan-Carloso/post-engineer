@@ -174,7 +174,7 @@ describe('syncAccountProfile', () => {
   beforeEach(() => {
     for (const key of Object.keys(sources)) delete sources[key];
     sources.instagram = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
-    sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
+    sources.hashnode = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
     sources.bluesky = { pictureKey: 'avatar', applies: vi.fn(() => true), fetch: vi.fn() };
     sources['3speak'] = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
     vi.mocked(updateSocialAccountMetadata).mockReset();
@@ -450,18 +450,18 @@ describe('syncAccountProfile', () => {
     });
   });
 
-  it('flags a non-applies row (Rumble) whose stored token is undecryptable', async () => {
+  it('flags a non-applies row (Hashnode) whose stored token is undecryptable', async () => {
     const failure = new Error('Invalid authentication tag length: 2');
     vi.mocked(getSocialAccountTokens).mockRejectedValueOnce(failure);
-    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+    const rec = record({ provider: 'hashnode', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
     await expect(
       syncAccountProfile(supabase, 'u1', rec, { now: () => NOW }),
     ).rejects.toBe(failure);
-    expect(reportProfileFetchFailed).toHaveBeenCalledWith('rumble', 'sync', failure);
-    expect(sources.rumble.fetch).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('hashnode', 'sync', failure);
+    expect(sources.hashnode.fetch).not.toHaveBeenCalled();
     expect(notifyAccountBreak).toHaveBeenCalledWith(expect.objectContaining({
       userId: 'u1',
-      provider: 'rumble',
+      provider: 'hashnode',
       accountId: 'chan-1',
       socialAccountId: 'rec-1',
       error: failure,
@@ -469,14 +469,14 @@ describe('syncAccountProfile', () => {
   });
 
   it('stamps the credential check on a non-applies row when the probe decrypts its token', async () => {
-    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+    const rec = record({ provider: 'hashnode', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
     const verified = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
-    expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'rumble', 'chan-1');
-    expect(sources.rumble.fetch).not.toHaveBeenCalled();
+    expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'hashnode', 'chan-1');
+    expect(sources.hashnode.fetch).not.toHaveBeenCalled();
     expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
       supabase,
       'u1',
-      'rumble',
+      'hashnode',
       'chan-1',
       expect.objectContaining({ profileSyncedAt: NOW.toISOString() }),
     );
@@ -500,7 +500,7 @@ describe('syncAccountProfile', () => {
   it('writes a marker when the credential stamp write fails', async () => {
     const failure = new Error('database down');
     vi.mocked(updateSocialAccountMetadata).mockRejectedValueOnce(failure);
-    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+    const rec = record({ provider: 'hashnode', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
 
     await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
 
@@ -512,17 +512,17 @@ describe('syncAccountProfile', () => {
   it('skips the stamp when the caller aborts the probe', async () => {
     const abort = new AbortController();
     abort.abort();
-    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+    const rec = record({ provider: 'hashnode', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
 
     expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, signal: abort.signal })).toBe(rec);
     expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
   });
 
   it('skips a probe-only row that is fresh or inside the failure cooldown', async () => {
-    const fresh = record({ provider: 'rumble', providerAccountId: 'chan-1' });
+    const fresh = record({ provider: 'hashnode', providerAccountId: 'chan-1' });
     expect(await syncAccountProfile(supabase, 'u1', fresh, { now: () => NOW })).toBe(fresh);
     const cooling = record(
-      { provider: 'rumble', providerAccountId: 'chan-2' },
+      { provider: 'hashnode', providerAccountId: 'chan-2' },
       { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO },
     );
     expect(await syncAccountProfile(supabase, 'u1', cooling, { now: () => NOW })).toBe(cooling);
@@ -557,7 +557,7 @@ describe('syncAccountProfile', () => {
   it('writes a marker when a non-applies row fails a probe outside the credential reasons', async () => {
     const failure = new Error('connection reset');
     vi.mocked(getSocialAccountTokens).mockRejectedValueOnce(failure);
-    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+    const rec = record({ provider: 'hashnode', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
 
     await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
 
@@ -652,7 +652,7 @@ describe('syncAccountProfile', () => {
 
   it.each([
     ['a fresh row', record()],
-    ['a non-applies row (Rumble)', record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: undefined })],
+    ['a non-applies row (Hashnode)', record({ provider: 'hashnode', providerAccountId: 'chan-1' }, { profileSyncedAt: undefined })],
   ])('reports a broken stored token once across two list calls inside the cooldown for %s', async (_label, rec) => {
     const failure = new Error('Invalid authentication tag length: 2');
     vi.mocked(getSocialAccountTokens).mockRejectedValue(failure);
@@ -724,23 +724,23 @@ describe('profileSyncPending', () => {
   beforeEach(() => {
     for (const key of Object.keys(sources)) delete sources[key];
     sources.instagram = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
-    sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
+    sources.hashnode = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
   });
 
   it('is true for a row the sync will refresh or probe', () => {
     expect(profileSyncPending(record({}, { profileSyncedAt: undefined }), NOW)).toBe(true);
-    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(true);
-    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: STALE }), NOW)).toBe(true);
+    expect(profileSyncPending(record({ provider: 'hashnode' }, { profileSyncedAt: undefined }), NOW)).toBe(true);
+    expect(profileSyncPending(record({ provider: 'hashnode' }, { profileSyncedAt: STALE }), NOW)).toBe(true);
   });
 
   it('is false for a row checked within the max age', () => {
     expect(profileSyncPending(record({}, { profileSyncedAt: RECENT }), NOW)).toBe(false);
-    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: RECENT }), NOW)).toBe(false);
+    expect(profileSyncPending(record({ provider: 'hashnode' }, { profileSyncedAt: RECENT }), NOW)).toBe(false);
   });
 
   it('ignores an expired picture on a provider with no profile read', () => {
     expect(
-      profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: RECENT, profilePictureUrl: EXPIRED_PIC }), NOW),
+      profileSyncPending(record({ provider: 'hashnode' }, { profileSyncedAt: RECENT, profilePictureUrl: EXPIRED_PIC }), NOW),
     ).toBe(false);
   });
 
@@ -753,7 +753,7 @@ describe('profileSyncPending', () => {
       profileSyncPending(record({}, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
     ).toBe(false);
     expect(
-      profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
+      profileSyncPending(record({ provider: 'hashnode' }, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
     ).toBe(false);
   });
 

@@ -4,7 +4,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import { scrubTextLeaves } from '@/lib/scrub-error-text';
 import { resolveSlotMediaBatch } from '@/lib/post-detail-media';
@@ -23,7 +22,7 @@ import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOM
 import { resolvePublishLinks } from '@/lib/publish-links';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
-import { selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
+import { fetchPostsUpTo, selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
 const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
@@ -76,13 +75,8 @@ async function withMedia(
   });
 }
 
-type StatusAuth = NonNullable<Awaited<ReturnType<typeof requireSupabaseSession>>['auth']>;
-
-function statusScope(auth: StatusAuth, personaId: string | null): PersonaScope | null {
-  const keyPersonaIds = isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
-  if (personaId === null) return keyPersonaIds === null ? null : { personaIds: keyPersonaIds, withUnassigned: true };
-  const allowed = keyPersonaIds === null || keyPersonaIds.includes(personaId);
-  return { personaIds: allowed ? [personaId] : [], withUnassigned: false };
+function statusScope(personaId: string | null): PersonaScope | null {
+  return personaId === null ? null : { personaIds: [personaId], withUnassigned: false };
 }
 
 function machineRangeError(params: URLSearchParams, isMachine: boolean, rangeKind: string): string | null {
@@ -114,14 +108,17 @@ async function rangeResponse(
   range: { from: string; to: string },
 ): Promise<NextResponse> {
   const maxSlots = isMachine ? MACHINE_RANGE_MAX_SLOTS : RANGE_MAX_SLOTS;
-  const { data, error } = await selectPosts(supabase, scope, RESULT_SELECT)
-    .eq('user_id', userId)
-    .in('status', [...RANGE_STATUSES])
-    .gte('slot_at', range.from)
-    .lt('slot_at', range.to)
-    .order('slot_at', { ascending: true })
-    .order('id', { ascending: true })
-    .limit(maxSlots + 1);
+  const { data, error } = await fetchPostsUpTo(
+    () =>
+      selectPosts(supabase, scope, RESULT_SELECT)
+        .eq('user_id', userId)
+        .in('status', [...RANGE_STATUSES])
+        .gte('slot_at', range.from)
+        .lt('slot_at', range.to)
+        .order('slot_at', { ascending: true })
+        .order('id', { ascending: true }),
+    maxSlots + 1,
+  );
   if (error) {
     logger.error('[api/schedule/status] range query failed', error);
     return apiErrorResponse(500, 'Failed to load schedule status.', {
@@ -129,7 +126,7 @@ async function rangeResponse(
       code: 'INTERNAL_ERROR',
     });
   }
-  const rows = data ?? [];
+  const rows = data;
   const truncated = rows.length > maxSlots;
   const capped = rows.slice(0, maxSlots);
   const nativeAccounts = await readNativeAccountsBatch(
@@ -170,12 +167,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const supabase = isMachine ? createSupabaseServiceClient() : await createSupabaseServerClient();
   const userId = auth.userId;
 
-  const scope = statusScope(auth, persona.kind === 'persona' ? persona.personaId : null);
-  if (scope !== null && scope.personaIds.length === 0 && !scope.withUnassigned) {
-    return range.kind === 'range'
-      ? NextResponse.json({ success: true, slots: [], truncated: false })
-      : NextResponse.json({ success: true, upcoming: [], recent: [], hasAnyPost: false });
-  }
+  const scope = statusScope(persona.kind === 'persona' ? persona.personaId : null);
 
   if (range.kind === 'range') {
     return rangeResponse(supabase, userId, isMachine, scope, range);
@@ -189,17 +181,20 @@ async function getHandler(request: Request): Promise<NextResponse> {
       .eq('user_id', userId)
       .in('status', ['ready'])
       .order('slot_at', { ascending: true })
+      .order('id', { ascending: true })
       .limit(limit),
     selectPosts(supabase, scope, RESULT_SELECT)
       .eq('user_id', userId)
       .in('status', ['published', 'failed', 'expired'])
       .order('slot_at', { ascending: false })
+      .order('id', { ascending: true })
       .limit(limit),
     selectPosts(supabase, scope, RESULT_SELECT)
       .eq('user_id', userId)
       .in('status', ['publishing'])
       .or(PUBLISHING_OUTCOME_OR_FILTER)
       .order('slot_at', { ascending: true })
+      .order('id', { ascending: true })
       .limit(limit),
     selectPosts(supabase, scope, 'id').eq('user_id', userId).limit(1),
     selectPosts(supabase, scope, 'id').eq('user_id', userId).in('status', ['publishing']).limit(1),

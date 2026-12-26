@@ -32,7 +32,6 @@ describe('requireSupabaseSession', () => {
     vi.spyOn(apiKeysModule, 'resolveApiKey').mockResolvedValue({
       userId: 'user-api-key-123',
       keyId: 'key-1',
-      personaIds: null,
     });
 
     const request = new Request('http://localhost:3434/api/videos/generate-and-schedule', {
@@ -45,7 +44,7 @@ describe('requireSupabaseSession', () => {
     expect(result.error).toBeNull();
     expect(result.auth?.userId).toBe('user-api-key-123');
     expect(result.auth?.isApiKey).toBe(true);
-    expect(result.auth?.personaIds).toBeNull();
+    expect(result.auth).not.toHaveProperty('personaIds');
     expect(noteMcpToolCaller).toHaveBeenCalledWith(request, 'user-api-key-123', 'api_key');
   });
 
@@ -55,7 +54,6 @@ describe('requireSupabaseSession', () => {
     vi.spyOn(apiKeysModule, 'resolveApiKey').mockResolvedValue({
       userId: 'user-api-key-123',
       keyId: 'key-1',
-      personaIds: null,
     });
 
     const request = new Request('http://localhost:3434/api/videos/generate-and-schedule', {
@@ -66,27 +64,6 @@ describe('requireSupabaseSession', () => {
 
     await requireSupabaseSession(request);
     expect(peekResolvedSessionUser(request)).toEqual({ userId: 'user-api-key-123' });
-  });
-
-  it('propagates the persona scope of restricted keys', async () => {
-    const mockServiceClient = {} as unknown as SupabaseClient;
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(mockServiceClient);
-    const personaIds = ['11111111-1111-4111-8111-111111111111'];
-    vi.spyOn(apiKeysModule, 'resolveApiKey').mockResolvedValue({
-      userId: 'user-api-key-123',
-      keyId: 'key-2',
-      personaIds,
-    });
-
-    const request = new Request('http://localhost:3434/api/videos/generate-and-schedule', {
-      headers: {
-        authorization: 'Bearer pe_live_1234567890abcdef1234567890abcdef',
-      },
-    });
-
-    const result = await requireSupabaseSession(request);
-    expect(result.error).toBeNull();
-    expect(result.auth?.personaIds).toEqual(personaIds);
   });
 
   it('rejects invalid Bearer API key with 401', async () => {
@@ -401,7 +378,6 @@ describe('requireSupabaseSession with an x-mcp-version header', () => {
     vi.spyOn(apiKeysModule, 'resolveApiKey').mockResolvedValue({
       userId: 'user-api-key-123',
       keyId: 'key-1',
-      personaIds: null,
     });
     const request = new Request('http://localhost:3434/api/prompts', {
       headers: {
@@ -445,8 +421,7 @@ describe('requireWebSession', () => {
   });
 
   it.each([
-    ['a scoped API key', { authorization: 'Bearer pe_live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
-    ['an unscoped API key', { authorization: 'Bearer pe_live_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }],
+    ['an API key', { authorization: 'Bearer pe_live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
     ['an x-api-key header', { 'x-api-key': 'pe_live_cccccccccccccccccccccccccccccccc' }],
     ['an OAuth JWT', { authorization: 'Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ1c2VyLWlkIn0.signature' }],
   ])('rejects %s with 403 and never resolves or logs the credential', async (_name, headers) => {

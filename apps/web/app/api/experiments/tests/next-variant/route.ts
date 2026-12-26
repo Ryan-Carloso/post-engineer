@@ -3,7 +3,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { NextVariantBodySchema } from '@/lib/contracts/experiment-tests';
-import { checkPersonaScope, personaNotFound, personaRouteSession } from '@/lib/persona-route-auth';
+import { validatePersonaId, personaNotFound, personaRouteSession } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { assignNextVariant, type AssignOutcome } from '@/lib/experiments/ab-tests-store';
 import { accountNotBound, testFailed, testInvalid } from '@/lib/experiments/ab-route-errors';
@@ -19,7 +19,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (raw instanceof NextResponse) return raw;
   const body = NextVariantBodySchema.safeParse(raw);
   if (!body.success) return testInvalid(ROUTE, body.error, 'body');
-  const personaId = checkPersonaScope(auth.personaIds, body.data.personaId, ROUTE);
+  const personaId = validatePersonaId(body.data.personaId, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   let outcome: AssignOutcome;
   try {
