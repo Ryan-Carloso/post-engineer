@@ -50,7 +50,6 @@ const POST_URL_FROM_ID: Record<SocialProvider, ((postId: string) => string | nul
   facebook: null,
   pinterest: pinterestPostUrl,
   '3speak': null,
-  rumble: null,
   fanvue: null,
   telegram: null,
   tumblr: null,

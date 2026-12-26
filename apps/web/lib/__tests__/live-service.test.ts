@@ -6,7 +6,6 @@ import type {
   LiveStore,
 } from '@/lib/live-store';
 import type { LiveConnection } from '@/lib/live-providers';
-import { encryptJson } from '@/lib/token-crypto';
 
 const USER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const PERSONA = '11111111-2222-4333-8444-555555555555';
@@ -15,10 +14,9 @@ const NOW = new Date('2026-12-16T12:00:00.000Z');
 class FakeStore implements LiveStore {
   sessions: LiveSessionRow[] = [];
   destinations: LiveDestinationRow[] = [];
-  accounts = new Set<string>(['youtube:channel-1', 'facebook:page-1', 'rumble:rumble-1', 'kick:12345']);
+  accounts = new Set<string>(['youtube:channel-1', 'facebook:page-1', 'kick:12345']);
   personas = new Set<string>([PERSONA]);
   bindings = new Set<string>();
-  rumbleConnection: string | null | undefined = null;
   private sequence = 0;
 
   async findActiveSession(userId: string): Promise<LiveSessionRow | null> {
@@ -129,16 +127,6 @@ class FakeStore implements LiveStore {
   async accountBoundToPersona(personaId: string, provider: string, accountId: string): Promise<boolean> {
     return this.bindings.has(`${personaId}:${provider}:${accountId}`);
   }
-
-  async getRumbleConnection(): Promise<string | null | undefined> {
-    return this.rumbleConnection;
-  }
-
-  async setRumbleConnection(_userId: string, accountId: string, encrypted: string): Promise<boolean> {
-    if (!this.accounts.has(`rumble:${accountId}`)) return false;
-    this.rumbleConnection = encrypted;
-    return true;
-  }
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -201,13 +189,11 @@ const caller: LiveCaller = { userId: USER, scopedPersonaIds: null };
 const allDestinations = [
   { provider: 'youtube' as const, accountId: 'channel-1' },
   { provider: 'facebook' as const, accountId: 'page-1' },
-  { provider: 'rumble' as const, accountId: 'rumble-1' },
 ];
 
 describe('LiveService.create', () => {
-  it('creates all three destinations, returns only a pairing code, and stores connections encrypted', async () => {
+  it('creates both destinations, returns only a pairing code, and stores connections encrypted', async () => {
     const store = new FakeStore();
-    store.rumbleConnection = 'enc:{"streamUrl":"rtmp://live.rumble.com/live","streamKey":"rumble-key"}';
     const service = makeService(store);
     const outcome = await service.create(caller, { title: 'Live', destinations: allDestinations });
     expect(outcome.ok).toBe(true);
@@ -216,10 +202,9 @@ describe('LiveService.create', () => {
     expect(outcome.value.session.destinations.map((destination) => destination.status)).toEqual([
       'ready',
       'ready',
-      'ready',
     ]);
     const serialized = JSON.stringify(outcome.value);
-    for (const secret of ['yt-key', 'fb-key', 'rumble-key', 'rtmp://', 'rtmps://', 'provider-token']) {
+    for (const secret of ['yt-key', 'fb-key', 'rtmp://', 'rtmps://', 'provider-token']) {
       expect(serialized).not.toContain(secret);
     }
     for (const destination of store.destinations) {
@@ -231,7 +216,6 @@ describe('LiveService.create', () => {
 
   it('keeps other destinations ready when one provider fails, with a scrubbed actionable error', async () => {
     const store = new FakeStore();
-    store.rumbleConnection = null;
     const service = makeService(store, providerFetch(true));
     const outcome = await service.create(caller, { title: 'Live', destinations: allDestinations });
     expect(outcome.ok).toBe(true);
@@ -241,17 +225,15 @@ describe('LiveService.create', () => {
     expect(byProvider.get('facebook')?.status).toBe('failed');
     expect(byProvider.get('facebook')?.error).toContain('100 followers');
     expect(byProvider.get('facebook')?.error).not.toContain('fb-key');
-    expect(byProvider.get('rumble')?.status).toBe('failed');
-    expect(byProvider.get('rumble')?.error).toContain('static stream key');
     expect(outcome.value.pairingCode).toBeDefined();
   });
 
   it('marks the session failed with no pairing code when every destination fails', async () => {
     const store = new FakeStore();
-    const service = makeService(store);
+    const service = makeService(store, providerFetch(true));
     const outcome = await service.create(caller, {
       title: 'Live',
-      destinations: [{ provider: 'rumble', accountId: 'rumble-1' }],
+      destinations: [{ provider: 'facebook', accountId: 'page-1' }],
     });
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
@@ -385,7 +367,6 @@ describe('LiveService.create', () => {
 describe('LiveService pairing exchange and end', () => {
   async function createdLive() {
     const store = new FakeStore();
-    store.rumbleConnection = 'enc:{"streamUrl":"rtmp://live.rumble.com/live","streamKey":"rumble-key"}';
     const fetchFn = providerFetch();
     const service = makeService(store, fetchFn);
     const outcome = await service.create(caller, { title: 'Live', destinations: allDestinations });
@@ -401,7 +382,6 @@ describe('LiveService pairing exchange and end', () => {
     expect(exchanged.value.connections).toEqual([
       { provider: 'youtube', streamUrl: 'rtmps://a.rtmps.youtube.com/live2', streamKey: 'yt-key' },
       { provider: 'facebook', streamUrl: 'rtmps://live-api-s.facebook.com:443/rtmp', streamKey: 'fb-key' },
-      { provider: 'rumble', streamUrl: 'rtmp://live.rumble.com/live', streamKey: 'rumble-key' },
     ]);
     expect(store.sessions[0]?.status).toBe('live');
     expect(store.sessions[0]?.started_at).toBe(NOW.toISOString());
@@ -444,27 +424,6 @@ describe('LiveService pairing exchange and end', () => {
     const scoped: LiveCaller = { userId: USER, scopedPersonaIds: [PERSONA] };
     expect(await service.get(scoped, sessionId)).toMatchObject({ ok: false, status: 404 });
     expect(await service.end(scoped, sessionId)).toMatchObject({ ok: false, status: 404 });
-  });
-});
-
-describe('LiveService.setRumbleKey', () => {
-  it('stores the static connection encrypted and never echoes the key', async () => {
-    const store = new FakeStore();
-    const service = makeService(store);
-    const outcome = await service.setRumbleKey(caller, {
-      accountId: 'rumble-1',
-      streamUrl: 'rtmp://live.rumble.com/live',
-      streamKey: 'rumble-secret',
-    });
-    expect(outcome).toEqual({ ok: true, value: { success: true, accountId: 'rumble-1', configured: true } });
-    expect(store.rumbleConnection).toContain('enc:');
-    expect(JSON.stringify(outcome)).not.toContain('rumble-secret');
-    const missing = await service.setRumbleKey(caller, {
-      accountId: 'nope',
-      streamUrl: 'rtmp://live.rumble.com/live',
-      streamKey: 'rumble-secret',
-    });
-    expect(missing).toMatchObject({ ok: false, status: 404, code: 'LIVE_ACCOUNT_NOT_FOUND' });
   });
 });
 
@@ -553,20 +512,6 @@ describe('LiveService.create failures', () => {
     expect(outcome.value.session.destinations[0]?.error).toContain('YouTube account is not connected');
   });
 
-  it('fails the rumble destination when the account row is gone', async () => {
-    const store = new FakeStore();
-    store.rumbleConnection = undefined;
-    const service = makeService(store);
-    const outcome = await service.create(caller, {
-      title: 'Live',
-      destinations: [{ provider: 'rumble', accountId: 'rumble-1' }],
-    });
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
-    expect(outcome.value.session.destinations[0]?.status).toBe('failed');
-    expect(outcome.value.session.destinations[0]?.error).toContain('Rumble account is not connected');
-  });
-
   it('answers 500 when the created session cannot be reloaded', async () => {
     const readyStore = new FakeStore();
     readyStore.getSession = async () => null;
@@ -582,9 +527,9 @@ describe('LiveService.create failures', () => {
     });
     const failedStore = new FakeStore();
     failedStore.getSession = async () => null;
-    const failed = await makeService(failedStore).create(caller, {
+    const failed = await makeService(failedStore, providerFetch(true)).create(caller, {
       title: 'Live',
-      destinations: [{ provider: 'rumble', accountId: 'rumble-1' }],
+      destinations: [{ provider: 'facebook', accountId: 'page-1' }],
     });
     expect(failed).toMatchObject({ ok: false, status: 500, code: 'INTERNAL_ERROR' });
   });
@@ -783,61 +728,22 @@ describe('LiveService default wiring', () => {
         accessToken: async () => 'provider-token',
         fetchFn: providerFetch() as never,
       });
-      const saved = await service.setRumbleKey(caller, {
-        accountId: 'rumble-1',
-        streamUrl: 'rtmp://live.rumble.com/live',
-        streamKey: 'rumble-secret',
-      });
-      expect(saved.ok).toBe(true);
-      expect(store.rumbleConnection).not.toContain('rumble-secret');
       const outcome = await service.create(caller, {
         title: 'Live',
-        destinations: [
-          { provider: 'youtube', accountId: 'channel-1' },
-          { provider: 'rumble', accountId: 'rumble-1' },
-        ],
+        destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
       });
       expect(outcome.ok).toBe(true);
       if (!outcome.ok || outcome.value.pairingCode === undefined) return;
       expect(new Date(outcome.value.pairingExpiresAt as string).getTime()).toBeGreaterThan(Date.now());
       for (const destination of store.destinations) {
         expect(destination.encrypted_connection).not.toContain('yt-key');
-        expect(destination.encrypted_connection).not.toContain('rumble-secret');
       }
       const exchanged = await service.exchange(outcome.value.pairingCode);
       expect(exchanged.ok).toBe(true);
       if (!exchanged.ok) return;
       expect(exchanged.value.connections).toEqual([
         { provider: 'youtube', streamUrl: 'rtmps://a.rtmps.youtube.com/live2', streamKey: 'yt-key' },
-        { provider: 'rumble', streamUrl: 'rtmp://live.rumble.com/live', streamKey: 'rumble-secret' },
       ]);
-    } finally {
-      if (original === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
-      else process.env.TOKEN_ENCRYPTION_KEY = original;
-    }
-  });
-
-  it('fails the rumble destination when the stored connection is unreadable', async () => {
-    const original = process.env.TOKEN_ENCRYPTION_KEY;
-    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32).toString('base64');
-    try {
-      const store = new FakeStore();
-      store.rumbleConnection = encryptJson({ streamUrl: '', streamKey: 'rumble-secret' });
-      const service = new LiveService({
-        store,
-        accessToken: async () => 'provider-token',
-        fetchFn: providerFetch() as never,
-        now: () => NOW,
-      });
-      const outcome = await service.create(caller, {
-        title: 'Live',
-        destinations: [{ provider: 'rumble', accountId: 'rumble-1' }],
-      });
-      expect(outcome.ok).toBe(true);
-      if (!outcome.ok) return;
-      expect(outcome.value.session.destinations[0]?.status).toBe('failed');
-      expect(outcome.value.session.destinations[0]?.error).toContain('Stored live connection is unreadable');
-      expect(outcome.value.session.destinations[0]?.error).not.toContain('rumble-secret');
     } finally {
       if (original === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
       else process.env.TOKEN_ENCRYPTION_KEY = original;
@@ -1098,7 +1004,7 @@ describe('LiveService thrown-create provider cleanup', () => {
       encryptConnection: () => {
         throw new Error('encryption key unavailable');
       },
-      decryptConnection: () => ({ streamUrl: 'rtmp://live.rumble.com/live', streamKey: 'rumble-key' }),
+      decryptConnection: () => ({ streamUrl: 'rtmp://live.example/live', streamKey: 'live-key' }),
     });
     const outcome = await service.create(caller, {
       title: 'Live',

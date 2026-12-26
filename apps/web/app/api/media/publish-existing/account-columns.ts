@@ -24,7 +24,6 @@ export function scheduleAccountColumns(
     facebook_account_ids: idsFor(accountIds, 'facebook'),
     pinterest_account_ids: idsFor(accountIds, 'pinterest'),
     threespeak_account_ids: idsFor(accountIds, '3speak'),
-    rumble_account_ids: idsFor(accountIds, 'rumble'),
     fanvue_account_ids: idsFor(accountIds, 'fanvue'),
     telegram_account_ids: idsFor(accountIds, 'telegram'),
     tumblr_account_ids: idsFor(accountIds, 'tumblr'),

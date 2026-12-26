@@ -329,7 +329,6 @@
                 "facebook",
                 "pinterest",
                 "3speak",
-                "rumble",
                 "fanvue",
                 "telegram",
                 "tumblr",
@@ -1862,7 +1861,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000,
-                    "description": "Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field \"firstComment\" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Blogger, Hashnode) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
+                    "description": "Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field \"firstComment\" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Fanvue, Facebook, Blogger, Hashnode) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
                   },
                   "thumbnailUploadId": {
                     "type": "string",
@@ -2826,12 +2825,6 @@
                             }
                           },
                           "threespeak_account_ids": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "rumble_account_ids": {
                             "type": "array",
                             "items": {
                               "type": "string"
@@ -4679,7 +4672,6 @@
                         "facebook",
                         "pinterest",
                         "3speak",
-                        "rumble",
                         "fanvue",
                         "telegram",
                         "tumblr",
@@ -4846,7 +4838,6 @@
                       "facebook",
                       "pinterest",
                       "3speak",
-                      "rumble",
                       "fanvue",
                       "telegram",
                       "tumblr",
@@ -4906,7 +4897,7 @@
             }
           }
         },
-        "description": "Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Rumble/Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption."
+        "description": "Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption."
       }
     },
     "/api/experiments": {
@@ -9049,13 +9040,12 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble",
                                   "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -9221,7 +9211,6 @@
                           "enum": [
                             "youtube",
                             "facebook",
-                            "rumble",
                             "kick"
                           ]
                         },
@@ -9250,7 +9239,7 @@
             }
           }
         },
-        "description": "Create a live multistream session on YouTube, Facebook, Rumble and Kick. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user."
+        "description": "Create a live multistream session on YouTube, Facebook and Kick. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user."
       }
     },
     "/api/live/{id}": {
@@ -9316,13 +9305,12 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble",
                                   "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -9503,13 +9491,12 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble",
                                   "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -9634,7 +9621,7 @@
             }
           }
         ],
-        "description": "End the live session everywhere. YouTube and Facebook close through their APIs; Rumble and Kick end when the signal stops."
+        "description": "End the live session everywhere. YouTube and Facebook close through their APIs; Kick ends when the signal stops."
       }
     },
     "/api/live/{id}/pairing": {

@@ -52,7 +52,6 @@ const THEME_INVARIANT = new Set([
   '--provider-linkedin',
   '--provider-facebook',
   '--provider-pinterest',
-  '--provider-rumble',
   '--provider-telegram',
   '--provider-tumblr',
   '--provider-wordpress',

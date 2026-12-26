@@ -47,7 +47,6 @@ function makeSchedule(overrides: Partial<ScheduleConfig> = {}): ScheduleConfig {
     pinterestAccountIds: [],
     pinterestBoardId: null,
     threespeakAccountIds: [],
-    rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
     tumblrAccountIds: [], ghostAccountIds: [],

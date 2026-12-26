@@ -7,7 +7,6 @@ const BOUND_ACCOUNTS = {
   facebook: [],
   pinterest: [],
   '3speak': [],
-  rumble: [],
   fanvue: [],
   telegram: [],
   tumblr: [], ghost: [],

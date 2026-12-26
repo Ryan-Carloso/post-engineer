@@ -13,7 +13,6 @@ export const ACCOUNT_NAME_FALLBACKS = {
   facebook: null,
   pinterest: null,
   '3speak': null,
-  rumble: null,
   fanvue: null,
   kick: null,
   telegram: null,

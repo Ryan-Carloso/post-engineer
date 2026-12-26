@@ -154,9 +154,6 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
   async '3speak'() {
     return { views: null, likes: null, comments: null, saves: null };
   },
-  async rumble() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
   async fanvue() {
     return { views: null, likes: null, comments: null, saves: null };
   },
