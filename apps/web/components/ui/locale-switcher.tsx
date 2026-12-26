@@ -12,7 +12,7 @@ const BUTTON_STATES = {
 export function LocaleSwitcher({ className, buttonClassName }: { className?: string; buttonClassName?: string }) {
   const { locale, setLocale } = useI18n();
   return (
-    <div className={cn('flex items-center gap-0.5 rounded-lg bg-sunken p-0.5', className)}>
+    <div className={cn('flex h-11 items-center gap-0.5 rounded-lg bg-sunken p-0.5', className)}>
       {LOCALES.map((option) => (
         <button
           key={option.value}
@@ -20,7 +20,7 @@ export function LocaleSwitcher({ className, buttonClassName }: { className?: str
           onClick={() => setLocale(option.value)}
           aria-pressed={option.value === locale}
           className={cn(
-            'min-h-0 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
+            'h-full min-h-0 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
             BUTTON_STATES[option.value === locale ? 'active' : 'inactive'],
             buttonClassName,
           )}

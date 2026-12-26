@@ -63,7 +63,7 @@ export function ThemeToggle({ value, onChange, labels, disabled = false, classNa
     <div
       role="group"
       aria-label={labels.group}
-      className={cn('relative flex items-center justify-center gap-1 rounded-xl border border-hairline bg-surface p-1', className)}
+      className={cn('relative flex h-11 items-center justify-center gap-1 rounded-xl border border-hairline bg-surface p-0.5', className)}
     >
       <SlidingHighlight activeSelector="[aria-pressed='true']" className="rounded-lg bg-card shadow-sm" />
       {OPTIONS.map(({ value: option, icon: Icon }) => {
@@ -77,7 +77,7 @@ export function ThemeToggle({ value, onChange, labels, disabled = false, classNa
               aria-label={labels[option]}
               onClick={(event) => onChange(option, event.currentTarget)}
               className={cn(
-                'relative flex min-h-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold transition-colors disabled:opacity-60 md:flex-none md:px-3',
+                'relative flex h-full min-h-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold transition-colors disabled:opacity-60 md:flex-none md:px-3',
                 isActive ? 'text-ink hover:bg-transparent' : 'text-muted-text hover:bg-card hover:text-ink',
               )}
             >
