@@ -141,7 +141,7 @@ describe('video upload flow', () => {
       .mockResolvedValueOnce(new Response(null, { status: 200 }));
 
     const upload = createLinkedInResumableUpload({ accessToken: 'at-1', ownerUrn: 'urn:li:person:member-123', contentType: 'video/mp4' });
-    const result = await uploadToCompletion(upload, new Uint8Array(10));
+    const result = await uploadToCompletion(upload, new Blob([new Uint8Array(10)]));
 
     expect(result.video).toBe('urn:li:video:V1');
     expect(mockFetch).toHaveBeenCalledTimes(3);

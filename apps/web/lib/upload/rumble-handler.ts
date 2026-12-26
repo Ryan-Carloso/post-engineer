@@ -44,8 +44,7 @@ export async function handleRumbleUpload(
   if (!(rawFile instanceof File)) return rejected('Video file is required');
   if (rawFile.size > RUMBLE_VIDEO_MAX_BYTES) return rejected('Video exceeds the Rumble 4GB limit');
 
-  const buffer = Buffer.from(await rawFile.arrayBuffer());
-  if (buffer.subarray(4, 8).toString('latin1') !== 'ftyp') return rejected('Video must be an MP4 or MOV file');
+  if ((await rawFile.slice(4, 8).text()) !== 'ftyp') return rejected('Video must be an MP4 or MOV file');
 
   const contentType = rawFile.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
   const filename = rawFile.name.endsWith('.mov') ? rawFile.name : 'video.mp4';
@@ -69,7 +68,7 @@ export async function handleRumbleUpload(
         channelId: accountId,
         title,
         description,
-        video: new Blob([buffer], { type: contentType }),
+        video: rawFile.slice(0, rawFile.size, contentType),
         filename,
         contentType,
         signal,

@@ -20,7 +20,7 @@ import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
-import { sniffPublishMedia } from '@/lib/upload/publish-media-file';
+import { detectPublishMedia } from '@/lib/upload/publish-media-file';
 
 interface MastodonForm {
   accountIds: string[];
@@ -146,13 +146,12 @@ async function resolveMastodonAccountContext(
 async function publishMastodonAccount(input: {
   accountId: string;
   form: MastodonForm;
-  bytes: Buffer;
   contentType: string;
   ownerUserId: string;
   instances: Map<string, Promise<MastodonInstanceInfo>>;
   signal: AbortSignal | undefined;
 }): Promise<ContentUploadAccountResult> {
-  const { accountId, form, bytes, contentType, ownerUserId, instances, signal } = input;
+  const { accountId, form, contentType, ownerUserId, instances, signal } = input;
   const idempotencyKey = mastodonIdempotencyKey(form.publishKey, accountId);
   const supabase = createSupabaseServiceClient();
   try {
@@ -177,12 +176,12 @@ async function publishMastodonAccount(input: {
         422,
       );
     }
-    validateMastodonMedia(contentType, bytes.length, instance.limits);
+    validateMastodonMedia(contentType, form.file.size, instance.limits);
     throwIfAborted(signal);
     const uploadInput = {
       host,
       accessToken,
-      bytes,
+      bytes: form.file,
       filename: mediaFilename(form.file, contentType),
       contentType,
     };
@@ -235,11 +234,10 @@ export async function handleMastodonUpload(
   if (!read.ok) return rejected(read.error);
   const form = read.form;
   throwIfAborted(signal);
-  const bytes = Buffer.from(await form.file.arrayBuffer());
+  if (form.file.size === 0) return rejected('The media file is empty');
+  const media = await detectPublishMedia(form.file);
   throwIfAborted(signal);
-  if (bytes.length === 0) return rejected('The media file is empty');
-  const sniffed = sniffPublishMedia(bytes, form.file.type);
-  if (sniffed === null) {
+  if (media === null) {
     return rejected('File must be an MP4 or MOV video, or a JPEG or PNG image');
   }
   const instances = new Map<string, Promise<MastodonInstanceInfo>>();
@@ -249,8 +247,7 @@ export async function handleMastodonUpload(
       return publishMastodonAccount({
         accountId,
         form,
-        bytes,
-        contentType: sniffed.contentType,
+        contentType: media.contentType,
         ownerUserId,
         instances,
         signal,

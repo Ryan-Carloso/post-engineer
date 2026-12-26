@@ -14,7 +14,7 @@ import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
-import { MAX_IMAGE_UPLOAD_BYTES, sniffPublishMedia } from '@/lib/upload/publish-media-file';
+import { MAX_IMAGE_UPLOAD_BYTES, detectPublishMedia } from '@/lib/upload/publish-media-file';
 
 const ORG_URN_PREFIX = 'urn:li:organization:';
 
@@ -59,10 +59,9 @@ export async function handleLinkedinUpload(
     return { success: false, results: [accountFailure('', 'LinkedIn video exceeds the 5 GB limit', 'content_rejected')] };
   }
 
-  const buffer = new Uint8Array(await rawFile.arrayBuffer());
-  const sniffed = sniffPublishMedia(Buffer.from(buffer), rawFile.type);
-  const isImage = sniffed !== null && sniffed.kind === 'image';
-  if (isImage && buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
+  const media = await detectPublishMedia(rawFile);
+  const isImage = media !== null && media.kind === 'image';
+  if (isImage && rawFile.size > MAX_IMAGE_UPLOAD_BYTES) {
     return { success: false, results: [accountFailure('', 'Image exceeds the 8 MB limit', 'content_rejected')] };
   }
   const supabase = createSupabaseServiceClient();
@@ -89,10 +88,10 @@ export async function handleLinkedinUpload(
       const ownerUrn = isOrganization ? accountId : `urn:li:person:${accountId}`;
       let mediaUrn: string;
       if (isImage) {
-        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer, signal);
+        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, new Uint8Array(await rawFile.arrayBuffer()), signal);
       } else {
         const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
-        mediaUrn = (await uploadToCompletion(upload, buffer, signal)).video;
+        mediaUrn = (await uploadToCompletion(upload, rawFile, signal)).video;
       }
 
       const postId = isOrganization

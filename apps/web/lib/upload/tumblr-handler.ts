@@ -47,10 +47,9 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
   } catch (error) {
     return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
   }
-  const buffer = Buffer.from(await raw.arrayBuffer());
   return {
     media: {
-      bytes: new Blob([buffer], { type: raw.type }),
+      bytes: raw,
       contentType: raw.type,
     },
     filename: raw.name === '' ? defaultFilenameOf(kind) : raw.name,

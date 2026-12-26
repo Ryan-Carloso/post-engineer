@@ -27,6 +27,10 @@ export function sniffPublishMedia(buffer: Buffer, declaredType: string): Publish
   return null;
 }
 
+export async function detectPublishMedia(file: File): Promise<Omit<PublishMediaFile, 'buffer'> | null> {
+  return sniffPublishMedia(Buffer.from(await file.slice(0, PNG_SIGNATURE.length).arrayBuffer()), file.type);
+}
+
 export type StagedPublishMedia =
   | { ok: true; kind: 'video' | 'image'; url: string; usedArchive: boolean }
   | { ok: false; error: string };
