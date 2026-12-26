@@ -27,12 +27,14 @@ describe('LinkedIn — accounts page section', () => {
     });
   });
 
-  it('start OAuth calls /api/linkedin-auth/start and surfaces missing-credentials error', () => {
+  it('start OAuth calls /api/linkedin-auth/start and surfaces not-configured warning', () => {
     cy.intercept('GET', '/api/linkedin-auth/start', {
-      statusCode: 500,
+      statusCode: 409,
       body: {
         success: false,
-        error: 'LinkedIn credentials are not configured (LINKEDIN_CLIENT_ID / LINKEDIN_CLIENT_SECRET).',
+        error: 'LinkedIn is not configured on this server yet.',
+        code: 'provider_not_configured',
+        provider: 'linkedin',
       },
     }).as('linkedinStart');
 
@@ -43,7 +45,7 @@ describe('LinkedIn — accounts page section', () => {
     });
     cy.wait('@linkedinStart');
     cy.contains('section', 'LinkedIn').within(() => {
-      cy.contains('LinkedIn credentials are not configured').should('be.visible');
+      cy.contains('LinkedIn is not configured on this server yet.').should('be.visible');
     });
   });
 });

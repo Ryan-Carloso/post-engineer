@@ -1539,8 +1539,18 @@ function connectButton(provider: string): HTMLElement {
 }
 
 describe('app/(main)/accounts/page — unconfigured OAuth networks', () => {
-  function flags(off: ReadonlySet<OAuthConnectProvider>): Record<OAuthConnectProvider, boolean> {
-    return Object.fromEntries(OAUTH_CONNECT_PROVIDERS.map((provider) => [provider, !off.has(provider)])) as Record<OAuthConnectProvider, boolean>;
+  function flags(
+    off: ReadonlySet<OAuthConnectProvider>,
+    selfHosted = false,
+    missingEnvVars: Partial<Record<OAuthConnectProvider, string[]>> = {},
+  ): { selfHosted: boolean; providers: Record<OAuthConnectProvider, { configured: boolean; missingEnvVars: string[] }> } {
+    const providers = Object.fromEntries(
+      OAUTH_CONNECT_PROVIDERS.map((provider) => [
+        provider,
+        { configured: !off.has(provider), missingEnvVars: missingEnvVars[provider] ?? [] },
+      ]),
+    ) as Record<OAuthConnectProvider, { configured: boolean; missingEnvVars: string[] }>;
+    return { selfHosted, providers };
   }
 
   it('leaves every connect button enabled when no configuration map is provided', () => {
@@ -1562,7 +1572,7 @@ describe('app/(main)/accounts/page — unconfigured OAuth networks', () => {
     );
     const youtube = connectButton('youtube');
     expect(youtube).toBeDisabled();
-    expect(within(youtube.closest('section') as HTMLElement).getByTestId('provider-not-configured')).toHaveTextContent('accounts.notConfigured');
+    expect(within(youtube.closest('section') as HTMLElement).getByTestId('provider-not-configured')).toHaveTextContent('accounts.notConfiguredProvider');
     expect(within(youtube.closest('section') as HTMLElement).queryByTestId('icon-spinner')).not.toBeInTheDocument();
     fireEvent.click(youtube);
     expect(startOAuth).not.toHaveBeenCalled();
@@ -1571,6 +1581,20 @@ describe('app/(main)/accounts/page — unconfigured OAuth networks', () => {
       expect(connectButton(provider)).toBeEnabled();
       expect(within(connectButton(provider).closest('section') as HTMLElement).queryByTestId('provider-not-configured')).not.toBeInTheDocument();
     }
+    expect(screen.getByTestId('meta-restricted-notice')).toBeInTheDocument();
+  });
+
+  it('uses the self-hosted wording with missing env vars and keeps the Meta notice', () => {
+    render(
+      <OAuthConfiguredProvider configured={flags(new Set(['blogger', 'facebook']), true, { blogger: ['BLOGGER_CLIENT_ID'], facebook: ['FACEBOOK_CLIENT_SECRET'] })}>
+        <AccountsSection />
+      </OAuthConfiguredProvider>,
+      { wrapper: createWrapper() },
+    );
+    const blogger = connectButton('blogger');
+    expect(blogger).toBeDisabled();
+    expect(within(blogger.closest('section') as HTMLElement).getByTestId('provider-not-configured')).toHaveTextContent('accounts.notConfiguredSelfHosted');
+    expect(connectButton('facebook')).toBeDisabled();
     expect(screen.getByTestId('meta-restricted-notice')).toBeInTheDocument();
   });
 });

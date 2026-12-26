@@ -4,7 +4,7 @@ import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-start';
 
-const APP = { label: 'LinkedIn', envPrefix: 'LINKEDIN' };
+const APP = { provider: 'linkedin' } as const;
 
 async function getHandler(request: NextRequest = new NextRequest('https://post-engineer.com/api/linkedin-auth/start')) {
   return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {

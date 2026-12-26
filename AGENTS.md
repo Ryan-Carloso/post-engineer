@@ -41,6 +41,12 @@ Translations live language-first in `apps/web/lib/i18n/locales/{en,pt}/<feature>
 - Token expiry/death is our bug, never a user-action error: every provider auto-renews with zero user action, and a `token_expired` terminal failure means the renewal mechanism failed or is missing.
 - `shared/contracts/providers.ts` is the one provider registry: every provider declares its renewal mechanism in `PROVIDER_TOKEN_RENEWAL` (`refresh-token`, `session-refresh`, or `stored-credential`); there is no none/reason waiver, and a new provider without a declaration fails typecheck. `TOKEN_REFRESH_PROVIDERS` derives from that declaration; a `refresh-token` provider without a registered refresher in `social-token-refresh-deps.ts` fails tests. A refreshable provider whose refresh is not yet implemented goes in `TOKEN_REFRESH_PENDING_PROVIDERS` with a tracking issue (LinkedIn, pending provider refresh-token issuance) — never silently dropped. After changing the registry, run `node scripts/sync-contracts.mjs` to regenerate the web/MCP contract copies.
 
+## Provider connect configuration (owner rule 2026-12-26)
+
+- A missing provider credential is a visible warning, never a 500/`$exception`: `PROVIDER_CONNECT_REQUIREMENT` in `shared/contracts/providers.ts` declares every account provider as `server-oauth` (env prefix), `user-credential` (form field), or `user-instance`, with no waiver; the connect lists derive from it and a new provider without a declaration fails typecheck/tests.
+- Server-OAuth providers whose client id/secret (or redirect URI) env vars are missing: accounts UI disables connect with a visible reason in hosted and self-hosted alike (hosted never names env vars; self-hosted names the missing ones), and the start routes plus `POST /api/account/connect-url` answer 409 `provider_not_configured` classified as a warning with provider, route and user id in telemetry, never secret values. Meta approval-pending notice stays distinct from not-configured.
+- User-supplied credential providers: a missing field is specific visible validation naming the field (400-class on the API), never an exception.
+
 ## Engineering principles
 
 - **Fail fast:** Validate inputs, permissions, configuration and required data at system boundaries. Reject invalid states immediately with actionable errors. Avoid silent fallbacks.

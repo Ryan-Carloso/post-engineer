@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 vi.mock('@/lib/oauth-connect', () => ({
-  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin', 'kick', 'tumblr', 'blogger'].includes(v as string),
+  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin', 'kick', 'tumblr', 'blogger', 'pinterest', 'facebook', 'threads', 'fanvue'].includes(v as string),
   buildOAuthConnectUrl: vi.fn(),
   storeOAuthState: vi.fn(),
   oauthStateRef: (s: string) => `ref-${s.slice(0, 8)}`,
@@ -25,7 +25,11 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/oauth-utils', async (importOriginal) => {
   const mod = await importOriginal<typeof import('@/lib/oauth-utils')>();
-  return { ...mod, resolveOAuthRedirectUri: vi.fn(mod.resolveOAuthRedirectUri) };
+  return {
+    ...mod,
+    oauthRedirectEnvName: vi.fn(mod.oauthRedirectEnvName),
+    resolveOAuthRedirectUri: vi.fn(mod.resolveOAuthRedirectUri),
+  };
 });
 
 import { POST } from '../route';
@@ -59,6 +63,10 @@ describe('POST /api/account/connect-url', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.INSTAGRAM_REDIRECT_URI = 'https://post-engineer.com/api/instagram-auth/callback';
+    for (const prefix of ['GOOGLE', 'INSTAGRAM', 'LINKEDIN', 'THREADS', 'FACEBOOK', 'PINTEREST', 'FANVUE', 'KICK', 'TUMBLR', 'BLOGGER']) {
+      process.env[`${prefix}_CLIENT_ID`] = `${prefix.toLowerCase()}-id`;
+      process.env[`${prefix}_CLIENT_SECRET`] = `${prefix.toLowerCase()}-secret`;
+    }
   });
 
   it('resolves the kick redirect from the kick env pair', async () => {
@@ -202,15 +210,22 @@ describe('POST /api/account/connect-url', () => {
     expect(buildOAuthConnectUrl).not.toHaveBeenCalled();
   });
 
-  it('returns 500 + code when the redirect URI does not resolve', async () => {
+  it('returns 409 + code when the redirect URI does not resolve', async () => {
     mockAuth(true);
     vi.mocked(resolveOAuthRedirectUri).mockImplementationOnce(() => {
       throw new Error('redirect env missing');
     });
     const res = await POST(makeRequest({ provider: 'instagram' }));
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toBe('redirect_uri_unavailable');
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; provider: string; message: string };
+    expect(body.error).toBe('provider_not_configured');
+    expect(body.provider).toBe('instagram');
+    expect(body.message).toBe('Instagram is not configured on this server yet.');
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('409'),
+      expect.objectContaining({ provider: 'instagram', user_id: USER_ID }),
+    );
   });
 
   it('generates auth_url and stores the state server-side', async () => {
@@ -238,16 +253,34 @@ describe('POST /api/account/connect-url', () => {
     );
   });
 
-  it('returns 500 + code when the provider is not configured', async () => {
+  it('returns 409 + code when the provider is not configured', async () => {
     mockAuth(true);
-    vi.mocked(buildOAuthConnectUrl).mockResolvedValue({
-      ok: false,
-      error: 'Instagram credentials are not configured.',
-    });
+    delete process.env.INSTAGRAM_CLIENT_ID;
     const res = await POST(makeRequest({ provider: 'instagram' }));
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { error: string };
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; provider: string; message: string };
     expect(body.error).toBe('provider_not_configured');
+    expect(body.provider).toBe('instagram');
+    expect(body.message).toBe('Instagram is not configured on this server yet.');
+    expect(buildOAuthConnectUrl).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('409'),
+      expect.objectContaining({ provider: 'instagram', user_id: USER_ID, missing_env_vars: ['INSTAGRAM_CLIENT_ID'] }),
+    );
+  });
+
+  it('returns 409 + code when Pinterest is not configured', async () => {
+    mockAuth(true);
+    delete process.env.PINTEREST_CLIENT_SECRET;
+    const res = await POST(makeRequest({ provider: 'pinterest' }));
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; provider: string; message: string };
+    expect(body.error).toBe('provider_not_configured');
+    expect(body.provider).toBe('pinterest');
+    expect(body.message).toBe('Pinterest is not configured on this server yet.');
+    expect(buildOAuthConnectUrl).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('returns 500 + code when the state cannot be stored', async () => {
@@ -265,32 +298,32 @@ describe('POST /api/account/connect-url', () => {
     expect(body.error).toBe('state_store_failed');
   });
 
-  it('reports the redirect-URI 500 once: cause threaded through apiErrorResponse, no pre-logging', async () => {
+  it('reports the redirect-URI gap as one warning, never an exception', async () => {
     mockAuth(true);
     vi.mocked(resolveOAuthRedirectUri).mockImplementationOnce(() => {
       throw new Error('redirect env missing');
     });
     const res = await POST(makeRequest({ provider: 'instagram' }));
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(409);
     expect(logger.logOAuthError).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledTimes(1);
-    const [, cause] = vi.mocked(logger.error).mock.calls[0] as [string, unknown];
-    expect(cause).toBeInstanceOf(Error);
-    expect((cause as Error).message).toBe('redirect env missing');
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
-  it('reports the provider-not-configured 500 once, with the build failure as cause', async () => {
+  it('reports a build failure after configuration as a 500 internal error', async () => {
     mockAuth(true);
     vi.mocked(buildOAuthConnectUrl).mockResolvedValue({
       ok: false,
-      error: 'Instagram credentials are not configured.',
+      error: 'builder exploded',
     });
     const res = await POST(makeRequest({ provider: 'instagram' }));
     expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('internal_error');
     expect(logger.logOAuthError).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledTimes(1);
     const [, cause] = vi.mocked(logger.error).mock.calls[0] as [string, unknown];
-    expect((cause as Error).message).toContain('Instagram credentials are not configured.');
+    expect((cause as Error).message).toContain('builder exploded');
   });
 
   it('reports unexpected failures once, with the thrown error as cause', async () => {

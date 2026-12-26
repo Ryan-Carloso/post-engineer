@@ -146,16 +146,24 @@ export function isLocalHostname(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
 }
 
+export function oauthRedirectEnvName(
+  request: NextRequest,
+  localEnvName: string,
+  productionEnvName: string,
+): string {
+  return process.env.NODE_ENV === 'production'
+    ? productionEnvName
+    : isLocalHostname(new URL(request.url).hostname)
+      ? localEnvName
+      : productionEnvName;
+}
+
 export function resolveOAuthRedirectUri(
   request: NextRequest,
   localEnvName: string,
   productionEnvName: string,
 ): string {
-  const envName: string = process.env.NODE_ENV === 'production'
-    ? productionEnvName
-    : isLocalHostname(new URL(request.url).hostname)
-      ? localEnvName
-      : productionEnvName;
+  const envName = oauthRedirectEnvName(request, localEnvName, productionEnvName);
   const redirectUri = process.env[envName];
   if (!redirectUri) {
     throw new Error(`${envName} environment variable is required for OAuth`);

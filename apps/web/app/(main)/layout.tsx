@@ -1,13 +1,13 @@
 import { AppShell } from '@/components/ui/app-shell';
 import GithubStarPrompt from '@/components/github-star-prompt';
 import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
-import { oauthProviderConfigured } from '@/lib/oauth-provider-configured';
+import { oauthProviderConfig } from '@/lib/oauth-provider-configured';
 import { isSelfHosted } from '@/lib/self-hosted';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const selfHosted = isSelfHosted();
   return (
-    <OAuthConfiguredProvider configured={selfHosted ? oauthProviderConfigured() : null}>
+    <OAuthConfiguredProvider configured={oauthProviderConfig(selfHosted)}>
       <AppShell selfHosted={selfHosted}>{children}</AppShell>
       <GithubStarPrompt />
     </OAuthConfiguredProvider>

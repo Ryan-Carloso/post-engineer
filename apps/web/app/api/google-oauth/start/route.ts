@@ -5,7 +5,7 @@ import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-start';
 import { createGoogleOAuth2Client, generateGoogleAuthUrl } from '@/lib/youtube';
 
-const APP = { label: 'Google', envPrefix: 'GOOGLE', sessionBeforeCredentials: true };
+const APP = { provider: 'youtube' } as const;
 
 async function getHandler(request: NextRequest = new NextRequest('https://post-engineer.com/api/google-oauth/start')) {
   return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {

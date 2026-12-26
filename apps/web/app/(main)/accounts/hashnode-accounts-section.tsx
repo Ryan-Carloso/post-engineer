@@ -201,6 +201,11 @@ function HashnodeConnectDialog({
             className={INPUT_CLASS}
           />
         </FieldLabel>
+        {flags.token === '' ? (
+          <p data-testid="hashnode-field-required" className="text-xs font-medium text-muted-text">
+            {t('accounts.fieldRequired', { field: t('accounts.hashnodeTokenLabel') })}
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"

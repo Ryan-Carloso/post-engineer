@@ -182,6 +182,15 @@ export default function SocialAccountsSection({
   );
 }
 
+function RequiredFieldHint({ testId, fieldLabel }: { testId: string; fieldLabel: string }): ReactNode {
+  const { t } = useI18n();
+  return (
+    <p data-testid={testId} className="text-xs font-medium text-muted-text">
+      {t('accounts.fieldRequired', { field: fieldLabel })}
+    </p>
+  );
+}
+
 export interface KeyConnectDialogProps {
   title: string;
   hint: string;
@@ -268,6 +277,8 @@ export function KeyConnectDialog({
         {passwordLabel}
         <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
       </FieldLabel>
+      {!handle.trim() ? <RequiredFieldHint testId={`${idPrefix}-field-required`} fieldLabel={handleLabel} /> : null}
+      {handle.trim() && !appPassword.trim() ? <RequiredFieldHint testId={`${idPrefix}-field-required`} fieldLabel={passwordLabel} /> : null}
       <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
         {submitLabel}
       </Button>
@@ -314,6 +325,7 @@ export function ApiKeyConnectDialog({
         {apiKeyLabel}
         <input data-testid={`${idPrefix}-api-key-input`} type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
       </FieldLabel>
+      {!apiKey.trim() ? <RequiredFieldHint testId={`${idPrefix}-field-required`} fieldLabel={apiKeyLabel} /> : null}
       <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!apiKey.trim() || pending} className="w-full">
         {submitLabel}
       </Button>
@@ -391,6 +403,9 @@ export function WordpressConnectDialog({
           {passwordLabel}
           <input data-testid="wordpress-password-input" type="password" value={applicationPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
         </FieldLabel>
+        {!siteUrl.trim() ? <RequiredFieldHint testId="wordpress-field-required" fieldLabel={siteUrlLabel} /> : null}
+        {siteUrl.trim() && !username.trim() ? <RequiredFieldHint testId="wordpress-field-required" fieldLabel={usernameLabel} /> : null}
+        {siteUrl.trim() && username.trim() && !applicationPassword.trim() ? <RequiredFieldHint testId="wordpress-field-required" fieldLabel={passwordLabel} /> : null}
         <Button type="button" data-testid="wordpress-connect-button" onClick={onSubmit} disabled={!siteUrl.trim() || !username.trim() || !applicationPassword.trim() || pending} className="w-full">
           {submitLabel}
         </Button>

@@ -45,6 +45,36 @@ export function isAccountProvider(value: unknown): value is AccountProvider {
   return typeof value === 'string' && (ACCOUNT_PROVIDERS as readonly string[]).includes(value);
 }
 
+export type ProviderConnectRequirement =
+  | { kind: 'server-oauth'; displayName: string; envPrefix: string }
+  | { kind: 'user-credential'; displayName: string; credentialField: string }
+  | { kind: 'user-instance'; displayName: string; instanceField: string };
+
+export const PROVIDER_CONNECT_REQUIREMENT = {
+  youtube: { kind: 'server-oauth', displayName: 'YouTube', envPrefix: 'GOOGLE' },
+  instagram: { kind: 'server-oauth', displayName: 'Instagram', envPrefix: 'INSTAGRAM' },
+  bluesky: { kind: 'user-credential', displayName: 'Bluesky', credentialField: 'appPassword' },
+  linkedin: { kind: 'server-oauth', displayName: 'LinkedIn', envPrefix: 'LINKEDIN' },
+  threads: { kind: 'server-oauth', displayName: 'Threads', envPrefix: 'THREADS' },
+  facebook: { kind: 'server-oauth', displayName: 'Facebook', envPrefix: 'FACEBOOK' },
+  pinterest: { kind: 'server-oauth', displayName: 'Pinterest', envPrefix: 'PINTEREST' },
+  '3speak': { kind: 'user-credential', displayName: '3Speak', credentialField: 'postingKey' },
+  fanvue: { kind: 'server-oauth', displayName: 'Fanvue', envPrefix: 'FANVUE' },
+  telegram: { kind: 'user-credential', displayName: 'Telegram', credentialField: 'botToken' },
+  tumblr: { kind: 'server-oauth', displayName: 'Tumblr', envPrefix: 'TUMBLR' },
+  ghost: { kind: 'user-credential', displayName: 'Ghost', credentialField: 'adminApiKey' },
+  wordpress: { kind: 'user-credential', displayName: 'WordPress', credentialField: 'applicationPassword' },
+  blogger: { kind: 'server-oauth', displayName: 'Blogger', envPrefix: 'BLOGGER' },
+  mastodon: { kind: 'user-instance', displayName: 'Mastodon', instanceField: 'instance' },
+  devto: { kind: 'user-credential', displayName: 'Dev.to', credentialField: 'apiKey' },
+  hashnode: { kind: 'user-credential', displayName: 'Hashnode', credentialField: 'pat' },
+  kick: { kind: 'server-oauth', displayName: 'Kick', envPrefix: 'KICK' },
+} as const satisfies Record<AccountProvider, ProviderConnectRequirement>;
+
+type ProviderWithRequirementKind<Kind extends ProviderConnectRequirement['kind']> = {
+  [Provider in AccountProvider]: (typeof PROVIDER_CONNECT_REQUIREMENT)[Provider]['kind'] extends Kind ? Provider : never;
+}[AccountProvider];
+
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
 
 type ProviderTokenRenewal = 'refresh-token' | 'session-refresh' | 'stored-credential';
@@ -100,22 +130,30 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'telegram', 'ghost', 'wordpress', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
-export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
+export type DirectConnectProvider = ProviderWithRequirementKind<'user-credential'>;
+export const DIRECT_CONNECT_PROVIDERS: readonly DirectConnectProvider[] = ACCOUNT_PROVIDERS.filter(
+  (provider): provider is DirectConnectProvider => PROVIDER_CONNECT_REQUIREMENT[provider].kind === 'user-credential',
+);
 
-export const WEB_ONLY_CONNECT_PROVIDERS = ['mastodon'] as const satisfies readonly AccountProvider[];
-export type WebOnlyConnectProvider = (typeof WEB_ONLY_CONNECT_PROVIDERS)[number];
+export type WebOnlyConnectProvider = ProviderWithRequirementKind<'user-instance'>;
+export const WEB_ONLY_CONNECT_PROVIDERS: readonly WebOnlyConnectProvider[] = ACCOUNT_PROVIDERS.filter(
+  (provider): provider is WebOnlyConnectProvider => PROVIDER_CONNECT_REQUIREMENT[provider].kind === 'user-instance',
+);
 
 export function isWebOnlyConnectProvider(value: unknown): value is WebOnlyConnectProvider {
   return typeof value === 'string' && (WEB_ONLY_CONNECT_PROVIDERS as readonly string[]).includes(value);
 }
 
-export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider | WebOnlyConnectProvider>;
+export type OAuthConnectProvider = ProviderWithRequirementKind<'server-oauth'>;
 export const OAUTH_CONNECT_PROVIDERS: readonly OAuthConnectProvider[] = ACCOUNT_PROVIDERS.filter(
-  (provider): provider is OAuthConnectProvider =>
-    !(DIRECT_CONNECT_PROVIDERS as readonly string[]).includes(provider) &&
-    !(WEB_ONLY_CONNECT_PROVIDERS as readonly string[]).includes(provider),
+  (provider): provider is OAuthConnectProvider => PROVIDER_CONNECT_REQUIREMENT[provider].kind === 'server-oauth',
 );
+
+export function serverOAuthEnvPrefix(provider: OAuthConnectProvider): string {
+  const requirement = PROVIDER_CONNECT_REQUIREMENT[provider];
+  if (requirement.kind !== 'server-oauth') throw new Error(`Provider ${provider} does not use server OAuth credentials.`);
+  return requirement.envPrefix;
+}
 
 export function isOAuthConnectProvider(value: unknown): value is OAuthConnectProvider {
   return typeof value === 'string' && (OAUTH_CONNECT_PROVIDERS as readonly string[]).includes(value);
