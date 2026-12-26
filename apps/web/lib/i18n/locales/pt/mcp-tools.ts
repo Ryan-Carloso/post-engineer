@@ -1,6 +1,6 @@
 export const mcpToolDescPt = {
   toolDescPersonas: 'Liste personas e leia uma com suas contas',
-  toolDescPersonasWrite: 'Crie, altere e apague uma persona',
+  toolDescPersonasWrite: 'Crie, altere e apague uma persona (os vídeos e imagens guardados vão junto)',
   toolDescPersonaPersonality: 'Quem a persona é, em markdown: resumo, história, público, tom de voz, bordões, o que evitar e pilares de conteúdo',
   toolDescPersonaPersonalityWrite: 'Escreva o markdown da personalidade da persona ou proponha uma mudança apoiada num teste',
   toolDescPersonaMemory: 'Memória compartilhada da persona: o pacote de contexto e os aprendizados que todo agente lê',

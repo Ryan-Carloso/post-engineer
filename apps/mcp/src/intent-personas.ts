@@ -16,7 +16,7 @@ import { CreatePersonaSchema, CreatePersonaShape, handleCreatePersona, handleLib
 import type { McpToolResponse } from './tools-call.js';
 
 const DeleteFields = {
-  persona: PERSONA_REF.describe('The persona to delete, by name or id. DESTRUCTIVE and irreversible.'),
+  persona: PERSONA_REF.describe('Persona to delete, name or id. IRREVERSIBLE: stored videos go too.'),
   confirmToken: z.string().min(1).optional().describe('Omit first to preview removal and get a token; send it to delete.'),
 };
 
