@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useDisconnectAccountMutation, useUpdatePersonaMutation } from '@/lib/api';
+import { useDisconnectAccountMutation, usePersonaListQuery, usePersonasQuery, useUpdatePersonaMutation } from '@/lib/api';
 import { useUploadStore } from '@/lib/store';
 
 function jsonResponse(data: unknown, ok = true, status = 200): Response {
@@ -132,15 +132,29 @@ describe('useDisconnectAccountMutation', () => {
 });
 
 describe('useUpdatePersonaMutation', () => {
-  it('invalidates both persona list queries after a successful update', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true }));
+  it('refreshes the consumers of both persona list hooks after a successful update', async () => {
+    const lists = [[{ id: 'p1', name: 'Before' }], [{ id: 'p1', name: 'After' }]];
+    let updated = false;
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      if (init?.method === 'PATCH') {
+        updated = true;
+        return jsonResponse({ success: true });
+      }
+      return jsonResponse({ authenticated: true, personas: updated ? lists[1] : lists[0] });
+    });
     const client = newClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    const { result } = renderHook(() => useUpdatePersonaMutation(), { wrapper: wrapper(client) });
+    const { result } = renderHook(
+      () => ({ update: useUpdatePersonaMutation(), personas: usePersonasQuery(), list: usePersonaListQuery() }),
+      { wrapper: wrapper(client) },
+    );
+    await waitFor(() => expect(result.current.personas.data).toEqual(lists[0]));
+    await waitFor(() => expect(result.current.list.data).toEqual(lists[0]));
 
-    result.current.mutate({ personaId: 'p1', formData: new FormData() });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    result.current.update.mutate({ personaId: 'p1', formData: new FormData() });
+    await waitFor(() => expect(result.current.update.isSuccess).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['persona-list'] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['personas'] });
+    await waitFor(() => expect(result.current.personas.data).toEqual(lists[1]));
+    await waitFor(() => expect(result.current.list.data).toEqual(lists[1]));
   });
 });

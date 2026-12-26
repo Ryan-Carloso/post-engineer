@@ -1,9 +1,9 @@
 {
-  "total": 210,
+  "total": 209,
   "nullishEmptySingle": 70,
   "nullishEmptyDouble": 8,
   "nullishEmptyArray": 112,
-  "emptyCatch": 19,
+  "emptyCatch": 18,
   "orEmptySingle": 0,
   "orEmptyDouble": 0,
   "orEmptyArray": 0,
