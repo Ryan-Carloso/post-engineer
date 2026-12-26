@@ -232,7 +232,7 @@ describe('refreshExpiringSocialTokens', () => {
 
     expect(logger.info).toHaveBeenCalledWith(
       '[token-refresh] account changed during refresh, kept the newer row',
-      { provider: 'instagram', accountId: 'ig-1' },
+      { provider: 'instagram', account_id: 'ig-1' },
     );
     expect(report).toEqual({ refreshed: 0, failed: 0, unauthorized: 0, skipped: 1, truncated: false });
   });

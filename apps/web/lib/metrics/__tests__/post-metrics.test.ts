@@ -442,7 +442,7 @@ describe('collectPostMetrics', () => {
     expect(logger.info).toHaveBeenCalledWith('[post-metrics] snapshot skipped: insights not available for this post/account', {
       postId: 'post-1',
       provider: 'facebook',
-      accountId: '111',
+      account_id: '111',
       status: 400,
       metaCode: 200,
     });
