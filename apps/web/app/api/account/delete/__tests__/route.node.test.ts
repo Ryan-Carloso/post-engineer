@@ -169,4 +169,13 @@ describe('POST /api/account/delete', () => {
     expect(await response.clone().text()).not.toContain('secret detail');
     expect(await answer(response)).toMatchObject({ http: 500, success: false, code: 'ACCOUNT_DELETE_INCOMPLETE' });
   });
+
+  it('lets the same signed-in account retry after a partial deletion fails', async () => {
+    h.deleteAccount.mockRejectedValueOnce(new Error('step failed halfway'));
+    h.deleteAccount.mockResolvedValueOnce({ status: 'deleted' });
+    expect(await answer(await send())).toMatchObject({ http: 500, code: 'ACCOUNT_DELETE_INCOMPLETE' });
+    expect(await answer(await send())).toMatchObject({ http: 200, success: true, status: 'deleted' });
+    expect(h.deleteAccount).toHaveBeenCalledTimes(2);
+    expect(h.deleteAccount).toHaveBeenLastCalledWith(userId, { leaveScheduledOnNetworks: false });
+  });
 });
