@@ -18,11 +18,23 @@ class WhopApiError extends Error {
   }
 }
 
+function credentialPresent(value: string | undefined): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+export function isWhopConfigured(): boolean {
+  return (
+    credentialPresent(process.env.WHOP_CLIENT_ID) &&
+    credentialPresent(process.env.WHOP_CLIENT_SECRET) &&
+    credentialPresent(process.env.WHOP_WEBHOOK_SECRET)
+  );
+}
+
 export function whopConfig(): { clientId: string; clientSecret: string; webhookSecret: string } {
   const clientId = process.env.WHOP_CLIENT_ID;
   const clientSecret = process.env.WHOP_CLIENT_SECRET;
   const webhookSecret = process.env.WHOP_WEBHOOK_SECRET;
-  if (!clientId || !clientSecret || !webhookSecret) {
+  if (!credentialPresent(clientId) || !credentialPresent(clientSecret) || !credentialPresent(webhookSecret)) {
     throw new Error('Whop is not configured: WHOP_CLIENT_ID, WHOP_CLIENT_SECRET and WHOP_WEBHOOK_SECRET are required');
   }
   return { clientId, clientSecret, webhookSecret };

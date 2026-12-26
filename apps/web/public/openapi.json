@@ -3611,6 +3611,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "mediaUrls",
+            "in": "query",
+            "required": false,
+            "description": "Send false when the list does not need media.url: every media.url is then null and the answer does not wait for storage. Default true.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           }
         ]
       }

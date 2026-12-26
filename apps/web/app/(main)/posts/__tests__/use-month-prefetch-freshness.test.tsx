@@ -20,7 +20,7 @@ function rangeOf(month: number) {
 }
 
 function requestsFor(month: number): number {
-  const query = new URLSearchParams(rangeOf(month)).toString();
+  const query = new URLSearchParams({ ...rangeOf(month), mediaUrls: 'false' }).toString();
   return fetchMock.mock.calls.filter(([url]) => url === `/api/schedule/status?${query}`).length;
 }
 
@@ -88,7 +88,7 @@ describe('useMonthPrefetch freshness', () => {
     await visitJune();
     await advance(31_000);
     const { from, to } = rangeOf(JULY);
-    const view = renderHook(() => useScheduleRangeQuery(monthKey(YEAR, JULY), from, to, true), { wrapper });
+    const view = renderHook(() => useScheduleRangeQuery(monthKey(YEAR, JULY), from, to, true, false), { wrapper });
 
     expect(view.result.current.data).toEqual({ slots: [], truncated: false });
     expect(view.result.current.isFetching).toBe(true);
@@ -99,7 +99,7 @@ describe('useMonthPrefetch freshness', () => {
     await visitJune();
     await advance(20_000);
     const { from, to } = rangeOf(JULY);
-    renderHook(() => useScheduleRangeQuery(monthKey(YEAR, JULY), from, to, true), { wrapper });
+    renderHook(() => useScheduleRangeQuery(monthKey(YEAR, JULY), from, to, true, false), { wrapper });
 
     expect(requestsFor(JULY)).toBe(1);
   });

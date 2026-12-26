@@ -343,7 +343,7 @@ export const operationSchemas = {
     }),
   },
   'GET /api/schedule/status': {
-    query: [{ name: 'limit', required: false }, { name: 'from', required: false }, { name: 'to', required: false }, { name: 'personaId', required: false }],
+    query: [{ name: 'limit', required: false }, { name: 'from', required: false }, { name: 'to', required: false }, { name: 'personaId', required: false }, { name: 'mediaUrls', required: false, enum: ['true', 'false'], description: 'Send false when the list does not need media.url: every media.url is then null and the answer does not wait for storage. Default true.' }],
     response: success({
       upcoming: { type: 'array', items: anyObject },
       recent: { type: 'array', items: anyObject },
