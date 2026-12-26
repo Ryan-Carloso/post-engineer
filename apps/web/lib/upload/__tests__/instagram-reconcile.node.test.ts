@@ -309,6 +309,79 @@ describe('Instagram publish reconciliation', () => {
     expect(publishPosts()).toHaveLength(1);
   });
 
+  it('polls a fresh container through processing, then publishes when ready', async () => {
+    mockPost
+      .mockResolvedValueOnce({ data: { id: 'c1' } })
+      .mockResolvedValueOnce({ data: { id: 'post-9' } });
+    let reads = 0;
+    mockGet.mockImplementation((url: string) => {
+      if (url.includes('post-9')) return Promise.resolve({ data: { permalink: 'https://instagram.com/reel/post9' } });
+      reads += 1;
+      return Promise.resolve(containerState(reads < 3 ? 'IN_PROGRESS' : 'FINISHED'));
+    });
+    const result = await publishInstagramAccount(makeCall(null), input);
+    expect(result?.postId).toBe('post-9');
+    expect(publishPosts()).toHaveLength(1);
+  });
+
+  it('parks a fresh container that stays processing past the first poll window', async () => {
+    mockPost.mockResolvedValue({ data: { id: 'c1' } });
+    mockGet.mockResolvedValue(containerState('IN_PROGRESS'));
+    const error = await publishInstagramAccount(makeCall(null), input).catch((caught: unknown) => caught);
+    const parked = remoteAccountResult('ig-1', error);
+    expect(parked?.errorCode).toBe('publish_processing');
+    expect(publishPosts()).toHaveLength(0);
+  });
+
+  it('parks when reading the container fails ambiguously, and ends unknown at the deadline', async () => {
+    const timeout = Object.assign(new Error('timeout of 15000ms exceeded'), { isAxiosError: true });
+    mockGet.mockRejectedValue(timeout);
+    const resume: PendingRemote = { id: 'c1', checks: 2, firstCheckAt: minutesAgo(60), stage: 'reconciling', publishAttemptedAt: minutesAgo(50) };
+    const error = await publishInstagramAccount(makeCall(resume), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(logger.error).not.toHaveBeenCalled();
+
+    const old: PendingRemote = { ...resume, firstCheckAt: minutesAgo(24 * 60) };
+    const deadlineError = await publishInstagramAccount(makeCall(old), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', deadlineError)?.errorCode).toBe('publish_unknown');
+  });
+
+  it('does not match recent media with the wrong caption, type, or an old timestamp', async () => {
+    const resume: PendingRemote = {
+      id: 'c1',
+      checks: 2,
+      firstCheckAt: minutesAgo(30),
+      stage: 'reconciling',
+      publishAttemptedAt: minutesAgo(10),
+    };
+    routeGet('PUBLISHED', [
+      { id: 'other', caption: 'Something else', media_type: 'VIDEO', timestamp: minutesAgo(1) },
+      { id: 'image', caption: CAPTION, media_type: 'IMAGE', timestamp: minutesAgo(1) },
+      { id: 'stale', caption: CAPTION, media_type: 'VIDEO', timestamp: minutesAgo(120) },
+      { caption: CAPTION, media_type: 'VIDEO', timestamp: minutesAgo(1) },
+    ]);
+    const error = await publishInstagramAccount(makeCall(resume), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('treats Meta code 2 on publish as ambiguous and parks instead of failing', async () => {
+    mockPost
+      .mockResolvedValueOnce({ data: { id: 'c1' } })
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Service temporarily unavailable'), {
+          isAxiosError: true,
+          response: { status: 400, data: { error: { message: 'Service temporarily unavailable', code: 2 } } },
+        }),
+      );
+    mockGet.mockImplementation((url: string) =>
+      Promise.resolve(url.includes('/media') ? recentMedia([]) : containerState('FINISHED')),
+    );
+    const error = await publishInstagramAccount(makeCall(null), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
   it('logs a definitive publish rejection as an error, not a warning-only retry', async () => {
     mockPost
       .mockResolvedValueOnce({ data: { id: 'c1' } })
