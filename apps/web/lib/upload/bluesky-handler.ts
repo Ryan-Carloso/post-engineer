@@ -20,6 +20,13 @@ import { outboundFetch, OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch'
 import { logger } from '@/lib/logger';
 import { scrubErrorText } from '@/lib/scrub-error-text';
 import {
+  blueskyHttpError,
+  cleanUpstreamText,
+  readXrpcErrorBody,
+  upstreamFailure,
+  type UpstreamFailure,
+} from '@/lib/upload/bluesky-upstream';
+import {
   publishCallOf,
   remoteAccountResult,
   remoteCallFor,
@@ -198,9 +205,14 @@ async function getServiceToken(accessJwt: string, pdsHost: string, signal?: Abor
     ...(signal === undefined ? {} : { signal }),
   });
   if (!response.ok) {
-    throw new Error(`Bluesky service auth failed (${response.status})`);
+    throw await blueskyHttpError('service auth', 'upload_failed', `Bluesky service auth failed (${response.status})`, response);
   }
-  const body = (await response.json()) as { token: string };
+  const body = (await response.json().catch(() => ({}))) as { token?: unknown };
+  if (typeof body.token !== 'string' || body.token === '') {
+    throw await blueskyHttpError('service auth', 'upload_failed', `Bluesky service auth failed (${response.status})`, response, {
+      message: 'response carried no service token',
+    });
+  }
   return body.token;
 }
 
@@ -235,12 +247,17 @@ async function uploadVideoBlob(
   const uploadBody = (await uploadResponse.json().catch(() => ({}))) as {
     jobId?: string;
     error?: unknown;
+    message?: unknown;
   };
   if (!uploadResponse.ok || !uploadBody.jobId) {
-    const errorName =
-      typeof uploadBody.error === 'string' ? uploadBody.error.replace(/\s+/g, ' ').slice(0, 80) : '';
-    throw new Error(
-      `Bluesky video upload failed (${uploadResponse.status}${errorName ? `: ${errorName}` : ''})`,
+    throw await blueskyHttpError(
+      'video upload',
+      'upload_failed',
+      `Bluesky video upload failed (${uploadResponse.status})`,
+      uploadResponse,
+      uploadResponse.ok && cleanUpstreamText(uploadBody.message) === ''
+        ? { ...uploadBody, message: 'response carried no job id' }
+        : uploadBody,
     );
   }
   return uploadBody.jobId;
@@ -249,7 +266,7 @@ async function uploadVideoBlob(
 const JOB_FAILED_RETRY_AFTER_SECONDS = 2 * 60 * 60;
 
 type VideoJobRead =
-  | { state: 'processing' }
+  | { state: 'processing'; pollError?: UpstreamFailure }
   | { state: 'failed'; detail?: string }
   | { state: 'ready'; blob: unknown };
 
@@ -280,11 +297,13 @@ async function readVideoJob(accessJwt: string, jobId: string): Promise<VideoJobR
     headers: { Authorization: `Bearer ${accessJwt}` },
   });
   if (!statusResponse.ok) {
+    const pollError = upstreamFailure('video job status poll', statusResponse, await readXrpcErrorBody(statusResponse));
     logger.warn('[bluesky] video job status poll failed', {
       provider: 'bluesky',
       status: statusResponse.status,
+      detail: pollError.detail,
     });
-    return { state: 'processing' };
+    return { state: 'processing', pollError };
   }
   const status = (await statusResponse.json().catch(() => ({}))) as {
     jobStatus?: { state?: string; blob?: unknown; error?: unknown; message?: unknown };
@@ -300,13 +319,19 @@ async function readVideoJob(accessJwt: string, jobId: string): Promise<VideoJobR
 
 async function awaitVideoJob(accessJwt: string, jobId: string): Promise<unknown> {
   const deadline = Date.now() + POLL_MAX_MS;
+  let lastPollError: UpstreamFailure | undefined;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     const job = await readVideoJob(accessJwt, jobId);
     if (job.state === 'ready') return job.blob;
     if (job.state === 'failed') throw jobFailedError(job.detail);
+    lastPollError = job.pollError;
   }
-  throw new Error('Bluesky video processing timed out');
+  throw new BlueskyError(
+    lastPollError?.status === 429 ? 'rate_limited' : 'processing_failed',
+    'Bluesky video processing timed out',
+    lastPollError ?? { detail: `video job: still processing after ${POLL_MAX_MS / 1000} seconds` },
+  );
 }
 
 async function uploadImageBlob(
@@ -326,11 +351,14 @@ async function uploadImageBlob(
     ...(signal === undefined ? {} : { signal }),
   }, OUTBOUND_UPLOAD_TIMEOUT_MS);
   if (!response.ok) {
-    throw new Error(`Bluesky image upload failed (${response.status})`);
+    throw await blueskyHttpError('image upload', 'upload_failed', `Bluesky image upload failed (${response.status})`, response);
   }
   const body = (await response.json().catch(() => ({}))) as { blob?: unknown };
   if (body.blob === undefined || body.blob === null) {
-    throw new Error('Bluesky image upload returned no blob');
+    throw new BlueskyError('upload_failed', 'Bluesky image upload returned no blob', {
+      status: response.status,
+      detail: `image upload: HTTP ${response.status} response carried no blob`,
+    });
   }
   return body.blob;
 }
@@ -386,7 +414,7 @@ async function createRecord(
     ...(signal === undefined ? {} : { signal }),
   });
   if (!postResponse.ok) {
-    throw new Error(`Bluesky post failed (${postResponse.status})`);
+    throw await blueskyHttpError('post', 'post_failed', `Bluesky post failed (${postResponse.status})`, postResponse);
   }
   const postBody = (await postResponse.json()) as { uri?: string; cid?: string };
   return {
@@ -430,7 +458,10 @@ async function publishVideo(args: BlueskyPublishArgs, call: PublishCall | undefi
     check: async (jobId) => {
       const job = await readVideoJob((await openSession(args)).accessJwt, jobId);
       if (job.state === 'failed') throw jobFailedError(job.detail);
-      return job.state === 'ready' ? { state: 'ready', data: job.blob } : { state: 'processing' };
+      if (job.state === 'ready') return { state: 'ready', data: job.blob };
+      return job.pollError === undefined
+        ? { state: 'processing' }
+        : { state: 'processing', ...job.pollError };
     },
     finish: async (_jobId, blob) => {
       const session = await openSession(args);

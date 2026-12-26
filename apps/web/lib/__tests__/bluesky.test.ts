@@ -53,7 +53,8 @@ describe('loginToBlueskySession timeout', () => {
     await assertion;
 
     expect(error).toBeInstanceOf(BlueskyError);
-    expect((error as BlueskyError).message).toContain('timed out');
+    expect((error as BlueskyError).message).toBe('Bluesky login failed.');
+    expect((error as BlueskyError).detail).toContain('timed out');
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const signal = mockFetch.mock.calls[0][1].signal as AbortSignal;
     expect(signal.aborted).toBe(true);

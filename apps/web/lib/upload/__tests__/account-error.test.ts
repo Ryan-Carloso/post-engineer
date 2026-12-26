@@ -22,6 +22,54 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new BlueskyError('post_failed', 'boom')).errorCode).toBe('transient');
   });
 
+  it.each([
+    [429, 'upload_limit'],
+    [401, 'token_expired'],
+    [408, 'transient'],
+    [500, 'transient'],
+    [503, 'transient'],
+    [400, 'publish_rejected'],
+    [403, 'publish_rejected'],
+    [413, 'publish_rejected'],
+  ] as const)('classifies a Bluesky HTTP %i failure by its status property', (status, errorCode) => {
+    const error = new BlueskyError('post_failed', `Bluesky post failed (${status})`, {
+      status,
+      detail: `post: HTTP ${status} UpstreamError: upstream said no`,
+    });
+    expect(classifyUploadAccountError(error)).toEqual({
+      error: `Bluesky post failed (${status})`,
+      errorCode,
+      detail: `post: HTTP ${status} UpstreamError: upstream said no`,
+    });
+  });
+
+  it('keeps typed Bluesky codes ahead of the HTTP status', () => {
+    expect(
+      classifyUploadAccountError(new BlueskyError('email_not_verified', 'Bluesky email is not verified.', { status: 401 })).errorCode,
+    ).toBe('email_not_verified');
+    expect(
+      classifyUploadAccountError(new BlueskyError('invalid_credentials', 'bad app password', { status: 500 })).errorCode,
+    ).toBe('token_expired');
+    expect(
+      classifyUploadAccountError(new BlueskyError('rate_limited', 'slow down', { status: 503, retryAfterSeconds: 60 })),
+    ).toEqual({ error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 60 });
+  });
+
+  it('carries detail and retry-after from a remote timeout that names its last check error', () => {
+    const error = Object.assign(new Error('Bluesky video job was still processing after 11 checks'), {
+      name: 'RemoteTimeoutError',
+      status: 429,
+      detail: 'video job status poll: HTTP 429 RateLimitExceeded: Rate Limit Exceeded',
+      retryAfterSeconds: 90,
+    });
+    expect(classifyUploadAccountError(error)).toEqual({
+      error: 'Bluesky video job was still processing after 11 checks',
+      errorCode: 'upload_limit',
+      detail: 'video job status poll: HTTP 429 RateLimitExceeded: Rate Limit Exceeded',
+      retryAfterSeconds: 90,
+    });
+  });
+
   it('maps a missing Tumblr post id to publish_unknown', () => {
     expect(
       classifyUploadAccountError(new TumblrError('publish_unknown', 'Tumblr created the post but returned no post id.', 502)).errorCode,
