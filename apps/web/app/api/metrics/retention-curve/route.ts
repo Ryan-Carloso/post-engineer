@@ -30,7 +30,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  let lookup = createSupabaseServiceClient()
+  const lookup = createSupabaseServiceClient()
     .from('post_metrics')
     .select('post_id')
     .eq('user_id', auth.userId)

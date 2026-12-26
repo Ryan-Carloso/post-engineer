@@ -89,7 +89,7 @@ export function useCreateApiKeyMutation() {
           id: `temp-${crypto.randomUUID()}`,
           name: input.name,
           keyPrefix: '…',
-              createdAt: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
           lastUsedAt: null,
           revokedAt: null,
         };

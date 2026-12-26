@@ -46,7 +46,7 @@ function route(url: string, method: string): Response | null {
       name: 'Chave do Storybook',
       key: 'pe_live_storybook',
       keyPrefix: 'pe_live_st',
-        createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     });
   }
   if (path.startsWith('/api/api-keys/') && method === 'PATCH') {
