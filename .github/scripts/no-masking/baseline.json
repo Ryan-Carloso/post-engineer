@@ -1,11 +1,1 @@
-{
-  "total": 199,
-  "nullishEmptySingle": 69,
-  "nullishEmptyDouble": 8,
-  "nullishEmptyArray": 103,
-  "emptyCatch": 18,
-  "orEmptySingle": 0,
-  "orEmptyDouble": 0,
-  "orEmptyArray": 0,
-  "emptyCatchCallback": 1
-}
+{"emptyCatch":18,"emptyCatchCallback":1,"nullishEmptyArray":99,"nullishEmptyDouble":8,"nullishEmptySingle":69,"orEmptyArray":0,"orEmptyDouble":0,"orEmptySingle":0,"total":195}
