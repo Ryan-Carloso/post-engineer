@@ -54,6 +54,17 @@ describe('Whop commerce on the persona', () => {
     cy.contains('27.00 USD').should('be.visible');
     cy.screenshot('whop-persona-section');
   });
+
+  it('finds Whop from the accounts page and opens it on the picked persona', () => {
+    cy.visit('/accounts');
+    cy.get('button[aria-label="Conectar Whop"]', { timeout: 15_000 }).scrollIntoView().should('be.enabled').click();
+    cy.get('[data-testid=whop-persona-picker]').should('be.visible');
+    cy.contains('button', 'CheckTheFilings').click();
+    cy.url().should('include', `/personas/${PERSONA_ID}?section=whop`);
+    cy.get('[data-testid=persona-whop]', { timeout: 15_000 }).should('have.attr', 'open');
+    cy.contains('plan_alerts').scrollIntoView().should('be.visible');
+    cy.screenshot('whop-accounts-tile-picker');
+  });
 });
 
 export {};

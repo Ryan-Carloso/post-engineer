@@ -27,6 +27,7 @@ import {
   WordpressAccountsSection,
   YoutubeAccountsSection,
 } from './provider-sections';
+import { WhopAccountsSection } from './whop-accounts-section';
 
 const SECTIONS: readonly { provider: AccountProvider; Section: () => ReactNode }[] = [
   { provider: 'youtube', Section: YoutubeAccountsSection },
@@ -79,14 +80,13 @@ export function AccountsSection(): ReactNode {
               {connectedSections.map(({ provider, Section }) => <Section key={provider} />)}
             </div>
           )}
-          {availableSections.length > 0 && (
-            <div>
-              {connectedSections.length > 0 && <h3 className="mb-4 text-xl font-semibold tracking-tight text-ink">{t('accounts.availableTitle')}</h3>}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {availableSections.map(({ provider, Section }) => <Section key={provider} />)}
-              </div>
+          <div>
+            {connectedSections.length > 0 && <h3 className="mb-4 text-xl font-semibold tracking-tight text-ink">{t('accounts.availableTitle')}</h3>}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {availableSections.map(({ provider, Section }) => <Section key={provider} />)}
+              <WhopAccountsSection />
             </div>
-          )}
+          </div>
         </div>
       </DeferredLoading>
     </AccountsFrame>

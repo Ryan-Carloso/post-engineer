@@ -263,6 +263,9 @@ jobs:
       E2E_FAKE_NETWORKS_PORT: "3457"
       SCHEDULER_ENABLED: "false"
       WAKEUP_URL: https://wakeup.e2e.invalid
+      WHOP_CLIENT_ID: dummy-whop-client
+      WHOP_CLIENT_SECRET: dummy-whop-secret
+      WHOP_WEBHOOK_SECRET: ws_dummy_whop_webhook
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
     defaults:
@@ -363,6 +366,9 @@ jobs:
       E2E_FAKE_NETWORKS_PORT: "3457"
       SCHEDULER_ENABLED: "false"
       WAKEUP_URL: https://wakeup.e2e.invalid
+      WHOP_CLIENT_ID: dummy-whop-client
+      WHOP_CLIENT_SECRET: dummy-whop-secret
+      WHOP_WEBHOOK_SECRET: ws_dummy_whop_webhook
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
     defaults:

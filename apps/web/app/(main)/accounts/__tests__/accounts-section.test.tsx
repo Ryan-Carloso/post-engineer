@@ -394,9 +394,10 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     });
     const { container } = render(<AccountsSection />, { wrapper: createWrapper() });
     const labels = Array.from(container.querySelectorAll('section[data-connected]'), (node) => node.textContent);
-    expect(labels).toHaveLength(18);
+    expect(labels).toHaveLength(19);
     expect(labels[0]).toContain('accounts.telegramLabel');
     expect(labels[1]).toContain('accounts.youtubeLabel');
+    expect(labels[18]).toContain('accounts.whopLabel');
     const heading = screen.getByRole('heading', { name: 'accounts.availableTitle' });
     const [connected, firstAvailable] = container.querySelectorAll('section[data-connected]');
     expect(connected.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);

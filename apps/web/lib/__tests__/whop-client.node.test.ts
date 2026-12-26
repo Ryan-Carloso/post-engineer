@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildWhopAuthorizeUrl,
   exchangeWhopCode,
+  isWhopConfigured,
   refreshWhopTokens,
   revokeWhopToken,
   whopApi,
@@ -28,6 +29,14 @@ describe('whop client', () => {
   it('config fails fast when env is missing', () => {
     delete process.env.WHOP_CLIENT_ID;
     expect(() => whopConfig()).toThrow('not configured');
+  });
+
+  it('reports configured only when every Whop credential is present', () => {
+    expect(isWhopConfigured()).toBe(true);
+    process.env.WHOP_WEBHOOK_SECRET = '   ';
+    expect(isWhopConfigured()).toBe(false);
+    delete process.env.WHOP_CLIENT_SECRET;
+    expect(isWhopConfigured()).toBe(false);
   });
 
   it('authorize url carries pkce, nonce, scopes and company', () => {

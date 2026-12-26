@@ -26,11 +26,11 @@ const BOUND = { ...emptyPersonaDefaultAccounts(), youtube: ['yt-1'] };
 let requests: string[];
 let listOk: boolean;
 
-function show(personaId = 'p-1'): void {
+function show(personaId = 'p-1', openWhop = false): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <I18nProvider><PersonaKit personaId={personaId} /></I18nProvider>
+      <I18nProvider><PersonaKit personaId={personaId} openWhop={openWhop} /></I18nProvider>
     </QueryClientProvider>,
   );
 }
@@ -106,6 +106,16 @@ describe('PersonaKit', () => {
     await rename('');
     fireEvent.click(within(await screen.findByTestId('persona-save-bar')).getByRole('button', { name: 'Salvar alterações' }));
     await waitFor(() => expect(screen.getByTestId('persona-profile')).toHaveAttribute('open'));
+  });
+
+  it('opens the Whop disclosure and scrolls to it when asked', async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    show('p-1', true);
+    await screen.findByTestId('persona-kit');
+    expect(screen.getByTestId('persona-whop')).toHaveAttribute('open');
+    expect(screen.getByTestId('persona-profile')).not.toHaveAttribute('open');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
   });
 
   it('deletes only after the name is typed, then returns to the list', async () => {
