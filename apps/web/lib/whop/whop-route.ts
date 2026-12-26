@@ -41,17 +41,17 @@ export function whopErrorResponse(error: unknown, route: string): NextResponse {
   if (error instanceof WhopServiceError) {
     switch (error.status) {
       case 400:
-        return apiErrorResponse(400, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(400, error.message, { route, code: error.code, field: 'personaId', cause: error.cause });
       case 403:
-        return apiErrorResponse(403, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(403, error.message, { route, code: error.code, field: 'personaId', cause: error.cause });
       case 404:
-        return apiErrorResponse(404, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(404, error.message, { route, code: error.code, field: 'personaId', cause: error.cause });
       case 409:
-        return apiErrorResponse(409, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(409, error.message, { route, code: error.code, field: 'personaId', cause: error.cause });
       case 503:
-        return apiErrorResponse(503, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(503, error.message, { route, code: error.code, field: 'personaId', cause: error.cause });
       default:
-        return apiErrorResponse(502, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(502, error.message, { route, code: error.code, field: 'personaId', cause: error.cause });
     }
   }
   return apiErrorResponse(502, 'Whop request failed. Please retry.', { route, code: 'WHOP_UPSTREAM_FAILED', cause: error });
