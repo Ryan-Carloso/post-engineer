@@ -12,6 +12,12 @@ export interface IdQuery extends PromiseLike<{ data: unknown; error: { message: 
   limit(count: number): IdQuery;
 }
 
+function assertPageProgress(last: string | undefined, pageLast: string | undefined): void {
+  if (last !== undefined && pageLast !== undefined && pageLast <= last) {
+    throw new Error('id read made no progress past the cursor');
+  }
+}
+
 export async function readAllIds(query: () => IdQuery): Promise<string[]> {
   const ids: string[] = [];
   for (;;) {
@@ -22,7 +28,9 @@ export async function readAllIds(query: () => IdQuery): Promise<string[]> {
     const rows = IdRowsSchema.safeParse(data);
     if (!rows.success) throw new Error('id read returned an unexpected shape');
     if (count === null) throw new Error('id read came back without a total');
-    ids.push(...rows.data.map((row) => row.id));
+    const page = rows.data.map((row) => row.id);
+    assertPageProgress(last, page.at(-1));
+    ids.push(...page);
     if (rows.data.length >= count) return ids;
     if (rows.data.length === 0) throw new Error(`id read returned no rows with ${count} left`);
   }

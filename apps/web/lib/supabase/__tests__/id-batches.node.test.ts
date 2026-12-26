@@ -69,6 +69,11 @@ describe('readAllIds', () => {
     expect(await readAllIds(table.query)).toEqual(idsUpTo(2500));
   });
 
+  it('refuses a partial list when the page repeats the same window instead of advancing past the cursor', async () => {
+    const page = { data: [{ id: 'a' }, { id: 'b' }], error: null, count: 4 };
+    await expect(readAllIds(fixedPage(page))).rejects.toThrow('no progress');
+  });
+
   it.each([
     ['the read fails', { data: null, error: { message: 'connection lost' }, count: null }, 'connection lost'],
     ['the total is missing', { data: [{ id: 'a' }], error: null, count: null }, 'without a total'],
