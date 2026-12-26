@@ -1,6 +1,9 @@
+import { missingNetwork, mockPersonaWithoutNetworks } from '../support/persona-network';
+
 describe('Bluesky — conectar conta na página de contas', () => {
   beforeEach(() => {
     cy.loginE2EUser();
+    mockPersonaWithoutNetworks();
 
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
@@ -9,12 +12,9 @@ describe('Bluesky — conectar conta na página de contas', () => {
   });
 
   function openConnectDialog(accountsConnected = false): void {
-    const label = accountsConnected ? '+ Conectar outra conta' : 'Conectar uma conta';
     cy.visit('/accounts');
     cy.wait(accountsConnected ? '@getAccountsBluesky' : '@getAccounts');
-    cy.contains('section', 'Bluesky').within(() => {
-      cy.contains('button', label).click();
-    });
+    missingNetwork('Bluesky').click();
     cy.get('[role="dialog"]').should('be.visible');
   }
 
@@ -80,9 +80,7 @@ describe('Bluesky — conectar conta na página de contas', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('section', 'Bluesky').within(() => {
-      cy.contains('button', 'Conectar uma conta').click();
-    });
+    missingNetwork('Bluesky').click();
     cy.get('[role="dialog"]').should('be.visible');
 
     cy.get('[data-testid="bluesky-handle-input"]').type('errado.bsky.social');

@@ -19,6 +19,7 @@ import { ListPersonasResponseSchema } from '@/lib/contracts/personas';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
+import { headR2Object } from '@/lib/storage/r2-objects';
 
 const USER_ID = 'user-uuid-1';
 
@@ -43,7 +44,6 @@ function mockAuth(
   overrides: {
     user?: { id: string } | null;
     isApiKey?: boolean;
-    personaIds?: string[] | null;
   } = {},
 ) {
   vi.mocked(requireSupabaseSession).mockResolvedValue(
@@ -59,7 +59,6 @@ function mockAuth(
           userId: USER_ID,
           accessToken: 'token',
           isApiKey: overrides.isApiKey,
-          personaIds: overrides.personaIds,
         },
         error: null,
       },
@@ -81,7 +80,6 @@ const EMPTY_BINDING = {
   facebook: [],
   pinterest: [],
   '3speak': [],
-  rumble: [],
   fanvue: [],
   telegram: [],
   tumblr: [], ghost: [],
@@ -103,7 +101,6 @@ function mockSupabase(
     signEmptyUrlPaths?: string[];
     signNullDataPaths?: string[];
     isApiKey?: boolean;
-    personaIds?: string[] | null;
     personas?: Array<{
       id: string;
       name: string;
@@ -289,17 +286,16 @@ describe('GET /api/persona/list', () => {
     );
   });
 
-  it('does not let a scoped key see another persona binding', async () => {
+  it('shows an API key every persona and binding of its owner', async () => {
     const { bindingFilters } = mockSupabase({
       isApiKey: true,
-      personaIds: ['p-1'],
     });
 
     const res = await GET(new Request('http://localhost:3434/api/persona/list'));
     const body = (await res.json()) as { personas: Array<{ id: string; boundAccounts?: Record<string, string[]> }> };
 
-    expect(body.personas.map((p) => p.id)).toEqual(['p-1']);
-    expect(bindingFilters.personaIds).toEqual(['p-1']);
+    expect(body.personas.map((p) => p.id)).toEqual(['p-1', 'p-2']);
+    expect(bindingFilters.personaIds).toEqual(['p-1', 'p-2']);
     expect(body.personas[0].boundAccounts).toEqual({
       ...EMPTY_BINDING,
       youtube: ['yt-1'],
@@ -370,6 +366,34 @@ describe('GET /api/persona/list', () => {
     const call = errorSpy.mock.calls.find((c) => String(c[0]).includes('photo sign failed'));
     expect(call?.[1]).toBeInstanceOf(Error);
     expect((call?.[1] as Error).message).toBe('no url');
+  });
+
+  it('keeps a private photo on one signed URL for half an hour, on any server process, and lets it expire within 90 minutes', async () => {
+    vi.stubEnv('R2_ACCOUNT_ID', 'acct123');
+    vi.stubEnv('R2_ACCESS_KEY_ID', 'AKIDEXAMPLE');
+    vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret-example');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.mocked(headR2Object).mockResolvedValue({ sizeBytes: 3 });
+    try {
+      const photoUrlAt = async (iso: string): Promise<string> => {
+        vi.setSystemTime(new Date(iso));
+        mockSupabase();
+        const res = await GET(new Request('http://localhost:3434/api/persona/list'));
+        const body = ListPersonasResponseSchema.parse(await res.json());
+        return body.personas[0].photoUrl ?? 'no photo';
+      };
+      const first = await photoUrlAt('2026-12-11T13:04:00.000Z');
+      const params = new URL(first).searchParams;
+      expect(params.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/);
+      expect(params.get('X-Amz-Date')).toBe('20261211T130000Z');
+      expect(params.get('X-Amz-Expires')).toBe('5400');
+      await expect(photoUrlAt('2026-12-11T13:29:59.000Z')).resolves.toBe(first);
+      await expect(photoUrlAt('2026-12-11T13:30:00.000Z')).resolves.not.toBe(first);
+    } finally {
+      vi.mocked(headR2Object).mockReset();
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('signs a photo_path shared by multiple personas only once', async () => {

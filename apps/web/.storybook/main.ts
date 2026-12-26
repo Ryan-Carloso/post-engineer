@@ -13,6 +13,11 @@ const config: StorybookConfig = {
       ...config.define,
       'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify('https://example.supabase.co'),
       'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': JSON.stringify('storybook-anon-key'),
+      'process.env.VERSION': JSON.stringify('1.28.152'),
+      'process.env.PR_NUMBER': JSON.stringify('152'),
+      'process.env.BUILD': JSON.stringify('152'),
+      'process.env.COMMIT': JSON.stringify('8f31abc'),
+      'process.env.BUILT_AT': JSON.stringify('2026-01-01T00:00:00.000Z'),
     };
     config.plugins = [...(config.plugins ?? []), tailwindcss()];
     config.esbuild = { ...config.esbuild, jsx: 'automatic' };

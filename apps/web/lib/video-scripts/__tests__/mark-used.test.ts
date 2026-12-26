@@ -38,7 +38,7 @@ describe('markVideoScriptUsed', () => {
     await expect(markVideoScriptUsed(supabase, 'user-1', 'script-1', 'publisher')).resolves.toBeUndefined();
 
     expect(logger.error).toHaveBeenCalledWith('[publisher] script could not be marked used', { message: 'db down' }, {
-      userId: 'user-1',
+      user_id: 'user-1',
       scriptId: 'script-1',
     });
   });

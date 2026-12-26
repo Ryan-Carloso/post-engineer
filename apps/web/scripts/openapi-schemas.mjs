@@ -271,7 +271,7 @@ export const operationSchemas = {
           type: 'string',
           minLength: 1,
           maxLength: 1000,
-          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Blogger, Hashnode) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
+          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Fanvue, Facebook, Blogger, Hashnode) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
         },
         thumbnailUploadId: {
           type: 'string',
@@ -333,7 +333,7 @@ export const operationSchemas = {
     }),
   },
   'GET /api/schedule/status': {
-    query: [{ name: 'limit', required: false }, { name: 'from', required: false }, { name: 'to', required: false }, { name: 'personaId', required: false }],
+    query: [{ name: 'limit', required: false }, { name: 'from', required: false }, { name: 'to', required: false }, { name: 'personaId', required: false }, { name: 'mediaUrls', required: false, enum: ['true', 'false'], description: 'Send false when the list does not need media.url: every media.url is then null and the answer does not wait for storage. Default true.' }],
     response: success({
       upcoming: { type: 'array', items: anyObject },
       recent: { type: 'array', items: anyObject },

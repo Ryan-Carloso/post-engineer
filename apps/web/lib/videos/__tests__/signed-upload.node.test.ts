@@ -20,6 +20,7 @@ const USER = 'user-uuid-1';
 const OTHER = 'user-uuid-2';
 
 const MP4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 1, 2, 3, 4]);
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3, 4]);
 const MOV = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20, 1, 2, 3, 4]);
 
 function makeStore(
@@ -204,6 +205,44 @@ describe('mintVideoUpload', () => {
     const result = await mintVideoUpload(store, makeStorage(), USER, { contentType: 'video/mp4', sizeBytes: 4 }, NOW);
     expect(result.signedUrl).toContain('token=');
     expect(store.rows.size).toBe(1);
+  });
+});
+
+describe('upload row grace after the signed URL expires', () => {
+  const MINUTE = 60 * 1000;
+  const at = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE);
+  const kinds = [
+    { kind: 'media', contentType: 'video/mp4', bytes: MP4, urlMinutes: 15 },
+    { kind: 'persona_photo', contentType: 'image/png', bytes: PNG, urlMinutes: 5 },
+  ] as const;
+
+  it.each(kinds)('keeps the $kind row 60 minutes past its URL', async ({ kind, contentType, bytes, urlMinutes }) => {
+    const store = makeStore();
+    const storage = makeStorage(bytes);
+    const sign = vi.spyOn(storage, 'createSignedUploadUrl');
+    const minted = await mintVideoUpload(store, storage, USER, { contentType, sizeBytes: 16 }, NOW, kind);
+    expect(minted.expiresAt).toBe(at(urlMinutes).toISOString());
+    expect(sign).toHaveBeenCalledWith(minted.storagePath, contentType, urlMinutes * MINUTE);
+    expect(store.rows.get(minted.uploadId)?.expires_at).toBe(at(urlMinutes + 60).toISOString());
+  });
+
+  it.each(kinds)('completes a $kind PUT that ends after the URL expiry, with sweeps in between', async ({ kind, contentType, bytes, urlMinutes }) => {
+    const store = makeStore();
+    const storage = makeStorage(bytes);
+    const { uploadId } = await mintVideoUpload(store, storage, USER, { contentType, sizeBytes: 16 }, NOW, kind);
+    expect(await sweepExpiredVideoUploads(store, storage, at(urlMinutes))).toBe(0);
+    expect(await expireVideoUpload(store, storage, uploadId, at(urlMinutes + 59))).toBe('not_expired');
+    expect(storage.removed).toEqual([]);
+    await expect(completeVideoUpload(store, storage, USER, uploadId, at(urlMinutes + 59))).resolves.toMatchObject({ status: 'ready' });
+  });
+
+  it.each(kinds)('sweeps an abandoned $kind upload once the grace ends', async ({ kind, contentType, bytes, urlMinutes }) => {
+    const store = makeStore();
+    const storage = makeStorage(bytes);
+    const minted = await mintVideoUpload(store, storage, USER, { contentType, sizeBytes: 16 }, NOW, kind);
+    expect(await sweepExpiredVideoUploads(store, storage, at(urlMinutes + 60))).toBe(1);
+    expect(storage.removed).toEqual([[minted.storagePath]]);
+    expect(store.rows.size).toBe(0);
   });
 });
 
@@ -482,10 +521,10 @@ describe('image uploads', () => {
   it('refuses to claim an image upload for a video-only network and leaves it ready', async () => {
     const store = makeStore([row({ status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })]);
     const storage = makeStorage(JPEG);
-    await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram', 'rumble'])).rejects.toMatchObject({
+    await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram', '3speak'])).rejects.toMatchObject({
       status: 400,
       code: 'IMAGE_PROVIDER_UNSUPPORTED',
-      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon, devto, hashnode.',
+      message: 'This upload is an image: 3speak publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon, devto, hashnode.',
     });
     expect(store.rows.get('upload-1')?.status).toBe('ready');
     expect(storage.removed).toEqual([]);

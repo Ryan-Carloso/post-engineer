@@ -2,177 +2,131 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Bot, House, Plus, Share2, type LucideIcon } from 'lucide-react';
+import { useAccessQuery } from '@/lib/access-query';
 import { useI18n } from '@/lib/i18n/provider';
-import { AccountPanel, MobileProfileLink } from '@/components/ui/account-panel';
-import { LegalLinks } from '@/components/ui/legal-links';
-import VersionBadge from '@/components/ui/version-badge';
+import { AccountMenu } from '@/components/ui/account-menu';
+import { Button } from '@/components/ui/button';
+import { SlidingHighlight } from '@/components/motion/sliding-highlight';
 import AppLogo from '@/components/ui/app-logo';
-import { BetaUsage } from '@/components/beta-usage';
-import {
-  AccountsIcon,
-  CalendarIcon,
-  ComposeIcon,
-  KeyIcon,
-  ProfileIcon,
-} from '@/lib/ui';
+import { cn } from '@/lib/utils';
 
 interface NavItem {
   href: string;
-  labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.prompts' | 'nav.setup';
-  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.promptsHint' | 'nav.setupHint';
-  icon: () => React.JSX.Element;
+  labelKey: 'nav.home' | 'nav.channels' | 'nav.agent';
+  icon: LucideIcon;
+  routes: readonly string[];
 }
 
-function onRoute(route: string, pathname: string): boolean {
-  return pathname === route || pathname.startsWith(`${route}/`);
+const NAV_ITEMS: readonly NavItem[] = [
+  { href: '/posts', labelKey: 'nav.home', icon: House, routes: ['/posts'] },
+  { href: '/personas', labelKey: 'nav.channels', icon: Share2, routes: ['/personas', '/persona', '/accounts'] },
+  { href: '/recipes', labelKey: 'nav.agent', icon: Bot, routes: ['/recipes'] },
+];
+
+const NEW_POST_HREF = '/posts/new';
+const CALENDAR_HREF = '/posts';
+
+function pageWidthClass(pathname: string): string {
+  return pathname === CALENDAR_HREF ? 'max-w-7xl' : 'max-w-5xl';
 }
 
-const PROMPT_DETAIL_ROUTE = /^\/recipes\/[^/]+$/;
-
-function isNavActive(href: string, pathname: string): boolean {
-  if (href === '/personas') return onRoute(href, pathname) || onRoute('/persona', pathname);
-  if (href === '/prompts') return onRoute(href, pathname) || PROMPT_DETAIL_ROUTE.test(pathname);
-  if (href === '/recipes') return pathname === '/recipes';
-  return onRoute(href, pathname);
+function isNavActive(item: NavItem, pathname: string): boolean {
+  return item.routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
 export function AppShell({ children, selfHosted = false }: { children: React.ReactNode; selfHosted?: boolean }) {
+  useAccessQuery({ enabled: !selfHosted });
+  const pathname = usePathname();
   return (
-    <div className="flex h-dvh overflow-hidden bg-surface">
-      <MainSidebar selfHosted={selfHosted} />
-      <main className="min-w-0 flex-1 overflow-y-auto bg-surface">
-        <MobileHeader />
-        <div className="w-full px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10">
-          {children}
-        </div>
+    <div className="flex h-dvh flex-col overflow-hidden bg-surface">
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <TopBar selfHosted={selfHosted} />
+        <div className={cn('mx-auto w-full px-4 pt-6 pb-32 sm:px-6 md:pt-12 md:pb-20', pageWidthClass(pathname))}>{children}</div>
       </main>
-      <MobileNavigation />
+      <MobileDock />
     </div>
   );
 }
 
-const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
+function TopBar({ selfHosted }: { selfHosted: boolean }) {
+  const { t } = useI18n();
   const pathname = usePathname();
-  const { t } = useI18n();
-
-  const navItems: Array<NavItem> = [
-    { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
-    { href: '/accounts', labelKey: 'nav.accounts', hintKey: 'nav.accountsHint', icon: AccountsIcon },
-    { href: '/personas', labelKey: 'nav.persona', hintKey: 'nav.personaHint', icon: ProfileIcon },
-    { href: '/prompts', labelKey: 'nav.prompts', hintKey: 'nav.promptsHint', icon: ComposeIcon },
-    { href: '/recipes', labelKey: 'nav.setup', hintKey: 'nav.setupHint', icon: KeyIcon },
-  ];
-
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[clamp(260px,22vw,320px)] shrink-0 flex-col overflow-hidden border-r border-hairline bg-card shadow-[8px_0_28px_rgba(20,32,51,0.03)] md:flex">
-      <div
-        data-testid="nav-brand"
-        aria-label={t('nav.brand')}
-        className="flex shrink-0 items-center gap-3 px-5 pt-6 pb-4 text-left lg:px-6"
-      >
-        <span className="shrink-0">
-          <AppLogo size={40} className="shadow-[0_10px_24px_rgba(20,32,51,0.18)] lg:size-[44px]" />
-        </span>
-        <div className="hidden min-w-0 md:block">
-          <p className="text-xl leading-tight font-bold tracking-tight text-ink">{t('nav.brand')}</p>
-          <p className="text-sm leading-snug text-muted-text lg:text-sm">{t('nav.brandSubtitle')}</p>
-        </div>
-      </div>
-
-      <div data-sidebar-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <nav className="flex-1 space-y-1.5 px-3.5 py-4 lg:px-4 lg:py-6">
-          {navItems.map((item) => (
-            <SidebarTab
-              key={item.href}
-              item={item}
-              isActive={isNavActive(item.href, pathname)}
-            />
-          ))}
+    <header data-testid="top-bar" className="sticky top-0 z-30 bg-surface/85 backdrop-blur">
+      <div className={cn('mx-auto grid h-16 w-full grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]', pageWidthClass(pathname))}>
+        <Link href="/posts" data-testid="nav-brand" className="flex min-w-0 items-center gap-2.5 justify-self-start">
+          <AppLogo size={30} className="rounded-lg" />
+          <span className="truncate text-base font-semibold tracking-tight text-ink">{t('nav.brand')}</span>
+        </Link>
+        <nav aria-label={t('nav.primaryNavigation')} className="relative hidden rounded-full bg-sunken p-1 md:flex">
+          <SlidingHighlight activeSelector="[aria-current='page']" className="rounded-full bg-card shadow-sm" />
+          {NAV_ITEMS.map((item) => {
+            const active = isNavActive(item, pathname);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'relative flex h-9 items-center rounded-full px-5 text-sm font-medium transition-colors',
+                  active ? 'text-ink' : 'text-muted-text hover:text-ink',
+                )}
+              >
+                {t(item.labelKey)}
+              </Link>
+            );
+          })}
         </nav>
-
-        <div data-sidebar-footer className="shrink-0 border-t border-hairline bg-card px-4 py-3 lg:px-5">
-          {selfHosted ? null : <div className="mb-3"><BetaUsage /></div>}
-          <AccountPanel hideSidebarApiKeysRow compact />
-          <div className="mt-3"><LegalLinks className="flex-wrap gap-x-3 gap-y-1 px-1" /></div>
+        <div className="flex items-center gap-3 justify-self-end">
+          {pathname !== NEW_POST_HREF && <Button asChild size="sm" className="hidden rounded-full px-4 md:inline-flex" data-testid="nav-new-post">
+            <Link href={NEW_POST_HREF}>
+              <Plus aria-hidden />
+              {t('posts.newPostAction')}
+            </Link>
+          </Button>}
+          <AccountMenu selfHosted={selfHosted} />
         </div>
       </div>
-    </aside>
-  );
-};
-
-const SidebarTab = ({ item, isActive }: { item: NavItem; isActive: boolean }) => {
-  const { t } = useI18n();
-  const Icon = item.icon;
-  return (
-    <Link
-      href={item.href}
-      title={t(item.labelKey)}
-      className={`group relative flex items-center gap-3 rounded-[20px] px-4 transition-colors lg:gap-4 lg:rounded-[20px] lg:px-5 ${
-        isActive
-          ? 'bg-brand-soft text-ink'
-          : 'text-muted-text hover:bg-surface hover:text-ink'
-      } py-2.5`}
-    >
-      <span className={`shrink-0 [&>svg]:size-6 lg:[&>svg]:size-7 ${isActive ? 'text-brand' : 'text-muted-text group-hover:text-ink'}`}>
-        <Icon />
-      </span>
-      <span className="hidden min-w-0 text-base leading-snug font-medium tracking-tight md:block lg:text-lg">{t(item.labelKey)}</span>
-    </Link>
-  );
-};
-
-const MobileHeader = () => {
-  const { t } = useI18n();
-  return (
-    <header data-testid="mobile-header" className="flex items-center border-b border-line bg-card/90 px-5 py-4 shadow-[0_2px_12px_rgba(13,43,69,0.04)] backdrop-blur md:hidden">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <AppLogo size={28} className="rounded-lg" />
-        <span className="truncate text-sm font-bold text-primary">{t('nav.brand')}</span>
-        <VersionBadge />
-      </div>
-      <MobileProfileLink />
     </header>
   );
-};
+}
 
-const MOBILE_TAB_CLASS = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 text-center text-xs leading-tight font-medium';
-
-const MobileNavigation = () => {
+function MobileDock() {
   const { t } = useI18n();
   const pathname = usePathname();
-
-  const tabs: Array<{
-    href: string;
-    labelKey: NavItem['labelKey'];
-    shortLabelKey?: 'nav.promptsShort' | 'nav.setupShort';
-    icon: () => React.JSX.Element;
-  }> = [
-    { href: '/posts', labelKey: 'nav.posts', icon: CalendarIcon },
-    { href: '/personas', labelKey: 'nav.persona', icon: ProfileIcon },
-    { href: '/accounts', labelKey: 'nav.accounts', icon: AccountsIcon },
-    { href: '/prompts', labelKey: 'nav.prompts', shortLabelKey: 'nav.promptsShort', icon: ComposeIcon },
-    { href: '/recipes', labelKey: 'nav.setup', shortLabelKey: 'nav.setupShort', icon: KeyIcon },
-  ];
-
   return (
-    <nav aria-label={t('nav.primaryNavigation')} className="fixed inset-x-0 bottom-0 z-30 flex items-start justify-around border-t border-line bg-card/95 px-1 pt-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-      {tabs.map((tab) => {
-        const Icon = tab.icon;
-        const isActive = isNavActive(tab.href, pathname);
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={isActive ? 'page' : undefined}
-            className={`${MOBILE_TAB_CLASS} ${isActive ? 'text-primary' : 'text-muted-text'}`}
-          >
-            <span className="[&>svg]:size-5">
-              <Icon />
-            </span>
-            <span className="whitespace-nowrap">{t(tab.shortLabelKey ?? tab.labelKey)}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center justify-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
+      <nav
+        aria-label={t('nav.primaryNavigation')}
+        data-testid="mobile-dock"
+        className="pointer-events-auto relative flex rounded-full border border-line bg-card p-1 shadow-lg"
+      >
+        <SlidingHighlight activeSelector="[aria-current='page']" className="rounded-full bg-sunken" />
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = isNavActive(item, pathname);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'relative flex h-12 min-w-20 flex-col items-center justify-center gap-0.5 rounded-full px-3 text-xs font-medium transition-colors',
+                active ? 'text-ink' : 'text-muted-text',
+              )}
+            >
+              <Icon aria-hidden className="size-5" />
+              {t(item.labelKey)}
+            </Link>
+          );
+        })}
+      </nav>
+      {pathname !== NEW_POST_HREF && <Button asChild className="pointer-events-auto size-14 shrink-0 rounded-full p-0 shadow-lg [&_svg]:size-6">
+        <Link href={NEW_POST_HREF} aria-label={t('posts.newPostAction')}>
+          <Plus aria-hidden />
+        </Link>
+      </Button>}
+    </div>
   );
-};
+}

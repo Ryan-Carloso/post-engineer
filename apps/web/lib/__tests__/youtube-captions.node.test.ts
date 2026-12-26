@@ -7,7 +7,7 @@ const { mockList, mockDownload, mockYoutube } = vi.hoisted(() => {
   return { mockList, mockDownload, mockYoutube };
 });
 
-vi.mock('googleapis', () => ({ google: { youtube: mockYoutube } }));
+vi.mock('googleapis/build/src/apis/youtube/index.js', () => ({ youtube: mockYoutube }));
 vi.mock('@/lib/logger', () => ({
   logger: { generateLogId: () => 'log-1', info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));

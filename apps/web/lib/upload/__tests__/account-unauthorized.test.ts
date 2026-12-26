@@ -5,6 +5,7 @@ const markAccountNeedsReconnect = vi.hoisted(() => vi.fn(() => Promise.resolve()
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promise.resolve()) }));
+vi.mock('@/lib/account-break-reason', () => ({ recordAccountBreakReason: vi.fn(() => Promise.resolve()) }));
 vi.mock('@/lib/account-needs-reconnect', () => ({ markAccountNeedsReconnect }));
 const afterTasks = vi.hoisted(() => ({ inRequest: false, tasks: [] as Array<() => unknown> }));
 vi.mock('next/server', () => ({
@@ -16,6 +17,7 @@ vi.mock('next/server', () => ({
 
 import { trackApiEvent } from '@/lib/analytics';
 import { FacebookError, InstagramApiError, ThreadsError } from '@/lib/errors';
+import { recordAccountBreakReason } from '@/lib/account-break-reason';
 import { logger } from '@/lib/logger';
 import { notifyAccountBreak } from '@/lib/owner-alert-mail';
 import {
@@ -83,15 +85,6 @@ describe('isUnauthorizedError', () => {
 
   it('is true for a dead Bluesky credential (invalid_credentials, no numeric status)', () => {
     expect(isUnauthorizedError({ name: 'BlueskyError', code: 'invalid_credentials' })).toBe(true);
-  });
-
-  it('is true for a dead Rumble token (invalid_token, no numeric status)', () => {
-    expect(isUnauthorizedError({ name: 'RumbleError', code: 'invalid_token' })).toBe(true);
-  });
-
-  it('is false for other Rumble failures', () => {
-    expect(isUnauthorizedError({ name: 'RumbleError', code: 'upload_failed' })).toBe(false);
-    expect(isUnauthorizedError({ name: 'RumbleError', code: 'unknown' })).toBe(false);
   });
 
   it('is false for other Bluesky failures', () => {
@@ -212,6 +205,7 @@ describe('reportAccountUnauthorized', () => {
     await Promise.all(results);
     expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', 'youtube', 'UC123');
     expect(notifyAccountBreak).toHaveBeenCalledTimes(1);
+    expect(recordAccountBreakReason).toHaveBeenCalledWith('user-1', 'youtube', 'UC123', new Error('Unauthorized'));
   });
 
   it('logs when the owner email fails', async () => {

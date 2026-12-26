@@ -1,11 +1,14 @@
 import { useId, type ReactNode } from 'react';
+import { Plus } from 'lucide-react';
+import { useI18n } from '@/lib/i18n/provider';
+import { ACCOUNT_GRID_CLASS } from '@/components/account-tile';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
-import { Card } from '@/components/ui/card';
 import { ModalShell } from '@/components/ui/modal-shell';
 import { INPUT_CLASS } from '@/lib/ui';
 
@@ -13,7 +16,6 @@ export interface SocialAccountsSectionProps {
   icon: ReactNode;
   label: string;
   description: string;
-  connectedLabel: string;
   errorLabel?: string | null;
   count: number;
   accounts: ReactNode[];
@@ -31,94 +33,89 @@ export interface SocialAccountsSectionProps {
   dialog?: ReactNode;
 }
 
-interface ConnectAccountTileProps {
+interface ConnectButtonProps {
   connectLabel: string;
-  connectError: string | null;
   connectDisabled: boolean;
   unavailableMessage: string | null;
   onConnect: () => void;
 }
 
-function ConnectAccountTile({
-  connectLabel,
-  connectError,
-  connectDisabled,
-  unavailableMessage,
-  onConnect,
-}: ConnectAccountTileProps): ReactNode {
+function ConnectButton({ connectLabel, connectDisabled, unavailableMessage, onConnect }: ConnectButtonProps): ReactNode {
+  const { t } = useI18n();
   const unavailableId = useId();
   const unavailable = unavailableMessage !== null && unavailableMessage !== '';
   return (
-    <div className="flex min-h-20 flex-col items-start gap-2">
+    <>
       <Button
         type="button"
-        variant="outline"
-        onClick={() => {
-          if (unavailable) return;
-          onConnect();
-        }}
+        variant="ghost"
+        size="sm"
+        className="text-muted-text hover:bg-sunken hover:text-ink"
+        onClick={onConnect}
         disabled={connectDisabled || unavailable}
         aria-label={connectLabel}
         aria-describedby={unavailable ? unavailableId : undefined}
-        className="size-full min-h-20 border-dashed text-muted-text hover:border-muted-text hover:bg-surface"
       >
-        {connectDisabled && !unavailable ? <SpinnerIcon /> : null}
-        {connectLabel}
+        {connectDisabled && !unavailable ? <SpinnerIcon /> : <Plus aria-hidden />}
+        {t('accounts.connectAction')}
       </Button>
       {unavailable ? (
-        <p id={unavailableId} data-testid="provider-not-configured" className="text-sm text-muted-text">
+        <p id={unavailableId} data-testid="provider-not-configured" className="basis-full text-sm text-muted-text">
           {unavailableMessage}
         </p>
       ) : null}
-      {connectError ? <InlineFieldError className="mt-0" message={connectError} /> : null}
-    </div>
+    </>
   );
 }
 
-interface SocialAccountsBodyProps {
-  accounts: ReactNode[];
-  isLoading: boolean;
-  loadError: string | null;
-  loadingLabel: string;
-  retryLabel: string;
-  connectLabel: string;
-  connectError: string | null;
-  connectDisabled: boolean;
-  unavailableMessage: string | null;
-  onConnect: () => void;
-  onRetry: () => void;
+interface ConnectTileProps extends ConnectButtonProps {
+  icon: ReactNode;
+  label: string;
+  description: string;
+  error: string | null;
+  dialog: ReactNode;
 }
 
-function SocialAccountsBody({
-  accounts,
-  isLoading,
-  loadError,
-  loadingLabel,
-  retryLabel,
+function ConnectTile({
+  icon,
+  label,
+  description,
   connectLabel,
-  connectError,
   connectDisabled,
   unavailableMessage,
   onConnect,
-  onRetry,
-}: SocialAccountsBodyProps): ReactNode {
-  if (isLoading) {
-    return <DeferredLoading loading label={loadingLabel} className="py-6" />;
-  }
-  if (loadError) {
-    return <SocialAccountsLoadError message={loadError} retryLabel={retryLabel} onRetry={onRetry} />;
-  }
+  error,
+  dialog,
+}: ConnectTileProps): ReactNode {
+  const { t } = useI18n();
+  const hintId = useId();
+  const unavailable = unavailableMessage !== null && unavailableMessage !== '';
+  const connecting = connectDisabled && !unavailable;
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {accounts}
-      <ConnectAccountTile
-        connectLabel={connectLabel}
-        connectError={connectError}
-        connectDisabled={connectDisabled}
-        unavailableMessage={unavailableMessage}
-        onConnect={onConnect}
-      />
-    </div>
+    <section data-connected={false} className="min-w-0">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onConnect}
+        disabled={connectDisabled || unavailable}
+        aria-label={connectLabel}
+        aria-describedby={hintId}
+        className="group h-auto w-full flex-col items-start justify-start gap-3 rounded-2xl border border-line bg-card p-4 text-left whitespace-normal hover:border-muted-text hover:bg-card"
+      >
+        <span className="flex w-full items-center justify-between">
+          <span className="flex size-8 items-center justify-center">{icon}</span>
+          <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-sunken text-muted-text group-hover:text-ink">
+            {connecting ? <SpinnerIcon /> : <Plus />}
+          </span>
+        </span>
+        <span className="text-base font-semibold text-ink">{label}</span>
+      </Button>
+      <p id={hintId} data-testid={unavailable ? 'provider-not-configured' : undefined} className={unavailable ? 'mt-2 text-sm text-muted-text' : 'sr-only'}>
+        {unavailable ? unavailableMessage : `${t('accounts.connectAction')}. ${description}`}
+      </p>
+      {error !== null && error !== '' ? <InlineFieldError message={error} /> : null}
+      {dialog}
+    </section>
   );
 }
 
@@ -126,7 +123,6 @@ export default function SocialAccountsSection({
   icon,
   label,
   description,
-  connectedLabel,
   errorLabel,
   count,
   accounts,
@@ -143,57 +139,48 @@ export default function SocialAccountsSection({
   onRetry,
   dialog,
 }: SocialAccountsSectionProps): ReactNode {
+  const connected = count > 0;
+  if (!connected && !isLoading && loadError === null) {
+    return (
+      <ConnectTile
+        icon={icon}
+        label={label}
+        description={description}
+        connectLabel={connectLabel}
+        connectDisabled={connectDisabled}
+        unavailableMessage={unavailableMessage}
+        onConnect={onConnect}
+        error={connectError ?? disconnectError ?? null}
+        dialog={dialog}
+      />
+    );
+  }
   return (
-    <Card as="section" variant="clipped" padding="none">
-      <div className="flex items-center justify-between gap-4 p-4 lg:p-6">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
-            {icon}
-          </span>
-          <SectionHeader
-            size="lg"
-            title={
-              <>
-                {label} <span className="text-sm font-medium text-faint">({count})</span>
-              </>
-            }
-            description={description}
-            className="min-w-0"
+    <section className="min-w-0" data-connected={connected}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="flex size-6 shrink-0 items-center justify-center">{icon}</span>
+          <SectionHeader title={label} description={connected ? undefined : description} className="min-w-0" />
+          {errorLabel ? <Badge variant="danger">{errorLabel}</Badge> : null}
+        </div>
+        {isLoading || loadError ? null : (
+          <ConnectButton
+            connectLabel={connectLabel}
+            connectDisabled={connectDisabled}
+            unavailableMessage={unavailableMessage}
+            onConnect={onConnect}
           />
-        </div>
-        <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          <Badge variant="success" className="gap-2">
-            <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
-            {connectedLabel}
-          </Badge>
-          {errorLabel ? (
-            <Badge variant="danger" className="gap-2">
-              <span aria-hidden="true" className="size-2 rounded-full bg-destructive" />
-              {errorLabel}
-            </Badge>
-          ) : null}
-        </div>
+        )}
       </div>
-      <div className="p-4 pt-0 lg:p-6 lg:pt-0">
-        <SocialAccountsBody
-          accounts={accounts}
-          isLoading={isLoading}
-          loadError={loadError}
-          loadingLabel={loadingLabel}
-          retryLabel={retryLabel}
-          connectLabel={connectLabel}
-          connectError={connectError}
-          connectDisabled={connectDisabled}
-          unavailableMessage={unavailableMessage}
-          onConnect={onConnect}
-          onRetry={onRetry}
-        />
-      </div>
-      {disconnectError ? (
-        <InlineFieldError className="mt-0 px-4 pb-4 lg:px-6 lg:pb-6" data-testid="disconnect-error" message={disconnectError} />
+      {isLoading ? <DeferredLoading loading label={loadingLabel} className="py-6" /> : null}
+      {loadError ? <SocialAccountsLoadError message={loadError} retryLabel={retryLabel} onRetry={onRetry} /> : null}
+      {connected && !isLoading && !loadError ? (
+        <div className={cn('mt-2', ACCOUNT_GRID_CLASS)}>{accounts}</div>
       ) : null}
+      {connectError ? <InlineFieldError message={connectError} /> : null}
+      {disconnectError ? <InlineFieldError data-testid="disconnect-error" message={disconnectError} /> : null}
       {dialog}
-    </Card>
+    </section>
   );
 }
 
@@ -416,9 +403,9 @@ export function WordpressConnectDialog({
   );
 }
 
-function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }): ReactNode {
+export function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }): ReactNode {
   return (
-    <div className="rounded-xl border border-destructive/30 bg-destructive-soft/50 p-5 text-center">
+    <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive-soft/50 p-5 text-center">
       <InlineFieldError className="mt-0" message={message} />
       <Button variant="ghost" type="button" onClick={onRetry} className="mt-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink-soft">{retryLabel}</Button>
     </div>

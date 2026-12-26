@@ -170,8 +170,8 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     description: form.caption,
     aiLabel: form.aiLabel,
     signal: input.signal,
-    onPermalinkError: (error) => logger.warn('upload-content/facebook: permalink read failed', { accountId, error: String(error) }),
-    onAiLabelError: (error) => logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { accountId }),
+    onPermalinkError: (error) => logger.warn('upload-content/facebook: permalink read failed', { account_id: accountId, error: String(error) }),
+    onAiLabelError: (error) => logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { account_id: accountId }),
   });
   await touchSocialAccountAfterPublish(
     '[publish-facebook] last_used_at touch failed after publishing',

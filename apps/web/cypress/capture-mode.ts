@@ -36,12 +36,7 @@ export function freezeWindowDate(win: Window, nowMs: number): void {
   datedWin.Date = FrozenDate as unknown as DateConstructor;
 }
 
-export function sidebarFooterSettled(win: Window): boolean {
-  if (win.document.querySelector('[data-sidebar-footer]') === null) return true;
-  return win.document.querySelector('[data-testid="beta-usage-card"]') !== null;
-}
-
-const scrollNormalizationSelector = 'main, [data-sidebar-scroll]';
+const scrollNormalizationSelector = 'main';
 
 export function normalizeScrollForScreenshot(win: Window): void {
   win.scrollTo(0, 0);

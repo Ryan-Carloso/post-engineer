@@ -43,12 +43,12 @@ export async function discardThumbnailUpload(row: Pick<VideoUploadRow, 'id' | 's
   try {
     const { error } = await createVideoUploadStorage().remove([row.storage_path]);
     if (error !== null) {
-      logger.error('[publish-existing] thumbnail cleanup failed', new Error(error.message), { uploadId: row.id, userId });
+      logger.error('[publish-existing] thumbnail cleanup failed', new Error(error.message), { upload_id: row.id, user_id: userId });
       return;
     }
     await createSupabaseVideoUploadStore().updateUpload(row.id, 'ready', { status: 'consumed', consumed_at: new Date().toISOString() });
   } catch (error) {
-    logger.error('[publish-existing] thumbnail cleanup failed', error, { uploadId: row.id, userId });
+    logger.error('[publish-existing] thumbnail cleanup failed', error, { upload_id: row.id, user_id: userId });
   }
 }
 

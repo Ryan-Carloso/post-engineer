@@ -55,7 +55,7 @@ export function videoScriptOperationSchemas({ success, object, str }) {
     },
     [...Object.keys(scriptFields), 'imagePrompt'],
   );
-  const notFound = { 404: 'Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).' };
+  const notFound = { 404: 'Unknown script (SCRIPT_NOT_FOUND).' };
   const conflict = { 409: 'The script is not in a state that allows this change (SCRIPT_STATE_CONFLICT).' };
   return {
     'GET /api/scripts': {
@@ -65,7 +65,6 @@ export function videoScriptOperationSchemas({ success, object, str }) {
         { name: 'personaId', required: false, format: 'uuid', description: 'Only scripts of this persona.' },
       ],
       response: success({ scripts: { type: 'array', items: script }, truncated: { type: 'boolean' } }),
-      extraResponses: { 403: 'personaId is outside the scope of the API key.' },
     },
     'POST /api/scripts': {
       description: 'Saves a video script for one persona. It is ready for an agent to take right away.',
@@ -86,7 +85,7 @@ export function videoScriptOperationSchemas({ success, object, str }) {
         additionalProperties: false,
       },
       response: success({ script }),
-      extraResponses: { 201: 'Script saved.', 400: 'promptVersionId and promptRef sent together.', 403: 'personaId is outside the scope of the API key.', 404: 'Unknown persona or promptVersionId.' },
+      extraResponses: { 201: 'Script saved.', 400: 'promptVersionId and promptRef sent together.', 404: 'Unknown persona or promptVersionId.' },
     },
     'GET /api/scripts/[id]': {
       description: 'Reads one script with its image prompt.',
@@ -103,7 +102,6 @@ export function videoScriptOperationSchemas({ success, object, str }) {
       description: 'Takes the oldest ready script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting.',
       request: { ...object({ personaId: uuid }), additionalProperties: false },
       response: success({ script: { ...detail, nullable: true } }),
-      extraResponses: { 403: 'personaId is outside the scope of the API key.' },
     },
   };
 }

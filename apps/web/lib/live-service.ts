@@ -8,8 +8,6 @@ import type {
   LiveSessionResponse,
   LiveSessionView,
   PairingCodeResponse,
-  SetRumbleLiveKeyBody,
-  SetRumbleLiveKeyResponse,
 } from '@/lib/contracts/live';
 import {
   LIVE_PROVIDER_LABEL,
@@ -32,7 +30,6 @@ function hasStoredConnection(destination: LiveDestinationRow): boolean {
 
 export interface LiveCaller {
   userId: string;
-  scopedPersonaIds: string[] | null;
 }
 
 type LiveFailureCode =
@@ -42,7 +39,6 @@ type LiveFailureCode =
   | 'LIVE_SESSION_ENDED'
   | 'LIVE_DESTINATION_NOT_READY'
   | 'LIVE_ACCOUNT_NOT_FOUND'
-  | 'PERSONA_SCOPE_DENIED'
   | 'PERSONA_NOT_FOUND'
   | 'INTERNAL_ERROR';
 
@@ -52,7 +48,7 @@ export type LiveOutcome<T> =
 
 export interface LiveServiceDeps {
   store: LiveStore;
-  accessToken: (userId: string, provider: Exclude<LiveProvider, 'rumble'>, accountId: string) => Promise<string>;
+  accessToken: (userId: string, provider: LiveProvider, accountId: string) => Promise<string>;
   fetchFn?: LiveFetch;
   now?: () => Date;
   encryptConnection?: (connection: LiveConnection) => string;
@@ -106,17 +102,6 @@ function defaultDecrypt(encrypted: string): LiveConnection {
   return { streamUrl, streamKey };
 }
 
-function scopeAllowsPersona(caller: LiveCaller, personaId: string): boolean {
-  if (caller.scopedPersonaIds === null) return true;
-  const key = personaId.toLowerCase();
-  return caller.scopedPersonaIds.some((id) => id.toLowerCase() === key);
-}
-
-function scopeAllowsSession(caller: LiveCaller, session: LiveSessionRow): boolean {
-  if (caller.scopedPersonaIds === null) return true;
-  return session.persona_id !== null && scopeAllowsPersona(caller, session.persona_id);
-}
-
 export class LiveService {
   private readonly deps: LiveServiceDeps;
 
@@ -140,27 +125,11 @@ export class LiveService {
       : this.deps.decryptConnection(encrypted);
   }
 
-  private async checkCreateScope(
+  private async checkCreatePersona(
     caller: LiveCaller,
-    body: CreateLiveBody,
     personaId: string | null,
   ): Promise<LiveOutcome<LiveSessionResponse> | null> {
     const store = this.deps.store;
-    if (caller.scopedPersonaIds !== null) {
-      if (personaId === null || !scopeAllowsPersona(caller, personaId)) {
-        return failure(403, 'This API key cannot access this persona.', 'PERSONA_SCOPE_DENIED');
-      }
-      for (const destination of body.destinations) {
-        const bound = await store.accountBoundToPersona(personaId, destination.provider, destination.accountId);
-        if (!bound) {
-          return failure(
-            403,
-            `The ${LIVE_PROVIDER_LABEL[destination.provider]} account is not bound to this persona.`,
-            'PERSONA_SCOPE_DENIED',
-          );
-        }
-      }
-    }
     if (personaId !== null && !(await store.personaExists(caller.userId, personaId))) {
       return failure(404, 'Persona not found.', 'PERSONA_NOT_FOUND');
     }
@@ -169,9 +138,9 @@ export class LiveService {
 
   async create(caller: LiveCaller, body: CreateLiveBody): Promise<LiveOutcome<LiveSessionResponse>> {
     const store = this.deps.store;
-    const personaId = body.personaId === undefined ? null : body.personaId.toLowerCase();
-    const scopeFailure = await this.checkCreateScope(caller, body, personaId);
-    if (scopeFailure !== null) return scopeFailure;
+    const personaId = body.personaId === undefined ? null : body.personaId;
+    const personaFailure = await this.checkCreatePersona(caller, personaId);
+    if (personaFailure !== null) return personaFailure;
     const active = await store.findActiveSession(caller.userId);
     if (active !== null) {
       return failure(409, 'A live session is already active. End it before creating another.', 'LIVE_ALREADY_ACTIVE');
@@ -325,19 +294,6 @@ export class LiveService {
     destination: LiveDestinationRow,
     categoryId?: number,
   ): Promise<CreatedProviderLive> {
-    if (destination.provider === 'rumble') {
-      const encrypted = await this.deps.store.getRumbleConnection(userId, destination.provider_account_id);
-      if (encrypted === undefined) {
-        throw new Error('The Rumble account is not connected. Connect it first, then create the live again.');
-      }
-      if (encrypted === null) {
-        throw new Error(
-          'No Rumble static stream key is saved for this account. Save the static stream URL and key first, then create the live again.',
-        );
-      }
-      const connection = this.decrypt(encrypted);
-      return { externalId: destination.provider_account_id, externalStreamId: null, permalink: null, connection };
-    }
     const accessToken = await this.deps.accessToken(userId, destination.provider, destination.provider_account_id);
     const input = {
       accessToken,
@@ -366,7 +322,7 @@ export class LiveService {
 
   async get(caller: LiveCaller, id: string): Promise<LiveOutcome<LiveSessionResponse>> {
     const found = await this.deps.store.getSession(caller.userId, id);
-    if (found === null || !scopeAllowsSession(caller, found.session)) {
+    if (found === null) {
       return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     return { ok: true, value: { success: true, session: sessionView(found) } };
@@ -374,7 +330,7 @@ export class LiveService {
 
   async mintPairing(caller: LiveCaller, id: string): Promise<LiveOutcome<PairingCodeResponse>> {
     const found = await this.deps.store.getSession(caller.userId, id);
-    if (found === null || !scopeAllowsSession(caller, found.session)) {
+    if (found === null) {
       return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     if (found.session.status !== 'created' && found.session.status !== 'live') {
@@ -436,7 +392,7 @@ export class LiveService {
   async end(caller: LiveCaller, id: string): Promise<LiveOutcome<LiveSessionResponse>> {
     const store = this.deps.store;
     const found = await store.getSession(caller.userId, id);
-    if (found === null || !scopeAllowsSession(caller, found.session)) {
+    if (found === null) {
       return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     if (found.session.status === 'ended') {
@@ -465,7 +421,7 @@ export class LiveService {
   private async endDestination(userId: string, destination: LiveDestinationRow): Promise<boolean> {
     const store = this.deps.store;
     try {
-      if (destination.provider !== 'rumble' && destination.provider !== 'kick') {
+      if (destination.provider !== 'kick') {
         if (destination.external_id === null) {
           throw new Error(`The ${LIVE_PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
         }
@@ -489,16 +445,4 @@ export class LiveService {
     }
   }
 
-  async setRumbleKey(
-    caller: LiveCaller,
-    body: SetRumbleLiveKeyBody,
-  ): Promise<LiveOutcome<SetRumbleLiveKeyResponse>> {
-    const encrypted = this.encrypt({ streamUrl: body.streamUrl, streamKey: body.streamKey });
-    const saved = await this.deps.store.setRumbleConnection(caller.userId, body.accountId, encrypted);
-    if (!saved) {
-      return failure(404, 'Rumble account not found. Connect the Rumble account first, then save its static stream key.', 'LIVE_ACCOUNT_NOT_FOUND');
-    }
-    const accountId = body.accountId;
-    return { ok: true, value: { success: true, accountId, configured: true } };
-  }
 }

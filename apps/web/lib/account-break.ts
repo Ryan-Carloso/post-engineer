@@ -1,12 +1,12 @@
+import { ACCOUNT_BREAK_REASONS } from '@/lib/contracts/accounts-blog';
 import { BloggerError, HashnodeError, TumblrError } from '@/lib/errors';
 
-export type AccountBreakClass =
-  | 'token_undecryptable'
-  | 'unauthorized'
-  | 'email_not_verified'
-  | 'account_suspended'
-  | 'insufficient_scopes'
-  | 'invalid_site_url';
+export type AccountBreakClass = (typeof ACCOUNT_BREAK_REASONS)[number];
+
+export function storedBreakReason(value: unknown): AccountBreakClass | null {
+  if (value === 'TokenDecryptError') return 'token_undecryptable';
+  return ACCOUNT_BREAK_REASONS.find((reason) => reason === value) ?? null;
+}
 
 const ACCOUNT_SUSPENDED = /account.*\bsuspended\b|\bsuspended\b.*account/i;
 
@@ -36,7 +36,6 @@ export function httpStatusOf(error: unknown): number | undefined {
 const NAMED_UNAUTHORIZED_CODES: ReadonlyArray<readonly [string, string]> = [
   ['BlueskyError', 'invalid_credentials'],
   ['ThreespeakError', 'invalid_credentials'],
-  ['RumbleError', 'invalid_token'],
   ['WordpressError', 'invalid_credential'],
   ['MastodonError', 'unauthorized'],
   ['DevtoError', 'invalid_credentials'],

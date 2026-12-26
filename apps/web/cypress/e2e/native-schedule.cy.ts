@@ -37,8 +37,7 @@ const NEW_SLOT_LEAD_MS = 5 * HOUR_MS;
 const EDIT_TITLE = 'E2E native title after the edit';
 const EDIT_DESCRIPTION = 'E2E native description after the edit';
 const LONG_WAIT = { timeout: 20_000 };
-const DELETE_BUTTON = /Apagar|Delete/;
-const DELETE_CONFIRM = /Confirmar exclusão|Confirm deletion/;
+const DELETE_BUTTON = /Segure para apagar|Hold to delete/;
 const FACEBOOK_REFUSAL = 'Scheduled posts cannot be edited';
 const FACEBOOK_STILL_LIVE = /still live on Facebook/;
 const FACEBOOK_RESYNC = /Cancel on Facebook and schedule again|Cancelar no Facebook e agendar de novo/;
@@ -189,8 +188,7 @@ describe('Native scheduling on the network', () => {
       openPost(slotId, 'postDetail');
 
       cy.get(nativeAccountTestId('youtube', accountOf(0).accountId)).scrollIntoView().should('be.visible');
-      cy.contains('button', DELETE_BUTTON).click();
-      cy.contains('button', DELETE_CONFIRM).click();
+      cy.contains('button', DELETE_BUTTON).trigger('pointerdown', { button: 0 });
 
       cy.request(`/api/posts/${slotId}`).its('status').should('eq', 200);
 
@@ -216,8 +214,7 @@ describe('Native scheduling on the network', () => {
       });
       openPost(slotId, 'postDetail');
 
-      cy.contains('button', DELETE_BUTTON).click();
-      cy.contains('button', DELETE_CONFIRM).click();
+      cy.contains('button', DELETE_BUTTON).trigger('pointerdown', { button: 0 });
 
       cy.contains(REFUSAL_ALERT, FACEBOOK_STILL_LIVE, LONG_WAIT).scrollIntoView().should('be.visible');
       cy.location('pathname').should('eq', `/posts/${slotId}`);

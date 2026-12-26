@@ -43,7 +43,7 @@ export const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 export async function fetchBinding(personaId: string, loadError: string): Promise<PublishingBinding> {
   if (!UUID_SHAPE.test(personaId)) {
     logger.warn('[persona-publishing-accounts] non-uuid personaId; skipping binding fetch', {
-      personaId,
+      persona_id: personaId,
     });
     return emptyPersonaDefaultAccounts();
   }
@@ -68,4 +68,26 @@ export function connectedIdsByProvider(
     if (providerIds !== undefined) connected[provider] = providerIds;
   }
   return connected;
+}
+
+export async function savePublishingAccounts(
+  personaId: string,
+  accounts: PublishingBinding,
+  saveError: string,
+): Promise<void> {
+  const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ accounts }),
+  });
+  if (!res.ok) notifyIfSessionExpired(res);
+  let body: BindingResponse;
+  try {
+    body = (await res.json()) as BindingResponse;
+  } catch {
+    throw new Error(saveError);
+  }
+  if (!res.ok || body.success !== true) {
+    throw new Error(typeof body.error === 'string' && body.error !== '' ? body.error : saveError);
+  }
 }

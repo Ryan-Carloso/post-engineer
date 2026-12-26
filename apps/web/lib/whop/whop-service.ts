@@ -17,6 +17,7 @@ import {
 import {
   buildWhopAuthorizeUrl,
   exchangeWhopCode,
+  isWhopConfigured,
   refreshWhopTokens,
   revokeWhopToken,
   whopApi,
@@ -42,6 +43,9 @@ export class WhopService {
     }
     const personaOwner = await this.store.personaOwner(personaId);
     if (personaOwner !== ownerId) throw new WhopServiceError('PERSONA_NOT_FOUND', 'Persona not found.', 404);
+    if (!isWhopConfigured()) {
+      throw new WhopServiceError('WHOP_NOT_CONFIGURED', 'Whop is not configured on this server.', 503);
+    }
     const existing = await this.store.connectionForBusiness(businessId);
     if (existing !== null && existing.persona_id !== personaId) {
       throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);
@@ -75,7 +79,7 @@ export class WhopService {
       throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);
     }
     const tokens = await exchangeWhopCode(code, verifier, businessId);
-    const account = await whopApi(tokens.accessToken, 'GET', `/accounts/${businessId}`);
+    const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me');
     let businessName: string | null = null;
     if (typeof account.title === 'string') businessName = account.title;
     else if (typeof account.name === 'string') businessName = account.name;
@@ -101,7 +105,7 @@ export class WhopService {
         await revokeWhopToken(decryptWhopTokens(connection.encrypted_tokens).refreshToken);
       } catch {
         logger.warn('[whop] revoke failed during disconnect; local tokens deleted anyway', {
-          personaId,
+          persona_id: personaId,
         });
       }
     }
@@ -479,7 +483,7 @@ export class WhopService {
         }
       } catch (error) {
         logger.error('[whop] reconciliation failed for a connection', error, {
-          personaId: connection.persona_id,
+          persona_id: connection.persona_id,
         });
       }
     }

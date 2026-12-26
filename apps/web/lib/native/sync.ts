@@ -89,7 +89,7 @@ function editableNativeOutcomes(slot: NativeSyncSlot): NativeOutcome[] {
   return withStatus(slot, EDITABLE_STATUSES);
 }
 
-function cancellableNativeOutcomes(slot: NativeSyncSlot): NativeOutcome[] {
+export function cancellableNativeOutcomes(slot: NativeSyncSlot): NativeOutcome[] {
   return withStatus(slot, CANCELLABLE_STATUSES);
 }
 
@@ -126,7 +126,7 @@ export function assertNotFrozen(slot: NativeSyncSlot, now: Date): NativeRefusal 
   return null;
 }
 
-function targetOf(outcome: NativeOutcome, slot: NativeSyncSlot, userId: string): NativeTarget {
+export function nativeTargetOf(outcome: NativeOutcome, slot: NativeSyncSlot, userId: string): NativeTarget {
   return {
     network: outcome.native.network,
     userId,
@@ -163,6 +163,7 @@ function markScheduled(outcome: NativeOutcome): void {
   outcome.requiresUser = false;
   outcome.notice = null;
   outcome.error = null;
+  delete outcome.detail;
   outcome.retryAt = null;
 }
 
@@ -201,7 +202,7 @@ async function fallbackToAlarm(
   deps: NativeSyncDeps,
 ): Promise<Attempt> {
   const network = outcome.native.network;
-  const removed = await deps.adapter(network).remove(targetOf(outcome, slot, slot.userId));
+  const removed = await deps.adapter(network).remove(nativeTargetOf(outcome, slot, slot.userId));
   if (!removed.ok && removed.code !== 'not_found') return { ok: false, refusal: removalRefusal(network, removed) };
   return { ok: true, value: { kind: 'alarm', outcome, network } };
 }
@@ -217,7 +218,7 @@ async function updateRemote(
   const network = outcome.native.network;
   const updated = await deps
     .adapter(network)
-    .update(targetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt, network), now);
+    .update(nativeTargetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt, network), now);
   if (updated.ok) return { ok: true, value: { kind: 'updated', outcome, network, publishAt: updated.value.publishAt } };
   if (HARD_FAILURES.includes(updated.code)) return { ok: false, refusal: editRefusal(network, updated) };
   return { ok: true, value: { kind: 'out_of_sync', outcome, network, reason: updated.message } };
@@ -258,6 +259,7 @@ function commitEdit(item: AppliedEdit, slot: NativeSyncSlot, plan: NativeEditPla
     status: 'scheduled',
   };
   delete item.outcome.native.checks;
+  delete item.outcome.native.confirmFailureCode;
   delete item.outcome.native.outOfSyncReason;
   delete item.outcome.native.resyncable;
   markScheduled(item.outcome);
@@ -301,7 +303,7 @@ async function removeOne(
   deps: NativeSyncDeps,
 ): Promise<RemovalAttempt> {
   const network = outcome.native.network;
-  const removed = await deps.adapter(network).remove(targetOf(outcome, slot, slot.userId));
+  const removed = await deps.adapter(network).remove(nativeTargetOf(outcome, slot, slot.userId));
   if (removed.ok || removed.code === 'not_found') return { ok: true };
   if (removed.code === 'unsupported') {
     markOutOfSync(outcome, network, removed.message, { remoteDeleteRefused: true });
@@ -314,6 +316,7 @@ async function removeOne(
 function markCancelled(outcome: NativeOutcome): void {
   outcome.native = { ...outcome.native, status: 'cancelled' };
   delete outcome.native.checks;
+  delete outcome.native.confirmFailureCode;
   delete outcome.native.outOfSyncReason;
   delete outcome.native.resyncable;
   delete outcome.nextEventAt;
@@ -332,11 +335,11 @@ function findNativeOutcome(
 }
 
 export async function cancelNativeForSlot(
-  input: { slot: NativeSyncSlot },
+  input: { slot: NativeSyncSlot; only?: readonly NativeOutcome[] },
   deps: NativeSyncDeps,
 ): Promise<NativeCancelResult> {
   const { slot } = input;
-  const natives = cancellableNativeOutcomes(slot);
+  const natives = input.only ?? cancellableNativeOutcomes(slot);
   if (natives.length === 0) return { ok: true, removed: [] };
   const removed: NativeNetwork[] = [];
   const refusals: NativeRefusal[] = [];
@@ -404,13 +407,23 @@ export async function resyncNativeAccount(
   return { ok: true, removed: [provider] };
 }
 
+async function mayAlreadyBeLive(outcome: NativeOutcome, slot: NativeSyncSlot, deps: NativeSyncDeps): Promise<boolean> {
+  const publishAt = timeOf(outcome.native.publishAt);
+  const isDue = publishAt === null || publishAt <= deps.clock().getTime();
+  const reading = await deps.adapter(outcome.native.network).read(nativeTargetOf(outcome, slot, slot.userId));
+  if (!reading.ok) return isDue && reading.code !== 'not_found';
+  if (reading.value.status === 'published') return true;
+  return isDue && reading.value.status === 'pending';
+}
+
 export async function cancelNativeAccount(
   input: { slot: NativeSyncSlot; provider: NativeNetwork; accountId: string },
   deps: NativeSyncDeps,
 ): Promise<NativeCancelResult> {
   const { slot, provider, accountId } = input;
   const outcome = findNativeOutcome(slot, provider, accountId);
-  if (outcome === null) return { ok: true, removed: [] };
+  if (outcome === null || !CANCELLABLE_STATUSES.includes(outcome.native.status)) return { ok: true, removed: [] };
+  if (await mayAlreadyBeLive(outcome, slot, deps)) return { ok: true, removed: [] };
   const attempt = await removeOne(outcome, slot, deps);
   if (!attempt.ok) {
     await deps.saveOutcomes(slot.id, slot.outcomes);

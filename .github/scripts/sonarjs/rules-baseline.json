@@ -46,33 +46,11 @@
     "sonarjs/regex-complexity": 1,
     "sonarjs/super-linear-regex": 2
   },
-  "apps/web/app/(main)/accounts/__tests__/page.test.tsx": {
-    "sonarjs/no-extra-arguments": 1,
-    "sonarjs/no-nested-conditional": 11
-  },
-  "apps/web/app/(main)/metrics/__tests__/metrics-breakdown-bars.test.tsx": {
-    "sonarjs/no-invariant-returns": 1
-  },
-  "apps/web/app/(main)/metrics/__tests__/metrics-dashboard.test.tsx": {
-    "sonarjs/prefer-specific-assertions": 2
-  },
-  "apps/web/app/(main)/metrics/experiments-view.tsx": {
-    "sonarjs/no-nested-conditional": 3
-  },
-  "apps/web/app/(main)/metrics/metrics-charts.tsx": {
-    "sonarjs/no-nested-conditional": 2
-  },
   "apps/web/app/(main)/persona/persona-publishing-accounts-section.tsx": {
-    "sonarjs/no-nested-conditional": 1
-  },
-  "apps/web/app/(main)/persona/persona-submit.tsx": {
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/(main)/personas/delete-persona-modal.tsx": {
     "sonarjs/no-duplicated-branches": 1
-  },
-  "apps/web/app/(main)/posts/__tests__/onboarding-wizard.test.tsx": {
-    "sonarjs/testing-library-query-assertion": 1
   },
   "apps/web/app/(main)/posts/[id]/page.tsx": {
     "sonarjs/no-nested-conditional": 1
@@ -105,8 +83,7 @@
     "sonarjs/super-linear-regex": 1
   },
   "apps/web/app/api/persona/publishing-accounts/route.ts": {
-    "sonarjs/no-nested-conditional": 1,
-    "sonarjs/no-redundant-optional": 1
+    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/api/prompts/route.ts": {
     "sonarjs/no-nested-conditional": 1

@@ -6,7 +6,8 @@ export type NativeNetwork = NativeProvider;
 const NATIVE_STATUSES = ['scheduled', 'out_of_sync', 'confirmed', 'cancelled', 'unknown'] as const;
 export type NativeScheduleStatus = (typeof NATIVE_STATUSES)[number];
 
-export type NativeFailureCode = 'unsupported' | 'not_found' | 'unauthorized' | 'window' | 'rejected' | 'transient';
+const NATIVE_FAILURE_CODES = ['unsupported', 'not_found', 'unauthorized', 'window', 'rejected', 'transient'] as const;
+export type NativeFailureCode = (typeof NATIVE_FAILURE_CODES)[number];
 export type NativeResult<T> = { ok: true; value: T } | { ok: false; code: NativeFailureCode; message: string };
 export type NativeStatus = 'scheduled' | 'published' | 'pending' | 'missing';
 
@@ -39,6 +40,7 @@ export interface NativeState {
   status: NativeScheduleStatus;
   remoteUrl?: string;
   checks?: number;
+  confirmFailureCode?: NativeFailureCode;
   outOfSyncReason?: string;
   resyncable?: boolean;
   privacy?: YoutubePrivacy;
@@ -76,6 +78,10 @@ export function isNativeStatus(value: unknown): value is NativeScheduleStatus {
   return typeof value === 'string' && (NATIVE_STATUSES as readonly string[]).includes(value);
 }
 
+function isNativeFailureCode(value: unknown): value is NativeFailureCode {
+  return typeof value === 'string' && (NATIVE_FAILURE_CODES as readonly string[]).includes(value);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -103,6 +109,7 @@ export function parseNativeState(raw: unknown): NativeState | null {
   const state: NativeState = { network, remoteId, publishAt, syncedVersion, status };
   if (isHttpsUrl(raw.remoteUrl)) state.remoteUrl = raw.remoteUrl;
   if (isCount(raw.checks)) state.checks = raw.checks;
+  if (isNativeFailureCode(raw.confirmFailureCode)) state.confirmFailureCode = raw.confirmFailureCode;
   if (typeof raw.outOfSyncReason === 'string' && raw.outOfSyncReason !== '') {
     state.outOfSyncReason = raw.outOfSyncReason;
   }

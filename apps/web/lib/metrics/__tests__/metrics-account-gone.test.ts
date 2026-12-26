@@ -66,7 +66,7 @@ describe('collectPostMetrics with a deleted account', () => {
     expect(logger.info).toHaveBeenCalledWith('[post-metrics] snapshot skipped: account gone', {
       postId: 'post-1',
       provider: 'instagram',
-      accountId: 'ig-acct',
+      account_id: 'ig-acct',
     });
   });
 

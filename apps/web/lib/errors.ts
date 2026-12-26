@@ -154,16 +154,6 @@ export class HashnodeError extends Error {
   }
 }
 
-export class RumbleError extends Error {
-  readonly code: 'invalid_token' | 'upload_failed' | 'unknown';
-
-  constructor(code: RumbleError['code'], message: string, public statusCode: number) {
-    super(message);
-    this.name = 'RumbleError';
-    this.code = code;
-  }
-}
-
 export type TumblrErrorCode =
   | 'unauthorized'
   | 'invalid_grant'

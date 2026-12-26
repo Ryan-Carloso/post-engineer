@@ -164,7 +164,7 @@ describe('evaluateUserExperiments', () => {
       posts: { error: { code: '500', message: 'down' } },
     });
     await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).resolves.toEqual({ running: 2, finished: 0, errors: 2, deferred: 0 });
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { userId: USER, experimentId: 'exp-1' });
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { user_id: USER, experimentId: 'exp-1' });
     expect(rpc).not.toHaveBeenCalled();
   });
 

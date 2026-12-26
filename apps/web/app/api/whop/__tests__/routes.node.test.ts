@@ -4,7 +4,7 @@ const PERSONA = '11111111-1111-4111-8111-111111111111';
 const POST = '22222222-2222-4222-8222-222222222222';
 
 const h = vi.hoisted(() => ({
-  auth: { userId: 'owner-1', personaIds: null as string[] | null, keyId: 'key-1' },
+  auth: { userId: 'owner-1', keyId: 'key-1' },
   service: {
     status: vi.fn(async () => ({ connected: true, businessId: 'biz_1' })),
     listProducts: vi.fn(async () => ({ products: [] })),
@@ -93,7 +93,6 @@ function jsonRequest(url: string, body: unknown): Request {
 }
 
 beforeEach(() => {
-  h.auth.personaIds = null;
   vi.clearAllMocks();
   h.recordWebhookEvent.mockResolvedValue(true);
 });
@@ -107,11 +106,10 @@ describe('whop routes', () => {
     expect(bad.status).toBe(400);
   });
 
-  it('scoped key outside persona scope is denied fail-closed', async () => {
-    h.auth.personaIds = ['33333333-3333-4333-8333-333333333333'];
-    const denied = await statusGet(new Request(`https://x.test/api/whop/status?personaId=${PERSONA}`));
-    expect(denied.status).toBe(403);
-    expect(h.service.status).not.toHaveBeenCalled();
+  it('status answers an API key for any persona of its owner', async () => {
+    const ok = await statusGet(new Request(`https://x.test/api/whop/status?personaId=${PERSONA}`));
+    expect(ok.status).toBe(200);
+    expect(h.service.status).toHaveBeenCalled();
   });
 
   it('products list and create', async () => {

@@ -329,7 +329,6 @@
                 "facebook",
                 "pinterest",
                 "3speak",
-                "rumble",
                 "fanvue",
                 "telegram",
                 "tumblr",
@@ -684,16 +683,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -789,16 +778,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1862,7 +1841,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000,
-                    "description": "Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field \"firstComment\" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Blogger, Hashnode) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
+                    "description": "Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field \"firstComment\" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Fanvue, Facebook, Blogger, Hashnode) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
                   },
                   "thumbnailUploadId": {
                     "type": "string",
@@ -2831,12 +2810,6 @@
                               "type": "string"
                             }
                           },
-                          "rumble_account_ids": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
                           "fanvue_account_ids": {
                             "type": "array",
                             "items": {
@@ -3597,6 +3570,19 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "mediaUrls",
+            "in": "query",
+            "required": false,
+            "description": "Send false when the list does not need media.url: every media.url is then null and the answer does not wait for storage. Default true.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           }
         ]
@@ -4679,7 +4665,6 @@
                         "facebook",
                         "pinterest",
                         "3speak",
-                        "rumble",
                         "fanvue",
                         "telegram",
                         "tumblr",
@@ -4846,7 +4831,6 @@
                       "facebook",
                       "pinterest",
                       "3speak",
-                      "rumble",
                       "fanvue",
                       "telegram",
                       "tumblr",
@@ -4906,7 +4890,7 @@
             }
           }
         },
-        "description": "Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Rumble/Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption."
+        "description": "Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption."
       }
     },
     "/api/experiments": {
@@ -5034,7 +5018,7 @@
                                 },
                                 "publishFailures": {
                                   "type": "object",
-                                  "description": "Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. A persona-scoped key counts only its personas. The group with a null versionId is always zero.",
+                                  "description": "Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. The group with a null versionId is always zero.",
                                   "properties": {
                                     "failed": {
                                       "type": "integer",
@@ -5150,7 +5134,7 @@
             "name": "personaId",
             "in": "query",
             "required": false,
-            "description": "Compare only the videos of this persona. A malformed value answers 400. A persona outside the scope of a scoped API key returns no results; the filter never widens that scope.",
+            "description": "Compare only the videos of this persona. A malformed value answers 400.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -5433,16 +5417,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "personaId is outside the scope of the API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5768,16 +5742,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "personaId is outside the scope of the API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6288,7 +6252,7 @@
             }
           },
           "404": {
-            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
+            "description": "Unknown script (SCRIPT_NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6598,7 +6562,7 @@
             }
           },
           "404": {
-            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
+            "description": "Unknown script (SCRIPT_NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6943,16 +6907,6 @@
               }
             }
           },
-          "403": {
-            "description": "personaId is outside the scope of the API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -7145,16 +7099,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -7336,16 +7280,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7771,16 +7705,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -7913,16 +7837,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8072,16 +7986,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8269,16 +8173,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -8391,16 +8285,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8948,7 +8832,7 @@
             }
           },
           "404": {
-            "description": "No such post, or a persona-scoped API key whose scope does not hold the post persona.",
+            "description": "No such post.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9304,13 +9188,12 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble",
                                   "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -9403,16 +9286,6 @@
               }
             }
           },
-          "403": {
-            "description": "The persona or a destination account is outside the key scope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -9476,7 +9349,6 @@
                           "enum": [
                             "youtube",
                             "facebook",
-                            "rumble",
                             "kick"
                           ]
                         },
@@ -9505,7 +9377,7 @@
             }
           }
         },
-        "description": "Create a live multistream session on YouTube, Facebook, Rumble and Kick. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user."
+        "description": "Create a live multistream session on YouTube, Facebook and Kick. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user."
       }
     },
     "/api/live/{id}": {
@@ -9571,13 +9443,12 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble",
                                   "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -9758,13 +9629,12 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble",
                                   "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -9889,7 +9759,7 @@
             }
           }
         ],
-        "description": "End the live session everywhere. YouTube and Facebook close through their APIs; Rumble and Kick end when the signal stops."
+        "description": "End the live session everywhere. YouTube and Facebook close through their APIs; Kick ends when the signal stops."
       }
     },
     "/api/live/{id}/pairing": {
@@ -10345,16 +10215,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -10729,16 +10589,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Persona not found.",
             "content": {
@@ -10998,16 +10848,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11409,7 +11249,7 @@
             }
           },
           "404": {
-            "description": "No such test, or a persona-scoped API key whose scope does not hold the test persona.",
+            "description": "No such test.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11650,16 +11490,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -11892,16 +11722,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {

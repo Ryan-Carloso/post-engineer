@@ -32,6 +32,13 @@ vi.mock('@/lib/i18n/provider', () => {
   };
 });
 
+vi.mock('../../accounts/accounts-section', () => ({ AccountsSection: () => null }));
+vi.mock('../persona-networks', () => ({ PersonaNetworks: () => null }));
+vi.mock('@/lib/social-accounts-queries', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/social-accounts-queries')>()),
+  useSocialAccountsQuery: () => ({ data: { authenticated: true, accounts: [] }, error: null, isError: false }),
+}));
+
 import PersonasPage from '../page';
 import { shouldRetryQuery } from '@/lib/query-retry';
 

@@ -3,7 +3,6 @@ import { WHATSAPP_GROUP_URL } from '@/lib/public-links';
 export const ERROR_CODES = {
   PERSONA_NOT_FOUND: 'PERSONA_NOT_FOUND',
   PERSONA_ACCESS_DENIED: 'PERSONA_ACCESS_DENIED',
-  PERSONA_SCOPE_DENIED: 'PERSONA_SCOPE_DENIED',
   SOCIAL_ACCOUNT_NOT_OWNED: 'SOCIAL_ACCOUNT_NOT_OWNED',
   INVALID_PROVIDER_ACCOUNT: 'INVALID_PROVIDER_ACCOUNT',
   NO_CONNECTED_ACCOUNTS: 'NO_CONNECTED_ACCOUNTS',
@@ -58,6 +57,7 @@ export const ERROR_CODES = {
   BLOGGER_AUTHORIZATION_FAILED: 'BLOGGER_AUTHORIZATION_FAILED',
   BLOGGER_CONNECT_FAILED: 'BLOGGER_CONNECT_FAILED',
   BLOGGER_NO_BLOGS: 'BLOGGER_NO_BLOGS',
+  BLOGGER_SCOPE_NOT_GRANTED: 'BLOGGER_SCOPE_NOT_GRANTED',
   BLOGGER_BLOG_SELECTION_EXPIRED: 'BLOGGER_BLOG_SELECTION_EXPIRED',
   BLOGGER_BLOG_NOT_AVAILABLE: 'BLOGGER_BLOG_NOT_AVAILABLE',
   BLOGGER_BLOG_CONNECT_FAILED: 'BLOGGER_BLOG_CONNECT_FAILED',
@@ -112,6 +112,11 @@ export const ERROR_CODES = {
   PERSONA_BIBLE_PROPOSAL_DECIDED: 'PERSONA_BIBLE_PROPOSAL_DECIDED',
   PERSONA_BIBLE_PROPOSAL_TEST_USED: 'PERSONA_BIBLE_PROPOSAL_TEST_USED',
   PERSONA_BIBLE_CHANGED: 'PERSONA_BIBLE_CHANGED',
+  ORIGIN_NOT_ALLOWED: 'ORIGIN_NOT_ALLOWED',
+  RECENT_SIGN_IN_REQUIRED: 'RECENT_SIGN_IN_REQUIRED',
+  ACCOUNT_DELETE_PUBLISHING: 'ACCOUNT_DELETE_PUBLISHING',
+  ACCOUNT_DELETE_SCHEDULED_ON_NETWORKS: 'ACCOUNT_DELETE_SCHEDULED_ON_NETWORKS',
+  ACCOUNT_DELETE_INCOMPLETE: 'ACCOUNT_DELETE_INCOMPLETE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -119,7 +124,6 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_NOT_FOUND: 'Persona does not exist or is not accessible.',
   PERSONA_ACCESS_DENIED: 'You do not have access to this persona.',
-  PERSONA_SCOPE_DENIED: 'This API key cannot access the selected persona.',
   SOCIAL_ACCOUNT_NOT_OWNED: 'Selected {provider} account does not belong to this user.',
   INVALID_PROVIDER_ACCOUNT: 'Selected account cannot be used with this provider.',
   NO_CONNECTED_ACCOUNTS: 'No connected {provider} account found.',
@@ -184,6 +188,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   BLOGGER_AUTHORIZATION_FAILED: 'Blogger authorization could not be completed. Start the connection again.',
   BLOGGER_CONNECT_FAILED: 'Could not connect your Blogger account. Try again.',
   BLOGGER_NO_BLOGS: 'This Google account has no Blogger blogs. Create a blog at blogger.com first, then connect again.',
+  BLOGGER_SCOPE_NOT_GRANTED: 'You did not grant the Blogger permission. Connect again and tick the Blogger permission box on the Google consent screen.',
   BLOGGER_BLOG_SELECTION_EXPIRED: 'The Blogger blog selection expired. Connect your Google account again.',
   BLOGGER_BLOG_NOT_AVAILABLE: 'That Blogger blog is not available for this connection. Choose another blog or reconnect.',
   BLOGGER_BLOG_CONNECT_FAILED: 'Could not connect the selected Blogger blog. Try again.',
@@ -248,6 +253,12 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_BIBLE_PROPOSAL_DECIDED: 'This proposal was already applied or rejected.',
   PERSONA_BIBLE_PROPOSAL_TEST_USED: 'This test already backs a bible proposal: one test backs one proposal.',
   PERSONA_BIBLE_CHANGED: 'The persona bible changed meanwhile: reload it and try again.',
+  ORIGIN_NOT_ALLOWED: 'This action must be sent as JSON from the app itself.',
+  RECENT_SIGN_IN_REQUIRED: 'Sign in again to confirm it is you, then delete the account.',
+  ACCOUNT_DELETE_PUBLISHING: 'A post is publishing right now, so nothing was deleted. This can take up to 30 minutes. Try again after that.',
+  ACCOUNT_DELETE_SCHEDULED_ON_NETWORKS:
+    'Posts scheduled on {networks} could not be cancelled, so the account was not deleted. Remove them there, or confirm that they stay. What was already cancelled, or a live that already ended, stays that way.',
+  ACCOUNT_DELETE_INCOMPLETE: 'The account deletion did not finish and some data may already be gone. Try again.',
 };
 
 export function errorMessage(code: ErrorCode): string {

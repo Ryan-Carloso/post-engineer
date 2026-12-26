@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 const CODE_KEYS = {
   PERSONA_NOT_FOUND: 'persona.errCodeNotFound',
   PERSONA_ACCESS_DENIED: 'persona.errCodeAccessDenied',
-  PERSONA_SCOPE_DENIED: 'persona.errCodeScopeDenied',
   SOCIAL_ACCOUNT_NOT_OWNED: 'persona.errCodeAccountNotOwned',
   INVALID_PROVIDER_ACCOUNT: 'persona.errCodeInvalidAccount',
   ACCOUNT_NOT_BOUND_TO_PERSONA: 'persona.errCodeAccountNotBound',

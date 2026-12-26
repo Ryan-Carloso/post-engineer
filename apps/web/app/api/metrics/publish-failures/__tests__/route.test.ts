@@ -136,9 +136,9 @@ describe('GET /api/metrics/publish-failures', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it('hides other personas failures from a persona-scoped api key', async () => {
+  it('returns failures of every persona of the owner to an api key', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: SESSION_USER, isApiKey: true, personaIds: [PERSONA] },
+      auth: { userId: SESSION_USER, isApiKey: true, keyId: 'key-1' },
       error: null,
     } as never);
     fakeClient({
@@ -148,20 +148,7 @@ describe('GET /api/metrics/publish-failures', () => {
     const response = await get('?period=28d');
     const body = (await response.json()) as { total: number };
     expect(response.status).toBe(200);
-    expect(body.total).toBe(0);
-  });
-
-  it('still returns the totals for a null-scope api key', async () => {
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: SESSION_USER, isApiKey: true, personaIds: null },
-      error: null,
-    } as never);
-    fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: OTHER_PERSONA }], error: null },
-    });
-    const response = await get('?period=28d');
-    const body = (await response.json()) as { total: number };
     expect(body.total).toBe(1);
   });
+
 });

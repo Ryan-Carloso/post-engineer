@@ -95,7 +95,7 @@ export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ med
 export async function discardStagedImage(supabase: SupabaseClient, media: StagedSlotMedia, scheduleId: string, userId: string): Promise<void> {
   if (media.storedImagePath === null) return;
   const { error } = await removeMedia('uploads', [media.storedImagePath], supabase);
-  if (error !== null) logger.error('[publish-existing] stored image cleanup failed', new Error(error.message), { scheduleId, userId });
+  if (error !== null) logger.error('[publish-existing] stored image cleanup failed', new Error(error.message), { schedule_id: scheduleId, user_id: userId });
 }
 
 export async function rollbackSlotInsert(
@@ -108,7 +108,7 @@ export async function rollbackSlotInsert(
   const violated = violatedConstraint(slotsError);
   const uploadTaken = violated === UPLOAD_SLOT_REFERENCE_INDEX;
   const assignmentTaken = violated === EXPERIMENT_ASSIGNMENT_POST_KEY;
-  if (!uploadTaken && !assignmentTaken) logger.error('[publish-existing] slot insert failed', slotsError, { scheduleId, userId });
+  if (!uploadTaken && !assignmentTaken) logger.error('[publish-existing] slot insert failed', slotsError, { schedule_id: scheduleId, user_id: userId });
   await supabase.from('schedules').delete().eq('id', scheduleId).eq('user_id', userId);
   await discardStagedImage(supabase, media, scheduleId, userId);
   if (uploadTaken) {

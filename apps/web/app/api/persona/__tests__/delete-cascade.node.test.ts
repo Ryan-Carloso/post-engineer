@@ -63,15 +63,15 @@ import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-uuid-1';
 const OTHER_USER = 'user-uuid-2';
-const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const OTHER_PERSONA = '22222222-2222-4222-8222-222222222222';
+const PERSONA_ID = 'persona-uuid-1';
+const OTHER_PERSONA = 'persona-uuid-2';
 
 type Row = Record<string, unknown>;
 
 function baseTables(): Record<string, Row[]> {
   return {
     personas: [
-      { id: PERSONA_ID, name: 'Ryan', user_id: USER_ID, photo_path: 'user-uuid-1/11111111-1111-4111-8111-111111111111/photo.png' },
+      { id: PERSONA_ID, name: 'Ryan', user_id: USER_ID, photo_path: 'user-uuid-1/persona-uuid-1/photo.png' },
       { id: OTHER_PERSONA, name: 'Other', user_id: OTHER_USER, photo_path: null },
     ],
     schedules: [
@@ -168,7 +168,7 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
 function setup(
   tables?: Record<string, Row[]>,
   deleteErrorOn?: string,
-  personaIds: string[] | null = null,
+  isApiKey = false,
   removeError: unknown = null,
 ) {
   const t = tables ?? baseTables();
@@ -176,7 +176,7 @@ function setup(
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, personaIds, accessToken: 'cookie-token' },
+    auth: { userId: USER_ID, accessToken: 'cookie-token', isApiKey, keyId: isApiKey ? 'key-1' : undefined },
     error: null,
   } as never);
   return { tables: t, deletes, removed, client };
@@ -219,7 +219,7 @@ describe('DELETE /api/persona cascade', () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue(session.client as never);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(service.client as never);
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: USER_ID, personaIds: null, accessToken: 'cookie-token', isApiKey: false },
+      auth: { userId: USER_ID, accessToken: 'cookie-token', isApiKey: false },
       error: null,
     } as never);
 
@@ -280,7 +280,7 @@ describe('DELETE /api/persona cascade', () => {
   });
 
   it('logs storage cleanup failures on the after() path without failing the delete', async () => {
-    setup(undefined, undefined, null, { message: 'storage down' });
+    setup(undefined, undefined, false, { message: 'storage down' });
     const res = await del(PERSONA_ID);
     expect(res.status).toBe(200);
     await flushAfterCallbacks();
@@ -321,10 +321,10 @@ describe('DELETE /api/persona cascade', () => {
     const { removed } = setup();
     await del(PERSONA_ID);
     await flushAfterCallbacks();
-    expect(afterResults).toHaveLength(1);
-    expect(afterResults[0]).toBeInstanceOf(Promise);
-    await afterResults[0];
-    expect(removed).toEqual([['user-uuid-1/11111111-1111-4111-8111-111111111111/photo.png']]);
+    expect(afterResults).toHaveLength(2);
+    expect(afterResults.every((result) => result instanceof Promise)).toBe(true);
+    await Promise.all(afterResults);
+    expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
   });
 
   it('removes the persona photo from storage after the rows are gone', async () => {
@@ -332,7 +332,7 @@ describe('DELETE /api/persona cascade', () => {
     const res = await del(PERSONA_ID);
     expect(res.status).toBe(200);
     await flushAfterCallbacks();
-    expect(removed).toEqual([['user-uuid-1/11111111-1111-4111-8111-111111111111/photo.png']]);
+    expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
   });
 
   it('emits persona_deleted once as the user with counts and no sensitive data', async () => {
@@ -343,8 +343,8 @@ describe('DELETE /api/persona cascade', () => {
       USER_ID,
       'persona_deleted',
       expect.objectContaining({
-        userId: USER_ID,
-        personaId: PERSONA_ID,
+        user_id: USER_ID,
+        persona_id: PERSONA_ID,
         schedulesDeleted: 2,
         slotsDeleted: 3,
       }),
@@ -382,13 +382,11 @@ describe('DELETE /api/persona cascade', () => {
     expect(tables.personas).toHaveLength(2);
   });
 
-  it('returns 403 PERSONA_SCOPE_DENIED for an API key outside persona scope', async () => {
-    const { deletes } = setup(baseTables(), undefined, ['other-persona']);
+  it('lets an API key delete any persona of its owner', async () => {
+    const { deletes } = setup(baseTables(), undefined, true);
     const res = await del(PERSONA_ID);
-    const body = (await res.json()) as { code: string };
-    expect(res.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(deletes).toEqual([]);
+    expect(res.status).toBe(200);
+    expect(deletes).toContain('personas');
   });
 
   it('returns 429 when the rate limiter rejects the request', async () => {
@@ -413,7 +411,7 @@ describe('DELETE /api/persona cascade', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[api/persona] cascade delete failed at schedules',
       expect.anything(),
-      expect.objectContaining({ personaId: PERSONA_ID }),
+      expect.objectContaining({ persona_id: PERSONA_ID }),
     );
     expect(deletes).toEqual(['scheduled_posts', 'schedules']);
   });

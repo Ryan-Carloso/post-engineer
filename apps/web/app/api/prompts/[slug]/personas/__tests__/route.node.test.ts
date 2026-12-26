@@ -6,7 +6,6 @@ const applyRateLimit = vi.hoisted(() => vi.fn(async (): Promise<Response | null>
 const findOwnUserPrompt = vi.hoisted(() => vi.fn());
 const listPromptPersonas = vi.hoisted(() => vi.fn());
 const setPromptPersonas = vi.hoisted(() => vi.fn());
-const resolvePromptAccess = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession }));
 vi.mock('@/lib/rate-limit', async (importOriginal) => ({
@@ -14,7 +13,6 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
   applyRateLimit,
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => ({}) }));
-vi.mock('@/lib/prompt-key-access', () => ({ resolvePromptAccess }));
 vi.mock('@/lib/api-error-reporting', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api-error-reporting')>()),
   withApiErrorReporting: (_route: string, handler: unknown) => handler,
@@ -72,8 +70,6 @@ beforeEach(() => {
   setPromptPersonas.mockReset();
   applyRateLimit.mockReset();
   applyRateLimit.mockResolvedValue(null);
-  resolvePromptAccess.mockReset();
-  resolvePromptAccess.mockResolvedValue('manage');
   findOwnUserPrompt.mockResolvedValue({ id: '99999999-9999-4999-8999-999999999999', slug: 'my-prompt' });
 });
 
@@ -99,21 +95,12 @@ describe('GET /api/prompts/[slug]/personas', () => {
     expect(listPromptPersonas).not.toHaveBeenCalled();
   });
 
-  it('refuses a persona-scoped API key even when it may author prompts', async () => {
-    authenticatedAs(ALICE, { isApiKey: true, personaIds: [ANA] });
-    resolvePromptAccess.mockResolvedValue('author');
+  it('serves an API key like any signed-in caller', async () => {
+    authenticatedAs(ALICE, { isApiKey: true, keyId: 'key-1' });
+    listPromptPersonas.mockResolvedValue([{ id: ANA, name: 'Ana', linked: true }]);
     const response = await GET(request('GET'), context());
-    const body = (await response.json()) as { code?: string };
-    expect(response.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(listPromptPersonas).not.toHaveBeenCalled();
-  });
-
-  it('refuses a persona-scoped API key without the author permission', async () => {
-    authenticatedAs(ALICE, { isApiKey: true, personaIds: [ANA] });
-    resolvePromptAccess.mockResolvedValue('public');
-    const response = await GET(request('GET'), context());
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(200);
+    expect(listPromptPersonas).toHaveBeenCalled();
   });
 
   it('requires authentication', async () => {
@@ -144,6 +131,14 @@ describe('PUT /api/prompts/[slug]/personas', () => {
     expect(response.status).toBe(200);
     expect(PromptPersonasResponseSchema.safeParse(body).success).toBe(true);
     expect(setPromptPersonas).toHaveBeenCalledWith(expect.anything(), ALICE, 'my-prompt', [ANA, BETO]);
+  });
+
+  it('lets an API key replace the set', async () => {
+    authenticatedAs(ALICE, { isApiKey: true, keyId: 'key-1' });
+    setPromptPersonas.mockResolvedValue({ kind: 'saved', personas: [{ id: ANA, name: 'Ana', linked: true }] });
+    const response = await PUT(request('PUT', { personaIds: [ANA] }), context());
+    expect(response.status).toBe(200);
+    expect(setPromptPersonas).toHaveBeenCalledWith(expect.anything(), ALICE, 'my-prompt', [ANA]);
   });
 
   it('accepts an empty set, which unlinks every persona', async () => {

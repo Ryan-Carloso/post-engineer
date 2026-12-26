@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { getSlotPost, personaScopeOf } from '@/lib/post-detail';
+import { getSlotPost } from '@/lib/post-detail';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -23,11 +23,9 @@ async function getHandler(
       : await createSupabaseServerClient();
 
   const { id } = await context.params;
-  const personaScope = personaScopeOf(auth);
-
   try {
     const slotUuid = resolveSlotUuid(id);
-    const slotDetail = slotUuid === null ? null : await getSlotPost(supabase, slotUuid, auth.userId, personaScope);
+    const slotDetail = slotUuid === null ? null : await getSlotPost(supabase, slotUuid, auth.userId);
     if (slotDetail) {
       return NextResponse.json({ success: true, ...slotDetail });
     }

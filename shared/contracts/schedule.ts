@@ -33,7 +33,6 @@ export const ScheduleRowSchema = z.object({
   pinterest_account_ids: z.array(z.string()),
   pinterest_board_id: z.string().nullable(),
   threespeak_account_ids: z.array(z.string()),
-  rumble_account_ids: z.array(z.string()),
   fanvue_account_ids: z.array(z.string()),
   telegram_account_ids: z.array(z.string()),
   tumblr_account_ids: z.array(z.string()),
@@ -126,6 +125,15 @@ export function parseStatusPersonaId(params: URLSearchParams): PersonaParseResul
     return { kind: 'error', message: 'personaId must be a UUID.' };
   }
   return { kind: 'persona', personaId: personaId.toLowerCase() };
+}
+
+type MediaUrlsParseResult = { kind: 'media'; signed: boolean } | { kind: 'error'; message: string };
+
+export function parseStatusMediaUrls(params: URLSearchParams): MediaUrlsParseResult {
+  const mediaUrls = params.get('mediaUrls');
+  if (mediaUrls === null || mediaUrls === 'true') return { kind: 'media', signed: true };
+  if (mediaUrls === 'false') return { kind: 'media', signed: false };
+  return { kind: 'error', message: 'mediaUrls must be true or false.' };
 }
 
 export const RANGE_MAX_SPAN_DAYS = 62;

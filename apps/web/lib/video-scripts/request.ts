@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isScopedApiKey } from '@/lib/api-keys';
-import type { PromptKeyAuth } from '@/lib/prompt-key-access';
 import { applyRateLimit, profileForCaller, type CallerRateLimitProfiles, type RateLimitProfile } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -18,9 +16,6 @@ const SCRIPT_BODY_MAX_BYTES = VIDEO_SCRIPT_BODY_MAX * 4 + SCENE_MAX_BYTES + 4096
 
 export interface ScriptCaller {
   userId: string;
-  personaIds: string[] | null;
-  scoped: boolean;
-  keyAuth: PromptKeyAuth;
 }
 
 function isCallerProfiles(profile: RateLimitProfile | CallerRateLimitProfiles): profile is CallerRateLimitProfiles {
@@ -35,20 +30,7 @@ export async function authenticateScriptCaller(
   if (error !== null) return { ok: false, response: error };
   const limited = await applyRateLimit(request, isCallerProfiles(profile) ? profileForCaller(auth, profile) : profile, auth.userId);
   if (limited) return { ok: false, response: limited };
-  const scoped = isScopedApiKey(auth);
-  return {
-    ok: true,
-    caller: {
-      userId: auth.userId,
-      personaIds: scoped ? auth.personaIds.filter((id) => UUID.test(id)) : null,
-      scoped,
-      keyAuth: { isApiKey: auth.isApiKey, keyId: auth.keyId, personaIds: auth.personaIds },
-    },
-  };
-}
-
-export function allowsPersona(caller: ScriptCaller, personaId: string): boolean {
-  return caller.personaIds === null || caller.personaIds.includes(personaId);
+  return { ok: true, caller: { userId: auth.userId } };
 }
 
 export function scriptValidationError(route: string, message: string, field: string): NextResponse {
@@ -106,7 +88,7 @@ export async function readOwnedScript(
   if (error !== null) return { kind: 'error', cause: error };
   const row = recordOf(data);
   if (row === null) return { kind: 'missing' };
-  if (typeof row.persona_id !== 'string' || !allowsPersona(caller, row.persona_id)) return { kind: 'missing' };
+  if (typeof row.persona_id !== 'string') return { kind: 'missing' };
   return { kind: 'found', row };
 }
 

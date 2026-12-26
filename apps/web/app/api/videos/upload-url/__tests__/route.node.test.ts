@@ -2,6 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextResponse } from 'next/server';
 import { MintVideoUploadResponseSchema } from '@/lib/contracts/videos';
 
+const afterTasks = vi.hoisted(() => [] as Array<() => Promise<void>>);
+const serviceClient = vi.hoisted(() => ({}));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (task: () => Promise<void>) => {
+    afterTasks.push(task);
+  },
+}));
+vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => serviceClient) }));
+vi.mock('@/lib/publisher/slot-media-sweep', () => ({ sweepExpiredSlotMedia: vi.fn(async () => 0) }));
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
 vi.mock('@/lib/rate-limit', () => ({
@@ -61,6 +71,12 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { mintVideoUpload } from '@/lib/videos/signed-upload';
 import { assertAccessActive } from '@/lib/access';
+import { sweepExpiredSlotMedia } from '@/lib/publisher/slot-media-sweep';
+import { logger } from '@/lib/logger';
+
+async function runAfterTasks(): Promise<void> {
+  await Promise.all(afterTasks.map((task) => task()));
+}
 
 function jsonRequest(body: unknown): Request {
   return new Request('https://post-engineer.com/api/videos/upload-url', {
@@ -72,6 +88,7 @@ function jsonRequest(body: unknown): Request {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  afterTasks.length = 0;
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: { userId: 'user-uuid-1', accessToken: 'token' },
     error: null,
@@ -98,11 +115,34 @@ describe('POST /api/videos/upload-url', () => {
     expect(posthogMock.captureAs).toHaveBeenCalledWith('user-uuid-1', 'video_upload_signed_url_created', {
       route: 'POST /api/videos/upload-url',
       status: 200,
-      userId: 'user-uuid-1',
+      user_id: 'user-uuid-1',
       upload_id: payload.uploadId,
     });
     expect(payload.uploadId).toBe('11111111-1111-4111-8111-111111111111');
     expect(posthogMock.capture).not.toHaveBeenCalled();
+  });
+
+  it('sweeps up to 5 slot media expired for over an hour, only after the response', async () => {
+    const response = await POST(jsonRequest({ contentType: 'video/mp4', sizeBytes: 123 }));
+    expect(response.status).toBe(200);
+    expect(sweepExpiredSlotMedia).not.toHaveBeenCalled();
+    await runAfterTasks();
+    expect(sweepExpiredSlotMedia).toHaveBeenCalledTimes(1);
+    const mintedAt = vi.mocked(mintVideoUpload).mock.calls[0][4];
+    const cutoff = new Date(mintedAt.getTime() - 60 * 60 * 1000);
+    expect(sweepExpiredSlotMedia).toHaveBeenCalledWith(serviceClient, cutoff, 5);
+  });
+
+  it('keeps the mint successful when the slot media sweep fails', async () => {
+    vi.mocked(sweepExpiredSlotMedia).mockRejectedValueOnce(new Error('db down'));
+    const response = await POST(jsonRequest({ contentType: 'video/mp4', sizeBytes: 123 }));
+    await expect(runAfterTasks()).resolves.toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(MintVideoUploadResponseSchema.safeParse(await response.json()).success).toBe(true);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[after-response] expired slot media sweep failed',
+      expect.objectContaining({ message: 'db down' }),
+    );
   });
 
   it('rejects unauthenticated callers before minting', async () => {
@@ -174,6 +214,8 @@ describe('POST /api/videos/upload-url', () => {
   it('rethrows an unexpected mint failure', async () => {
     vi.mocked(mintVideoUpload).mockRejectedValueOnce(new Error('db down'));
     await expect(POST(jsonRequest({ contentType: 'video/mp4', sizeBytes: 1 }))).rejects.toThrow('db down');
+    expect(afterTasks).toEqual([]);
+    expect(sweepExpiredSlotMedia).not.toHaveBeenCalled();
   });
 
   it('answers 402 and does nothing while the account has not joined the beta', async () => {

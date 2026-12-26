@@ -64,14 +64,6 @@ export function useUserPromptsQuery(kind?: PromptKind): UseQueryResult<Listing, 
   });
 }
 
-export function usePersonaPromptsQuery(personaId: string): UseQueryResult<Listing, Error> {
-  return useQuery<Listing, Error>({
-    queryKey: userPromptPersonaListKey(personaId),
-    queryFn: () => fetchPrompts(undefined, { source: 'own', personaId }),
-    staleTime: 30_000,
-  });
-}
-
 type ListingSuccess = Extract<Listing, { success: true }>;
 
 interface ListingSnapshot {

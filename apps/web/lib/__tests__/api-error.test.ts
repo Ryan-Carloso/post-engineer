@@ -38,7 +38,7 @@ describe('apiErrorResponse', () => {
   it('logs 4xx as a warning (not an error) and returns the public message', async () => {
     const res = apiErrorResponse(400, 'personaId is required.', {
       route: 'POST /api/schedule',
-      metadata: { personaId: 'abc-123' },
+      metadata: { persona_id: 'abc-123' },
     });
 
     expect(res.status).toBe(400);
@@ -59,7 +59,7 @@ describe('apiErrorResponse', () => {
     const res = apiErrorResponse(500, 'Failed to create schedule.', {
       route: 'POST /api/schedule',
       cause,
-      metadata: { personaId: 'abc-123' },
+      metadata: { persona_id: 'abc-123' },
     });
 
     expect(res.status).toBe(500);
@@ -93,7 +93,7 @@ describe('apiErrorResponse', () => {
         password: 'hunter2',
         appPassword: 'abcd-efgh',
         apiKey: 'sk-live-123',
-        userId: 'user-789',
+        user_id: 'user-789',
       },
     });
 
@@ -105,7 +105,7 @@ describe('apiErrorResponse', () => {
     expect(loggedMetadata['appPassword']).toBe('[redacted]');
     expect(loggedMetadata['apiKey']).toBe('[redacted]');
 
-    expect(loggedMetadata['userId']).toBe('user-789');
+    expect(loggedMetadata['user_id']).toBe('user-789');
 
     const serialized = JSON.stringify(warnCall);
     expect(serialized).not.toContain('super-secret-token');
@@ -215,7 +215,7 @@ describe('apiErrorResponse', () => {
       metadata: {
         provider: { appPassword: 'abcd-efgh', method: 'oauth' },
         config: { nested: { apiKey: 'sk-live-123' } },
-        userId: 'user-789',
+        user_id: 'user-789',
       },
     });
 
@@ -230,7 +230,7 @@ describe('apiErrorResponse', () => {
     const nested = config['nested'] as Record<string, unknown>;
     expect(nested['apiKey']).toBe('[redacted]');
 
-    expect(loggedMetadata['userId']).toBe('user-789');
+    expect(loggedMetadata['user_id']).toBe('user-789');
 
     const serialized = JSON.stringify(errorCall);
     expect(serialized).not.toContain('abcd-efgh');

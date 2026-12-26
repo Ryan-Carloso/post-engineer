@@ -33,7 +33,8 @@ vi.mock('@/lib/ui', () => ({
   INPUT_CLASS: '',
   ProfileIcon: () => <span data-testid="icon-profile" />,
   KeyIcon: () => <span data-testid="icon-key" />,
-  CoinsIcon: () => <span data-testid="icon-coins" />,
+  WhatsAppIcon: () => <span data-testid="icon-whatsapp" />,
+  GitHubIcon: () => <span data-testid="icon-github" />,
 }));
 
 vi.mock('@/lib/i18n/provider', async () => {
@@ -92,8 +93,8 @@ describe('app/(main)/account — AccountPage', () => {
     expect(screen.getByTestId('version-badge')).toHaveTextContent('BETA');
     expect(screen.getByRole('button', { name: 'PT' })).toBeInTheDocument();
     expect(screen.getByTitle('nav.signOut')).toBeInTheDocument();
-    const apiKeysLink = screen.getByTestId('profile-api-keys-link');
-    expect(apiKeysLink).toHaveAttribute('href', '/recipes');
+    expect(screen.getByTestId('community-links')).toBeInTheDocument();
     expect(screen.queryByTestId('profile-billing-link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('account-page')).toContainElement(screen.getByTestId('delete-account-open'));
   });
 });

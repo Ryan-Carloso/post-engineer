@@ -1,6 +1,7 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import type { AccountBreakClass } from '@/lib/account-break';
 import { asOptionalNumber, asOptionalString, asStatistics, createdAtTimestamp, lastUsedTimestamp } from './provider-def';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
@@ -26,10 +27,10 @@ export interface DevtoAccountData {
   status?: AccountSyncStatus;
 }
 
-export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
 import type { PublicAccountItem as RegistryPublicAccountItem } from '@/lib/providers/registry-account-data';
 
-export type PublicAccountItem = RegistryPublicAccountItem | DevtoAccountData;
+export type PublicAccountItem = (RegistryPublicAccountItem | DevtoAccountData) & { statusReason?: AccountBreakClass };
 
 interface ProviderDef<OAuth extends boolean = boolean, Item extends PublicAccountItem = PublicAccountItem> {
   supportsOAuthCallback: OAuth;
@@ -167,20 +168,6 @@ const threespeakDef: ProviderDef<false> = {
   toPublicAccount(record) {
     return {
       provider: '3speak',
-      recordId: record.id,
-      providerAccountId: record.providerAccountId,
-      accountName: record.accountName,
-      connectedAt: createdAtTimestamp(record),
-      lastUsed: lastUsedTimestamp(record),
-    };
-  },
-};
-
-const rumbleDef: ProviderDef<false> = {
-  supportsOAuthCallback: false,
-  toPublicAccount(record) {
-    return {
-      provider: 'rumble',
       recordId: record.id,
       providerAccountId: record.providerAccountId,
       accountName: record.accountName,
@@ -420,7 +407,6 @@ export const PROVIDER_REGISTRY = {
   facebook: facebookDef,
   pinterest: pinterestDef,
   '3speak': threespeakDef,
-  rumble: rumbleDef,
   fanvue: fanvueDef,
   telegram: telegramDef,
   tumblr: tumblrDef,

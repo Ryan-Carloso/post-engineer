@@ -1,6 +1,9 @@
+import { missingNetwork, mockPersonaWithoutNetworks } from '../support/persona-network';
+
 describe('Mastodon — conectar conta na página de contas', () => {
   beforeEach(() => {
     cy.loginE2EUser();
+    mockPersonaWithoutNetworks();
 
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
@@ -11,9 +14,7 @@ describe('Mastodon — conectar conta na página de contas', () => {
   function openConnectDialog(): void {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
-    cy.contains('section', 'Mastodon').within(() => {
-      cy.contains('button', 'Conectar uma conta').click();
-    });
+    missingNetwork('Mastodon').click();
     cy.get('[role="dialog"]').should('be.visible');
   }
 

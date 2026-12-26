@@ -8,10 +8,9 @@ describe('Login (UI)', () => {
     cy.get('[role="dialog"]').should('not.exist');
   });
 
-  it('renderiza título, subtítulo e botão de login GitHub', () => {
+  it('renderiza título e botão de login GitHub', () => {
     cy.visit('/login');
-    cy.contains('h2', 'Bem-vindo de volta').should('be.visible');
-    cy.contains('p', 'Conecte suas contas e continue agendando e publicando').should('be.visible');
+    cy.contains('h1', 'Entre ou crie sua conta').should('be.visible');
     cy.contains('button', 'Continuar com GitHub').should('be.visible');
   });
 

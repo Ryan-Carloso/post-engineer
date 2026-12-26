@@ -104,16 +104,16 @@ function makeClient(
   return { from: vi.fn(from) };
 }
 
-function mockAuth(personaIds: string[] | null = null) {
+function mockAuth() {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, personaIds, accessToken: 'cookie-token' },
+    auth: { userId: USER_ID, accessToken: 'cookie-token' },
     error: null,
   } as never);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockAuth(null);
+  mockAuth();
 });
 
 afterEach(() => {
@@ -167,15 +167,17 @@ describe('GET /api/persona/delete-preview', () => {
     expect(body.code).toBe('PERSONA_NOT_FOUND');
   });
 
-  it('returns 403 with PERSONA_SCOPE_DENIED for an API key outside persona scope', async () => {
-    getClient();
-    mockAuth(['other-persona']);
+  it('returns the preview to an API key for any persona of its owner', async () => {
+    const client = getClient();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: USER_ID, accessToken: 'pe_live_key', isApiKey: true, keyId: 'key-1' },
+      error: null,
+    } as never);
     const res = await GET(
       new Request(`http://localhost/api/persona/delete-preview?personaId=${PERSONA_ID}`),
     );
-    const body = (await res.json()) as { code: string };
-    expect(res.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
+    expect(res.status).toBe(200);
   });
 
   it('returns 500 with INTERNAL_ERROR when a count query fails', async () => {
@@ -192,7 +194,7 @@ describe('GET /api/persona/delete-preview', () => {
     const client = getClient();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: USER_ID, personaIds: null, accessToken: 'oauth-token', isOAuth: true },
+      auth: { userId: USER_ID, accessToken: 'oauth-token', isOAuth: true },
       error: null,
     } as never);
     const res = await GET(

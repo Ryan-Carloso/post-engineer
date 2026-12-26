@@ -1,3 +1,5 @@
+import { missingNetwork, mockPersonaWithoutNetworks } from '../support/persona-network';
+
 const ADMIN_URL = 'https://blog.exemplo.com/ghost';
 const ADMIN_KEY = '0123456789abcdef01234567:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
@@ -16,6 +18,7 @@ const REJECTIONS: Array<[string, string]> = [
 describe('Ghost — conectar conta na página de contas', () => {
   beforeEach(() => {
     cy.loginE2EUser();
+    mockPersonaWithoutNetworks();
 
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
@@ -26,9 +29,7 @@ describe('Ghost — conectar conta na página de contas', () => {
   function openConnectDialog(): void {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
-    cy.contains('section', 'Ghost').within(() => {
-      cy.contains('button', 'Conectar uma conta').click();
-    });
+    missingNetwork('Ghost').click();
     cy.get('[role="dialog"]').should('be.visible');
   }
 

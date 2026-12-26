@@ -65,7 +65,7 @@ async function createPersona(formData: FormData): Promise<CreatePersonaResult> {
 }
 
 async function fetchPersonaList(): Promise<PersonaRecord[]> {
-  const response = await fetch('/api/persona/list');
+  const response = await fetch('/api/persona/list', { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) {
     throw new HttpStatusError(`Persona list request failed with status ${response.status}`, response.status);
   }
@@ -75,11 +75,7 @@ async function fetchPersonaList(): Promise<PersonaRecord[]> {
 }
 
 export function usePersonasQuery() {
-  return useQuery<PersonaRecord[]>({
-    queryKey: ['personas'],
-    queryFn: fetchPersonaList,
-    staleTime: 30_000,
-  });
+  return usePersonaListQuery();
 }
 
 export interface DeletePersonaResult {
@@ -188,7 +184,6 @@ export function useUpdatePersonaMutation() {
       updatePersona(input.personaId, input.formData),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['persona-list'] });
-      void queryClient.invalidateQueries({ queryKey: ['personas'] });
     },
   });
 }

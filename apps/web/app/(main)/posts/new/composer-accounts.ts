@@ -1,6 +1,7 @@
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
-import { providersForMedia, type ComposerMediaKind } from '@/lib/post-composer/compose';
-import type { PersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
+import { providersForMedia, type ComposerDraft, type ComposerMediaKind } from '@/lib/post-composer/compose';
+import { emptyPersonaDefaultAccounts, totalBoundAccounts, type PersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
+import type { PersonaRecord } from '@/lib/persona-record';
 
 export function pruneAccounts(
   accounts: Partial<Record<SocialProvider, string[]>>,
@@ -41,4 +42,35 @@ export function preselectedAccounts(
     }
   }
   return selected;
+}
+
+export function personaDraftPatch(
+  persona: PersonaRecord | undefined,
+  mediaKind: ComposerDraft['mediaKind'],
+  connectedAccountIds: ReadonlySet<string>,
+): Pick<ComposerDraft, 'personaId' | 'pinterestBoardId' | 'accounts'> {
+  if (persona === undefined) return { personaId: null, pinterestBoardId: '', accounts: {} };
+  return {
+    personaId: persona.id,
+    pinterestBoardId: '',
+    accounts: pruneDisconnectedAccounts(
+      preselectedAccounts(persona.boundAccounts ?? emptyPersonaDefaultAccounts(), mediaKind),
+      connectedAccountIds,
+    ),
+  };
+}
+
+export function suggestPersona(
+  draft: ComposerDraft,
+  persona: PersonaRecord,
+  connectedAccountIds: ReadonlySet<string>,
+): ComposerDraft {
+  if (draft.personaId !== null) return draft;
+  return { ...draft, ...personaDraftPatch(persona, draft.mediaKind, connectedAccountIds) };
+}
+
+export function onlyPublishablePersona(personas: readonly PersonaRecord[]): PersonaRecord | null {
+  const [persona, ...others] = personas;
+  if (persona === undefined || others.length > 0 || persona.boundAccounts === undefined) return null;
+  return totalBoundAccounts(persona.boundAccounts) > 0 ? persona : null;
 }

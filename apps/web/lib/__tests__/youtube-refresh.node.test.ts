@@ -5,7 +5,7 @@ const { refreshAccessToken, setCredentials } = vi.hoisted(() => ({
   setCredentials: vi.fn(),
 }));
 
-vi.mock('googleapis', () => ({ google: { youtube: vi.fn() } }));
+vi.mock('googleapis/build/src/apis/youtube/index.js', () => ({ youtube: vi.fn() }));
 vi.mock('google-auth-library', () => ({
   OAuth2Client: class {
     setCredentials = setCredentials;

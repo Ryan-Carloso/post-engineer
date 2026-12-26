@@ -1,10 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import AccountCard from '@/components/account-card';
-import { ProviderIcon } from '@/components/provider-icon';
-import { Badge } from '@/components/ui/badge';
+import { PersonaMissingNetworks } from './persona-missing-networks';
 import { Button } from '@/components/ui/button';
 import {
   useYouTubeAccountsQuery,
@@ -15,11 +13,12 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { InlineFieldError } from '@/components/ui/form-field';
+import { SectionHeader } from '@/components/ui/section-header';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { Card } from '@/components/ui/card';
 import { totalBoundAccounts, samePublishingAccounts, prunePublishingAccounts } from '@/lib/persona-publishing-accounts';
@@ -51,7 +50,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const facebook = useFacebookAccountsQuery();
   const pinterest = usePinterestAccountsQuery();
   const threespeak = useThreespeakAccountsQuery();
-  const rumble = useRumbleAccountsQuery();
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
   const tumblr = useTumblrAccountsQuery();
@@ -67,7 +65,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const setDraftSelection = usePersonaStore((s) => s.setPublishingAccounts);
   const setPublishingAccountsLoaded = usePersonaStore((s) => s.setPublishingAccountsLoaded);
   const setLoadedPublishingAccounts = usePersonaStore((s) => s.setLoadedPublishingAccounts);
-  const setPublishingAccountsFailed = usePersonaStore((s) => s.setPublishingAccountsFailed);
   const submitResult = usePersonaStore((s) => s.result);
   const currentPersonaId = useRef(personaId);
   useEffect(() => {
@@ -88,16 +85,14 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         setLoadedPublishingAccounts(binding);
       }
       setPublishingAccountsLoaded(true);
-      setPublishingAccountsFailed(false);
     } catch (error) {
       if (requested !== currentPersonaId.current) return;
       setLoadError(error instanceof Error ? error.message : t('persona.publishingAccountsLoadError'));
       setPublishingAccountsLoaded(false);
-      setPublishingAccountsFailed(true);
     } finally {
       if (requested === currentPersonaId.current) setLoading(false);
     }
-  }, [personaId, t, setDraftSelection, setLoadedPublishingAccounts, setPublishingAccountsLoaded, setPublishingAccountsFailed]);
+  }, [personaId, t, setDraftSelection, setLoadedPublishingAccounts, setPublishingAccountsLoaded]);
 
   const loadKey = `${personaId ?? ''}:${locale}`;
   const [prevLoadKey, setPrevLoadKey] = useState(loadKey);
@@ -115,9 +110,8 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       return;
     }
     setPublishingAccountsLoaded(false);
-    setPublishingAccountsFailed(false);
     void load();
-  }, [load, isDraft, setPublishingAccountsLoaded, setPublishingAccountsFailed]);
+  }, [load, isDraft, setPublishingAccountsLoaded]);
 
   useEffect(() => {
     if (isDraft || loading || loadError !== null) return;
@@ -130,7 +124,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       facebook: facebook.data?.accounts.map((account) => account.providerAccountId),
       pinterest: pinterest.data?.accounts.map((account) => account.providerAccountId),
       '3speak': threespeak.data?.accounts.map((account) => account.providerAccountId),
-      rumble: rumble.data?.accounts.map((account) => account.providerAccountId),
       fanvue: fanvue.data?.accounts.map((account) => account.providerAccountId),
       telegram: telegram.data?.accounts.map((account) => account.providerAccountId),
       tumblr: tumblr.data?.accounts.map((account) => account.providerAccountId),
@@ -157,7 +150,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     facebook.data,
     pinterest.data,
     threespeak.data,
-    rumble.data,
     fanvue.data,
     telegram.data,
     tumblr.data,
@@ -292,19 +284,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    rumble: accountsOrEmpty(rumble.data).map((account) => ({
-      id: account.providerAccountId,
-      card: (
-        <AccountCard
-          key={`rumble:${account.providerAccountId}`}
-          type="rumble"
-          name={account.accountName ?? account.providerAccountId}
-          labelOrigin={account.accountName ? 'stored' : 'provider_id'}
-          selected={selection.rumble.includes(account.providerAccountId)}
-          onSelect={() => toggle('rumble', account.providerAccountId)}
-        />
-      ),
-    })),
     fanvue: accountsOrEmpty(fanvue.data).map((account) => ({
       id: account.providerAccountId,
       card: (
@@ -436,9 +415,8 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
 
   return (
     <section data-error-field="accounts">
-      <SectionDivider label={t('persona.publishingAccountsLabel')} />
-      <Card className="mt-4 space-y-5">
-        <p className="text-sm text-muted-text">{t('persona.publishingAccountsHint')}</p>
+      <Card className="space-y-5">
+        <SectionHeader title={t('persona.publishingAccountsLabel')} description={t('persona.publishingAccountsHint')} />
         {mustSelectError ? <InlineFieldError message={t('publishing.mustSelectAccount')} /> : null}
         {loading ? (
           <DeferredLoading loading label={t('loading.page')} className="py-6" />
@@ -461,34 +439,10 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           </div>
         ) : (
           <>
-            <div className="space-y-5">
-              {PROVIDERS.map(({ provider, label }) => {
-                const cards = connectedByProvider[provider];
-                return (
-                  <div key={provider}>
-                    <div className="flex items-center gap-2">
-                      <ProviderIcon provider={provider} />
-                      <p className="text-sm font-semibold text-ink">{label}</p>
-                      <Badge variant="secondary">
-                        {cards.length}
-                      </Badge>
-                    </div>
-                    {cards.length === 0 ? (
-                      <p className="mt-2 text-sm text-muted-text">
-                        {t('persona.publishingAccountsNoAccounts', { provider: label })}{' '}
-                        <Link href="/accounts" className="font-medium text-accent underline">
-                          {t('persona.connectAccounts')}
-                        </Link>
-                      </p>
-                    ) : (
-                      <div className="mt-2 grid grid-cols-1 gap-3">
-                        {cards.map((item) => item.card)}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {PROVIDERS.flatMap(({ provider }) => connectedByProvider[provider].map((item) => item.card))}
             </div>
+            <PersonaMissingNetworks missing={PROVIDERS.filter(({ provider }) => connectedByProvider[provider].length === 0)} />
           </>
         )}
       </Card>

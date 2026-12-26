@@ -1,120 +1,86 @@
 'use client';
 
-import React, { useState } from 'react';
+import { ViewTransition, useCallback, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useQueryClient } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import type { PersonaRecord } from '@/lib/api';
-import { DeletePersonaModal } from './delete-persona-modal';
 import PersonaAvatar from '@/components/persona-avatar';
-import { ProviderIcon } from '@/components/provider-icon';
-import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
-import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
-import { useI18n } from '@/lib/i18n/provider';
-import { personaKitHref } from '@/lib/persona-kit';
-import { PlusIcon, TrashIcon } from '@/lib/ui';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
+import { useI18n } from '@/lib/i18n/provider';
+import { personaKitHref } from '@/lib/persona-kit';
+import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
+import { personaTransitionName } from '@/lib/persona-transition';
+import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
+import { PersonaNetworks, type ChannelAccounts } from './persona-networks';
+import { connectedBinding, usePersonaBinding } from './use-persona-binding';
 
-export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
-  const { t } = useI18n();
-  const queryClient = useQueryClient();
-  const [deletingPersona, setDeletingPersona] = useState<PersonaRecord | null>(null);
-
+export function PersonasList({ personas, channels }: { personas: PersonaRecord[]; channels: ChannelAccounts | null }) {
   return (
-    <Card as="section">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {personas.map((persona) => (
-          <PersonaCard key={persona.id} persona={persona} onDeleteRequest={setDeletingPersona} />
-        ))}
-        <Link
-          href="/persona"
-          className="group flex min-h-30 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-card/60 px-4 py-6 text-sm font-medium text-muted-text transition-all hover:border-accent/50 hover:bg-accent/5 hover:text-accent"
-        >
-          <span className="flex size-10 items-center justify-center rounded-full bg-sunken text-faint transition-colors group-hover:bg-accent/10 group-hover:text-accent [&_svg]:size-5">
-            <PlusIcon />
-          </span>
-          {t('personas.createNew')}
-        </Link>
+    <div className="space-y-5">
+      {personas.map((persona) => (
+        <ViewTransition key={persona.id} name={personaTransitionName(persona.id)} share="persona-expand" default="none">
+          <Card as="section" aria-label={persona.name} className="space-y-5">
+            <PersonaHeader persona={persona} channels={channels} />
+            {channels === null ? null : <PersonaChannels persona={persona} channels={channels} />}
+          </Card>
+        </ViewTransition>
+      ))}
+    </div>
+  );
+}
+
+function PersonaHeader({ persona, channels }: { persona: PersonaRecord; channels: ChannelAccounts | null }) {
+  const { t } = useI18n();
+  return (
+    <Link href={personaKitHref(persona.id)} className="group flex items-center gap-4 rounded-lg">
+      <PersonaAvatar avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} name={persona.name} size={56} />
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate text-xl font-semibold tracking-tight text-ink">{persona.name}</h2>
+        {channels === null ? null : <NetworkCount persona={persona} channels={channels} />}
       </div>
-      <DeletePersonaModal
-        persona={deletingPersona}
-        onClose={() => setDeletingPersona(null)}
-        onDeleted={() => {
-          void queryClient.refetchQueries({ queryKey: ['persona-list'] });
-        }}
-      />
-    </Card>
+      <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-muted-text group-hover:text-ink">
+        {t('personas.open')}
+        <ChevronRight aria-hidden className="size-5 transition-transform group-hover:translate-x-0.5" />
+      </span>
+    </Link>
   );
-};
+}
 
-const PersonaCard = ({
-  persona,
-  onDeleteRequest,
-}: {
-  persona: PersonaRecord;
-  onDeleteRequest: (persona: PersonaRecord) => void;
-}) => {
+function NetworkCount({ persona, channels }: { persona: PersonaRecord; channels: ChannelAccounts }): ReactNode {
   const { t } = useI18n();
-  const boundAccounts = persona.boundAccounts ?? emptyPersonaDefaultAccounts();
-  const boundProviders = SOCIAL_PROVIDERS.filter(
-    (provider) => boundAccounts[provider].length > 0,
-  );
-
+  const accounts = connectedBinding(persona.boundAccounts ?? emptyPersonaDefaultAccounts(), channels.connected);
+  const count = SOCIAL_PROVIDERS.filter((provider) => accounts[provider].length > 0).length;
+  if (count === 0) return <Badge variant="warning" className="mt-1">{t('personas.noBoundAccounts')}</Badge>;
   return (
-    <Card padding="none" className="group relative flex min-h-30 items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:border-line hover:shadow-md">
-      <Link
-        href={personaKitHref(persona.id)}
-        aria-label={t('personas.details')}
-        className="flex min-w-0 flex-1 items-center gap-4"
-      >
-        <div className="flex shrink-0 flex-col items-center gap-1">
-          <PersonaAvatar
-            avatarUrl={persona.avatarUrl}
-            photoUrl={persona.photoUrl}
-            name={persona.name}
-            size={56}
-          />
-          <span className="text-xxs font-medium whitespace-nowrap text-muted-text">
-            {t('persona.photoLabel')}
-          </span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-ink">{persona.name}</div>
-          {boundProviders.length > 0 ? (
-            <div
-              className="mt-1.5 flex flex-wrap items-center gap-1"
-              aria-label={t('personas.boundAccountsLabel')}
-            >
-              {boundProviders.map((provider) => (
-                <Badge
-                  key={provider}
-                  variant="muted"
-                  className="gap-1 [&_svg]:size-3.5"
-                >
-                  <ProviderIcon provider={provider} />
-                  {boundAccounts[provider].length > 1
-                    ? `×${boundAccounts[provider].length}`
-                    : null}
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <Badge variant="danger" className="mt-1.5 gap-1.5">
-              {t('personas.noBoundAccounts')}
-            </Badge>
-          )}
-        </div>
-      </Link>
-      <Button variant="ghost"
-        type="button"
-        aria-label={t('personas.delete')}
-        title={t('personas.delete')}
-        onClick={() => onDeleteRequest(persona)}
-        className="absolute top-2.5 right-2.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors group-hover:text-faint hover:bg-destructive-soft hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:opacity-50 [&_svg]:size-4"
-      >
-        <TrashIcon />
-      </Button>
-    </Card>
+    <span className="mt-0.5 block text-sm text-muted-text">
+      {count === 1 ? t('personas.connectedNetwork') : t('personas.connectedNetworks', { count })}
+    </span>
   );
-};
+}
+
+function PersonaChannels({ persona, channels }: { persona: PersonaRecord; channels: ChannelAccounts }) {
+  const { t } = useI18n();
+  const { mutate, isError } = usePersonaBinding(persona.id);
+  const accounts = useMemo(
+    () => connectedBinding(persona.boundAccounts ?? emptyPersonaDefaultAccounts(), channels.connected),
+    [persona.boundAccounts, channels.connected],
+  );
+  const onBind = useCallback((provider: SocialProvider, accountId: string) => mutate({ provider, accountId, bound: true }), [mutate]);
+  const onUnbind = useCallback((provider: SocialProvider, accountId: string) => mutate({ provider, accountId, bound: false }), [mutate]);
+  return (
+    <>
+      <PersonaNetworks
+        ownerId={persona.id}
+        name={persona.name}
+        accounts={accounts}
+        channels={channels}
+        keepOne
+        onBind={onBind}
+        onUnbind={onUnbind}
+      />
+      {isError ? <InlineFieldError message={t('persona.publishingAccountsSaveError')} /> : null}
+    </>
+  );
+}

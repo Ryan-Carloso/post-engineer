@@ -39,7 +39,7 @@ async function purgeCaptionText(deps: MetricsFireDeps, userId: string): Promise<
   try {
     await deps.purgeCaptionText(deps.now());
   } catch (error) {
-    deps.logger.error('[collect-metrics] expired caption text not purged; the next fire of any user retries', error, { userId });
+    deps.logger.error('[collect-metrics] expired caption text not purged; the next fire of any user retries', error, { user_id: userId });
   }
 }
 
@@ -48,7 +48,7 @@ async function collectMetrics(deps: MetricsFireDeps, userId: string): Promise<vo
     await deps.collect(userId);
     await deps.flush();
   } catch (error) {
-    deps.logger.error('[collect-metrics] metrics collection failed after the fire was claimed', error, { userId });
+    deps.logger.error('[collect-metrics] metrics collection failed after the fire was claimed', error, { user_id: userId });
   }
 }
 
@@ -56,10 +56,10 @@ async function collectCaptions(deps: MetricsFireDeps, userId: string, deadline: 
   try {
     const report = await deps.collectCaptions(userId, deadline);
     if (report.errors > 0) {
-      deps.logger.warn('[collect-metrics] some captions were not collected; they are retried later', { userId, ...report });
+      deps.logger.warn('[collect-metrics] some captions were not collected; they are retried later', { user_id: userId, ...report });
     }
   } catch (error) {
-    deps.logger.error('[collect-metrics] caption collection failed; metrics were not affected', error, { userId });
+    deps.logger.error('[collect-metrics] caption collection failed; metrics were not affected', error, { user_id: userId });
   }
 }
 
@@ -67,10 +67,10 @@ async function evaluateExperiments(deps: MetricsFireDeps, userId: string, deadli
   try {
     const report = await deps.evaluateExperiments(userId, deadline);
     if (report.errors > 0 || report.deferred > 0) {
-      deps.logger.warn('[collect-metrics] some tests were not evaluated; the next fire retries', { userId, ...report });
+      deps.logger.warn('[collect-metrics] some tests were not evaluated; the next fire retries', { user_id: userId, ...report });
     }
   } catch (error) {
-    deps.logger.error('[collect-metrics] test evaluation failed; metrics were not affected', error, { userId });
+    deps.logger.error('[collect-metrics] test evaluation failed; metrics were not affected', error, { user_id: userId });
   }
 }
 
@@ -78,10 +78,10 @@ async function rearmAfterFire(deps: MetricsFireDeps, userId: string): Promise<vo
   try {
     const next = await deps.rearm(userId, true);
     if (next === 'failed') {
-      deps.logger.warn('[collect-metrics] next metrics alarm not set; the activity hook sets it again', { userId });
+      deps.logger.warn('[collect-metrics] next metrics alarm not set; the activity hook sets it again', { user_id: userId });
     }
   } catch (error) {
-    deps.logger.error('[collect-metrics] next metrics alarm not set after the fire', error, { userId });
+    deps.logger.error('[collect-metrics] next metrics alarm not set after the fire', error, { user_id: userId });
   }
 }
 

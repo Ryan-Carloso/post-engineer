@@ -263,6 +263,9 @@ jobs:
       E2E_FAKE_NETWORKS_PORT: "3457"
       SCHEDULER_ENABLED: "false"
       WAKEUP_URL: https://wakeup.e2e.invalid
+      WHOP_CLIENT_ID: dummy-whop-client
+      WHOP_CLIENT_SECRET: dummy-whop-secret
+      WHOP_WEBHOOK_SECRET: ws_dummy_whop_webhook
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
     defaults:
@@ -363,6 +366,9 @@ jobs:
       E2E_FAKE_NETWORKS_PORT: "3457"
       SCHEDULER_ENABLED: "false"
       WAKEUP_URL: https://wakeup.e2e.invalid
+      WHOP_CLIENT_ID: dummy-whop-client
+      WHOP_CLIENT_SECRET: dummy-whop-secret
+      WHOP_WEBHOOK_SECRET: ws_dummy_whop_webhook
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
     defaults:
@@ -727,11 +733,6 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
 
-      - name: Check API key persona grant
-        run: |
-          set -euo pipefail
-          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-api-key-persona-grant.sql
-
       - name: Check user prompts kind behaviour
         run: |
           set -euo pipefail
@@ -817,6 +818,11 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-publish-ledger-orphan.sql
+
+      - name: Check the monthly post count uses the publish ledger index
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-publish-ledger-month-index.sql
 
       - name: Check live multistream tables behaviour
         run: |

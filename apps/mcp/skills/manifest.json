@@ -7,7 +7,7 @@
       "description": "Use when publishing or scheduling finished media with Post Engineer; covers persona, accounts, required fields and experiment attribution.",
       "version": 1,
       "file": "post-engineer-publish/SKILL.md",
-      "hash": "9b21d80b9f97113a6b11db1931544e3c60bcb386fce8c1ce4a1e8ab05a9c1ca2"
+      "hash": "35ad16f723192ef064bd1a083579377cd52060c5e4b608908d555b90d3b8355f"
     },
     {
       "slug": "post-engineer-experiments",

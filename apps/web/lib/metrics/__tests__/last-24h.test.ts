@@ -66,12 +66,12 @@ describe('fetchLast24h', () => {
     expect(loadLivePosts).not.toHaveBeenCalled();
   });
 
-  it('reads the YouTube series for the scoped posts and account', async () => {
+  it('reads the YouTube series for the requested persona posts and account', async () => {
     const client = { marker: 1 } as never;
     const result = await fetchLast24h(
-      client, 'user-1', { personaId: 'p1', accountId: 'yt', provider: 'youtube' }, { personaIds: ['p1'] },
+      client, 'user-1', { personaId: 'p1', accountId: 'yt', provider: 'youtube' },
     );
-    expect(loadLivePosts).toHaveBeenCalledWith(client, 'user-1', { personaId: 'p1', personaIds: ['p1'] });
+    expect(loadLivePosts).toHaveBeenCalledWith(client, 'user-1', { personaId: 'p1' });
     expect(youtubeSeriesFor).toHaveBeenCalledWith(client, 'user-1', [], 'yt', { refresh: 'background' });
     expect(result.totals.views).toBe(9);
   });

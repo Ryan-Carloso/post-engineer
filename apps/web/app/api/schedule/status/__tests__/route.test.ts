@@ -86,7 +86,7 @@ function mockAuthSession(auth: unknown, error: unknown) {
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth, error } as never);
 }
 
-function mockScopedPostsClient(schedules: Array<{ id: string; persona_id: string | null }>, upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[]) {
+function mockPersonaFilterPostsClient(schedules: Array<{ id: string; persona_id: string | null }>, upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[]) {
   let limitCalls = 0;
   const postsChain = {
     select: vi.fn().mockReturnThis(),
@@ -105,10 +105,20 @@ function mockScopedPostsClient(schedules: Array<{ id: string; persona_id: string
     then: (resolve: (value: unknown) => void) =>
       resolve({ data: queue, error: null }),
   };
+  const scheduleFilters: Array<[string, unknown]> = [];
   const schedulesChain = {
     select: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockReturnThis(),
-    then: (resolve: (value: unknown) => void) => resolve({ data: schedules, error: null }),
+    eq: vi.fn((column: string, value: unknown) => {
+      scheduleFilters.push([column, value]);
+      return schedulesChain;
+    }),
+    then: (resolve: (value: unknown) => void) => {
+      const personaFilter = scheduleFilters.find(([column]) => column === 'persona_id');
+      const data = personaFilter === undefined
+        ? schedules
+        : schedules.filter((schedule) => schedule.persona_id?.toLowerCase() === String(personaFilter[1]).toLowerCase());
+      resolve({ data, error: null });
+    },
   };
   const from = vi.fn((table: string) => (table === 'schedules' ? schedulesChain : postsChain));
   return { from, postsChain, schedulesChain };
@@ -243,16 +253,10 @@ describe('GET auth', () => {
     });
   });
 
-  it('restricts a persona-scoped API key to its allowed schedules', async () => {
-    const allowedUpcoming = [{ id: 'up-1', slot_at: '2026-09-24T10:00:00Z', status: 'ready', title: 'Next', schedule_id: 's1', error: null, published_at: null}];
-    const allowedRecent = [{ id: 're-1', slot_at: '2026-09-20T10:00:00Z', status: 'published', title: 'Old', schedule_id: 's1', error: null, published_at: null}];
-    const client = mockScopedPostsClient(
-      [{ id: 's1', persona_id: 'p1' }],
-      allowedUpcoming,
-      allowedRecent,
-    );
+  it('shows an API key schedules of every persona of its owner with no schedule lookup', async () => {
+    const client = mockPostsClient(upcoming, recent);
     mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['p1'] },
+      { userId: USER_ID, accessToken: 'pe_live_key', isApiKey: true, keyId: 'key-1' },
       null,
     );
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -260,36 +264,19 @@ describe('GET auth', () => {
     const response = await GET(new Request('https://example.com/api/schedule/status'));
 
     expect(response.status).toBe(200);
-    expect(client.from).toHaveBeenCalledWith('schedules');
-    expect(client.schedulesChain.eq).toHaveBeenCalledWith('user_id', USER_ID);
-    expect(client.schedulesChain.select).toHaveBeenCalledWith('id, persona_id');
-    expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
+    expect(client.from).not.toHaveBeenCalledWith('schedules');
+    expect(client.chain.in).not.toHaveBeenCalledWith('schedule_id', expect.anything());
     const body = await response.json();
-    expect(body).toEqual({
-      success: true,
-      upcoming: allowedUpcoming.map((slot) => ({
-        ...slot,
-        media: null,
-        postUrl: `https://example.com/posts/${slot.id}`,
-      })),
-      recent: allowedRecent.map((slot) => ({
-        ...slot,
-        media: null,
-        postUrl: `https://example.com/posts/${slot.id}`,
-      })),
-      hasAnyPost: true,
-    });
+    expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['up-1']);
+    expect(body.recent.map((slot: { id: string }) => slot.id)).toEqual(['re-1']);
+    expect(body.hasAnyPost).toBe(true);
   });
 
-  it('keeps a persona-less schedule visible to a scoped key', async () => {
-    const upcoming = [{ id: 'up-9', slot_at: '2026-09-24T10:00:00Z', status: 'ready', title: 'No persona', schedule_id: 's9', error: null, published_at: null}];
-    const client = mockScopedPostsClient(
-      [{ id: 's9', persona_id: null }],
-      upcoming,
-      [],
-    );
+  it('keeps a persona-less schedule visible to an API key', async () => {
+    const personaLess = [{ id: 'up-9', slot_at: '2026-09-24T10:00:00Z', status: 'ready', title: 'No persona', schedule_id: 's9', error: null, published_at: null}];
+    const client = mockPostsClient(personaLess, []);
     mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['p1'] },
+      { userId: USER_ID, accessToken: 'pe_live_key', isApiKey: true, keyId: 'key-1' },
       null,
     );
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -297,21 +284,15 @@ describe('GET auth', () => {
     const response = await GET(new Request('https://example.com/api/schedule/status'));
 
     expect(response.status).toBe(200);
-    expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s9']);
     const body = await response.json();
     expect(body.upcoming).toHaveLength(1);
     expect(body.upcoming[0].title).toBe('No persona');
   });
 
-  it('drops a schedule whose persona is outside the key scope', async () => {
-    const upcoming = [{ id: 'up-8', slot_at: '2026-09-24T10:00:00Z', status: 'ready', title: 'Other persona', schedule_id: 's8', error: null, published_at: null}];
-    const client = mockScopedPostsClient(
-      [{ id: 's8', persona_id: 'p-other' }],
-      upcoming,
-      [],
-    );
+  it('returns empty lists for an API key when the owner has no posts', async () => {
+    const client = mockPostsClient([], []);
     mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['p1'] },
+      { userId: USER_ID, accessToken: 'pe_live_key', isApiKey: true, keyId: 'key-1' },
       null,
     );
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -321,22 +302,6 @@ describe('GET auth', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
-  });
-
-  it('returns empty lists for a scoped key with no allowed schedules', async () => {
-    const client = mockScopedPostsClient([], [], []);
-    mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['p1'] },
-      null,
-    );
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await GET(new Request('https://example.com/api/schedule/status'));
-
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
-    expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
   });
 });
 
@@ -399,7 +364,7 @@ describe('GET query contracts', () => {
     return calls.filter(([column]) => column === 'schedule_id');
   }
 
-  it('queries scheduled_posts five times, each scoped by the caller user id', async () => {
+  it('queries scheduled_posts five times, each filtered by the caller user id', async () => {
     const client = await getWithLimit(null);
     const fromCalls: unknown[][] = client.from.mock.calls;
     expect(fromCalls).toHaveLength(5);
@@ -460,22 +425,25 @@ describe('GET query contracts', () => {
     expect(client.chain.limit).toHaveBeenNthCalledWith(5, 1);
   });
 
-  it('does not filter by schedule id for unscoped callers', async () => {
+  it('does not filter by schedule id without a requested persona', async () => {
     const client = await getWithLimit(null);
     expect(scheduleIdFilters(client.chain)).toHaveLength(0);
   });
 
-  it('restricts every scoped post query to the allowed schedule ids', async () => {
-    const client = mockScopedPostsClient([{ id: 's1', persona_id: 'p1' }], [], []);
+  it('restricts every post query to the requested persona schedule ids', async () => {
+    const personaId = '11111111-2222-4333-8444-555555555555';
+    const client = mockPersonaFilterPostsClient([{ id: 's1', persona_id: personaId }], [], []);
     mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['p1'] },
+      { userId: USER_ID, accessToken: 'pe_live_key', isApiKey: true, keyId: 'key-1' },
       null,
     );
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const response = await GET(new Request('https://example.com/api/schedule/status'));
+    const response = await GET(new Request(`https://example.com/api/schedule/status?personaId=${personaId}`));
     expect(response.status).toBe(200);
     expect(scheduleIdFilters(client.postsChain)).toHaveLength(5);
     expect(client.schedulesChain.select).toHaveBeenCalledWith('id, persona_id');
+    expect(client.schedulesChain.eq).toHaveBeenCalledWith('user_id', USER_ID);
+    expect(client.schedulesChain.eq).toHaveBeenCalledWith('persona_id', personaId);
   });
 
   it('puts a publishing slot with a user notice into upcoming', async () => {
@@ -934,7 +902,7 @@ describe('GET personaId filter', () => {
   });
 
   it('restricts rows to that persona schedules', async () => {
-    const client = mockScopedPostsClient(
+    const client = mockPersonaFilterPostsClient(
       [
         { id: 's1', persona_id: PERSONA_ID },
         { id: 's2', persona_id: '22222222-3333-4444-8555-666666666666' },
@@ -955,10 +923,10 @@ describe('GET personaId filter', () => {
     expect(client.postsChain.in).not.toHaveBeenCalledWith('schedule_id', expect.arrayContaining(['s2']));
   });
 
-  it('returns nothing when a scoped key asks for a persona outside its scope', async () => {
-    const client = mockScopedPostsClient([{ id: 's1', persona_id: PERSONA_ID }], ready, []);
+  it('returns the requested persona rows to an API key', async () => {
+    const client = mockPersonaFilterPostsClient([{ id: 's1', persona_id: PERSONA_ID }], ready, []);
     mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['33333333-4444-4555-8666-777777777777'] },
+      { userId: USER_ID, accessToken: 'pe_live_key', isApiKey: true, keyId: 'key-1' },
       null,
     );
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -966,12 +934,13 @@ describe('GET personaId filter', () => {
     const response = await GET(new Request(`https://example.com/api/schedule/status?personaId=${PERSONA_ID}`));
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toMatchObject({ upcoming: [], recent: [], hasAnyPost: false });
+    expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['up-1', 'up-2']);
+    expect(body.hasAnyPost).toBe(true);
   });
 
   it('matches an uppercase personaId against the lowercase ids Postgres returns', async () => {
     const lower = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-    const client = mockScopedPostsClient([{ id: 's1', persona_id: lower }], ready, []);
+    const client = mockPersonaFilterPostsClient([{ id: 's1', persona_id: lower }], ready, []);
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
 
@@ -1029,7 +998,7 @@ function mockFailingPostsClient(options: {
   return { from, chain };
 }
 
-function mockScopedScheduleClient(scheduleResult: { data: unknown; error: unknown }) {
+function mockScheduleLookupClient(scheduleResult: { data: unknown; error: unknown }) {
   const schedulesChain = {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
@@ -1058,14 +1027,14 @@ describe('GET failure handling', () => {
     return { response, client };
   }
 
-  function getScopedWithScheduleResult(scheduleResult: { data: unknown; error: unknown }) {
-    const client = mockScopedScheduleClient(scheduleResult);
+  function getWithScheduleResult(scheduleResult: { data: unknown; error: unknown }) {
+    const client = mockScheduleLookupClient(scheduleResult);
     mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['p1'] },
+      { userId: USER_ID, accessToken: 'pe_live_key', isApiKey: true, keyId: 'key-1' },
       null,
     );
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    return GET(new Request('https://example.com/api/schedule/status')).then((response) => ({
+    return GET(new Request('https://example.com/api/schedule/status?personaId=11111111-2222-4333-8444-555555555555')).then((response) => ({
       response,
       client,
     }));
@@ -1090,8 +1059,8 @@ describe('GET failure handling', () => {
     expect(typeof body.errorId).toBe('string');
   });
 
-  it('returns 500 when the scoped schedule lookup fails', async () => {
-    const { response, client } = await getScopedWithScheduleResult({
+  it('returns 500 when the requested persona schedule lookup fails', async () => {
+    const { response, client } = await getWithScheduleResult({
       data: null,
       error: { message: 'db down' },
     });
@@ -1107,8 +1076,8 @@ describe('GET failure handling', () => {
     expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
   });
 
-  it('treats a null scope lookup result as no allowed schedules', async () => {
-    const { response, client } = await getScopedWithScheduleResult({ data: null, error: null });
+  it('treats a null schedule lookup result as no schedules for the requested persona', async () => {
+    const { response, client } = await getWithScheduleResult({ data: null, error: null });
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
@@ -1138,21 +1107,6 @@ describe('GET failure handling', () => {
     expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
   });
 
-  it('treats a scoped key with no personas as no allowed schedules', async () => {
-    const client = mockScopedScheduleClient({ data: [], error: null });
-    mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: [] },
-      null,
-    );
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await GET(new Request('https://example.com/api/schedule/status'));
-
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
-    expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
-  });
 });
 
 describe('GET range mode', () => {
@@ -1182,7 +1136,7 @@ describe('GET range mode', () => {
     mockAuthSession({ userId: USER_ID, accessToken: 't' }, null);
   });
 
-  it('returns every status in [from, to) as slots, owner-scoped', async () => {
+  it('returns every status in [from, to) as slots for the owner', async () => {
     const rows = [
       { id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', schedule_id: 's1', error: null, published_at: null},
       { id: 'b', slot_at: '2026-11-03T10:00:00Z', status: 'published', title: 'B', schedule_id: 's1', error: null, published_at: null},
@@ -1293,14 +1247,18 @@ describe('GET range mode', () => {
     );
   });
 
-  it('restricts a persona-scoped key to its schedules in range mode', async () => {
-    const client = mockScopedPostsClient([{ id: 's1', persona_id: 'p1' }, { id: 's2', persona_id: 'p2' }], [], []);
+  it('restricts range mode to the requested persona schedules', async () => {
+    const personaId = '11111111-2222-4333-8444-555555555555';
+    const client = mockPersonaFilterPostsClient(
+      [{ id: 's1', persona_id: personaId }, { id: 's2', persona_id: '22222222-3333-4444-8555-666666666666' }],
+      [], [],
+    );
     (client.postsChain as Record<string, unknown>).lt = vi.fn().mockReturnThis();
     (client.postsChain as Record<string, unknown>).limit = vi.fn(async () => ({ data: [], error: null }));
-    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true, personaIds: ['p1'] }, null);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true, keyId: 'key-1' }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
 
-    const response = await GET(new Request(url));
+    const response = await GET(new Request(`${url}&personaId=${personaId}`));
 
     expect(response.status).toBe(200);
     expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
@@ -1389,11 +1347,11 @@ describe('GET range mode', () => {
     expect(client.from.mock.calls.filter((call) => call[0] === 'social_accounts')).toHaveLength(1);
   });
 
-  it('returns empty slots for a scoped key with no allowed schedules', async () => {
-    const client = mockScopedPostsClient([{ id: 's2', persona_id: 'p2' }], [], []);
-    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true, personaIds: ['p1'] }, null);
+  it('returns empty slots when the requested persona has no schedules in range mode', async () => {
+    const client = mockPersonaFilterPostsClient([{ id: 's2', persona_id: '22222222-3333-4444-8555-666666666666' }], [], []);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true, keyId: 'key-1' }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const body = await (await GET(new Request(url))).json();
+    const body = await (await GET(new Request(`${url}&personaId=11111111-2222-4333-8444-555555555555`))).json();
     expect(body).toEqual({ success: true, slots: [], truncated: false });
   });
 });

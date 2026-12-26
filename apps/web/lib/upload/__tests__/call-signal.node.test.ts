@@ -41,10 +41,6 @@ vi.mock('@/lib/pinterest', async (importOriginal) => ({
   publishPinterestImage: vi.fn(),
   publishPinterestVideo: vi.fn(),
 }));
-vi.mock('@/lib/rumble', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/rumble')>()),
-  uploadRumbleVideo: vi.fn(),
-}));
 vi.mock('@/lib/threespeak', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/threespeak')>()),
   publishThreespeakUploadedVideo: vi.fn(),
@@ -65,7 +61,6 @@ import { publishFacebookMedia } from '@/lib/facebook';
 import { callSignalFetch, withCallSignal } from '@/lib/call-signal';
 import { createLinkedInMemberPost, uploadLinkedInImage } from '@/lib/linkedin';
 import { publishPinterestImage } from '@/lib/pinterest';
-import { uploadRumbleVideo } from '@/lib/rumble';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
 import { publishToTelegram } from '@/lib/telegram';
 import { publishThreespeakUploadedVideo } from '@/lib/threespeak';
@@ -74,7 +69,6 @@ import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
 import { handleFanvueUpload } from '@/lib/upload/fanvue-handler';
 import { handleLinkedinUpload } from '@/lib/upload/linkedin-handler';
 import { handlePinterestUpload } from '@/lib/upload/pinterest-handler';
-import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 
@@ -144,15 +138,6 @@ function pinterestForm(): FormData {
   return fd;
 }
 
-function rumbleForm(): FormData {
-  const fd = new FormData();
-  fd.append('video', file('clip.mp4', 'video/mp4', MP4));
-  fd.append('title', 'My video');
-  fd.append('description', 'The description');
-  fd.append('rumbleAccountIds', 'chan-1');
-  return fd;
-}
-
 function threespeakForm(): FormData {
   const fd = new FormData();
   fd.append('video', file('clip.mp4', 'video/mp4', MP4));
@@ -186,7 +171,6 @@ beforeEach(() => {
   vi.mocked(publishFacebookMedia).mockResolvedValue({ postId: 'p1', permalink: null, aiLabelApplied: false });
   vi.mocked(publishToTelegram).mockResolvedValue({ messageId: 9, chatId: '-1001' });
   vi.mocked(publishPinterestImage).mockResolvedValue({ pinId: '1', permalink: 'https://p/pin/1/' });
-  vi.mocked(uploadRumbleVideo).mockResolvedValue({ videoId: 'v1', url: null });
   vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({ videoId: 'v1', permalink: 'https://3speak.tv/watch?v=alice/v1' });
   vi.mocked(createFanvuePost).mockResolvedValue({ postId: 'post-1' });
   vi.mocked(uploadLinkedInImage).mockResolvedValue('urn:li:image:1');
@@ -259,12 +243,6 @@ describe('every provider handler hands the invocation deadline to its network ca
     const { signal } = shotSignal();
     await handlePinterestUpload(pinterestForm(), 'user-1', signal);
     expectForwarded(vi.mocked(publishPinterestImage), signal);
-  });
-
-  it('Rumble', async () => {
-    const { signal } = shotSignal();
-    await handleRumbleUpload(rumbleForm(), 'user-1', signal);
-    expectForwarded(vi.mocked(uploadRumbleVideo), signal);
   });
 
   it('3Speak', async () => {

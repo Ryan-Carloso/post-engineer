@@ -38,7 +38,7 @@ export function LandingHeader(): ReactNode {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink"
+              className="inline-flex items-center text-sm font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink"
             >
               {link.label}
             </a>
@@ -51,13 +51,13 @@ export function LandingHeader(): ReactNode {
           </span>
           <Link
             href="/login"
-            className="rounded-xl bg-card px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
+            className="inline-flex items-center rounded-xl bg-card px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
           >
             {t('landing.signIn')}
           </Link>
           <Link
             href="/login"
-            className="rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
+            className="inline-flex items-center rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
           >
             {t('landing.cta')}
           </Link>
@@ -65,7 +65,7 @@ export function LandingHeader(): ReactNode {
         <div className="flex shrink-0 items-center gap-2 lg:hidden">
           <Link
             href="/login"
-            className="rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
+            className="inline-flex items-center rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
           >
             {t('landing.cta')}
           </Link>
@@ -91,7 +91,7 @@ export function LandingHeader(): ReactNode {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
-                className="border-b border-sunken py-3 text-sm font-medium text-ink-soft last:border-0"
+                className="flex items-center border-b border-sunken py-3 text-sm font-medium text-ink-soft last:border-0"
               >
                 {link.label}
               </a>
@@ -105,7 +105,7 @@ export function LandingHeader(): ReactNode {
             <Link
               href="/login"
               onClick={() => setMenuOpen(false)}
-              className="rounded-xl bg-card px-4 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline"
+              className="inline-flex items-center rounded-xl bg-card px-4 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline"
             >
               {t('landing.signIn')}
             </Link>

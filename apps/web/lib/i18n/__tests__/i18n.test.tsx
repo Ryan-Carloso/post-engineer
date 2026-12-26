@@ -46,37 +46,15 @@ describe('i18n dictionaries', () => {
 
   it('sends metrics readers to the networks destination by its nav name in both locales', () => {
     for (const dictionary of [ptDictionary, enDictionary]) {
-      const destination = dictionary.nav.accounts;
+      const destination = dictionary.nav.channels;
       for (const copy of [
         dictionary.metrics.reconnectBody,
         dictionary.metrics.reconnectAction,
-        dictionary.metrics.coverageYoutubeHint,
       ]) {
         expect(copy).toContain(destination);
         expect(copy).not.toMatch(/\b(Accounts|Contas)\b/);
       }
     }
-  });
-
-  it('names the setup destination on the page after its nav name in both locales', () => {
-    for (const dictionary of [ptDictionary, enDictionary]) {
-      expect(dictionary.recipes.title.toLowerCase()).toContain(dictionary.nav.setup.toLowerCase());
-    }
-  });
-
-  it('carries the onboarding wizard copy in both locales, in plain language', () => {
-    expect(ptDictionary.onboarding.step2Body).toMatch(/uma rede/);
-    expect(enDictionary.onboarding.step2Body).toMatch(/one network/);
-    expect(ptDictionary.onboarding.step2Body).not.toMatch(/MCP/);
-    expect(enDictionary.onboarding.step2Body).not.toMatch(/MCP/);
-    expect(ptDictionary.onboarding.step5OpenSource).toBe('É open source. Curtiu? Dê uma estrela no GitHub.');
-    expect(enDictionary.onboarding.step5OpenSource).toBe('It is open source. Like it? Star it on GitHub.');
-    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 5');
-    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 5');
-    expect(ptDictionary.onboarding.skip).toBe('Faço isso depois');
-    expect(enDictionary.onboarding.skip).toBe("I'll do this later");
-    expect(ptDictionary.onboarding.step1Body).toBe('Você traz o vídeo. Nós agendamos nas contas que você conectar.');
-    expect(enDictionary.onboarding.step1Body).toBe('You bring the video. We schedule it to the accounts you connect.');
   });
 });
 
@@ -88,7 +66,7 @@ describe('I18nProvider', () => {
         <span data-testid="locale">{locale}</span>
         <span data-testid="brand">{t('nav.brand')}</span>
         <span data-testid="connected">
-          {t('accounts.accountsConnected', { count: 3 })}
+          {t('accounts.accountsWithIssues', { count: 3 })}
         </span>
         <button type="button" onClick={() => setLocale('en')}>
           switch
@@ -110,7 +88,7 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('locale').textContent).toBe('pt');
     expect(screen.getByTestId('brand').textContent).toBe('Post Engineer');
     expect(screen.getByTestId('connected').textContent).toBe(
-      ptDictionary.accounts.accountsConnected.replace('{count}', '3'),
+      ptDictionary.accounts.accountsWithIssues.replace('{count}', '3'),
     );
   });
 
@@ -138,7 +116,7 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('locale').textContent).toBe('en');
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe('en');
     expect(screen.getByTestId('connected').textContent).toBe(
-      enDictionary.accounts.accountsConnected.replace('{count}', '3'),
+      enDictionary.accounts.accountsWithIssues.replace('{count}', '3'),
     );
   });
 

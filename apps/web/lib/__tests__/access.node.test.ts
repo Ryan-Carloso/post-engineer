@@ -19,16 +19,23 @@ interface FakeOptions {
   upsertError?: { message: string } | null;
   selectError?: { message: string } | null;
   accessUntil?: string;
+  profileMissing?: boolean;
+  authUser?: { data: { user: { id: string } | null }; error: { message: string; status?: number } | null };
   monthlyPosts?: number;
   rpcError?: { message: string } | null;
 }
 
 function fakeClient(options: FakeOptions = {}) {
-  const upsert = vi.fn(async () => ({ error: options.upsertError ?? null }));
+  let missing = options.profileMissing === true;
+  const upsert = vi.fn(async () => {
+    if (!options.upsertError) missing = false;
+    return { error: options.upsertError ?? null };
+  });
+  const getUserById = vi.fn(async () => options.authUser ?? { data: { user: { id: 'user-1' } }, error: null });
   const eq = vi.fn(() => ({
-    single: async () =>
-      options.selectError
-        ? { data: null, error: options.selectError }
+    maybeSingle: async () =>
+      options.selectError || missing
+        ? { data: null, error: options.selectError ?? null }
         : { data: { access_until: options.accessUntil ?? '2026-11-25T12:00:00.000Z' }, error: null },
   }));
   const select = vi.fn(() => ({ eq }));
@@ -36,7 +43,7 @@ function fakeClient(options: FakeOptions = {}) {
   const rpc = vi.fn(async () =>
     options.rpcError ? { data: null, error: options.rpcError } : { data: options.monthlyPosts ?? 0, error: null },
   );
-  return { client: { from, rpc } as unknown as SupabaseClient<Database>, from, upsert, select, eq, rpc };
+  return { client: { from, rpc, auth: { admin: { getUserById } } } as unknown as SupabaseClient<Database>, from, upsert, select, eq, rpc, getUserById };
 }
 
 beforeEach(() => {
@@ -53,9 +60,33 @@ describe('assertAccessActive', () => {
     const fake = fakeClient({ accessUntil: '2026-11-21T12:00:00.000Z' });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result).toBeNull();
-    expect(fake.upsert).toHaveBeenCalledWith({ id: 'user-1' }, { onConflict: 'id', ignoreDuplicates: true });
+    expect(fake.from).toHaveBeenCalledTimes(1);
+    expect(fake.upsert).not.toHaveBeenCalled();
+    expect(fake.getUserById).not.toHaveBeenCalled();
     expect(fake.select).toHaveBeenCalledWith('access_until');
     expect(fake.eq).toHaveBeenCalledWith('id', 'user-1');
+  });
+
+  it('creates the missing profile of an existing user', async () => {
+    const fake = fakeClient({ profileMissing: true });
+    const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
+    expect(result).toBeNull();
+    expect(fake.getUserById).toHaveBeenCalledExactlyOnceWith('user-1');
+    expect(fake.upsert).toHaveBeenCalledWith({ id: 'user-1' }, { onConflict: 'id', ignoreDuplicates: true });
+  });
+
+  it.each([
+    ['a deleted user', 401, { data: { user: null }, error: { message: 'User not found', status: 404 } }],
+    ['an empty answer', 401, { data: { user: null }, error: null }],
+    ['a failed lookup', 500, { data: { user: null }, error: { message: 'auth down', status: 503 } }],
+  ])('creates no profile for %s', async (_name, status, authUser) => {
+    for (const selfHosted of ['', 'true']) {
+      vi.stubEnv('SELF_HOSTED', selfHosted);
+      const fake = fakeClient({ profileMissing: true, authUser });
+      const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
+      expect(result?.status).toBe(status);
+      expect(fake.upsert).not.toHaveBeenCalled();
+    }
   });
 
   it.each([8, 15, 30])('lets an admitted account through at day %i', async (day) => {
@@ -106,7 +137,7 @@ describe('assertAccessActive', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[access] could not count the posts of this month; blocking the action',
       expect.objectContaining({ message: 'monthly post count failed: rpc down' }),
-      { userId: 'user-1' },
+      { user_id: 'user-1' },
     );
   });
 
@@ -125,20 +156,19 @@ describe('assertAccessActive', () => {
   });
 
   it('blocks with a 500 when the profile cannot be created', async () => {
-    const fake = fakeClient({ upsertError: { message: 'upsert down' } });
+    const fake = fakeClient({ profileMissing: true, upsertError: { message: 'upsert down' } });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result?.status).toBe(500);
-    expect(fake.select).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith(
       '[access] could not read the access window; blocking the action',
       expect.objectContaining({ message: 'access profile upsert failed: upsert down' }),
-      { userId: 'user-1' },
+      { user_id: 'user-1' },
     );
   });
 
   it('skips the beta gate and the monthly cap when SELF_HOSTED is exactly true', async () => {
     vi.stubEnv('SELF_HOSTED', 'true');
-    const fake = fakeClient({ accessUntil: '2026-11-20T12:00:00.000Z', monthlyPosts: 500 });
+    const fake = fakeClient({ profileMissing: true, accessUntil: '2026-11-20T12:00:00.000Z', monthlyPosts: 500 });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result).toBeNull();
     expect(fake.upsert).toHaveBeenCalledWith({ id: 'user-1' }, { onConflict: 'id', ignoreDuplicates: true });
@@ -147,7 +177,7 @@ describe('assertAccessActive', () => {
 
   it('blocks a self-hosted action when the profile row cannot be created', async () => {
     vi.stubEnv('SELF_HOSTED', 'true');
-    const fake = fakeClient({ upsertError: { message: 'upsert down' } });
+    const fake = fakeClient({ profileMissing: true, upsertError: { message: 'upsert down' } });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result?.status).toBe(500);
   });
@@ -168,7 +198,7 @@ describe('assertAccessActive', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[access] could not read the access window; blocking the action',
       expect.objectContaining({ message: 'access lookup failed: select down' }),
-      { userId: 'user-1' },
+      { user_id: 'user-1' },
     );
   });
 });

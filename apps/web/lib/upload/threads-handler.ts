@@ -150,7 +150,7 @@ export async function handleThreadsUpload(
         media,
         text: caption,
         aiLabel,
-        onPermalinkError: (error) => logger.warn('upload-content/threads: permalink read failed', { accountId, error: String(error) }),
+        onPermalinkError: (error) => logger.warn('upload-content/threads: permalink read failed', { account_id: accountId, error: String(error) }),
       }, call);
 
       await touchSocialAccountAfterPublish(

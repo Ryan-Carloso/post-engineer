@@ -74,7 +74,7 @@ describe('comment networks', () => {
     for (const provider of COMMENT_PROVIDERS) expect(SOCIAL_PROVIDERS).toContain(provider);
   });
 
-  it.each(['pinterest', 'rumble', 'fanvue', '3speak', 'facebook'])('leaves %s out of the comment networks', (provider) => {
+  it.each(['pinterest', 'fanvue', '3speak', 'facebook'])('leaves %s out of the comment networks', (provider) => {
     expect(isCommentProvider(provider)).toBe(false);
   });
 

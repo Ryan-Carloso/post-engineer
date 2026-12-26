@@ -96,6 +96,33 @@ function makeRequest(query: string): NextRequest {
   return new NextRequest(`http://localhost/api/google-oauth/callback${query}`);
 }
 
+const YOUTUBE_SCOPES = [
+  'https://www.googleapis.com/auth/youtube.upload',
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/youtube.force-ssl',
+];
+const FULL_GRANTED_SCOPE = [
+  'openid',
+  'https://www.googleapis.com/auth/userinfo.email',
+  ...YOUTUBE_SCOPES,
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
+].join(' ');
+
+function tokenScopeMock(scope: string | undefined): void {
+  vi.mocked(createGoogleOAuth2Client).mockResolvedValue({
+    getToken: vi.fn().mockResolvedValue({
+      tokens: {
+        access_token: 'at',
+        refresh_token: 'rt',
+        token_type: 'Bearer',
+        expiry_date: 12345,
+        scope,
+      },
+    }),
+    setCredentials: vi.fn(),
+  } as never);
+}
+
 function connectUrlState(ownerId: string): { store: FakeOAuthStateStore; hash: string } {
   const store = makeOAuthStateStore();
   const hash = hashOAuthState('s');
@@ -229,15 +256,85 @@ describe('/api/google-oauth/callback', () => {
   it('fails the connect (no placeholder row) when the channel read throws', async () => {
     sessionMock(true);
     serviceKeyMock(true);
+    tokenScopeMock(FULL_GRANTED_SCOPE);
     const failure = new Error('quota');
     channelsList.mockRejectedValue(failure);
     await GET(makeRequest('?code=c&state=s'));
     expect(upsertSocialAccount).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith('[youtube-oauth] channel read failed', failure);
+    expect(logger.error).toHaveBeenCalledWith('[youtube-oauth] channel read failed', failure, {
+      user_id: 'user-1',
+      grantedScopes: FULL_GRANTED_SCOPE.split(' '),
+    });
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('youtube', 'connect', failure, 'user-1');
     expect(oauthPopupResponse).toHaveBeenCalledWith(
       'youtube-oauth-error',
       { error: 'Could not read your YouTube channel. Please try again.' },
+    );
+  });
+
+  it('warns with the permission to tick when consent omits the YouTube scopes', async () => {
+    sessionMock(true);
+    serviceKeyMock(true);
+    const granted = ['openid', 'https://www.googleapis.com/auth/userinfo.email'];
+    tokenScopeMock(granted.join(' '));
+    await GET(makeRequest('?code=c&state=s'));
+    expect(channelsList).not.toHaveBeenCalled();
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[youtube-oauth] YouTube permission not granted', {
+      user_id: 'user-1',
+      grantedScopes: granted,
+      missingScopes: YOUTUBE_SCOPES,
+    });
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'youtube',
+      'connect',
+      expect.objectContaining({ message: expect.stringContaining('YOUTUBE_SCOPE_NOT_GRANTED') }),
+      'user-1',
+    );
+    expect(oauthPopupResponse).toHaveBeenCalledWith(
+      'youtube-oauth-error',
+      { error: expect.stringContaining('tick the YouTube permission') },
+    );
+  });
+
+  it('warns with the permission to tick when the channel read rejects insufficient scopes', async () => {
+    sessionMock(true);
+    serviceKeyMock(true);
+    tokenScopeMock(undefined);
+    const failure = Object.assign(new Error('Request had insufficient authentication scopes.'), {
+      response: {
+        status: 403,
+        data: { error: { details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } },
+      },
+    });
+    channelsList.mockRejectedValue(failure);
+    await GET(makeRequest('?code=c&state=s'));
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[youtube-oauth] YouTube permission not granted', {
+      user_id: 'user-1',
+      grantedScopes: null,
+      missingScopes: YOUTUBE_SCOPES,
+    });
+    expect(oauthPopupResponse).toHaveBeenCalledWith(
+      'youtube-oauth-error',
+      { error: expect.stringContaining('tick the YouTube permission') },
+    );
+  });
+
+  it('connects end to end on full consent', async () => {
+    sessionMock(true);
+    serviceKeyMock(true);
+    tokenScopeMock(FULL_GRANTED_SCOPE);
+    await GET(makeRequest('?code=c&state=s'));
+    expect(channelsList).toHaveBeenCalledTimes(1);
+    expect(upsertSocialAccount).toHaveBeenCalledTimes(1);
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(oauthPopupResponse).toHaveBeenCalledWith(
+      'youtube-oauth-success',
+      expect.objectContaining({ account: expect.objectContaining({ channelId: 'chan-1' }) }),
     );
   });
 

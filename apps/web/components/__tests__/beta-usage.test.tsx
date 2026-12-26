@@ -50,9 +50,6 @@ describe('BetaUsage', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/x');
-    expect(screen.getByTestId('community-whatsapp-group')).toHaveAttribute('href', 'https://chat.whatsapp.com/IyQlA8LhnQbH3Sno4NI5uG');
-    expect(screen.getByTestId('community-whatsapp')).toHaveAttribute('href', `https://wa.me/351962248268?text=${encodeURIComponent('Hi, I need help with Post Engineer.')}`);
-    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 
   it('shows the waiting notice when the access window is not active', () => {

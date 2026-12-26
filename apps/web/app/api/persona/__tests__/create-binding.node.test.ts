@@ -55,7 +55,6 @@ const BINDING: PersonaDefaultAccounts = {
   facebook: [],
   pinterest: [],
   '3speak': [],
-  rumble: [],
   fanvue: [],
   telegram: [],
   tumblr: [], ghost: [],

@@ -199,7 +199,8 @@ export async function handleFanvueUpload(
       }
       const message = error instanceof Error ? error.message : 'Unknown error';
       logger.warn('upload-content/fanvue: one account failed (continuing with the rest)', {
-        metadata: { accountId, error: message },
+        account_id: accountId,
+        error: message,
       });
       reportAccountUnauthorized('fanvue', accountId, ownerUserId, error);
       results.push(accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error')));

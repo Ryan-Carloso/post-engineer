@@ -17,7 +17,7 @@ descriptions live here, not in `.env.example`.
 | `NEXT_PUBLIC_SUPABASE_URL` | Required. Supabase API URL. pnpm dev:setup writes http://127.0.0.1:54321. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Required. Supabase anon key. It is public in the browser. Local setup writes the local stack key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required. Supabase service role key. Server only. Never expose it to the browser. |
-| `R2_ACCOUNT_ID` | Required for uploads to Cloudflare R2. The host is https://`<account>`.r2.cloudflarestorage.com unless R2_ENDPOINT is set. pnpm dev:setup writes local. |
+| `R2_ACCOUNT_ID` | Required for uploads to Cloudflare R2. The host is https://`<account>`.r2.cloudflarestorage.com unless R2_ENDPOINT is set. Also read at build time, so that the image optimizer may resize persona photos. pnpm dev:setup writes local. |
 | `R2_ACCESS_KEY_ID` | Required for media uploads. R2 or local S3 access key. Local setup writes the dev storage user. |
 | `R2_SECRET_ACCESS_KEY` | Required for media uploads. R2 or local S3 secret key. Local setup writes the dev storage password. |
 | `R2_ENDPOINT` | Optional. Replaces the Cloudflare R2 host. The bucket URL is this endpoint plus the bucket name. Local storage (SeaweedFS) is http://127.0.0.1:9000. |
@@ -26,7 +26,7 @@ descriptions live here, not in `.env.example`.
 | `MCP_RESOURCE` | Required. OAuth resource identifier for the MCP server. Local setup writes http://localhost:3434/mcp. |
 | `MUSE_CHALLENGE_TOKEN` | Optional. Token the Muse Connector Platform fetches from /.well-known/muse-challenge/<token>. Unset answers 404, which is correct for every deployment that is not being verified. |
 | `OPENAI_APPS_CHALLENGE` | Optional. Token the OpenAI app directory fetches from /.well-known/openai-apps-challenge. Unset answers 404. |
-| `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. |
+| `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. The static pages read this flag and whether each network's `*_CLIENT_ID` and `*_CLIENT_SECRET` are set at build time, so rebuild after changing any of them. |
 | `NEXT_PUBLIC_AUTH_RELAY_URL` | Optional. localhost now returns to itself after Google or GitHub sign-in. If your Supabase project does not allow the localhost callback, set `https://post-engineer.com/auth/callback` to relay through the hosted site, as before. |
 | `SCHEDULER_ENABLED` | Optional. true or false. When unset, the scheduler runs only when NODE_ENV is production. |
 | `LINKEDIN_CLIENT_ID` | Per network: LinkedIn. Required to publish there. |

@@ -7,7 +7,7 @@ const { mockQuery, mockYoutubeAnalytics, mockLoggerError } = vi.hoisted(() => {
 });
 
 vi.mock('server-only', () => ({}));
-vi.mock('googleapis', () => ({ google: { youtubeAnalytics: mockYoutubeAnalytics } }));
+vi.mock('googleapis/build/src/apis/youtubeAnalytics/index.js', () => ({ youtubeAnalytics: mockYoutubeAnalytics }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: mockLoggerError } }));
 
 import {

@@ -62,7 +62,7 @@ describe('LandingComparison', () => {
   it('counts the public providers instead of hardcoding them', () => {
     render(<LandingComparison />);
     expect(rowValues('landing.comparisonNetworks')).toEqual([
-      String(PUBLIC_PROVIDERS.length),
+      `${PUBLIC_PROVIDERS.length}+`,
       '30+',
       '10',
       '12',

@@ -47,7 +47,7 @@ export async function takePersonaPhotoUpload(
     throw new VideoUploadError('No uploaded photo was found for this upload. Upload it again.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
   }
   try {
-    const photoPath = personaAssetPath(userId, personaId, `photo.${extensionFor(verified.detectedType)}`);
+    const photoPath = personaAssetPath(userId, personaId, `photo-${row.id}.${extensionFor(verified.detectedType)}`);
     await deps.putPhoto(photoPath, new Uint8Array(await file.blob.arrayBuffer()), verified.detectedType);
     return { photoPath, sourcePath: row.storage_path };
   } finally {

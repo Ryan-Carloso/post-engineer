@@ -32,7 +32,6 @@ const SCHEDULE = {
   pinterestAccountIds: [],
   pinterestBoardId: null,
   threespeakAccountIds: [],
-  rumbleAccountIds: [],
   fanvueAccountIds: [],
   telegramAccountIds: [],
   tumblrAccountIds: [], ghostAccountIds: [],

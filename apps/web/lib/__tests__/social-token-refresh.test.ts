@@ -178,7 +178,7 @@ describe('refreshExpiringSocialTokens', () => {
     });
     expect(logger.error).toHaveBeenCalledWith('[token-refresh] refresh failed', error, {
       provider: 'instagram',
-      accountId: 'ig-1',
+      account_id: 'ig-1',
       unauthorized: true,
     });
     expect(saveRefreshed).toHaveBeenCalledTimes(1);
@@ -220,7 +220,7 @@ describe('refreshExpiringSocialTokens', () => {
     expect(instagram).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith('[token-refresh] stored token has no access_token', null, {
       provider: 'instagram',
-      accountId: 'ig-1',
+      account_id: 'ig-1',
     });
     expect(report).toEqual({ refreshed: 0, failed: 0, unauthorized: 0, skipped: 1, truncated: false });
   });
@@ -232,7 +232,7 @@ describe('refreshExpiringSocialTokens', () => {
 
     expect(logger.info).toHaveBeenCalledWith(
       '[token-refresh] account changed during refresh, kept the newer row',
-      { provider: 'instagram', accountId: 'ig-1' },
+      { provider: 'instagram', account_id: 'ig-1' },
     );
     expect(report).toEqual({ refreshed: 0, failed: 0, unauthorized: 0, skipped: 1, truncated: false });
   });

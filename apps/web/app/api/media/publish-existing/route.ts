@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { attachCreationTotal } from '@/lib/creation-totals';
 import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/persona-publish-scope';
+import { gateFailureExtra, resolvePublishGate } from '@/lib/persona-publish-gate';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -79,8 +78,8 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   await seedNativeSlots(toSlotSummaries(inserted).map((row) => row.id));
   await syncSlotsDispatch(toSlotSummaries(inserted).map((row) => row.id));
   trackApiEvent('publish_existing_scheduled', {
-    userId,
-    scheduleId,
+    user_id: userId,
+    schedule_id: scheduleId,
     mediaKind: input.media.kind,
     providers: input.publishing.providers,
   });
@@ -118,7 +117,6 @@ async function promptVersionError(
   supabase: PublishExistingContext['supabase'],
   input: PublishExistingContext['input'],
   userId: string,
-  auth: Parameters<typeof checkPromptVersion>[1]['auth'],
 ): Promise<NextResponse | null> {
   if (input.promptRef !== undefined) {
     const problem = checkOfficialPromptRef(input.promptRef);
@@ -137,7 +135,6 @@ async function promptVersionError(
   const version = await checkPromptVersion(supabase, {
     versionId,
     userId,
-    auth,
   });
   if (version === 'error') {
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
@@ -165,7 +162,7 @@ async function publishExistingContextPlanFailure(
     if (failure !== null && ledger !== null) await releaseAsapLedger(ledger, 'plan validation failed');
     return failure;
   } catch (error) {
-    logger.error('[publish-existing] plan validation failed', error, { userId: ctx.userId, logId: ctx.logId });
+    logger.error('[publish-existing] plan validation failed', error, { user_id: ctx.userId, logId: ctx.logId });
     if (ledger !== null) await releaseAsapLedger(ledger, 'plan validation failed');
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route: ROUTE,
@@ -201,21 +198,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const supabase = createSupabaseServiceClient();
   const { personaId } = input;
-  if (!isPersonaAllowed(auth.personaIds, personaId)) {
-    return apiErrorResponse(403, formatErrorMessage(ERROR_CODES.PERSONA_SCOPE_DENIED), {
-      route: ROUTE,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-      field: 'personaId',
-    });
-  }
-
-  const gate = await resolvePublishExistingGate(
-    supabase,
-    auth,
-    personaId,
-    input.publishing.providers,
-    input.publishing.accounts,
-  );
+  const gate = resolvePublishGate(auth);
   if (!gate.ok) {
     return apiErrorResponse(gate.failure.status, gate.failure.error, {
       route: ROUTE,
@@ -223,7 +206,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
-  const promptFailure = await promptVersionError(supabase, input, userId, auth);
+  const promptFailure = await promptVersionError(supabase, input, userId);
   if (promptFailure !== null) return promptFailure;
 
   if (input.scriptId !== undefined) {
@@ -241,7 +224,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   );
   const reconnectWarning = resolved instanceof NextResponse ? null : resolved.reconnectWarning;
   const idem = resolveIdempotency(userId, input.idempotencyKey, request, PUBLISH_EXISTING_NAMESPACE);
-  const copyWarning = await nearDuplicateCopyWarning(supabase, auth, {
+  const copyWarning = await nearDuplicateCopyWarning(supabase, {
     userId,
     personaId,
     title: input.title,
@@ -265,7 +248,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     try {
       ledger = await claimAsapLedger(asapScopeKey(idem.scheduleId), userId, input.publishing.providers, accountIds);
     } catch (error) {
-      logger.error('[publish-existing] publish ledger claim failed', error, { userId, logId });
+      logger.error('[publish-existing] publish ledger claim failed', error, { user_id: userId, logId });
       return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
         route: ROUTE,
         code: ERROR_CODES.INTERNAL_ERROR,
@@ -333,7 +316,7 @@ async function verifyMedia(
     if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
       return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code });
     }
-    logger.error('[publish-existing] media verification failed', error, { userId });
+    logger.error('[publish-existing] media verification failed', error, { user_id: userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route: ROUTE,
       code: ERROR_CODES.INTERNAL_ERROR,
