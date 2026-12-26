@@ -45,7 +45,7 @@ export function isAccountProvider(value: unknown): value is AccountProvider {
   return typeof value === 'string' && (ACCOUNT_PROVIDERS as readonly string[]).includes(value);
 }
 
-export type ProviderConnectRequirement =
+type ProviderConnectRequirement =
   | { kind: 'server-oauth'; displayName: string; envPrefix: string }
   | { kind: 'user-credential'; displayName: string; credentialField: string }
   | { kind: 'user-instance'; displayName: string; instanceField: string };

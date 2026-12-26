@@ -122,16 +122,17 @@ describe('GET /api/tumblr-connect/start', () => {
     expect(h.sessionUserId).not.toHaveBeenCalled();
   });
 
-  it('returns 500 naming the missing credentials', async () => {
+  it('returns 409 warning when Tumblr is not configured', async () => {
     vi.stubEnv('TUMBLR_CLIENT_ID', '');
     const res = await startGET(new NextRequest('http://localhost/api/tumblr-connect/start'));
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { success: boolean; error: string };
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { success: boolean; error: string; code: string; provider: string };
     expect(body.success).toBe(false);
-    expect(body.error).toContain('TUMBLR_CLIENT_ID');
-    expect(body.error).toContain('TUMBLR_CLIENT_SECRET');
-    expect(h.logger.logOAuthError).toHaveBeenCalled();
-    expect(h.sessionUserId).not.toHaveBeenCalled();
+    expect(body.error).toBe('Tumblr is not configured on this server yet.');
+    expect(body.code).toBe('provider_not_configured');
+    expect(body.provider).toBe('tumblr');
+    expect(h.logger.logOAuthError).not.toHaveBeenCalled();
+    expect(h.sessionUserId).toHaveBeenCalled();
   });
 
   it('returns 401 without a session', async () => {

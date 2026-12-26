@@ -93,6 +93,58 @@ function resolveConfiguredRedirectUri(
   }
 }
 
+async function buildAndStoreConnectUrl(
+  provider: OAuthConnectProvider,
+  redirectUri: string,
+  userId: string,
+  isApiKey: boolean,
+  logId: string,
+): Promise<NextResponse> {
+  const built = await buildOAuthConnectUrl(provider, redirectUri);
+  if (!built.ok) {
+    if (built.code === CONNECT_URL_ERRORS.PROVIDER_NOT_CONFIGURED) {
+      return notConfiguredResponse(provider, userId, missingOAuthEnvVars(provider));
+    }
+    return errorResponse(
+      500,
+      CONNECT_URL_ERRORS.INTERNAL_ERROR,
+      'POST /api/account/connect-url',
+      new Error(`OAuth connect URL build failed: ${built.error}`),
+      { metadata: { provider, user_id: userId } },
+    );
+  }
+
+  const supabase = createSupabaseServiceClient();
+  try {
+    await storeOAuthState(supabase, {
+      state: built.state,
+      userId,
+      provider,
+      nonce: built.nonce,
+      redirectUri,
+      ...(built.codeVerifier !== undefined ? { codeVerifier: built.codeVerifier } : {}),
+    });
+  } catch (storeError) {
+    return errorResponse(
+      500,
+      CONNECT_URL_ERRORS.STATE_STORE_FAILED,
+      'POST /api/account/connect-url',
+      storeError instanceof Error ? storeError : new Error('Failed to store OAuth state.'),
+    );
+  }
+
+  logger.info('[oauth-connect] connect URL issued', {
+    logId,
+    provider,
+    user_id: userId,
+    stateRef: oauthStateRef(built.state),
+    viaApiKey: isApiKey,
+    redirectUri,
+  });
+
+  return NextResponse.json({ success: true, auth_url: built.authUrl });
+}
+
 async function postHandler(request: NextRequest): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.connectUrl);
   if (limited) return limited;
@@ -123,49 +175,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     if ('response' in resolved) return resolved.response;
     const redirectUri = resolved.redirectUri;
 
-    const built = await buildOAuthConnectUrl(provider, redirectUri);
-    if (!built.ok) {
-      if (built.code === CONNECT_URL_ERRORS.PROVIDER_NOT_CONFIGURED) {
-        return notConfiguredResponse(provider, auth.userId, missingOAuthEnvVars(provider));
-      }
-      return errorResponse(
-        500,
-        CONNECT_URL_ERRORS.INTERNAL_ERROR,
-        'POST /api/account/connect-url',
-        new Error(`OAuth connect URL build failed: ${built.error}`),
-        { metadata: { provider, user_id: auth.userId } },
-      );
-    }
-
-    const supabase = createSupabaseServiceClient();
-    try {
-      await storeOAuthState(supabase, {
-        state: built.state,
-        userId: auth.userId,
-        provider,
-        nonce: built.nonce,
-        redirectUri,
-        ...(built.codeVerifier !== undefined ? { codeVerifier: built.codeVerifier } : {}),
-      });
-    } catch (storeError) {
-      return errorResponse(
-        500,
-        CONNECT_URL_ERRORS.STATE_STORE_FAILED,
-        'POST /api/account/connect-url',
-        storeError instanceof Error ? storeError : new Error('Failed to store OAuth state.'),
-      );
-    }
-
-    logger.info('[oauth-connect] connect URL issued', {
-      logId,
-      provider,
-      user_id: auth.userId,
-      stateRef: oauthStateRef(built.state),
-      viaApiKey: auth.isApiKey === true,
-      redirectUri,
-    });
-
-    return NextResponse.json({ success: true, auth_url: built.authUrl });
+    return await buildAndStoreConnectUrl(provider, redirectUri, auth.userId, auth.isApiKey === true, logId);
   } catch (error) {
     const cause = error instanceof Error ? error : new Error('Unknown error.');
     return errorResponse(500, CONNECT_URL_ERRORS.INTERNAL_ERROR, 'POST /api/account/connect-url', cause);

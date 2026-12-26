@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { I18nProvider } from '@/lib/i18n/provider';
 import { WordpressConnectDialog } from '@/components/ui/social-accounts-section';
 
 function renderDialog(overrides: Partial<React.ComponentProps<typeof WordpressConnectDialog>> = {}) {
@@ -25,7 +26,7 @@ function renderDialog(overrides: Partial<React.ComponentProps<typeof WordpressCo
     onClose: vi.fn(),
     ...overrides,
   };
-  render(<WordpressConnectDialog {...props} />);
+  render(<I18nProvider><WordpressConnectDialog {...props} /></I18nProvider>);
   return props;
 }
 
@@ -43,6 +44,7 @@ describe('WordpressConnectDialog', () => {
     expect(screen.getByTestId('wordpress-username-input')).toBeInTheDocument();
     expect(screen.getByTestId('wordpress-password-input')).toHaveAttribute('type', 'password');
     expect(screen.getByTestId('wordpress-connect-button')).toBeInTheDocument();
+    expect(screen.getByTestId('wordpress-field-required')).toHaveTextContent('Site URL');
     expect(screen.getByText('Use an Application Password.')).toBeInTheDocument();
     expect(screen.getByText('The password is encrypted.')).toBeInTheDocument();
   });

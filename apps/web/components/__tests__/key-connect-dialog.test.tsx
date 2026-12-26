@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { I18nProvider } from '@/lib/i18n/provider';
 import { KeyConnectDialog } from '@/components/ui/social-accounts-section';
 
 function renderDialog(overrides: Partial<React.ComponentProps<typeof KeyConnectDialog>> = {}) {
@@ -23,7 +24,7 @@ function renderDialog(overrides: Partial<React.ComponentProps<typeof KeyConnectD
     onClose: vi.fn(),
     ...overrides,
   };
-  render(<KeyConnectDialog {...props} />);
+  render(<I18nProvider><KeyConnectDialog {...props} /></I18nProvider>);
   return props;
 }
 
@@ -34,6 +35,7 @@ describe('KeyConnectDialog', () => {
     expect(screen.getByTestId('test-handle-input')).toBeInTheDocument();
     expect(screen.getByTestId('test-password-input')).toBeInTheDocument();
     expect(screen.getByTestId('test-connect-button')).toBeInTheDocument();
+    expect(screen.getByTestId('test-field-required')).toHaveTextContent('Handle');
   });
 
   it('closes on backdrop mousedown and Escape, but not on inner mousedown', () => {
