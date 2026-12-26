@@ -57,8 +57,11 @@ describe('Whop commerce on the persona', () => {
 
   it('finds Whop from the accounts page and opens it on the picked persona', () => {
     cy.visit('/accounts');
-    cy.get('button[aria-label="Conectar Whop"]', { timeout: 15_000 }).scrollIntoView().should('be.enabled').click();
+    cy.get('button[aria-label="Conectar Whop"]', { timeout: 15_000 }).scrollIntoView().should('be.enabled');
+    cy.screenshot('whop-accounts-tile');
+    cy.get('button[aria-label="Conectar Whop"]').click();
     cy.get('[data-testid=whop-persona-picker]').should('be.visible');
+    cy.screenshot('whop-persona-picker');
     cy.contains('button', 'CheckTheFilings').click();
     cy.url().should('include', `/personas/${PERSONA_ID}?section=whop`);
     cy.get('[data-testid=persona-whop]', { timeout: 15_000 }).should('have.attr', 'open');
