@@ -45,13 +45,13 @@ describe('readFirstCommentField', () => {
 describe('attemptFirstComment', () => {
   it('does nothing when there is no comment', async () => {
     const run = vi.fn();
-    expect(await attemptFirstComment({ provider: 'youtube', account_id: 'a', text: null }, run)).toEqual({});
+    expect(await attemptFirstComment({ provider: 'youtube', accountId: 'a', text: null }, run)).toEqual({});
     expect(run).not.toHaveBeenCalled();
   });
 
   it('passes the text to the network function and adds no warning on success', async () => {
     const run = vi.fn(async () => 'posted' as const);
-    expect(await attemptFirstComment({ provider: 'instagram', account_id: 'a', text: 'Hello' }, run)).toEqual({});
+    expect(await attemptFirstComment({ provider: 'instagram', accountId: 'a', text: 'Hello' }, run)).toEqual({});
     expect(run).toHaveBeenCalledWith('Hello');
   });
 
@@ -59,7 +59,7 @@ describe('attemptFirstComment', () => {
     const run = vi.fn(async () => {
       throw new FirstCommentError('FACEBOOK_COMMENT_FAILED: boom https://x.test/?access_token=SECRET123&a=1', 500);
     });
-    const result = await attemptFirstComment({ provider: 'instagram', account_id: 'page-1', text: 'Hello' }, run);
+    const result = await attemptFirstComment({ provider: 'instagram', accountId: 'page-1', text: 'Hello' }, run);
     expect(result).toEqual({ warnings: ['FIRST_COMMENT_FAILED'] });
     const [message, metadata] = vi.mocked(logger.warn).mock.calls[0];
     expect(message).toContain('the post stays published');
@@ -77,7 +77,7 @@ describe('attemptFirstComment', () => {
     const run = vi.fn(async () => {
       throw new FirstCommentError('YOUTUBE_COMMENT_FAILED: scopes', 403, { reason: 'insufficientPermissions' });
     });
-    expect(await attemptFirstComment({ provider: 'youtube', account_id: 'a', text: 'Hello' }, run)).toEqual({
+    expect(await attemptFirstComment({ provider: 'youtube', accountId: 'a', text: 'Hello' }, run)).toEqual({
       warnings: ['FIRST_COMMENT_RECONNECT_REQUIRED'],
     });
   });
@@ -86,7 +86,7 @@ describe('attemptFirstComment', () => {
     const run = vi.fn(async () => {
       throw new FirstCommentError('YOUTUBE_COMMENT_FAILED: forbidden', 403, { reason: 'forbidden' });
     });
-    expect(await attemptFirstComment({ provider: 'youtube', account_id: 'a', text: 'Hello' }, run)).toEqual({
+    expect(await attemptFirstComment({ provider: 'youtube', accountId: 'a', text: 'Hello' }, run)).toEqual({
       warnings: ['FIRST_COMMENT_RECONNECT_REQUIRED'],
     });
     const [, metadata] = vi.mocked(logger.warn).mock.calls[0];

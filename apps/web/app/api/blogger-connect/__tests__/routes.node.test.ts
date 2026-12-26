@@ -280,7 +280,7 @@ describe('GET /api/blogger-connect/callback', () => {
     });
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('[blogger-connect/callback] Blogger permission not granted', {
-      userId: 'user-1',
+      user_id: 'user-1',
       grantedScopes: ['https://www.googleapis.com/auth/userinfo.email'],
     });
     expect(h.reportProfileFetchFailed).toHaveBeenCalledWith('blogger', 'connect', failure, 'user-1');

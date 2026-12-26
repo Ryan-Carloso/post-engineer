@@ -471,7 +471,7 @@ describe('account-aware publish-existing validation', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[publish-existing] plan validation failed',
       expect.objectContaining({ message: 'Failed to load Mastodon account limits: db down' }),
-      { userId: 'user-1' },
+      { user_id: 'user-1' },
     );
   });
 

@@ -115,7 +115,7 @@ describe('POST /api/videos/upload-url', () => {
     expect(posthogMock.captureAs).toHaveBeenCalledWith('user-uuid-1', 'video_upload_signed_url_created', {
       route: 'POST /api/videos/upload-url',
       status: 200,
-      userId: 'user-uuid-1',
+      user_id: 'user-uuid-1',
       upload_id: payload.uploadId,
     });
     expect(payload.uploadId).toBe('11111111-1111-4111-8111-111111111111');

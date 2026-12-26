@@ -302,7 +302,7 @@ describe('collectPostMetrics', () => {
       postId: 'post-1',
       provider: 'youtube',
       externalId: 'abc123',
-      accountId: 'unknown',
+      account_id: 'unknown',
     });
     expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
@@ -418,7 +418,7 @@ describe('collectPostMetrics', () => {
       postId: 'post-1',
       provider: 'instagram',
       externalId: 'media-9',
-      accountId: 'ig-acct',
+      account_id: 'ig-acct',
       status: 400,
       metaCode: 100,
     });
