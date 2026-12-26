@@ -115,6 +115,7 @@ describe('whop connect flow', () => {
       }),
     );
     const row = await service.completeConnect('code-1', 'state-1');
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/accounts/me'))).toBe(true);
     expect(row).toMatchObject({ business_id: 'biz_1', business_name: 'CheckTheFilings', picked_variant_id: 'plan_1', reconnect_count: 1 });
     expect(upserted[0].encrypted_tokens).not.toContain('refresh-2');
   });

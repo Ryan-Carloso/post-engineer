@@ -79,7 +79,7 @@ export class WhopService {
       throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);
     }
     const tokens = await exchangeWhopCode(code, verifier, businessId);
-    const account = await whopApi(tokens.accessToken, 'GET', `/accounts/${businessId}`);
+    const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me');
     let businessName: string | null = null;
     if (typeof account.title === 'string') businessName = account.title;
     else if (typeof account.name === 'string') businessName = account.name;
