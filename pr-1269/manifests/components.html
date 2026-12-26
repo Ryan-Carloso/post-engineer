@@ -620,7 +620,7 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">6/6 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">6/6 infos</a><span class="filter-pill ok" aria-disabled="true">49 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">6/6 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">6/6 infos</a><span class="filter-pill ok" aria-disabled="true">48 stories ok</span></div>
   </div>
 </header>
 <main>
@@ -685,7 +685,7 @@ import { useState, type ReactNode } from &#39;react&#39;;
 
 import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
 import { MonthView } from &#39;@/components/month-view&#39;;
-import ApiKeyPermissionsForm from &#39;@/components/ui/api-key-permissions-form&#39;;
+import ApiKeyForm from &#39;@/components/ui/api-key-form&#39;;
 import ApiKeysSection from &#39;@/components/ui/api-keys-section&#39;;
 import ApiKeysTable from &#39;@/components/ui/api-keys-table&#39;;
 import { AccountPanel } from &#39;@/components/ui/account-panel&#39;;
@@ -701,26 +701,21 @@ const meta = {
 
 export default meta;
 
-const PERSONAS = [
-  { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; },
-  { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; },
-];
-
 const KEYS: ApiKeyItem[] = [
   {
-    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;, personaIds: [&#39;persona-ana&#39;],
+    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;,
     createdAt: &#39;2026-12-01T12:00:00.000Z&#39;, lastUsedAt: &#39;2026-12-10T12:00:00.000Z&#39;, revokedAt: null,
   },
   {
-    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;, personaIds: null,
+    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;,
     createdAt: &#39;2026-12-02T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
   },
   {
-    id: &#39;key-3&#39;, name: &#39;Nenhuma persona&#39;, keyPrefix: &#39;pe_live_ef56&#39;, personaIds: [],
+    id: &#39;key-3&#39;, name: &#39;Agente&#39;, keyPrefix: &#39;pe_live_ef56&#39;,
     createdAt: &#39;2026-12-03T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
   },
   {
-    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;, personaIds: [&#39;persona-bea&#39;],
+    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;,
     createdAt: &#39;2026-11-01T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: &#39;2026-12-05T12:00:00.000Z&#39;,
   },
 ];
@@ -738,14 +733,14 @@ export const ApiKeysTableStory: StoryObj = {
   name: &#39;ApiKeysTable&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 720 }}&gt;
-      &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+      &lt;ApiKeysTable keys={KEYS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
     &lt;/div&gt;
   ),
 };
 
 type FormArgs = { mode: &#39;create&#39; | &#39;edit&#39;; pending: boolean; failed: boolean };
-export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
-  name: &#39;ApiKeyPermissionsForm&#39;,
+export const ApiKeyFormStory: StoryObj&lt;FormArgs&gt; = {
+  name: &#39;ApiKeyForm&#39;,
   args: { mode: &#39;create&#39;, pending: false, failed: false },
   argTypes: {
     mode: { control: &#39;select&#39;, options: [&#39;create&#39;, &#39;edit&#39;] },
@@ -754,13 +749,9 @@ export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
   },
   render: ({ mode, pending, failed }) =&gt; (
     &lt;div style={{ maxWidth: 640 }}&gt;
-      &lt;ApiKeyPermissionsForm
+      &lt;ApiKeyForm
         mode={mode}
-        personas={PERSONAS}
-        personasLoading={false}
-        personasLoadFailed={false}
         initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
-        initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
         pending={pending}
         failed={failed}
         onSubmit={() =&gt; undefined}
@@ -785,19 +776,12 @@ function WithMockSession({ children }: { children: ReactNode }) {
   return &lt;&gt;{children}&lt;/&gt;;
 }
 
-type PanelArgs = { compact: boolean; showVersionBadge: boolean; hideSidebarApiKeysRow: boolean };
-export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
+export const AccountPanelStory: StoryObj = {
   name: &#39;AccountPanel (sessão mock)&#39;,
-  args: { compact: false, showVersionBadge: true, hideSidebarApiKeysRow: false },
-  argTypes: {
-    compact: { control: &#39;boolean&#39; },
-    showVersionBadge: { control: &#39;boolean&#39; },
-    hideSidebarApiKeysRow: { control: &#39;boolean&#39; },
-  },
-  render: ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+  render: () =&gt; (
     &lt;WithMockSession&gt;
       &lt;div style={{ maxWidth: 360 }}&gt;
-        &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+        &lt;AccountPanel /&gt;
       &lt;/div&gt;
     &lt;/WithMockSession&gt;
   ),
@@ -862,7 +846,7 @@ export const CalendarMonth: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { AccountPanel } from '@/components/ui/account-panel';
-import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
+import ApiKeyForm from '@/components/ui/api-key-form';
 import ApiKeysSection from '@/components/ui/api-keys-section';
 import ApiKeysTable from '@/components/ui/api-keys-table';
 import { AppShell } from '@/components/ui/app-shell';
@@ -894,27 +878,23 @@ import { MonthView } from '@/components/month-view';</code></pre>
               
               <pre><code>const ApiKeysTableStory = () =&gt; (
   &lt;div style={{ maxWidth: 720 }}&gt;
-    &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+    &lt;ApiKeysTable keys={KEYS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
   &lt;/div&gt;
 );</code></pre>
               
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">ApiKeyPermissionsForm</span>
+                <span class="ex-name">ApiKeyForm</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const PermissionsForm = ({ mode, pending, failed }) =&gt; (
+              <pre><code>const ApiKeyFormStory = ({ mode, pending, failed }) =&gt; (
   &lt;div style={{ maxWidth: 640 }}&gt;
-    &lt;ApiKeyPermissionsForm
+    &lt;ApiKeyForm
       mode={mode}
-      personas={PERSONAS}
-      personasLoading={false}
-      personasLoadFailed={false}
       initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
-      initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
       pending={pending}
       failed={failed}
       onSubmit={() =&gt; undefined}
@@ -931,10 +911,10 @@ import { MonthView } from '@/components/month-view';</code></pre>
               </div>
               
               
-              <pre><code>const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+              <pre><code>const AccountPanelStory = () =&gt; (
   &lt;WithMockSession&gt;
     &lt;div style={{ maxWidth: 360 }}&gt;
-      &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+      &lt;AccountPanel /&gt;
     &lt;/div&gt;
   &lt;/WithMockSession&gt;
 );</code></pre>
@@ -1393,19 +1373,13 @@ const meta = {
 
 export default meta;
 
-const LINKS = {
-  whatsappUrl: &#39;https://wa.me/5511999999999&#39;,
-  whatsappGroupUrl: &#39;https://chat.whatsapp.com/exemplo&#39;,
-  githubUrl: &#39;https://github.com/Ryan-Carloso/post-engineer&#39;,
-};
-
 export const BetaUsageAdmitted: StoryObj = {
   name: &#39;BetaUsageCard admitted&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 420 }}&gt;
       &lt;BetaUsageCard
         state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
-        {...LINKS}
+       
       /&gt;
     &lt;/div&gt;
   ),
@@ -1415,7 +1389,7 @@ export const BetaUsageWaiting: StoryObj = {
   name: &#39;BetaUsageCard waiting&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 420 }}&gt;
-      &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+      &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} /&gt;
     &lt;/div&gt;
   ),
 };
@@ -1424,7 +1398,7 @@ export const CommunityLinksStory: StoryObj = {
   name: &#39;CommunityLinks&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 360 }}&gt;
-      &lt;CommunityLinks {...LINKS} /&gt;
+      &lt;CommunityLinks /&gt;
     &lt;/div&gt;
   ),
 };
@@ -1612,7 +1586,7 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   &lt;div style={{ maxWidth: 420 }}&gt;
     &lt;BetaUsageCard
       state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
-      {...LINKS}
+     
     /&gt;
   &lt;/div&gt;
 );</code></pre>
@@ -1627,7 +1601,7 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
               
               <pre><code>const BetaUsageWaiting = () =&gt; (
   &lt;div style={{ maxWidth: 420 }}&gt;
-    &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+    &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} /&gt;
   &lt;/div&gt;
 );</code></pre>
               
@@ -1641,7 +1615,7 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
               
               <pre><code>const CommunityLinksStory = () =&gt; (
   &lt;div style={{ maxWidth: 360 }}&gt;
-    &lt;CommunityLinks {...LINKS} /&gt;
+    &lt;CommunityLinks /&gt;
   &lt;/div&gt;
 );</code></pre>
               
@@ -2534,7 +2508,7 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
       <div class="badges">
         <label for="c-5-ui-primitives-err" class="badge err as-toggle">API error</label>
         <label for="c-5-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-5-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-5-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -2560,8 +2534,8 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-primitives.stories.tsx: (15:0)
-&gt; 15 | const meta = {
+stories/ui-primitives.stories.tsx: (14:0)
+&gt; 14 | const meta = {
      | ^
 
 ./stories/ui-primitives.stories.tsx:
@@ -2576,7 +2550,6 @@ import { Card } from &#39;@/components/ui/card&#39;;
 import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
 import { Note, type NoteSize, type NoteTone } from &#39;@/components/ui/note&#39;;
 import { PageHeader } from &#39;@/components/ui/page-header&#39;;
-import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
 import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
 
 const meta = {
@@ -2672,23 +2645,6 @@ export const AvatarStory: StoryObj = {
   ),
 };
 
-type StatTileArgs = { label: string; value: string; hint: string; withSeries: boolean };
-export const StatTileStory: StoryObj&lt;StatTileArgs&gt; = {
-  name: &#39;StatTile&#39;,
-  args: { label: &#39;Posts publicados&#39;, value: &#39;128&#39;, hint: &#39;últimos 30 dias&#39;, withSeries: false },
-  argTypes: {
-    label: { control: &#39;text&#39; },
-    value: { control: &#39;text&#39; },
-    hint: { control: &#39;text&#39; },
-    withSeries: { control: &#39;boolean&#39; },
-  },
-  render: ({ label, value, hint, withSeries }) =&gt; (
-    &lt;div style={{ maxWidth: 280 }}&gt;
-      &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
-    &lt;/div&gt;
-  ),
-};
-
 export const EmptyStateStory: StoryObj = {
   name: &#39;EmptyState&#39;,
   render: () =&gt; (
@@ -2732,18 +2688,11 @@ function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
 export const PageHeaderStory: StoryObj = {
   name: &#39;PageHeader&#39;,
   render: () =&gt; (
-    &lt;div className=&quot;space-y-8&quot;&gt;
-      {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
-        &lt;PageHeader
-          key={variant}
-          variant={variant}
-          icon={&lt;Inbox /&gt;}
-          title=&quot;Posts&quot;
-          description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
-          actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
-        /&gt;
-      ))}
-    &lt;/div&gt;
+    &lt;PageHeader
+      title=&quot;Posts&quot;
+      description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+      actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+    /&gt;
   ),
 };
 
@@ -2788,10 +2737,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Inbox } from 'lucide-react';
 import { Note } from '@/components/ui/note';
 import { PageHeader } from '@/components/ui/page-header';
-import { StatTile } from '@/components/ui/stat-tile';
 import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
               </div>
           
@@ -2890,20 +2837,6 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">StatTile</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const StatTileStory = ({ label, value, hint, withSeries }) =&gt; (
-  &lt;div style={{ maxWidth: 280 }}&gt;
-    &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
                 <span class="ex-name">EmptyState</span>
                 <span class="badge ok">story ok</span>
               </div>
@@ -2943,18 +2876,11 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
               
               
               <pre><code>const PageHeaderStory = () =&gt; (
-  &lt;div className=&quot;space-y-8&quot;&gt;
-    {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
-      &lt;PageHeader
-        key={variant}
-        variant={variant}
-        icon={&lt;Inbox /&gt;}
-        title=&quot;Posts&quot;
-        description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
-        actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
-      /&gt;
-    ))}
-  &lt;/div&gt;
+  &lt;PageHeader
+    title=&quot;Posts&quot;
+    description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+    actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+  /&gt;
 );</code></pre>
               
             </div>
@@ -3037,7 +2963,7 @@ import { useState, type ReactNode } from &#39;react&#39;;
 
 import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
 import { MonthView } from &#39;@/components/month-view&#39;;
-import ApiKeyPermissionsForm from &#39;@/components/ui/api-key-permissions-form&#39;;
+import ApiKeyForm from &#39;@/components/ui/api-key-form&#39;;
 import ApiKeysSection from &#39;@/components/ui/api-keys-section&#39;;
 import ApiKeysTable from &#39;@/components/ui/api-keys-table&#39;;
 import { AccountPanel } from &#39;@/components/ui/account-panel&#39;;
@@ -3053,26 +2979,21 @@ const meta = {
 
 export default meta;
 
-const PERSONAS = [
-  { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; },
-  { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; },
-];
-
 const KEYS: ApiKeyItem[] = [
   {
-    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;, personaIds: [&#39;persona-ana&#39;],
+    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;,
     createdAt: &#39;2026-12-01T12:00:00.000Z&#39;, lastUsedAt: &#39;2026-12-10T12:00:00.000Z&#39;, revokedAt: null,
   },
   {
-    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;, personaIds: null,
+    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;,
     createdAt: &#39;2026-12-02T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
   },
   {
-    id: &#39;key-3&#39;, name: &#39;Nenhuma persona&#39;, keyPrefix: &#39;pe_live_ef56&#39;, personaIds: [],
+    id: &#39;key-3&#39;, name: &#39;Agente&#39;, keyPrefix: &#39;pe_live_ef56&#39;,
     createdAt: &#39;2026-12-03T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
   },
   {
-    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;, personaIds: [&#39;persona-bea&#39;],
+    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;,
     createdAt: &#39;2026-11-01T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: &#39;2026-12-05T12:00:00.000Z&#39;,
   },
 ];
@@ -3090,14 +3011,14 @@ export const ApiKeysTableStory: StoryObj = {
   name: &#39;ApiKeysTable&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 720 }}&gt;
-      &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+      &lt;ApiKeysTable keys={KEYS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
     &lt;/div&gt;
   ),
 };
 
 type FormArgs = { mode: &#39;create&#39; | &#39;edit&#39;; pending: boolean; failed: boolean };
-export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
-  name: &#39;ApiKeyPermissionsForm&#39;,
+export const ApiKeyFormStory: StoryObj&lt;FormArgs&gt; = {
+  name: &#39;ApiKeyForm&#39;,
   args: { mode: &#39;create&#39;, pending: false, failed: false },
   argTypes: {
     mode: { control: &#39;select&#39;, options: [&#39;create&#39;, &#39;edit&#39;] },
@@ -3106,13 +3027,9 @@ export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
   },
   render: ({ mode, pending, failed }) =&gt; (
     &lt;div style={{ maxWidth: 640 }}&gt;
-      &lt;ApiKeyPermissionsForm
+      &lt;ApiKeyForm
         mode={mode}
-        personas={PERSONAS}
-        personasLoading={false}
-        personasLoadFailed={false}
         initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
-        initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
         pending={pending}
         failed={failed}
         onSubmit={() =&gt; undefined}
@@ -3137,19 +3054,12 @@ function WithMockSession({ children }: { children: ReactNode }) {
   return &lt;&gt;{children}&lt;/&gt;;
 }
 
-type PanelArgs = { compact: boolean; showVersionBadge: boolean; hideSidebarApiKeysRow: boolean };
-export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
+export const AccountPanelStory: StoryObj = {
   name: &#39;AccountPanel (sessão mock)&#39;,
-  args: { compact: false, showVersionBadge: true, hideSidebarApiKeysRow: false },
-  argTypes: {
-    compact: { control: &#39;boolean&#39; },
-    showVersionBadge: { control: &#39;boolean&#39; },
-    hideSidebarApiKeysRow: { control: &#39;boolean&#39; },
-  },
-  render: ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+  render: () =&gt; (
     &lt;WithMockSession&gt;
       &lt;div style={{ maxWidth: 360 }}&gt;
-        &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+        &lt;AccountPanel /&gt;
       &lt;/div&gt;
     &lt;/WithMockSession&gt;
   ),
@@ -3214,7 +3124,7 @@ export const CalendarMonth: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { AccountPanel } from '@/components/ui/account-panel';
-import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
+import ApiKeyForm from '@/components/ui/api-key-form';
 import ApiKeysSection from '@/components/ui/api-keys-section';
 import ApiKeysTable from '@/components/ui/api-keys-table';
 import { AppShell } from '@/components/ui/app-shell';
@@ -3246,27 +3156,23 @@ import { MonthView } from '@/components/month-view';</code></pre>
               
               <pre><code>const ApiKeysTableStory = () =&gt; (
   &lt;div style={{ maxWidth: 720 }}&gt;
-    &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+    &lt;ApiKeysTable keys={KEYS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
   &lt;/div&gt;
 );</code></pre>
               
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">ApiKeyPermissionsForm</span>
+                <span class="ex-name">ApiKeyForm</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const PermissionsForm = ({ mode, pending, failed }) =&gt; (
+              <pre><code>const ApiKeyFormStory = ({ mode, pending, failed }) =&gt; (
   &lt;div style={{ maxWidth: 640 }}&gt;
-    &lt;ApiKeyPermissionsForm
+    &lt;ApiKeyForm
       mode={mode}
-      personas={PERSONAS}
-      personasLoading={false}
-      personasLoadFailed={false}
       initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
-      initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
       pending={pending}
       failed={failed}
       onSubmit={() =&gt; undefined}
@@ -3283,10 +3189,10 @@ import { MonthView } from '@/components/month-view';</code></pre>
               </div>
               
               
-              <pre><code>const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+              <pre><code>const AccountPanelStory = () =&gt; (
   &lt;WithMockSession&gt;
     &lt;div style={{ maxWidth: 360 }}&gt;
-      &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+      &lt;AccountPanel /&gt;
     &lt;/div&gt;
   &lt;/WithMockSession&gt;
 );</code></pre>
@@ -3745,19 +3651,13 @@ const meta = {
 
 export default meta;
 
-const LINKS = {
-  whatsappUrl: &#39;https://wa.me/5511999999999&#39;,
-  whatsappGroupUrl: &#39;https://chat.whatsapp.com/exemplo&#39;,
-  githubUrl: &#39;https://github.com/Ryan-Carloso/post-engineer&#39;,
-};
-
 export const BetaUsageAdmitted: StoryObj = {
   name: &#39;BetaUsageCard admitted&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 420 }}&gt;
       &lt;BetaUsageCard
         state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
-        {...LINKS}
+       
       /&gt;
     &lt;/div&gt;
   ),
@@ -3767,7 +3667,7 @@ export const BetaUsageWaiting: StoryObj = {
   name: &#39;BetaUsageCard waiting&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 420 }}&gt;
-      &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+      &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} /&gt;
     &lt;/div&gt;
   ),
 };
@@ -3776,7 +3676,7 @@ export const CommunityLinksStory: StoryObj = {
   name: &#39;CommunityLinks&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 360 }}&gt;
-      &lt;CommunityLinks {...LINKS} /&gt;
+      &lt;CommunityLinks /&gt;
     &lt;/div&gt;
   ),
 };
@@ -3964,7 +3864,7 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   &lt;div style={{ maxWidth: 420 }}&gt;
     &lt;BetaUsageCard
       state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
-      {...LINKS}
+     
     /&gt;
   &lt;/div&gt;
 );</code></pre>
@@ -3979,7 +3879,7 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
               
               <pre><code>const BetaUsageWaiting = () =&gt; (
   &lt;div style={{ maxWidth: 420 }}&gt;
-    &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+    &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} /&gt;
   &lt;/div&gt;
 );</code></pre>
               
@@ -3993,7 +3893,7 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
               
               <pre><code>const CommunityLinksStory = () =&gt; (
   &lt;div style={{ maxWidth: 360 }}&gt;
-    &lt;CommunityLinks {...LINKS} /&gt;
+    &lt;CommunityLinks /&gt;
   &lt;/div&gt;
 );</code></pre>
               
@@ -4886,7 +4786,7 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
       <div class="badges">
         <label for="c-error-5-ui-primitives-err" class="badge err as-toggle">API error</label>
         <label for="c-error-5-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-5-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-5-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -4912,8 +4812,8 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-primitives.stories.tsx: (15:0)
-&gt; 15 | const meta = {
+stories/ui-primitives.stories.tsx: (14:0)
+&gt; 14 | const meta = {
      | ^
 
 ./stories/ui-primitives.stories.tsx:
@@ -4928,7 +4828,6 @@ import { Card } from &#39;@/components/ui/card&#39;;
 import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
 import { Note, type NoteSize, type NoteTone } from &#39;@/components/ui/note&#39;;
 import { PageHeader } from &#39;@/components/ui/page-header&#39;;
-import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
 import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
 
 const meta = {
@@ -5024,23 +4923,6 @@ export const AvatarStory: StoryObj = {
   ),
 };
 
-type StatTileArgs = { label: string; value: string; hint: string; withSeries: boolean };
-export const StatTileStory: StoryObj&lt;StatTileArgs&gt; = {
-  name: &#39;StatTile&#39;,
-  args: { label: &#39;Posts publicados&#39;, value: &#39;128&#39;, hint: &#39;últimos 30 dias&#39;, withSeries: false },
-  argTypes: {
-    label: { control: &#39;text&#39; },
-    value: { control: &#39;text&#39; },
-    hint: { control: &#39;text&#39; },
-    withSeries: { control: &#39;boolean&#39; },
-  },
-  render: ({ label, value, hint, withSeries }) =&gt; (
-    &lt;div style={{ maxWidth: 280 }}&gt;
-      &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
-    &lt;/div&gt;
-  ),
-};
-
 export const EmptyStateStory: StoryObj = {
   name: &#39;EmptyState&#39;,
   render: () =&gt; (
@@ -5084,18 +4966,11 @@ function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
 export const PageHeaderStory: StoryObj = {
   name: &#39;PageHeader&#39;,
   render: () =&gt; (
-    &lt;div className=&quot;space-y-8&quot;&gt;
-      {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
-        &lt;PageHeader
-          key={variant}
-          variant={variant}
-          icon={&lt;Inbox /&gt;}
-          title=&quot;Posts&quot;
-          description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
-          actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
-        /&gt;
-      ))}
-    &lt;/div&gt;
+    &lt;PageHeader
+      title=&quot;Posts&quot;
+      description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+      actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+    /&gt;
   ),
 };
 
@@ -5140,10 +5015,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Inbox } from 'lucide-react';
 import { Note } from '@/components/ui/note';
 import { PageHeader } from '@/components/ui/page-header';
-import { StatTile } from '@/components/ui/stat-tile';
 import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
               </div>
           
@@ -5242,20 +5115,6 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">StatTile</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const StatTileStory = ({ label, value, hint, withSeries }) =&gt; (
-  &lt;div style={{ maxWidth: 280 }}&gt;
-    &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
                 <span class="ex-name">EmptyState</span>
                 <span class="badge ok">story ok</span>
               </div>
@@ -5295,18 +5154,11 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
               
               
               <pre><code>const PageHeaderStory = () =&gt; (
-  &lt;div className=&quot;space-y-8&quot;&gt;
-    {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
-      &lt;PageHeader
-        key={variant}
-        variant={variant}
-        icon={&lt;Inbox /&gt;}
-        title=&quot;Posts&quot;
-        description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
-        actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
-      /&gt;
-    ))}
-  &lt;/div&gt;
+  &lt;PageHeader
+    title=&quot;Posts&quot;
+    description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+    actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+  /&gt;
 );</code></pre>
               
             </div>
