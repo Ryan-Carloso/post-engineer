@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nProvider } from '@/lib/i18n/provider';
@@ -73,6 +74,17 @@ describe('DeleteAccountSection', () => {
       </I18nProvider>,
     );
     expect(screen.queryByTestId('delete-account-open')).not.toBeInTheDocument();
+  });
+
+  it('stays out of the server render when the session is already cached', () => {
+    const html = renderToString(
+      <I18nProvider>
+        <QueryClientProvider client={queryClient}>
+          <DeleteAccountSection />
+        </QueryClientProvider>
+      </I18nProvider>,
+    );
+    expect(html).not.toContain('delete-account-open');
   });
 
   it('says what goes and what stays, and closes without a request', () => {

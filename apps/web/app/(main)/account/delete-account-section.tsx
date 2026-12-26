@@ -7,6 +7,7 @@ import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { ModalShell } from '@/components/ui/modal-shell';
 import { sameEmail } from '@/lib/account-deletion/contract';
 import { leaveSession, requestAccountDeletion, type DeletionOutcome } from '@/lib/account-deletion/request-deletion';
+import { useMounted } from '@/hooks/use-mounted';
 import { useSessionQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import { INPUT_CLASS } from '@/lib/ui';
@@ -127,9 +128,10 @@ function DeleteAccountModal({ email, onClose }: { email: string; onClose: () => 
 
 export function DeleteAccountSection() {
   const { t } = useI18n();
+  const mounted = useMounted();
   const email = useSessionQuery().data?.email;
   const [open, setOpen] = useState(false);
-  if (email === undefined || email === '') return null;
+  if (!mounted || email === undefined || email === '') return null;
   return (
     <section className="flex items-center justify-between gap-4 border-t border-hairline pt-6">
       <p className="text-sm text-muted-text">{t('account.deleteSectionHint')}</p>
