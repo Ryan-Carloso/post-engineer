@@ -112,6 +112,11 @@ export const ERROR_CODES = {
   PERSONA_BIBLE_PROPOSAL_DECIDED: 'PERSONA_BIBLE_PROPOSAL_DECIDED',
   PERSONA_BIBLE_PROPOSAL_TEST_USED: 'PERSONA_BIBLE_PROPOSAL_TEST_USED',
   PERSONA_BIBLE_CHANGED: 'PERSONA_BIBLE_CHANGED',
+  ORIGIN_NOT_ALLOWED: 'ORIGIN_NOT_ALLOWED',
+  RECENT_SIGN_IN_REQUIRED: 'RECENT_SIGN_IN_REQUIRED',
+  ACCOUNT_DELETE_PUBLISHING: 'ACCOUNT_DELETE_PUBLISHING',
+  ACCOUNT_DELETE_SCHEDULED_ON_NETWORKS: 'ACCOUNT_DELETE_SCHEDULED_ON_NETWORKS',
+  ACCOUNT_DELETE_INCOMPLETE: 'ACCOUNT_DELETE_INCOMPLETE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -248,6 +253,12 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_BIBLE_PROPOSAL_DECIDED: 'This proposal was already applied or rejected.',
   PERSONA_BIBLE_PROPOSAL_TEST_USED: 'This test already backs a bible proposal: one test backs one proposal.',
   PERSONA_BIBLE_CHANGED: 'The persona bible changed meanwhile: reload it and try again.',
+  ORIGIN_NOT_ALLOWED: 'This action must be sent as JSON from the app itself.',
+  RECENT_SIGN_IN_REQUIRED: 'Sign in again to confirm it is you, then delete the account.',
+  ACCOUNT_DELETE_PUBLISHING: 'A post is publishing right now, so nothing was deleted. This can take up to 30 minutes. Try again after that.',
+  ACCOUNT_DELETE_SCHEDULED_ON_NETWORKS:
+    'Posts scheduled on {networks} could not be cancelled, so the account was not deleted. Remove them there, or confirm that they stay. What was already cancelled, or a live that already ended, stays that way.',
+  ACCOUNT_DELETE_INCOMPLETE: 'The account deletion did not finish and some data may already be gone. Try again.',
 };
 
 export function errorMessage(code: ErrorCode): string {

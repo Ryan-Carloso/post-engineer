@@ -9,7 +9,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/metrics/live-counts-store', () => ({ liveCountsFor: vi.fn(async () => []) }));
 
-import { GET } from '../route';
+import { GET, maxDuration } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit } from '@/lib/rate-limit';
@@ -86,6 +86,10 @@ beforeEach(() => {
 });
 
 describe('GET /api/metrics', () => {
+  it('allows 60s so the background refresh fits its 45s budget after the response', () => {
+    expect(maxDuration).toBe(60);
+  });
+
   it('returns the caller rows for the window, filtered by user_id', async () => {
     const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     const { calls, from, invocations } = mockQuery(
@@ -169,6 +173,7 @@ describe('GET /api/metrics', () => {
     expect(rpc).toHaveBeenCalledWith('get_metrics_coverage', expect.objectContaining({ p_post_id: postId }));
     expect(liveCountsFor).toHaveBeenCalledWith(
       expect.anything(), 'user-1', { personaId: null, postId }, { provider: null, accountId: null },
+      { refresh: 'background' },
     );
   });
 
@@ -191,6 +196,7 @@ describe('GET /api/metrics', () => {
     expect(MetricsResponseSchema.safeParse(body).success).toBe(true);
     expect(liveCountsFor).toHaveBeenCalledWith(
       expect.anything(), 'user-1', { personaId: PERSONA }, { provider: 'youtube', accountId: 'yt' },
+      { refresh: 'background' },
     );
   });
 
