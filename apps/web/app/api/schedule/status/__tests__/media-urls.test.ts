@@ -59,6 +59,7 @@ function signInAs(auth: Record<string, unknown>) {
       lt: vi.fn().mockReturnThis(),
       order: vi.fn().mockReturnThis(),
       limit: vi.fn(async () => ({ data: ROWS, error: null })),
+      range: vi.fn(async (from: number, to: number) => ({ data: ROWS.slice(from, to + 1), error: null })),
       then: (resolve: (value: unknown) => void) =>
         resolve({ data: table === 'video_uploads' ? uploads : [], error: null }),
     };
