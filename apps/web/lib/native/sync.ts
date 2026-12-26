@@ -401,13 +401,23 @@ export async function resyncNativeAccount(
   return { ok: true, removed: [provider] };
 }
 
+async function mayAlreadyBeLive(outcome: NativeOutcome, slot: NativeSyncSlot, deps: NativeSyncDeps): Promise<boolean> {
+  const publishAt = timeOf(outcome.native.publishAt);
+  const isDue = publishAt === null || publishAt <= deps.clock().getTime();
+  const reading = await deps.adapter(outcome.native.network).read(targetOf(outcome, slot, slot.userId));
+  if (!reading.ok) return isDue && reading.code !== 'not_found';
+  if (reading.value.status === 'published') return true;
+  return isDue && reading.value.status === 'pending';
+}
+
 export async function cancelNativeAccount(
   input: { slot: NativeSyncSlot; provider: NativeNetwork; accountId: string },
   deps: NativeSyncDeps,
 ): Promise<NativeCancelResult> {
   const { slot, provider, accountId } = input;
   const outcome = findNativeOutcome(slot, provider, accountId);
-  if (outcome === null) return { ok: true, removed: [] };
+  if (outcome === null || !CANCELLABLE_STATUSES.includes(outcome.native.status)) return { ok: true, removed: [] };
+  if (await mayAlreadyBeLive(outcome, slot, deps)) return { ok: true, removed: [] };
   const attempt = await removeOne(outcome, slot, deps);
   if (!attempt.ok) {
     await deps.saveOutcomes(slot.id, slot.outcomes);
