@@ -1194,6 +1194,36 @@ export interface Database {
         };
         Relationships: [];
       };
+      slot_attention_dismissals: {
+        Row: {
+        id: string;
+        user_id: string;
+        slot_id: string;
+        provider: string;
+        account_id: string;
+        code: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        slot_id: string;
+        provider: string;
+        account_id?: string;
+        code: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        slot_id?: string;
+        provider?: string;
+        account_id?: string;
+        code?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       social_accounts: {
         Row: {
         id: string;

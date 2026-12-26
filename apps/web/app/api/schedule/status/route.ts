@@ -20,6 +20,8 @@ import {
 } from '@/lib/contracts/schedule';
 import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
 import { resolvePublishLinks } from '@/lib/publish-links';
+import { SCHEDULE_ACCOUNT_COLUMNS, isSocialProvider } from '@/lib/contracts/providers';
+import type { AttentionDismissal, SlotTargetLeg } from '@/lib/schedule-status';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
@@ -116,6 +118,77 @@ function presentRangeRows(
   });
 }
 
+const TARGET_LEG_COLUMNS = ['id', 'providers', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', ');
+
+function legsForSchedule(schedule: Record<string, unknown>): SlotTargetLeg[] {
+  const legs: SlotTargetLeg[] = [];
+  const providers = Array.isArray(schedule.providers) ? schedule.providers : [];
+  for (const provider of providers) {
+    if (!isSocialProvider(provider)) continue;
+    const accountIds = schedule[SCHEDULE_ACCOUNT_COLUMNS[provider]];
+    if (!Array.isArray(accountIds)) continue;
+    for (const accountId of accountIds) {
+      if (typeof accountId === 'string' && accountId !== '') legs.push({ provider, accountId });
+    }
+  }
+  return legs;
+}
+
+async function targetLegsBySchedule(
+  supabase: SupabaseClient,
+  userId: string,
+  scheduleIds: string[],
+): Promise<Map<string, SlotTargetLeg[]>> {
+  const legs = new Map<string, SlotTargetLeg[]>();
+  if (scheduleIds.length === 0) return legs;
+  const { data, error } = await supabase
+    .from('schedules')
+    .select(TARGET_LEG_COLUMNS)
+    .eq('user_id', userId)
+    .in('id', scheduleIds);
+  if (error) {
+    logger.error('[api/schedule/status] target legs lookup failed', error);
+    return legs;
+  }
+  if (data !== null) {
+    for (const row of data) {
+      const schedule = row as unknown as Record<string, unknown>;
+      if (typeof schedule.id === 'string') legs.set(schedule.id, legsForSchedule(schedule));
+    }
+  }
+  return legs;
+}
+
+function legsOrEmpty(legs: Map<string, SlotTargetLeg[]>, scheduleId: unknown): SlotTargetLeg[] {
+  if (typeof scheduleId !== 'string') return [];
+  const found = legs.get(scheduleId);
+  return found === undefined ? [] : found;
+}
+
+async function rangeDismissals(
+  supabase: SupabaseClient,
+  userId: string,
+  slotIds: string[],
+): Promise<AttentionDismissal[]> {
+  if (slotIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('slot_attention_dismissals')
+    .select('slot_id, provider, account_id, code')
+    .eq('user_id', userId)
+    .in('slot_id', slotIds);
+  if (error) {
+    logger.error('[api/schedule/status] dismissals lookup failed', error);
+    return [];
+  }
+  if (data === null) return [];
+  return data.map((row) => ({
+    slotId: row.slot_id,
+    provider: row.provider,
+    accountId: row.account_id,
+    code: row.code,
+  }));
+}
+
 async function rangeResponse(
   supabase: SupabaseClient,
   userId: string,
@@ -151,14 +224,33 @@ async function rangeResponse(
     capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes),
   );
   const presented = presentRangeRows(capped, nativeAccounts);
-  const slots = withPostUrl(
-    await withMedia(
-      presented,
-      () => (isMachine ? supabase : createSupabaseServiceClient()),
-      userId,
-    ),
+  const rangeScheduleIds = [...new Set(capped.map((row: { schedule_id?: unknown }) => row.schedule_id).filter((id): id is string => typeof id === 'string'))];
+  const slotIds = capped.map((row: { id?: unknown }) => row.id).filter((id): id is string => typeof id === 'string');
+  const [targetLegs, dismissals] = await Promise.all([
+    targetLegsBySchedule(supabase, userId, rangeScheduleIds),
+    rangeDismissals(supabase, userId, slotIds),
+  ]);
+  const withTargets = presented.map((row) => ({
+    ...row,
+    targetLegs: legsOrEmpty(targetLegs, row.schedule_id),
+  }));
+  const mediaRefById = new Map(
+    capped.map((row: { id?: unknown; media_ref?: unknown }) => [
+      typeof row.id === 'string' ? row.id : '',
+      typeof row.media_ref === 'string' && row.media_ref !== '' ? row.media_ref : null,
+    ]),
   );
-  return NextResponse.json({ success: true, slots, truncated });
+  const ranged: Record<string, unknown>[] = await withMedia(
+    withTargets,
+    () => (isMachine ? supabase : createSupabaseServiceClient()),
+    userId,
+  );
+  const withRefs: Record<string, unknown>[] = ranged.map((row) => ({
+    ...row,
+    mediaRef: typeof row.id === 'string' ? mediaRefById.get(row.id) ?? null : null,
+  }));
+  const slots = withPostUrl(withRefs);
+  return NextResponse.json({ success: true, slots, truncated, dismissals });
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -197,7 +289,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const scheduleIds = visible.kind === 'only' ? visible.scheduleIds : null;
   if (scheduleIds !== null && scheduleIds.length === 0) {
     return range.kind === 'range'
-      ? NextResponse.json({ success: true, slots: [], truncated: false })
+      ? NextResponse.json({ success: true, slots: [], truncated: false, dismissals: [] })
       : NextResponse.json({ success: true, upcoming: [], recent: [], hasAnyPost: false });
   }
 

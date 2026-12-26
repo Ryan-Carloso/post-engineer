@@ -22,6 +22,8 @@ export const homeFeedStrings = {
     publishing: 'Publicando',
     fixReconnect: 'Reconectar',
     openPost: 'Ver o que houve',
+    markHandled: 'Marcar como resolvido',
+    markHandledError: 'Não foi possível marcar como resolvido. Tente de novo.',
     showMore: 'Mostrar mais {count}',
     startTitle: 'Seu primeiro post em 3 passos',
     startNetworkTitle: 'Conecte uma rede',

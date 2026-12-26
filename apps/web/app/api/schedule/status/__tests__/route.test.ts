@@ -1285,7 +1285,7 @@ describe('GET range mode', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const response = await GET(new Request(url));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ success: true, slots: [], truncated: false });
+    expect(await response.json()).toEqual({ success: true, slots: [], truncated: false, dismissals: [] });
   });
 
   it('caps a machine range at 200 slots with truncated=true', async () => {
@@ -1340,6 +1340,6 @@ describe('GET range mode', () => {
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true, keyId: 'key-1' }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const body = await (await GET(new Request(`${url}&personaId=11111111-2222-4333-8444-555555555555`))).json();
-    expect(body).toEqual({ success: true, slots: [], truncated: false });
+    expect(body).toEqual({ success: true, slots: [], truncated: false, dismissals: [] });
   });
 });

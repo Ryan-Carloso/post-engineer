@@ -217,8 +217,8 @@ export function CalendarView() {
   const recentQuery = useScheduleRangeQuery(recentRange.key, recentRange.from, recentRange.to, true);
   const recentSlots = recentQuery.data?.slots;
   const attention = useMemo(
-    () => (recentSlots === undefined || joins.isLoading ? NO_SLOTS : attentionSlots(recentSlots.filter(filters.passes), now)),
-    [recentSlots, joins.isLoading, filters.passes, now],
+    () => (recentSlots === undefined || joins.isLoading ? NO_SLOTS : attentionSlots(recentSlots.filter(filters.passes), now, recentQuery.data?.dismissals)),
+    [recentSlots, recentQuery.data?.dismissals, joins.isLoading, filters.passes, now],
   );
 
   const failed = query.isError || recentQuery.isError || joins.isError;

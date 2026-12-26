@@ -90,7 +90,7 @@ describe('useMonthPrefetch freshness', () => {
     const { from, to } = rangeOf(JULY);
     const view = renderHook(() => useScheduleRangeQuery(monthKey(YEAR, JULY), from, to, true), { wrapper });
 
-    expect(view.result.current.data).toEqual({ slots: [], truncated: false });
+    expect(view.result.current.data).toEqual({ slots: [], truncated: false, dismissals: [] });
     expect(view.result.current.isFetching).toBe(true);
     expect(requestsFor(JULY)).toBe(2);
   });

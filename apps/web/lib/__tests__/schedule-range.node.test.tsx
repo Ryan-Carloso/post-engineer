@@ -70,7 +70,7 @@ describe('scheduleRangeQueryOptions', () => {
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(30_000);
     const refetchInterval = options.refetchInterval as (query: { state: { data: ScheduleRange | undefined } }) => number | false;
-    expect(refetchInterval({ state: { data: { slots: [], truncated: false } } })).toBe(false);
+    expect(refetchInterval({ state: { data: { slots: [], truncated: false, dismissals: [] } } })).toBe(false);
     expect(refetchInterval({
       state: {
         data: {
@@ -84,6 +84,7 @@ describe('scheduleRangeQueryOptions', () => {
             },
           ],
           truncated: false,
+          dismissals: [],
         },
       },
     })).toBe(MAX_TIMER_DELAY_MS);
