@@ -93,11 +93,11 @@ describe('Account area — /account page', () => {
     interceptShellData();
   });
 
-  it('navigates to the setup page from the account page through the top bar', () => {
+  it('navigates to the setup page from the account page through the mobile dock', () => {
     cy.visit('/account');
 
     cy.get('[data-testid=account-page]').should('be.visible');
-    cy.get('[data-testid=top-bar] nav a[href="/recipes"]').click();
+    cy.get('[data-testid=mobile-dock] a[href="/recipes"]').click();
     cy.location('pathname').should('eq', '/recipes');
   });
 
