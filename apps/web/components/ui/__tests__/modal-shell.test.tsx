@@ -38,7 +38,7 @@ describe('ModalShell', () => {
     expect(dialog.className).toContain('shadow-xl');
     expect(dialog.className).toContain('max-w-lg');
     expect(dialog.parentElement?.className).toBe(
-      'fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4',
+      'animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4 backdrop-blur-sm',
     );
   });
 

@@ -8,13 +8,13 @@ export const integrationsGuide: DocPage = {
   description: {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
-  updatedAt: '2026-12-21',
-  contentHash: '269b92effedfe31a88dd99bb830118c62566375191b96c981c8dbd9c8383a13f',
+  updatedAt: '2026-12-26',
+  contentHash: '46840d325b32e86ca93b930827254ff36875ff77d3cf2348aef0b73061f69649',
   blocks: [
     {
       kind: 'paragraph',
       text: {
-        en: 'Post Engineer publishes to eighteen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost, Dev.to and Hashnode publish articles from a text description and an image.',
+        en: 'Post Engineer publishes to seventeen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost, Dev.to and Hashnode publish articles from a text description and an image.',
       },
     },
     { kind: 'heading', level: 2, text: { en: 'Networks' } },
@@ -31,7 +31,7 @@ export const integrationsGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Eight networks connect directly, with credentials instead of OAuth.',
+        en: 'Seven networks connect directly, with credentials instead of OAuth.',
       },
     },
     { kind: 'providerList', providers: DIRECT_CONNECT_PROVIDERS },

@@ -572,7 +572,7 @@ describe('PostFailureNotice', () => {
         providerFailures={[
           { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: 'first detail' },
           { provider: 'bluesky', accountId: 'c2', code: 'publish_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: '' },
-          { provider: 'rumble', accountId: 'c3', code: 'publish_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: 'second detail' },
+          { provider: 'mastodon', accountId: 'c3', code: 'publish_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: 'second detail' },
         ]}
       />,
     );

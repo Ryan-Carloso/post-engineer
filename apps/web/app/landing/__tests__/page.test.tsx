@@ -56,28 +56,15 @@ describe('app/landing/page — Landing', () => {
     for (const name of ['Luna', 'Atlas', 'Nina']) {
       expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     }
-    expect(screen.getByText('Fanvue')).toBeInTheDocument();
-    expect(screen.queryByText('Instagram')).not.toBeInTheDocument();
-    const lunaPost = screen.getByText('Fanvue').closest('div')?.parentElement;
-    expect(lunaPost).not.toBeNull();
-    expect(within(lunaPost as HTMLElement).getByText('landing.mockScheduled')).toBeInTheDocument();
-    expect(within(lunaPost as HTMLElement).getByText('Luna')).toBeInTheDocument();
-    const atlasPost = screen.getByText('YouTube', { selector: 'p' }).closest('div')?.parentElement;
-    expect(atlasPost).not.toBeNull();
-    expect(within(atlasPost as HTMLElement).getByText('landing.mockScheduled')).toBeInTheDocument();
-    expect(within(atlasPost as HTMLElement).getByText('Atlas')).toBeInTheDocument();
-    const heroNetworks: Record<string, { tone: string; networks: string[] }> = {
-      Luna: { tone: 'bg-brand', networks: ['fanvue', 'youtube'] },
-      Atlas: { tone: 'bg-info', networks: ['youtube', 'linkedin'] },
-      Nina: { tone: 'bg-success', networks: ['bluesky', 'pinterest'] },
+    const heroNetworks: Record<string, string[]> = {
+      Luna: ['fanvue', 'youtube'],
+      Atlas: ['youtube', 'linkedin'],
+      Nina: ['bluesky', 'pinterest'],
     };
-    for (const [name, sample] of Object.entries(heroNetworks)) {
-      const row = screen.getAllByText(name)[0]?.parentElement?.parentElement;
-      expect(row).not.toBeNull();
-      expect((row as HTMLElement).querySelector('span.rounded-full')).toHaveClass(sample.tone);
-      for (const network of sample.networks) {
-        expect(within(row as HTMLElement).getByRole('img', { name: network })).toBeInTheDocument();
-      }
+    for (const [name, networks] of Object.entries(heroNetworks)) {
+      const row = screen.getAllByText(name)[0]?.closest('li');
+      if (!row) throw new Error(`no hero row for ${name}`);
+      expect(within(row).getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(networks);
     }
   });
 

@@ -47,7 +47,6 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['facebook', 'facebookAccountIds'],
   ['pinterest', 'pinterestAccountIds'],
   ['3speak', 'threespeakAccountIds'],
-  ['rumble', 'rumbleAccountIds'],
   ['fanvue', 'fanvueAccountIds'],
   ['telegram', 'telegramAccountIds'],
   ['tumblr', 'tumblrAccountIds'],

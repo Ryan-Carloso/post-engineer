@@ -99,7 +99,7 @@ describe('attemptThumbnail', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     const [message, fields] = warn.mock.calls[0] as [string, Record<string, unknown>];
     expect(message).toBe('upload-content: thumbnail failed, the video stays published');
-    expect(fields).toMatchObject({ provider: 'youtube', accountId: 'UC1', videoId: 'v1', code: 'THUMBNAIL_CHANNEL_UNVERIFIED' });
+    expect(fields).toMatchObject({ provider: 'youtube', account_id: 'UC1', videoId: 'v1', code: 'THUMBNAIL_CHANNEL_UNVERIFIED' });
     expect(String(fields.error)).not.toContain('ya29.secret-token');
   });
 });

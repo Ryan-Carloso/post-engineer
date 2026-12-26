@@ -20,7 +20,7 @@ async function experimentClaimFailure(
     if (checked.ok) return null;
     return apiErrorResponse(checked.status, checked.message, { route, code: checked.code, field: 'experimentAssignmentId' });
   } catch (error) {
-    logger.error('[publish-existing] experiment assignment check failed', error, { userId: claim.userId });
+    logger.error('[publish-existing] experiment assignment check failed', error, { user_id: claim.userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
 }

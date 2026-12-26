@@ -163,6 +163,7 @@ function markScheduled(outcome: NativeOutcome): void {
   outcome.requiresUser = false;
   outcome.notice = null;
   outcome.error = null;
+  delete outcome.detail;
   outcome.retryAt = null;
 }
 
@@ -258,6 +259,7 @@ function commitEdit(item: AppliedEdit, slot: NativeSyncSlot, plan: NativeEditPla
     status: 'scheduled',
   };
   delete item.outcome.native.checks;
+  delete item.outcome.native.confirmFailureCode;
   delete item.outcome.native.outOfSyncReason;
   delete item.outcome.native.resyncable;
   markScheduled(item.outcome);
@@ -308,6 +310,7 @@ async function removeOne(
 function markCancelled(outcome: NativeOutcome): void {
   outcome.native = { ...outcome.native, status: 'cancelled' };
   delete outcome.native.checks;
+  delete outcome.native.confirmFailureCode;
   delete outcome.native.outOfSyncReason;
   delete outcome.native.resyncable;
   delete outcome.nextEventAt;

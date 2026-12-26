@@ -31,7 +31,7 @@ export function LandingComparison(): ReactNode {
     },
     {
       label: t('landing.comparisonNetworks'),
-      values: [String(PUBLIC_PROVIDERS.length), '30+', '10', '12', '12'],
+      values: [`${PUBLIC_PROVIDERS.length}+`, '30+', '10', '12', '12'],
     },
     { label: t('landing.comparisonFanvue'), values: [yes, no, no, no, no] },
     { label: t('landing.comparisonTikTokX'), values: [no, yes, yes, yes, yes] },

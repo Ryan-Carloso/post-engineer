@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import { toSameOriginAssetPath } from '@/lib/image-source';
 import { signMediaReadUrl } from '@/lib/storage/media-store';
@@ -28,15 +27,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
 
   const supabase = createSupabaseServiceClient();
-  let query = supabase
+  const query = supabase
     .from('personas')
     .select('id, name, photo_path, avatar_url, created_at, ai_label')
     .eq('user_id', auth.userId);
-
-  const scopedIds = auth.personaIds;
-  if (isScopedApiKey(auth) && scopedIds) {
-    query = query.in('id', scopedIds);
-  }
 
   const { data, error } = await query.order('created_at', { ascending: false });
 

@@ -44,7 +44,7 @@ function renderCalendar(props: Record<string, unknown> = {}) {
       weekStartsOn={0}
       locale="en"
       loading={false}
-      todayPressed={false}
+      showGoToToday
       {...handlers}
       {...props}
     />,
@@ -295,7 +295,7 @@ describe('PostsCalendar', () => {
           weekStartsOn={0}
           locale="en"
           loading={false}
-          todayPressed={false}
+          showGoToToday
           onSelectDay={vi.fn()}
           onDateChange={vi.fn()}
           onMonthNavigate={vi.fn()}
@@ -317,7 +317,7 @@ describe('PostsCalendar', () => {
           weekStartsOn={0}
           locale="en"
           loading={false}
-          todayPressed={false}
+          showGoToToday
           onSelectDay={vi.fn()}
           onDateChange={vi.fn()}
           onMonthNavigate={vi.fn()}
@@ -345,19 +345,15 @@ describe('PostsCalendar', () => {
     expect(prev.className.split(/\s+/)).toContain('size-10');
   });
 
-  it('marks the Today control pressed with the brand fill when today is selected', () => {
-    renderCalendar({ todayPressed: true });
-    const today = screen.getByRole('button', { name: 'posts.calendarGoToToday' });
-    expect(today.getAttribute('aria-pressed')).toBe('true');
-    expect(today.className.split(/\s+/)).toContain('h-10');
-    expect(today.className.split(/\s+/)).toContain('bg-brand');
+  it('hides the Today control when there is nowhere to go', () => {
+    renderCalendar({ showGoToToday: false });
+    expect(screen.queryByRole('button', { name: 'posts.calendarGoToToday' })).not.toBeInTheDocument();
   });
 
-  it('marks the Today control unpressed with the outline style when another day is selected', () => {
-    renderCalendar({ todayPressed: false });
-    const today = screen.getByRole('button', { name: 'posts.calendarGoToToday' });
-    expect(today.getAttribute('aria-pressed')).toBe('false');
-    expect(today.className.split(/\s+/)).toContain('border');
+  it('goes to today from the toolbar', () => {
+    const { onGoToToday } = renderCalendar();
+    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarGoToToday' }));
+    expect(onGoToToday).toHaveBeenCalledOnce();
   });
 
   it('shows 24-hour times in Portuguese', () => {

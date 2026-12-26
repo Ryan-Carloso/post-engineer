@@ -160,16 +160,16 @@ describe('publish event properties', () => {
       failed_provider: 'youtube',
       failed_provider_errors: ['youtube:upload_limit'],
     });
-    const several = partialFailureProperties(makeSlot(), ['youtube', 'rumble'], [], [
+    const several = partialFailureProperties(makeSlot(), ['youtube', 'mastodon'], [], [
       { status: 'failed', code: 'upload_limit', provider: 'youtube' },
-      { status: 'failed', code: null, provider: 'rumble' },
+      { status: 'failed', code: null, provider: 'mastodon' },
       { status: 'failed', code: 'token_expired', provider: 'youtube' },
     ]);
-    expect(several.reason).toBe('youtube,rumble');
+    expect(several.reason).toBe('youtube,mastodon');
     expect(several.error_code).toBe('upload_limit');
     expect(several.failed_provider_errors).toEqual([
       'youtube:upload_limit',
-      'rumble:transient',
+      'mastodon:transient',
       'youtube:token_expired',
     ]);
     const unmatched = partialFailureProperties(makeSlot(), ['youtube', ''], [], []);

@@ -115,7 +115,7 @@ describe('classifyProviderError', () => {
   });
 
   it('does not treat the letters MB inside a word as a file-size limit', () => {
-    expect(classifyProviderError({ message: 'Rumble upload failed', status: 400 }).code).toBe('publish_rejected');
+    expect(classifyProviderError({ message: 'Provider upload failed', status: 400 }).code).toBe('publish_rejected');
     expect(classifyProviderError({ message: 'request number 42 failed', status: 400 }).code).toBe('publish_rejected');
   });
 

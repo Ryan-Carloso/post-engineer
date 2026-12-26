@@ -5,33 +5,25 @@ import { logger } from '@/lib/logger';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { isUuid, parsePersonaScope, rejectUnownedPersonas, serializeKey } from '../key-input';
+import { isUuid, serializeKey } from '../key-input';
 import { z } from 'zod';
 
 const patchApiKeyBodySchema = z.object({
   name: z.string().optional(),
-  personaIds: z.union([z.null(), z.array(z.string())]).optional(),
 });
 
 function parsePatchApiKeyBody(input: unknown): Record<string, unknown> | NextResponse {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return apiErrorResponse(400, 'Body must be a JSON object.', { route: 'PATCH /api/api-keys/[id]', field: 'body' });
   }
-  if ('personas' in input) {
-    return apiErrorResponse(400, 'Send personaIds instead of personas.', {
+  if ('personas' in input || 'personaIds' in input) {
+    return apiErrorResponse(400, 'personaIds is no longer supported; API keys access all of your personas.', {
       route: 'PATCH /api/api-keys/[id]',
       field: 'personaIds',
     });
   }
   const parsed = patchApiKeyBodySchema.safeParse(input);
   if (parsed.success) return parsed.data as Record<string, unknown>;
-  const field = parsed.error.issues[0]?.path[0];
-  if (field === 'personaIds') {
-    return apiErrorResponse(400, 'personaIds must be an array of persona IDs.', {
-      route: 'PATCH /api/api-keys/[id]',
-      field: 'personaIds',
-    });
-  }
   return apiErrorResponse(400, 'name is required.', { route: 'PATCH /api/api-keys/[id]', field: 'name' });
 }
 
@@ -103,7 +95,7 @@ async function patchHandler(
   if (parsedInput instanceof NextResponse) return parsedInput;
   const input = parsedInput;
 
-  const changes: { persona_ids?: string[] | null; name?: string } = {};
+  const changes: { name?: string } = {};
   if (input.name !== undefined) {
     if (typeof input.name !== 'string' || input.name.trim().length === 0) {
       return apiErrorResponse(400, 'name is required.', { route: 'PATCH /api/api-keys/[id]', field: 'name' });
@@ -114,13 +106,8 @@ async function patchHandler(
     }
     changes.name = name;
   }
-  if (input.personaIds !== undefined) {
-    const scope = parsePersonaScope(input.personaIds);
-    if (!scope.ok) return apiErrorResponse(400, scope.error, { route: 'PATCH /api/api-keys/[id]', field: 'personaIds' });
-    changes.persona_ids = scope.value;
-  }
   if (Object.keys(changes).length === 0) {
-    return apiErrorResponse(400, 'Send name and/or personaIds to change.', {
+    return apiErrorResponse(400, 'Send name to change.', {
       route: 'PATCH /api/api-keys/[id]',
       field: 'body',
     });
@@ -148,18 +135,13 @@ async function patchHandler(
     return apiErrorResponse(409, 'API key is revoked.', { route: 'PATCH /api/api-keys/[id]' });
   }
 
-  if (changes.persona_ids !== undefined && changes.persona_ids !== null && changes.persona_ids.length > 0) {
-    const rejection = await rejectUnownedPersonas(supabase, auth.userId, changes.persona_ids, 'PATCH /api/api-keys/[id]');
-    if (rejection) return rejection;
-  }
-
   const { data: updated, error: updateError } = await supabase
     .from('user_api_keys')
     .update(changes)
     .eq('id', id)
     .eq('user_id', auth.userId)
     .is('revoked_at', null)
-    .select('id, name, key_prefix, persona_ids, created_at, last_used_at, revoked_at')
+    .select('id, name, key_prefix, created_at, last_used_at, revoked_at')
     .maybeSingle();
   if (updateError) {
     logger.error('[api/api-keys] update failed', updateError);

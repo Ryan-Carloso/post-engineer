@@ -74,6 +74,11 @@ select pg_temp.expect_state(
   'ok', 'kick is accepted as a live destination');
 
 select pg_temp.expect_state(
+  $$insert into public.live_destinations (session_id, user_id, provider, provider_account_id)
+    values ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'rumble', 'x')$$,
+  '23514', 'rumble is no longer accepted as a live destination');
+
+select pg_temp.expect_state(
   $$insert into public.social_accounts (user_id, provider, provider_account_id, account_metadata, encrypted_tokens)
     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'kick', '12345', '{}', 'encrypted')$$,
   'ok', 'kick is accepted as a connected account');
@@ -81,9 +86,8 @@ select pg_temp.expect_state(
 select pg_temp.expect_value(
   $$select (has_table_privilege('anon', 'public.live_sessions', 'select')
         or has_table_privilege('authenticated', 'public.live_sessions', 'select')
-        or has_table_privilege('authenticated', 'public.live_destinations', 'select')
-        or has_column_privilege('authenticated', 'public.social_accounts', 'encrypted_rumble_live_connection', 'select'))::text$$,
-  'false', 'anon and authenticated cannot read live tables or the rumble connection column');
+        or has_table_privilege('authenticated', 'public.live_destinations', 'select'))::text$$,
+  'false', 'anon and authenticated cannot read live tables');
 
 select pg_temp.expect_value(
   $$select (select relrowsecurity from pg_class where oid = 'public.live_sessions'::regclass)::text

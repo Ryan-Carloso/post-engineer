@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import Providers from "./providers";
-import WhatsAppFloatingButton from "@/components/ui/whatsapp-button";
 import {
   LANDING_DESCRIPTION,
   LANDING_TITLE,
@@ -61,7 +60,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-dvh flex-col">
         <Providers>
           {children}
-          <WhatsAppFloatingButton />
         </Providers>
         <Analytics />
       </body>

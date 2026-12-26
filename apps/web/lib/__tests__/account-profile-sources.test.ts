@@ -340,12 +340,4 @@ describe('PROFILE_SOURCES', () => {
     expect(fetched.pictureUrl).toBe('https://cdn.example.com/a.png');
     expect(fetched.metadata).toEqual(metadata);
   });
-
-  it('rumble never resyncs: there is no profile API, so the stored channel id stands', async () => {
-    expect(PROFILE_SOURCES.rumble.applies(record('rumble', 'chan-1'))).toBe(false);
-    await expect(PROFILE_SOURCES.rumble.fetch(supabase, 'u1', record('rumble', 'chan-1'))).rejects.toThrow(
-      'RUMBLE_PROFILE_UNAVAILABLE',
-    );
-    expect(getSocialAccountTokens).not.toHaveBeenCalled();
-  });
 });

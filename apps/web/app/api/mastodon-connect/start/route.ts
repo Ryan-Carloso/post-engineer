@@ -52,7 +52,7 @@ function connectFailureResponse(
   mapped: { code: ErrorCode; status: number },
   error: unknown,
   message: string,
-  metadata: { userId: string; instance: string; logId: string },
+  metadata: { user_id: string; instance: string; logId: string },
 ): NextResponse {
   if (mapped.status === 400) {
     return routeErrorResponse(400, message, ROUTE, {
@@ -124,7 +124,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     if (error instanceof MastodonError) {
       const mapped = connectErrorCode(error);
       return connectFailureResponse(mapped, error, errorMessage(mapped.code), {
-        userId,
+        user_id: userId,
         instance: '<invalid>',
         logId,
       });
@@ -139,7 +139,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     return routeErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), ROUTE, {
       cause: error,
       code: ERROR_CODES.INTERNAL_ERROR,
-      metadata: { userId, instance: host, logId },
+      metadata: { user_id: userId, instance: host, logId },
     });
   }
 
@@ -169,7 +169,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         await reportProfileFetchFailed('mastodon', 'connect', error, userId);
       }
       return connectFailureResponse(mapped, error, errorMessage(mapped.code), {
-        userId,
+        user_id: userId,
         instance: host,
         logId,
       });
@@ -178,7 +178,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     return routeErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), ROUTE, {
       cause: error,
       code: ERROR_CODES.INTERNAL_ERROR,
-      metadata: { userId, instance: host, logId },
+      metadata: { user_id: userId, instance: host, logId },
     });
   }
 }

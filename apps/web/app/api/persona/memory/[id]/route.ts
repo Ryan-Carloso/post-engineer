@@ -9,7 +9,6 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { isUuid } from '@/lib/schedule-slot-id';
 import { UpdatePersonaMemoryBodySchema, firstIssue } from '@/lib/contracts/persona-memory';
 import {
-  checkPersonaScope,
   personaRouteSession,
   personaValidationError,
   type PersonaRouteAuth,
@@ -71,8 +70,6 @@ async function lookupOwnedMemory(
     return internalError(route, 'Failed to load the persona memory.');
   }
   if (data === null) return memoryNotFound(route);
-  const scoped = checkPersonaScope(auth.personaIds, data.persona_id, route);
-  if (scoped instanceof NextResponse) return scoped;
   return { auth, supabase, id };
 }
 

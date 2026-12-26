@@ -81,9 +81,6 @@ export interface LiveStore {
   claimPairing(id: string, hash: string, nowIso: string): Promise<boolean>;
   accountExists(userId: string, provider: LiveProvider, accountId: string): Promise<boolean>;
   personaExists(userId: string, personaId: string): Promise<boolean>;
-  accountBoundToPersona(personaId: string, provider: LiveProvider, accountId: string): Promise<boolean>;
-  getRumbleConnection(userId: string, accountId: string): Promise<string | null | undefined>;
-  setRumbleConnection(userId: string, accountId: string, encrypted: string): Promise<boolean>;
 }
 
 const SESSION_COLUMNS =
@@ -208,41 +205,6 @@ export function createLiveStore(supabase: SupabaseClient<Database>): LiveStore {
         .maybeSingle();
       if (error) throw fail('load the persona', error.message);
       return data !== null;
-    },
-    async accountBoundToPersona(personaId, provider, accountId) {
-      const { data, error } = await supabase
-        .from('persona_default_accounts')
-        .select('persona_id')
-        .eq('persona_id', personaId)
-        .eq('provider', provider)
-        .eq('provider_account_id', accountId)
-        .maybeSingle();
-      if (error) throw fail('load the persona account binding', error.message);
-      return data !== null;
-    },
-    async getRumbleConnection(userId, accountId) {
-      const { data, error } = await supabase
-        .from('social_accounts')
-        .select('encrypted_rumble_live_connection')
-        .eq('user_id', userId)
-        .eq('provider', 'rumble')
-        .eq('provider_account_id', accountId)
-        .maybeSingle();
-      if (error) throw fail('load the Rumble live connection', error.message);
-      if (data === null) return undefined;
-      return data.encrypted_rumble_live_connection;
-    },
-    async setRumbleConnection(userId, accountId, encrypted) {
-      const { data, error } = await supabase
-        .from('social_accounts')
-        .update({ encrypted_rumble_live_connection: encrypted, updated_at: new Date().toISOString() })
-        .eq('user_id', userId)
-        .eq('provider', 'rumble')
-        .eq('provider_account_id', accountId)
-        .select('id');
-      if (error) throw fail('save the Rumble live connection', error.message);
-      if (data === null) throw fail('save the Rumble live connection', 'no rows returned');
-      return data.length === 1;
     },
   };
 }

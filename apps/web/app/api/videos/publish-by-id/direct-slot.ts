@@ -184,7 +184,7 @@ async function insertSlot(
     .single();
   if (error || data === null) {
     const removed = await deps.supabase.from('schedules').delete().eq('id', scheduleId).eq('user_id', userId);
-    if (removed.error) logger.error('[publish-by-id] schedule cleanup failed', removed.error, { scheduleId, userId });
+    if (removed.error) logger.error('[publish-by-id] schedule cleanup failed', removed.error, { schedule_id: scheduleId, user_id: userId });
     if (violatedConstraint(error) === UPLOAD_SLOT_REFERENCE_INDEX) throw uploadAlreadyScheduledError();
     throw new Error(`direct publish slot insert failed: ${error?.message ?? 'no row returned'}`);
   }
@@ -248,7 +248,7 @@ export async function queueDirectPublish(
   const slotId = await insertSlot(deps, userId, input, row, scheduleId, slotAt, text);
   await deps.seedNative(slotId);
   await syncDispatchQuietly(deps, slotId, logId);
-  logger.info('[publish-by-id] slot queued', { logId, metadata: { slotId, uploadId: row.id, provider: input.provider } });
+  logger.info('[publish-by-id] slot queued', { logId, metadata: { slotId, upload_id: row.id, provider: input.provider } });
   return { id: slotId, slotAt, status: 'ready' };
 }
 

@@ -11,10 +11,6 @@ import {
 import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { useI18n } from '@/lib/i18n/provider';
 
-export function connectedLabel(t: ReturnType<typeof useI18n>['t'], count: number): string {
-  return t(count === 1 ? 'accounts.accountConnected' : 'accounts.accountsConnected', { count });
-}
-
 export function errorLabel(t: ReturnType<typeof useI18n>['t'], count: number): string {
   return t(count === 1 ? 'accounts.accountWithIssue' : 'accounts.accountsWithIssues', { count });
 }

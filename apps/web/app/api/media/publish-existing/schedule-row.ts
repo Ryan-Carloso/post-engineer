@@ -49,7 +49,7 @@ export async function insertScheduleRow(
     const replayed = await replay();
     if (replayed !== null) return { error: replayed };
   }
-  logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });
+  logger.error('[publish-existing] schedule insert failed', scheduleError, { schedule_id: scheduleId, user_id: userId });
   return {
     error: apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route,

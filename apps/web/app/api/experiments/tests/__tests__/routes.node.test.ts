@@ -32,7 +32,6 @@ import {
 
 const USER_ID = 'user-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 const TEST_ID = '33333333-3333-4333-8333-333333333333';
 const TEST: ExperimentTest = ExperimentTestSchema.parse({
   id: TEST_ID,
@@ -65,7 +64,7 @@ const QUEUE_BODY = {
   thumbnailTag: 'xMark',
 };
 
-function authAs(auth: { isApiKey?: boolean; personaIds?: string[] | null } = {}): void {
+function authAs(auth: { isApiKey?: boolean; keyId?: string } = {}): void {
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: USER_ID, accessToken: 't', ...auth }, error: null } as never);
 }
 
@@ -104,16 +103,12 @@ describe('GET /api/experiments/tests', () => {
     expect(listPersonaTests).not.toHaveBeenCalled();
   });
 
-  it('keeps a scoped API key to its own personas', async () => {
-    authAs({ isApiKey: true, personaIds: [OTHER_PERSONA_ID] });
+  it('lists the tests of any persona of the owner for an API key', async () => {
+    authAs({ isApiKey: true, keyId: 'key-1' });
+    vi.mocked(listPersonaTests).mockResolvedValue([TEST]);
     const response = await GET(new Request(`http://localhost/api/experiments/tests?personaId=${PERSONA_ID}`));
-    expect(response.status).toBe(403);
-    expect(listPersonaTests).not.toHaveBeenCalled();
-  });
-
-  it('denies a key scoped to no persona', async () => {
-    authAs({ isApiKey: true, personaIds: [] });
-    expect((await GET(new Request(`http://localhost/api/experiments/tests?personaId=${PERSONA_ID}`))).status).toBe(403);
+    expect(response.status).toBe(200);
+    expect(listPersonaTests).toHaveBeenCalledWith(expect.anything(), USER_ID, PERSONA_ID);
   });
 
   it('answers 500 when the list fails', async () => {
@@ -147,10 +142,11 @@ describe('POST /api/experiments/tests', () => {
     expect(queueTest).not.toHaveBeenCalled();
   });
 
-  it('keeps a scoped API key to its own personas', async () => {
-    authAs({ isApiKey: true, personaIds: [OTHER_PERSONA_ID] });
-    expect((await POST(jsonPost('/api/experiments/tests', QUEUE_BODY))).status).toBe(403);
-    expect(queueTest).not.toHaveBeenCalled();
+  it('queues a test for any persona of the owner for an API key', async () => {
+    authAs({ isApiKey: true, keyId: 'key-1' });
+    vi.mocked(queueTest).mockResolvedValue({ kind: 'queued', test: TEST });
+    expect((await POST(jsonPost('/api/experiments/tests', QUEUE_BODY))).status).toBe(201);
+    expect(queueTest).toHaveBeenCalledWith(expect.anything(), USER_ID, QUEUE_BODY);
   });
 
   it.each([
@@ -184,7 +180,7 @@ describe('POST /api/experiments/tests/next-variant', () => {
 
   it('answers the variant the server picked for the next post', async () => {
     vi.mocked(assignNextVariant).mockResolvedValue({ kind: 'assigned', assignment: ASSIGNMENT });
-    authAs({ isApiKey: true, personaIds: [PERSONA_ID] });
+    authAs({ isApiKey: true, keyId: 'key-1' });
     const response = await NEXT_VARIANT(jsonPost('/api/experiments/tests/next-variant', { personaId: PERSONA_ID, accountId: 'UC-ana' }));
     expect(response.status).toBe(200);
     expect(NextVariantResponseSchema.parse(await response.json()).assignment).toEqual(ASSIGNMENT);
@@ -207,10 +203,8 @@ describe('POST /api/experiments/tests/next-variant', () => {
     expect(response.status).toBe(status);
   });
 
-  it('refuses a missing account and a foreign persona', async () => {
+  it('refuses a missing account before any assignment', async () => {
     expect((await NEXT_VARIANT(jsonPost('/api/experiments/tests/next-variant', { personaId: PERSONA_ID }))).status).toBe(400);
-    authAs({ isApiKey: true, personaIds: [OTHER_PERSONA_ID] });
-    expect((await NEXT_VARIANT(jsonPost('/api/experiments/tests/next-variant', { personaId: PERSONA_ID, accountId: 'UC-ana' }))).status).toBe(403);
     expect(assignNextVariant).not.toHaveBeenCalled();
   });
 
@@ -230,19 +224,20 @@ describe('POST /api/experiments/tests/[id]/stop', () => {
   });
 
   it('records an agent stop for an API key', async () => {
-    authAs({ isApiKey: true, personaIds: null });
+    authAs({ isApiKey: true, keyId: 'key-1' });
     vi.mocked(loadTest).mockResolvedValue(TEST);
     vi.mocked(stopTest).mockResolvedValue({ kind: 'stopped', test: { ...TEST, status: 'stopped', stoppedBy: 'agent' } });
     await stop(TEST_ID);
     expect(stopTest).toHaveBeenCalledWith(expect.anything(), USER_ID, TEST_ID, 'agent');
   });
 
-  it('hides a test of a persona outside the key scope', async () => {
-    authAs({ isApiKey: true, personaIds: [OTHER_PERSONA_ID] });
+  it('lets an API key stop a test of any persona of its owner', async () => {
+    authAs({ isApiKey: true, keyId: 'key-1' });
     vi.mocked(loadTest).mockResolvedValue(TEST);
+    vi.mocked(stopTest).mockResolvedValue({ kind: 'stopped', test: { ...TEST, status: 'stopped', stoppedBy: 'agent' } });
     const response = await stop(TEST_ID);
-    expect(response.status).toBe(404);
-    expect(stopTest).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(stopTest).toHaveBeenCalledWith(expect.anything(), USER_ID, TEST_ID, 'agent');
   });
 
   it('answers 404 for an unknown test and 400 for a bad id', async () => {

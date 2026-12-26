@@ -1,18 +1,20 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext } from 'react-hook-form';
 import { usePersonaStore } from '@/lib/store';
 
 export const PersonaFormSync = () => {
-  const { formState: { dirtyFields } } = useFormContext();
-  const name = useWatch({ name: 'name' });
+  const { watch } = useFormContext();
 
   useEffect(() => {
-    if (dirtyFields.name && typeof name === 'string') {
-      usePersonaStore.getState().setName(name);
-    }
-  }, [name, dirtyFields.name]);
+    const subscription = watch((values, { name, type }) => {
+      if (type === 'change' && name === 'name' && typeof values.name === 'string') {
+        usePersonaStore.getState().setName(values.name);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [watch]);
 
   return null;
 };

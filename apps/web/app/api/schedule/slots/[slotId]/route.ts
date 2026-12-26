@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { RATE_LIMITS } from '@/lib/rate-limit';
-import { getSlotPost, personaScopeOf } from '@/lib/post-detail';
+import { getSlotPost } from '@/lib/post-detail';
 import { validateScheduleWindow } from '@/lib/schedule-window';
 import { hasExplicitOffset } from '@/lib/timezone';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
@@ -38,7 +38,7 @@ async function getHandler(
 
   let detail;
   try {
-    detail = await getSlotPost(supabase, resolvedSlotId, auth.userId, personaScopeOf(auth));
+    detail = await getSlotPost(supabase, resolvedSlotId, auth.userId);
   } catch (error) {
     logger.error('[api/schedule/slots] slot lookup failed', error);
     return apiErrorResponse(500, 'Failed to load post.', {
@@ -60,7 +60,7 @@ async function deleteHandler(
   if ('error' in opened) return opened.error;
   const { auth, supabase, slotId: resolvedSlotId } = opened;
 
-  const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId, personaScopeOf(auth));
+  const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId);
   if ('error' in owned) return owned.error;
   const slot = owned.slot;
 
@@ -386,7 +386,7 @@ async function patchHandler(
     });
   }
 
-  const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId, personaScopeOf(auth));
+  const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId);
   if ('error' in owned) return owned.error;
   const { slot } = owned;
 

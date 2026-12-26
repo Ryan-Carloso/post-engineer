@@ -521,10 +521,10 @@ describe('image uploads', () => {
   it('refuses to claim an image upload for a video-only network and leaves it ready', async () => {
     const store = makeStore([row({ status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })]);
     const storage = makeStorage(JPEG);
-    await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram', 'rumble'])).rejects.toMatchObject({
+    await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram', '3speak'])).rejects.toMatchObject({
       status: 400,
       code: 'IMAGE_PROVIDER_UNSUPPORTED',
-      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon, devto, hashnode.',
+      message: 'This upload is an image: 3speak publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon, devto, hashnode.',
     });
     expect(store.rows.get('upload-1')?.status).toBe('ready');
     expect(storage.removed).toEqual([]);

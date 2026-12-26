@@ -111,7 +111,7 @@ describe('handleHashnodeUpload', () => {
     });
     expect(logger.warn).toHaveBeenCalledWith(
       '[publish-hashnode] last_used_at touch failed after publishing',
-      { accountId: PUBLICATION_ID, error: expect.any(Error) },
+      { account_id: PUBLICATION_ID, error: expect.any(Error) },
     );
     expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
   });

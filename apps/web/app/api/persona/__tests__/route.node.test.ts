@@ -336,7 +336,7 @@ describe('POST /api/persona', () => {
     expect(posthogMock.captureAs).toHaveBeenCalledWith(
       USER_ID,
       'persona_created',
-      expect.objectContaining({ route: 'POST /api/persona', status: 200, userId: USER_ID, personas_total: 3, $set: { personas_total: 3 } }),
+      expect.objectContaining({ route: 'POST /api/persona', status: 200, user_id: USER_ID, personas_total: 3, $set: { personas_total: 3 } }),
     );
     expect(posthogMock.capture).not.toHaveBeenCalled();
     expect(trackApiEvent).not.toHaveBeenCalled();

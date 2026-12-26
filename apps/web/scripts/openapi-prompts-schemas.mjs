@@ -20,7 +20,7 @@ export function promptOperationSchemas({ success, object, str }) {
       direction: { type: 'string', enum: ['above', 'below'], nullable: true },
       publishFailures: {
         type: 'object',
-        description: 'Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. A persona-scoped key counts only its personas. The group with a null versionId is always zero.',
+        description: 'Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. The group with a null versionId is always zero.',
         properties: {
           failed: { type: 'integer', minimum: 0 },
           attempted: { type: 'integer', minimum: 0 },
@@ -49,7 +49,7 @@ export function promptOperationSchemas({ success, object, str }) {
           required: false,
           format: 'uuid',
           description:
-            'Compare only the videos of this persona. A malformed value answers 400. A persona outside the scope of a scoped API key returns no results; the filter never widens that scope.',
+            'Compare only the videos of this persona. A malformed value answers 400.',
         },
       ],
       response: success({

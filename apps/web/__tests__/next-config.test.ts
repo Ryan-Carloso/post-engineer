@@ -130,11 +130,14 @@ describe('next.config redirects', () => {
       { source: '/posts/history', destination: '/posts', permanent: true },
       { source: '/experiments', destination: '/personas', permanent: false },
       { source: '/metrics', destination: '/personas', permanent: false },
-      { source: '/personas/:id/edit', destination: '/personas/:id/identidade', permanent: false },
+      { source: '/accounts', destination: '/personas#networks', permanent: false },
+      { source: '/prompts', destination: '/recipes#prompts', permanent: false },
+      { source: '/personas/:id/:step(prompts|identidade|personalidade|roteiros|contas|resultados)', destination: '/personas/:id', permanent: false },
+      { source: '/personas/:id/edit', destination: '/personas/:id', permanent: false },
       {
         source: '/persona',
         has: [{ type: 'query', key: 'edit', value: '(?<id>[^&]+)' }],
-        destination: '/personas/:id/identidade',
+        destination: '/personas/:id',
         permanent: false,
       },
     ]);

@@ -51,7 +51,6 @@ describe('userNotice', () => {
     for (const [provider, label] of [
       ['facebook', 'Facebook'],
       ['pinterest', 'Pinterest'],
-      ['rumble', 'Rumble'],
       ['fanvue', 'Fanvue'],
       ['youtube', 'YouTube'],
     ] as const) {

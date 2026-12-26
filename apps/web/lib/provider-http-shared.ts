@@ -112,6 +112,7 @@ export interface ParseOAuthTokenOptions {
   requiredScopes?: readonly string[];
   refreshMissingMessage: string;
   scopeMissingMessage: (missing: readonly string[]) => string;
+  scopeMissingFail?: (missing: readonly string[], granted: readonly string[]) => never;
   fail: (message: string) => never;
 }
 
@@ -135,7 +136,10 @@ export function parseOAuthTokenFields(
     const scope = stringOf(body.scope);
     const granted = scope === null ? [] : scope.split(/\s+/);
     const missing = options.requiredScopes.filter((required) => !granted.includes(required));
-    if (missing.length > 0) options.fail(options.scopeMissingMessage(missing));
+    if (missing.length > 0) {
+      if (options.scopeMissingFail !== undefined) options.scopeMissingFail(missing, granted);
+      options.fail(options.scopeMissingMessage(missing));
+    }
   }
   return {
     accessToken: accessToken as string,

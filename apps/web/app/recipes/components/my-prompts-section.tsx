@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useDeleteCollapse } from '@/hooks/use-delete-collapse';
 import { useUrlState, type UrlState } from '@/hooks/use-url-state';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyPrompt } from '@/lib/use-copy-prompt';
@@ -26,6 +28,10 @@ const EMPTY_DRAFT: UserPromptFormInitial = { title: '', prompt: '', kind: '', vi
 const EMPTY_PROMPTS: PromptSummary[] = [];
 
 type FormState = { mode: 'new' } | { mode: 'edit'; slug: string; draft: PromptDraft };
+
+function promptSlug(prompt: PromptSummary): string {
+  return prompt.slug;
+}
 
 function ownListing(
   data: ReturnType<typeof useUserPromptsQuery>['data'],
@@ -68,6 +74,13 @@ function readPromptSearch(url: UrlState): string {
   return searchParam === null ? '' : searchParam;
 }
 
+const FILTER_THRESHOLD = 8;
+
+function scrollToHash(section: HTMLElement | null): void {
+  if (section === null || window.location.hash !== '#prompts') return;
+  if (typeof section.scrollIntoView === 'function') section.scrollIntoView({ block: 'start' });
+}
+
 export default function MyPromptsSection(): React.ReactElement {
   const { t } = useI18n();
   const url = useUrlState();
@@ -90,8 +103,9 @@ export default function MyPromptsSection(): React.ReactElement {
   const [loadingSlug, setLoadingSlug] = useState<string | null>(null);
 
   const { listing, displayable, own } = ownListing(query.data, search);
+  const { rows, listRef } = useDeleteCollapse<PromptSummary, HTMLUListElement>(own, promptSlug);
   const searching = search.trim() !== '' || kindFilter !== undefined;
-  const emptyMessage = own.length > 0 ? null : searching ? t('userPrompts.noResults') : t('userPrompts.empty');
+  const emptyMessage = rows.length > 0 ? null : searching ? t('userPrompts.noResults') : t('userPrompts.empty');
   const busy =
     createMutation.isPending ||
     updateMutation.isPending ||
@@ -153,7 +167,6 @@ export default function MyPromptsSection(): React.ReactElement {
   };
 
   const remove = async (prompt: PromptSummary): Promise<void> => {
-    if (!window.confirm(t('userPrompts.deleteConfirm'))) return;
     setFailure(null);
     const result = await deleteMutation.mutateAsync(prompt.slug);
     if (!result.success) setFailure(result);
@@ -173,15 +186,11 @@ export default function MyPromptsSection(): React.ReactElement {
   const errorMessage = shownFailure === null ? null : t(promptFailureKey(shownFailure));
 
   return (
-    <div className="flex flex-col gap-4" data-testid="my-prompts-section">
-      <div>
-        <Button
-          type="button"
-          onClick={openNew}
-          disabled={form !== null || busy}
-          data-testid="new-user-prompt-btn"
-          className="rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-on-ink transition-colors hover:bg-ink-soft disabled:opacity-50"
-        >
+    <section ref={scrollToHash} id="prompts" className="flex scroll-mt-24 flex-col gap-4" data-testid="my-prompts-section">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-semibold tracking-tight text-ink">{t('userPrompts.stepTitle')}</h2>
+        <Button type="button" size="sm" variant="outline" onClick={openNew} disabled={form !== null || busy} data-testid="new-user-prompt-btn">
+          <Plus aria-hidden />
           {t('userPrompts.newPrompt')}
         </Button>
       </div>
@@ -202,20 +211,22 @@ export default function MyPromptsSection(): React.ReactElement {
         <InlineFieldError className="mt-0" message={errorMessage} />
       ) : null}
 
-      {listing === null || (displayable.length === 0 && kindFilter === undefined) ? null : (
-        <KindFilterSelect kindFilter={kindFilter} onKindFilter={setKindFilter} />
-      )}
-
-      {listing === null || displayable.length === 0 ? null : (
-        <input
-          type="search"
-          value={search}
-          maxLength={PROMPT_SEARCH_MAX_LENGTH}
-          onChange={(event) => setSearch(event.target.value)}
-          aria-label={t('userPrompts.searchPlaceholder')}
-          data-testid="user-prompts-search"
-          className={INPUT_CLASS}
-        />
+      {listing === null || (displayable.length <= FILTER_THRESHOLD && !searching) ? null : (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="search"
+            value={search}
+            maxLength={PROMPT_SEARCH_MAX_LENGTH}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('userPrompts.searchPlaceholder')}
+            aria-label={t('userPrompts.searchLabel')}
+            data-testid="user-prompts-search"
+            className={INPUT_CLASS}
+          />
+          <div className="sm:mt-1.5 sm:w-52 sm:shrink-0">
+            <KindFilterSelect kindFilter={kindFilter} onKindFilter={setKindFilter} />
+          </div>
+        </div>
       )}
 
       {query.isPending ? (
@@ -233,15 +244,16 @@ export default function MyPromptsSection(): React.ReactElement {
             {t('userPrompts.retry')}
           </Button>
         </div>
-      ) : own.length === 0 ? (
+      ) : rows.length === 0 ? (
         <p className="text-sm text-muted-text">{emptyMessage}</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {own.map((prompt) => (
+        <ul ref={listRef} className="grid grid-cols-1 gap-2">
+          {rows.map(({ item: prompt, leaving }) => (
             <UserPromptRow
               key={prompt.slug}
               prompt={prompt}
               busy={busy}
+              leaving={leaving}
               copied={copier.copiedSlug === prompt.slug}
               onCopy={() => void copier.copyPrompt(prompt.slug)}
               onEdit={() => void openEdit(prompt)}
@@ -251,6 +263,6 @@ export default function MyPromptsSection(): React.ReactElement {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

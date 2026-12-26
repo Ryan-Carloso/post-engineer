@@ -1,6 +1,6 @@
 'use client';
 
-import { OAUTH_PERSONA_SCOPE_NOTICE } from '@/lib/oauth/persona-scope-notice';
+import { OAUTH_PERSONA_NOTICE } from '@/lib/oauth/oauth-persona-notice';
 import { Button } from '@/components/ui/button';
 
 export function OAuthConsentCard({
@@ -25,10 +25,10 @@ export function OAuthConsentCard({
           posts) com a sua conta <span className="font-medium text-ink">{email ?? 'conta desconhecida'}</span>.
         </p>
         <p
-          data-testid="oauth-persona-scope-notice"
+          data-testid="oauth-persona-notice"
           className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm leading-relaxed text-ink ring-1 ring-hairline"
         >
-          {OAUTH_PERSONA_SCOPE_NOTICE}
+          {OAUTH_PERSONA_NOTICE}
         </p>
         {scopes.length > 0 ? (
           <ul className="mt-5 space-y-2">
