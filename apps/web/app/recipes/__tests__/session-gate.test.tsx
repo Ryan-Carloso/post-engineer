@@ -33,6 +33,7 @@ vi.mock('@/lib/self-hosted', () => ({
   isSelfHosted: () => true,
 }));
 
+import { I18nProvider } from '@/lib/i18n/provider';
 import RecipesLayout from '../layout';
 import { useSignedIn } from '@/components/session-gate';
 
@@ -41,7 +42,7 @@ function Probe(): React.ReactElement {
 }
 
 async function renderLayout(children: React.ReactNode = <Probe />): Promise<void> {
-  render(await RecipesLayout({ children }));
+  render(<I18nProvider>{await RecipesLayout({ children })}</I18nProvider>);
 }
 
 describe('/recipes session gate', () => {

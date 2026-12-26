@@ -17,7 +17,7 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('h1', 'Redes conectadas').should('be.visible');
+    cy.contains('h2', 'Redes conectadas').scrollIntoView().should('be.visible');
     cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 18);
   });
 
@@ -117,7 +117,7 @@ describe('Accounts — UI', () => {
 
     cy.contains('Canal Alpha').should('be.visible');
     cy.contains('@meu.perfil').should('be.visible');
-    cy.contains('button', '+ Conectar outra conta').should('be.visible');
+    cy.get('button[aria-label="+ Conectar outra conta"]').first().scrollIntoView().should('be.visible');
   });
 
   it('mostra a inicial quando o thumbnail da conta retorna 403', () => {
@@ -162,7 +162,7 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('button', 'Conectar uma conta').first().click();
+    cy.get('button[aria-label="Conectar uma conta"]').first().click();
     cy.contains('Não foi possível iniciar o OAuth.').should('be.visible');
   });
 
@@ -290,7 +290,7 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('h1', 'Redes conectadas').should('be.visible');
+    cy.contains('h2', 'Redes conectadas').scrollIntoView().should('be.visible');
     cy.get('button[aria-label="Conectar uma conta"]').first().scrollIntoView().should('be.visible');
     cy.window().then((browserWindow) => {
       expect(browserWindow.document.documentElement.scrollWidth).to.be.at.most(browserWindow.innerWidth);

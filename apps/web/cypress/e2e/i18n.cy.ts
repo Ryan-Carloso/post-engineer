@@ -1,9 +1,5 @@
-function visitHomeAsReturningUser(): void {
-  cy.visit('/', {
-    onBeforeLoad(win) {
-      win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
-    },
-  });
+function visitHome(): void {
+  cy.visit('/');
 }
 
 describe('i18n — troca de idioma via UI', () => {
@@ -31,13 +27,14 @@ describe('i18n — troca de idioma via UI', () => {
     }).as('getScheduleStatus');
 
 
-    visitHomeAsReturningUser();
+    visitHome();
     cy.wait('@getSchedules');
   });
 
   it('persiste o idioma escolhido no localStorage entre visitas', () => {
+    cy.get('[data-testid=account-menu-trigger]').click();
     cy.contains('button', 'EN').click();
-    cy.contains('a', 'Networks').should('be.visible');
+    cy.contains('a', 'Channels').should('be.visible');
 
     cy.window().then((win) => {
       expect(win.localStorage.getItem('social-hub-locale')).to.eq('en');
@@ -45,7 +42,7 @@ describe('i18n — troca de idioma via UI', () => {
 
     cy.visit('/');
     cy.wait('@getSchedules');
-    cy.contains('a', 'Networks').should('be.visible');
+    cy.contains('a', 'Channels').should('be.visible');
   });
 
   it('aplica o idioma salvo no localStorage em outras páginas', () => {
@@ -53,20 +50,21 @@ describe('i18n — troca de idioma via UI', () => {
       win.localStorage.setItem('social-hub-locale', 'en');
     });
 
-    cy.visit('/accounts');
+    cy.visit('/personas');
     cy.wait('@getAccounts');
 
-    cy.contains('a', 'Networks').should('be.visible');
+    cy.contains('a', 'Channels').should('be.visible');
   });
 
-  it('traduz o conteúdo da página de contas ao trocar o idioma', () => {
-    cy.visit('/accounts');
+  it('traduz o conteúdo da página de canais ao trocar o idioma', () => {
+    cy.visit('/personas');
     cy.wait('@getAccounts');
 
-    cy.contains('h1', 'Redes conectadas').should('be.visible');
+    cy.contains('h1', 'Canais').should('be.visible');
 
+    cy.get('[data-testid=account-menu-trigger]').click();
     cy.contains('button', 'EN').click();
-    cy.contains('h1', 'Connected networks').scrollIntoView().should('be.visible');
+    cy.contains('h1', 'Channels').should('be.visible');
   });
 
   it('usa o idioma padrão quando o localStorage tem valor inválido', () => {
@@ -77,7 +75,7 @@ describe('i18n — troca de idioma via UI', () => {
     cy.visit('/');
     cy.wait('@getSchedules');
 
-    cy.contains('a', 'Redes').should('be.visible');
+    cy.contains('a', 'Canais').should('be.visible');
   });
 });
 

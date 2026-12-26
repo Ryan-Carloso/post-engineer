@@ -1,5 +1,4 @@
 export {
-  PublishFailuresResponseSchema,
   ANALYTICS_STATUSES,
   METRICS_FILTER_MAX_LENGTH,
   METRICS_NONE,
@@ -14,7 +13,6 @@ export {
   parseMetricsQuery,
   parsePublishFailuresQuery,
   parseRetentionCurveQuery,
-  publishFailuresSearchParams,
 } from '@/lib/contracts/metrics';
 export type {
   AnalyticsStatus,
@@ -30,10 +28,8 @@ export type {
   MetricsRowView,
   MetricsWindow,
   FailureCategory,
-  FailurePeriod,
   PublishFailureBar,
   PublishFailuresQuery,
-  PublishFailuresResponse,
   ReadableMetricsWindow,
 } from '@/lib/contracts/metrics';
 import type { ReadableMetricsWindow } from '@/lib/contracts/metrics';

@@ -12,10 +12,6 @@ import {
   emptyPersonaDefaultAccounts,
   type PersonaDefaultAccounts,
 } from '@/lib/persona-publishing-accounts';
-import {
-  identityCardFormValue,
-  sameIdentityCardText,
-} from '@/lib/persona-identity-card-form';
 
 function emptySelection(): Record<SocialProvider, string[]> {
   const selection = {} as Record<SocialProvider, string[]>;
@@ -157,18 +153,11 @@ interface PersonaFormState {
   result: CreatePersonaResult | null;
   publishingAccounts: PersonaDefaultAccounts;
   publishingAccountsLoaded: boolean;
-  publishingAccountsFailed: boolean;
   loadedPublishingAccounts: PersonaDefaultAccounts | null;
-  identityCardDraft: string;
-  identityCardLoaded: string;
   isSubmitting: boolean;
-  setIdentityCardText: (value: string) => void;
-  applyServerIdentityCard: (text: string) => void;
-  resetIdentityCard: () => void;
   setSubmitting: (value: boolean) => void;
   setPublishingAccounts: (accounts: PersonaDefaultAccounts) => void;
   setPublishingAccountsLoaded: (loaded: boolean) => void;
-  setPublishingAccountsFailed: (failed: boolean) => void;
   setLoadedPublishingAccounts: (accounts: PersonaDefaultAccounts) => void;
   setName: (value: string) => void;
   setAiLabel: (value: boolean) => void;
@@ -188,10 +177,7 @@ const initialPersonaState = {
   result: null,
   publishingAccounts: emptyPersonaDefaultAccounts(),
   publishingAccountsLoaded: true,
-  publishingAccountsFailed: false,
   loadedPublishingAccounts: null,
-  identityCardDraft: '',
-  identityCardLoaded: '',
   isSubmitting: false,
 };
 
@@ -205,15 +191,7 @@ export const usePersonaStore = create<PersonaFormState>()(
     setResult: (result) => set({ result }),
     setPublishingAccounts: (publishingAccounts) => set({ publishingAccounts }),
     setPublishingAccountsLoaded: (publishingAccountsLoaded) => set({ publishingAccountsLoaded }),
-    setPublishingAccountsFailed: (publishingAccountsFailed) => set({ publishingAccountsFailed }),
     setLoadedPublishingAccounts: (loadedPublishingAccounts) => set({ loadedPublishingAccounts }),
-    setIdentityCardText: (value) => set({ identityCardDraft: value }),
-    applyServerIdentityCard: (text) =>
-      set((s) => ({
-        identityCardLoaded: text,
-        identityCardDraft: sameIdentityCardText(s.identityCardDraft, s.identityCardLoaded) ? text : s.identityCardDraft,
-      })),
-    resetIdentityCard: () => set({ identityCardDraft: '', identityCardLoaded: '' }),
     setSubmitting: (isSubmitting) => set({ isSubmitting }),
     resetForm: () => set({ ...initialPersonaState, publishingAccounts: emptyPersonaDefaultAccounts() }),
     buildPersonaFormData: () => {
@@ -223,8 +201,6 @@ export const usePersonaStore = create<PersonaFormState>()(
       formData.append('publishingAccounts', JSON.stringify(s.publishingAccounts));
       formData.append('aiLabel', String(s.aiLabel));
       if (s.photo) formData.append('photo', s.photo);
-      const identityCard = identityCardFormValue(s.identityCardDraft, s.identityCardLoaded);
-      if (identityCard !== null) formData.append('identityCard', identityCard);
       return formData;
     },
     buildPersonaEditFormData: () => {
@@ -233,8 +209,6 @@ export const usePersonaStore = create<PersonaFormState>()(
       formData.append('name', s.name.trim());
       formData.append('aiLabel', String(s.aiLabel));
       if (s.photo) formData.append('photo', s.photo);
-      const identityCard = identityCardFormValue(s.identityCardDraft, s.identityCardLoaded);
-      if (identityCard !== null) formData.append('identityCard', identityCard);
       return formData;
     },
   }),

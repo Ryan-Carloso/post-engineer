@@ -1,6 +1,5 @@
 export const persona = {
   title: 'Criar persona',
-  subtitle: 'Agrupe as contas em que a persona publica e dê a ela uma foto e um cartão de identidade.',
   photoLabel: 'Foto da persona',
   photoUpload: 'Enviar foto',
   photoCurrent: 'Foto atual',

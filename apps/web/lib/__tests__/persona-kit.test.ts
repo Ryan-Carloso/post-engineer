@@ -1,40 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import {
-  PERSONA_KIT_STEPS,
-  isPersonaKitStep,
-  personaIdFromPath,
-  personaKitHref,
-} from '../persona-kit';
+import { personaIdFromPath, personaKitHref } from '../persona-kit';
 
-describe('persona kit steps', () => {
-  it('lists the six steps in kit order', () => {
-    expect(PERSONA_KIT_STEPS).toEqual(['prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados']);
-  });
-
-  it('accepts only known steps', () => {
-    expect(isPersonaKitStep('personalidade')).toBe(true);
-    expect(isPersonaKitStep('edit')).toBe(false);
-    expect(isPersonaKitStep(undefined)).toBe(false);
-  });
-
-  it('builds step links', () => {
-    expect(personaKitHref('p-1')).toBe('/personas/p-1');
-    expect(personaKitHref('p 1', 'prompts')).toBe('/personas/p%201/prompts');
-  });
-});
-
-describe('personaIdFromPath', () => {
-  it('reads the id from kit steps and the legacy edit path', () => {
-    expect(personaIdFromPath('/personas/p-1/identidade')).toBe('p-1');
-    expect(personaIdFromPath('/personas/p-1/prompts')).toBe('p-1');
-    expect(personaIdFromPath('/personas/p%201/resultados')).toBe('p 1');
+describe('persona page address', () => {
+  it('reads back the id it writes', () => {
+    expect(personaKitHref('a b/c')).toBe('/personas/a%20b%2Fc');
+    expect(personaIdFromPath(personaKitHref('a b/c'))).toBe('a b/c');
     expect(personaIdFromPath('/personas/p-1/edit')).toBe('p-1');
   });
 
-  it('ignores other paths and broken encodings', () => {
-    expect(personaIdFromPath('/personas')).toBeNull();
-    expect(personaIdFromPath('/persona')).toBeNull();
-    expect(personaIdFromPath('/personas/p-1/unknown')).toBeNull();
-    expect(personaIdFromPath('/personas/%E0%A4%A/identidade')).toBeNull();
+  it.each(['/personas', '/persona', '/personas/p-1/contas', '/personas/%E0%A4%A'])('finds no persona in %s', (pathname) => {
+    expect(personaIdFromPath(pathname)).toBeNull();
   });
 });

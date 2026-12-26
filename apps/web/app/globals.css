@@ -434,3 +434,115 @@ input {
     white-space: nowrap;
   }
 }
+
+@utility motion-menu {
+  animation: menu-grow 140ms ease-out;
+}
+@keyframes menu-grow {
+  from { opacity: 0; scale: 0.9; }
+}
+
+@utility motion-dialog {
+  animation: dialog-rise 180ms ease-out;
+}
+@keyframes dialog-rise {
+  from { opacity: 0; scale: 0.96; }
+}
+
+@utility motion-pop {
+  animation: count-pop 320ms ease-out;
+}
+@keyframes count-pop {
+  40% { scale: 1.3; }
+}
+
+@utility motion-digit {
+  --roll: 1;
+  position: relative;
+  display: inline-block;
+  overflow: clip;
+  vertical-align: bottom;
+  &[data-direction='down'] { --roll: -1; }
+  & > span {
+    display: inline-block;
+    animation: digit-in 350ms ease-out;
+  }
+  &::before {
+    content: attr(data-before);
+    position: absolute;
+    inset: 0;
+    animation: digit-out 350ms ease-out forwards;
+  }
+}
+@keyframes digit-in {
+  from { translate: 0 calc(100% * var(--roll)); }
+}
+@keyframes digit-out {
+  to { translate: 0 calc(-100% * var(--roll)); visibility: hidden; }
+}
+
+@utility motion-progress-check {
+  & > circle {
+    stroke-dasharray: 28 100;
+    transform-origin: center;
+    animation: check-spin 900ms linear infinite;
+  }
+  &[data-state='done'] > circle { animation: check-close 300ms ease-out forwards; }
+  & > path {
+    stroke-dasharray: 100;
+    animation: check-draw 250ms ease-out 250ms backwards;
+  }
+}
+@keyframes check-spin {
+  to { rotate: 1turn; }
+}
+@keyframes check-close {
+  to { stroke-dasharray: 100 0; rotate: 0.5turn; }
+}
+@keyframes check-draw {
+  from { stroke-dashoffset: 100; opacity: 0; }
+}
+
+@utility motion-enter {
+  animation: row-enter 320ms ease-out backwards;
+}
+@utility motion-stagger {
+  & > * { animation: row-enter 320ms ease-out backwards; }
+  & > :nth-child(2) { animation-delay: 200ms; }
+  & > :nth-child(3) { animation-delay: 400ms; }
+  & > :nth-child(n + 4) { animation-delay: 600ms; }
+}
+@keyframes row-enter {
+  from { opacity: 0; translate: 0 12px; }
+}
+
+@utility motion-carousel-item {
+  @supports (animation-timeline: view(inline)) {
+    animation: carousel-depth linear both;
+    animation-timeline: view(inline);
+  }
+}
+@keyframes carousel-depth {
+  from, to { scale: 0.84; opacity: 0.6; }
+  50% { scale: 1; opacity: 1; }
+}
+
+[data-theme-wipe]::view-transition-old(root),
+[data-theme-wipe]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(.persona-expand) {
+  animation-duration: 350ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+  .motion-carousel-item { animation: none; }
+  .motion-enter { animation: none; }
+  .motion-stagger > * { animation: none; }
+}

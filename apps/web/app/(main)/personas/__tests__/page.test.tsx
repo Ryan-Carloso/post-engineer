@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -10,8 +10,6 @@ vi.mock('next/image', () => ({
 
 vi.mock('@/lib/api', () => ({
   usePersonaListQuery: vi.fn(),
-  fetchDeletePreview: vi.fn(),
-  deletePersona: vi.fn(),
 }));
 
 vi.mock('@/lib/ui', () => ({
@@ -37,8 +35,10 @@ vi.mock('@/lib/i18n/provider', () => {
   };
 });
 
+vi.mock('../../accounts/accounts-section', () => ({ AccountsSection: () => <section data-testid="accounts-section" /> }));
+
 import PersonasPage from '../page';
-import { usePersonaListQuery, fetchDeletePreview, deletePersona } from '@/lib/api';
+import { usePersonaListQuery } from '@/lib/api';
 import { I18nProvider } from '@/lib/i18n/provider';
 
 function createWrapper() {
@@ -71,7 +71,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
   it('keeps the header and shows a delayed loading status while the list is loading', async () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true } as never);
     render(<PersonasPage />, { wrapper: createWrapper() });
-    expect(screen.getByText('personas.title')).toBeInTheDocument();
+    expect(screen.getByText('nav.channels')).toBeInTheDocument();
     expect(screen.queryByRole('status')).toBeNull();
     expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
   });
@@ -109,8 +109,13 @@ describe('app/(main)/personas/page — PersonasPage', () => {
   it('empty state CTA links to persona creation', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: [], isLoading: false } as never);
     render(<PersonasPage />, { wrapper: createWrapper() });
-    const cta = screen.getByRole('link', { name: 'personas.createFirst' });
+    const cta = screen.getByRole('link', { name: 'personas.createNew' });
     expect(cta.getAttribute('href')).toBe('/persona');
+  });
+
+  it('keeps the networks on the same page as the personas', () => {
+    render(<PersonasPage />, { wrapper: createWrapper() });
+    expect(screen.getByTestId('accounts-section')).toBeInTheDocument();
   });
 
   it('shows each persona name when personas exist', () => {
@@ -124,73 +129,16 @@ describe('app/(main)/personas/page — PersonasPage', () => {
 
   it('whole card is clickable and opens editing', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
-    const editLinks = screen.getAllByRole('link', { name: 'personas.details' });
+    const editLinks = screen.getAllByRole('link', { name: /Ana Voyeur|Bruno Grave/ });
     expect(editLinks).toHaveLength(2);
     expect(editLinks[0].getAttribute('href')).toBe('/personas/p-1');
     expect(editLinks[1].getAttribute('href')).toBe('/personas/p-2');
   });
 
-  it('card has no edit or eye buttons (editing lives in details)', () => {
+  it('keeps edit and delete out of the card, on the persona page', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
     expect(screen.queryByRole('link', { name: 'personas.edit' })).toBeNull();
-    expect(screen.queryByTestId('icon-eye')).toBeNull();
-    expect(screen.queryByTestId('icon-pencil')).toBeNull();
-  });
-
-  it('card delete button opens the confirmation modal', async () => {
-    vi.mocked(fetchDeletePreview).mockResolvedValue({
-      success: true,
-      counts: { schedules: 0, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 },
-    });
-    render(<PersonasPage />, { wrapper: createWrapper() });
-
-    const deleteButtons = screen.getAllByRole('button', { name: 'personas.delete' });
-    expect(deleteButtons).toHaveLength(2);
-
-    fireEvent.click(deleteButtons[0]);
-    await waitFor(() => {
-      expect(fetchDeletePreview).toHaveBeenCalledWith('p-1');
-    });
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
-    expect(screen.getByText('personas.deleteDialogTypeName')).toBeInTheDocument();
-  });
-
-  it('deletes after typing the name and closes the modal', async () => {
-    vi.mocked(fetchDeletePreview).mockResolvedValue({
-      success: true,
-      counts: { schedules: 0, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 },
-    });
-    vi.mocked(deletePersona).mockResolvedValue({ success: true });
-    render(<PersonasPage />, { wrapper: createWrapper() });
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'personas.delete' })[0]);
-    await screen.findByRole('alertdialog');
-    fireEvent.change(screen.getByLabelText('personas.deleteDialogTypeName'), {
-      target: { value: 'Ana Voyeur' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'personas.deleteConfirm' }));
-
-    await waitFor(() => {
-      expect(deletePersona).toHaveBeenCalledWith('p-1');
-    });
-    await waitFor(() => {
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    });
-  });
-
-  it('does not delete when the user closes the modal without confirming', async () => {
-    vi.mocked(fetchDeletePreview).mockResolvedValue({
-      success: true,
-      counts: { schedules: 0, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 },
-    });
-    render(<PersonasPage />, { wrapper: createWrapper() });
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'personas.delete' })[0]);
-    await screen.findByRole('alertdialog');
-    fireEvent.click(screen.getByRole('button', { name: 'personas.cancel' }));
-
-    expect(deletePersona).not.toHaveBeenCalled();
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'personas.delete' })).toBeNull();
   });
 
   it('shows the bound publishing accounts on the card', () => {
@@ -223,7 +171,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
       isLoading: false,
     } as never);
     render(<PersonasPage />, { wrapper: createWrapper() });
-    expect(screen.getByLabelText('personas.boundAccountsLabel')).toBeInTheDocument();
+    expect(screen.getByText('personas.boundAccountsLabel')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'youtube' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'instagram' })).toBeInTheDocument();
     expect(screen.getByText('×2')).toBeInTheDocument();
@@ -261,7 +209,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     } as never);
     render(<PersonasPage />, { wrapper: createWrapper() });
     expect(screen.getByText('personas.noBoundAccounts')).toBeInTheDocument();
-    expect(screen.queryByLabelText('personas.boundAccountsLabel')).toBeNull();
+    expect(screen.queryByText('personas.boundAccountsLabel')).toBeNull();
   });
 
   it('warns when the binding is absent (legacy record)', () => {

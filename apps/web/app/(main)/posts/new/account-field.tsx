@@ -5,10 +5,9 @@ import { Users } from 'lucide-react';
 
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { Card } from '@/components/ui/card';
 import { PROVIDER_LABELS, type AccountOption } from '@/lib/account-options';
@@ -63,10 +62,7 @@ export function AccountField({
 
   return (
     <Card as="section" data-testid="composer-accounts">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-base font-semibold text-ink">{t('composer.accountsLabel')}</h2>
-        <FieldHint className="mt-0">{t('composer.accountsHint')}</FieldHint>
-      </div>
+      <h2 className="text-base font-semibold text-ink">{t('composer.accountsLabel')}</h2>
 
       {loading ? (
         <DeferredLoading loading label={t('loading.page')} className="mt-4 py-6" />
@@ -89,15 +85,12 @@ export function AccountField({
           />
         </div>
       ) : (
-        <div className="mt-4 space-y-5">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {groups.map(({ provider, accounts: providerAccounts }) => (
             <div key={provider}>
               <div className="flex items-center gap-2">
                 <ProviderIcon provider={provider} />
                 <p className="text-sm font-semibold text-ink">{PROVIDER_LABELS[provider]}</p>
-                <Badge variant="secondary">
-                  {providerAccounts.length}
-                </Badge>
               </div>
               <div className="mt-2 grid grid-cols-1 gap-3">
                 {providerAccounts.map((account) => (

@@ -78,7 +78,9 @@ describe('web post composer', () => {
     cy.get('[data-testid=composer-submit]').should('contain', 'Agendar post');
     cy.screenshot('post-composer-desktop-pt', { capture: 'viewport' });
 
+    cy.get('[data-testid=account-menu-trigger]').click();
     cy.contains('button', 'EN').click();
+    cy.get('[data-testid=account-menu-trigger]').click();
     cy.get('[data-testid=composer-fields]').should('contain', 'Post text');
     cy.get('[data-testid=composer-submit]').should('contain', 'Schedule post');
     cy.screenshot('post-composer-desktop-en', { capture: 'viewport' });

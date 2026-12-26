@@ -1,5 +1,5 @@
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const PATH = `/personas/${PERSONA_ID}/identidade`;
+const PATH = `/personas/${PERSONA_ID}`;
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], fanvue: [], telegram: [], tumblr: [], ghost: [],
@@ -30,7 +30,6 @@ function mockEditPage(state: BibleState): void {
     body: { authenticated: true, accounts: [{ provider: 'youtube', recordId: 'r1', channelId: 'UC1', channelName: 'Canal Um' }], message: 'ok' },
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
-  cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
   cy.intercept('GET', '/api/persona/bible*', (request) => {
     request.reply({ statusCode: 200, body: { success: true, bible: state.stored, bibleUpdatedAt: state.stored === null ? null : '2026-12-01T10:00:00.000Z' } });
   }).as('getBible');
@@ -55,9 +54,8 @@ function visitEdit(): void {
       cy.visit(PATH);
     }
   });
-  cy.get('#persona-name', { timeout: 15_000 }).should('have.value', 'Ana Bible');
-  cy.get('[data-testid="persona-kit"] header a').click();
-  cy.get('[data-testid="persona-kit-card-personalidade"]').click();
+  cy.get('[data-testid="persona-kit-name"]', { timeout: 15_000 }).should('contain', 'Ana Bible');
+  cy.get('[data-testid="persona-voice"] summary').click();
 }
 
 function markdown(): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {

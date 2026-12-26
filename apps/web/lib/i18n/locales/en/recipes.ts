@@ -1,7 +1,5 @@
 export const recipesI18nEn = {
-  title: 'API and MCP setup',
-  subtitle:
-      'Create your API key, connect your agent over MCP, and start publishing with your account.',
+  title: 'Connect your agent',
   copyFullPrompt: 'Copy this prompt',
   copyTitle: 'Full prompt',
   copiedPrompt: 'Copied!',

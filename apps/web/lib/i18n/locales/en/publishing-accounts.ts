@@ -1,11 +1,10 @@
 export const publishingAccountsStrings = {
   persona: {
     publishingAccountsLabel: 'Publishing accounts',
-    publishingAccountsHint:
-      'This persona publishes only to these accounts — at least one is required. When a post is published without choosing accounts, it goes to these accounts.',
+    publishingAccountsHint: 'Pick at least one account. Posts created without a chosen account go to all of them.',
     publishingAccountsLoadError: 'Could not load the publishing accounts.',
     publishingAccountsSaveError: 'Could not save the publishing accounts.',
-    publishingAccountsNoAccounts: 'No {provider} accounts connected.',
+    publishingAccountsMissing: 'Networks without a connected account',
     connectAccounts: 'Connect accounts',
   },
 } as const;

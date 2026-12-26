@@ -25,13 +25,7 @@ describe('NewPostButton', () => {
   });
 
 
-  it('says the calendar lists web and agent posts, and keeps the locales in sync', () => {
-    expect(postsCalendarStringsPt.posts.subtitle).toBe(
-      'Calendário das publicações feitas pela web e pelo seu agente no MCP.',
-    );
-    expect(postsCalendarStringsEn.posts.subtitle).toBe(
-      'Calendar of the posts made on the web and by your agent through the MCP.',
-    );
+  it('keeps the calendar locales in sync', () => {
     expect(Object.keys(postsCalendarStringsPt.posts).sort()).toEqual(
       Object.keys(postsCalendarStringsEn.posts).sort(),
     );

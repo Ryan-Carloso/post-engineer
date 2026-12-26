@@ -117,8 +117,6 @@ export const OAUTH_CONNECT_PROVIDERS: readonly OAuthConnectProvider[] = ACCOUNT_
     !(WEB_ONLY_CONNECT_PROVIDERS as readonly string[]).includes(provider),
 );
 
-export const QUICK_CONNECT_PROVIDERS: readonly SocialProvider[] = ['youtube', 'pinterest', 'linkedin'];
-
 export function isOAuthConnectProvider(value: unknown): value is OAuthConnectProvider {
   return typeof value === 'string' && (OAUTH_CONNECT_PROVIDERS as readonly string[]).includes(value);
 }

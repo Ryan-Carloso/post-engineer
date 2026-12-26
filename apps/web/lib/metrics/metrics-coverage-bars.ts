@@ -1,8 +1,7 @@
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import type { CoverageNetworkTotal } from './metrics-query';
 
-export const COVERAGE_SEGMENTS = ['collected', 'waiting', 'missed', 'noTarget', 'publishFailed'] as const;
-export type CoverageSegment = (typeof COVERAGE_SEGMENTS)[number];
+export type CoverageSegment = 'collected' | 'waiting' | 'missed' | 'noTarget' | 'publishFailed';
 
 export interface CoverageNetworkCounts {
   collected: number;

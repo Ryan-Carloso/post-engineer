@@ -5,7 +5,6 @@ const EMPTY_ACCOUNTS = {
   pinterest: [], '3speak': [], fanvue: [], telegram: [], tumblr: [], ghost: [],
   wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
 };
-const STEPS = ['prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
 
 function mockKit(): void {
   cy.intercept('GET', '/api/persona/list', {
@@ -23,9 +22,7 @@ function mockKit(): void {
     body: { authenticated: true, accounts: [{ provider: 'youtube', recordId: 'r1', channelId: 'UC1', channelName: 'Canal Um' }], message: 'ok' },
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
-  cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
   cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: { version: 1, summary: 'Coach de corrida' }, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' } });
-  cy.intercept('GET', '/api/persona/memory*', { statusCode: 200, body: { success: true, memories: [], total: 0 } });
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
 }
 
@@ -40,10 +37,6 @@ function visitKit(path: string): void {
   cy.get('[data-testid="persona-kit"]', { timeout: 15_000 }).should('contain', 'Emma Kit');
 }
 
-function card(name: (typeof STEPS)[number]): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get(`[data-testid="persona-kit-card-${name}"]`);
-}
-
 for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }]) {
   describe(`Persona kit — ${viewport.name}`, () => {
     beforeEach(() => {
@@ -52,32 +45,27 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       mockKit();
     });
 
-    it('opens on a hub and goes into one area at a time without horizontal scroll', () => {
+    it('shows the whole persona on one page without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
-      for (const name of STEPS) card(name).should('be.visible');
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
       });
-      card('personalidade').click();
+      cy.get('[data-testid="persona-voice"] summary').scrollIntoView().click();
       cy.get('[data-testid="persona-bible-markdown"]').should('have.value', '# Personality\n\n## Summary\n\nCoach de corrida\n');
-      cy.get('[data-testid="persona-kit"] header a').click();
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
-      card('prompts').click();
-      cy.get('[data-testid="persona-prompts-section"]').should('be.visible');
-      cy.get('[data-testid="persona-prompts-linked-empty"]').should('be.visible');
-      cy.get('[data-testid="persona-prompts-library-link"]').should('have.attr', 'href', '/prompts');
-      cy.get('[data-testid="persona-kit"] header a').click();
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
-      card('identidade').click();
+      cy.get('[data-testid="persona-profile"] summary').scrollIntoView().click();
       cy.get('#persona-name').should('have.value', 'Emma Kit');
+      cy.get('[data-testid="persona-save-bar"]').should('not.exist');
+      cy.get('#persona-name').type(' Rose');
+      cy.get('[data-testid="persona-save-bar"]').should('be.visible');
     });
 
     it('redirects the old edit links into the kit', () => {
       visitKit(`/persona?edit=${PERSONA_ID}`);
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/identidade`);
-      visitKit(`/personas/${PERSONA_ID}/edit`);
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/identidade`);
+      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
+      for (const step of ['edit', 'contas', 'resultados']) {
+        visitKit(`/personas/${PERSONA_ID}/${step}`);
+        cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
+      }
     });
   });
 }
@@ -89,7 +77,7 @@ describe('Personas list and create page', () => {
     mockKit();
   });
 
-  it('shows bound accounts, warns on unbound personas and deletes after typing the name', () => {
+  it('shows bound accounts, warns on unbound personas and deletes from the persona page after typing the name', () => {
     cy.intercept('GET', '/api/persona/list', {
       statusCode: 200,
       body: {
@@ -111,15 +99,17 @@ describe('Personas list and create page', () => {
     });
     cy.intercept('DELETE', '/api/persona?personaId=*', { statusCode: 200, body: { success: true } }).as('deletePersona');
     cy.visit('/personas');
-    cy.contains('h1', 'Personas').should('be.visible');
+    cy.contains('h1', 'Canais').should('be.visible');
     cy.contains('Emma Kit').should('be.visible');
     cy.contains('×2').should('be.visible');
     cy.contains('Nenhuma conta ligada').should('be.visible');
-    cy.get('button[aria-label="Deletar persona"]').first().click();
+    cy.contains('a', 'Emma Kit').click();
+    cy.contains('button', 'Deletar persona', { timeout: 15_000 }).scrollIntoView().click();
     cy.get('[role="alertdialog"]').should('be.visible');
     cy.get('#delete-persona-confirm-name').type('Emma Kit');
     cy.contains('[role="alertdialog"] button', 'Deletar').click();
     cy.wait('@deletePersona');
+    cy.location('pathname').should('eq', '/personas');
     cy.get('[role="alertdialog"]').should('not.exist');
   });
 
@@ -127,7 +117,7 @@ describe('Personas list and create page', () => {
     cy.intercept('GET', '/api/persona/list', { statusCode: 200, body: { authenticated: true, personas: [] } });
     cy.visit('/personas');
     cy.contains('Você ainda não tem personas').should('be.visible');
-    cy.contains('a', 'Criar primeira persona').click();
+    cy.contains('a', 'Nova persona').click();
     cy.location('pathname').should('eq', '/persona');
     cy.contains('h1', 'Criar persona').should('be.visible');
     cy.get('#persona-name').should('be.visible');

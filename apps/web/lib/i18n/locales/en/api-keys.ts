@@ -1,7 +1,6 @@
 import { mcpToolDescEn } from './mcp-tools';
 
 const apiKeysBaseEn = {
-  title: 'API Keys',
   createSuccess: 'Key generated successfully!',
   copied: 'Copied!',
   copyKey: 'Copy key',
@@ -47,13 +46,11 @@ const apiKeysBaseEn = {
   agentSetupHintOpencode: 'Paste into an OpenCode session. It sets up opencode.json.',
   agentSetupHintOtherLocal: 'Paste into any agent that supports local MCP servers.',
   toolsTitle: 'Available tools',
-  toolsSubtitle: 'Here are the tools your AI agent gets access to after connecting.',
   
   
 } as const;
 
 const apiKeysI18nEn = {
-  subtitle: 'Create and manage keys for your agents.',
   nameOptionalLabel: 'Key name (optional)',
   defaultKeyName: 'My agent',
   allPersonasHint: 'The key reaches every persona, including the ones you create later.',

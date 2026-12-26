@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/i18n/provider', async () => {
@@ -220,7 +220,6 @@ describe('PersonaPublishingAccountsSection', () => {
     render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
     await screen.findAllByTestId('account-card-select');
 
-    expect(screen.getByText('3Speak')).toBeInTheDocument();
     expect(screen.getByText('bob')).toBeInTheDocument();
     expect(reportAccountCardDisplay).toHaveBeenCalledWith(expect.objectContaining({
       provider: '3speak',
@@ -416,17 +415,17 @@ describe('PersonaPublishingAccountsSection', () => {
     expect(fetchMock).toHaveBeenCalledWith(DEFAULTS_URL);
   });
 
-  it('shows a per-provider "none connected" hint with a link to /accounts', async () => {
+  it('names the networks without an account once, next to one link to /accounts', async () => {
     mockFetchOnce(serverDefaults);
     render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
     await screen.findAllByTestId('account-card-select');
 
-    expect(screen.getByText('No LinkedIn accounts connected.')).toBeInTheDocument();
-    expect(screen.getByText('No Threads accounts connected.')).toBeInTheDocument();
-    expect(screen.getByText('No Facebook accounts connected.')).toBeInTheDocument();
-    for (const link of screen.getAllByRole('link', { name: 'Connect accounts' })) {
-      expect(link).toHaveAttribute('href', '/accounts');
-    }
+    const missing = within(screen.getByTestId('persona-missing-networks'));
+    const names = missing.getAllByRole('listitem').map((item) => item.getAttribute('title'));
+    expect(names).toEqual(expect.arrayContaining(['LinkedIn', 'Threads', 'Facebook']));
+    expect(names).not.toContain('YouTube');
+    expect(screen.getAllByRole('link', { name: 'Connect accounts' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Connect accounts' })).toHaveAttribute('href', '/accounts');
   });
 
   it('refetches the defaults when the personaId changes', async () => {
@@ -687,16 +686,17 @@ describe('PersonaPublishingAccountsSection — draft mode (issue #572)', () => {
   });
 });
 
-describe('PersonaPublishingAccountsSection load failure flag', () => {
-  it('flags the failed load in the store and clears it after a retry', async () => {
+describe('PersonaPublishingAccountsSection load failure', () => {
+  it('blocks saving while the accounts failed to load and unblocks it after a retry', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(JSON.stringify({ success: false }), { status: 500 }),
     ).mockResolvedValue(new Response(JSON.stringify({ success: true, defaults: {} }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     render(<PersonaPublishingAccountsSection personaId="11111111-1111-4111-8111-111111111111" />);
-    await waitFor(() => expect(usePersonaStore.getState().publishingAccountsFailed).toBe(true));
+    await screen.findByTestId('publishing-accounts-retry');
+    expect(usePersonaStore.getState().publishingAccountsLoaded).toBe(false);
     fireEvent.click(screen.getByTestId('publishing-accounts-retry'));
-    await waitFor(() => expect(usePersonaStore.getState().publishingAccountsFailed).toBe(false));
+    await waitFor(() => expect(usePersonaStore.getState().publishingAccountsLoaded).toBe(true));
     vi.unstubAllGlobals();
   });
 });

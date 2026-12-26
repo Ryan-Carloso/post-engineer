@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
+import { CopyIcon } from '@/components/motion/copy-icon';
 import { Button } from '@/components/ui/button';
 import AgentLogos from '@/components/ui/agent-logos';
 
@@ -25,6 +26,7 @@ export default function CopyPromptBlock({ prompt }: { prompt: string }) {
             onClick={() => copy(prompt)}
             className="rounded-lg bg-brand px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand/90"
           >
+            <CopyIcon copied={copied} />
             {copied ? t('recipes.copiedPrompt') : t('recipes.copyFullPrompt')}
           </Button>
         </div>
