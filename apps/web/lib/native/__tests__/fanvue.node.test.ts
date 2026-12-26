@@ -85,6 +85,18 @@ describe('fanvueScheduleFields', () => {
     });
   });
 
+  it('accepts exactly 365 days across a leap year and rejects the next millisecond', () => {
+    const now = new Date('2027-03-01T12:00:00.000Z');
+    const publishAt = new Date(now.getTime() + FANVUE_SCHEDULE_MAX_LEAD_MS);
+    expect(fanvueScheduleFields({ publishAt, now })).toEqual({
+      ok: true,
+      value: { publishAt: publishAt.toISOString() },
+    });
+    expect(expectFailure(fanvueScheduleFields({ publishAt: new Date(publishAt.getTime() + 1), now }), 'window')).toContain(
+      'at most 1 year ahead',
+    );
+  });
+
   it('rejects a publish time one millisecond beyond one year', () => {
     const publishAt = new Date(NOW.getTime() + FANVUE_SCHEDULE_MAX_LEAD_MS + 1);
     expect(expectFailure(fanvueScheduleFields({ publishAt, now: NOW }), 'window')).toContain(

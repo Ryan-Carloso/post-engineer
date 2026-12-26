@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import {
   TELEGRAM_CAPTION_MAX_LENGTH,
   TELEGRAM_FILE_MAX_BYTES,
@@ -89,7 +90,13 @@ export async function handleTelegramUpload(
         caption,
         signal,
       });
-      await touchSocialAccount(supabase, ownerUserId, 'telegram', accountId);
+      await touchSocialAccountAfterPublish(
+        '[publish-telegram] last_used_at touch failed after publishing',
+        supabase,
+        ownerUserId,
+        'telegram',
+        accountId,
+      );
       const url = telegramPostUrl(username, published.messageId);
       results.push({
         accountId,

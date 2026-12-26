@@ -11,6 +11,7 @@ import { removeMedia } from '@/lib/storage/media-store';
 import { logger } from '@/lib/logger';
 import { parsePatchBody } from './patch-body';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { collectPersonaStoragePaths } from './delete-storage-paths';
 import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 import { personaCheckViolationResponse } from './check-violation';
@@ -95,6 +96,32 @@ async function postHandler(request: Request): Promise<NextResponse> {
   return response;
 }
 
+type PatchPersonaRow = { id: string; name: string; photo_path: string | null };
+
+async function loadPatchPersona(
+  supabase: SupabaseClient,
+  personaId: string,
+  userId: string,
+): Promise<PatchPersonaRow | NextResponse> {
+  const { data: persona, error: selectError } = await supabase
+    .from('personas')
+    .select('id, name, photo_path')
+    .eq('id', personaId)
+    .eq('user_id', userId)
+    .single();
+  if (selectError) {
+    if (selectError.code === 'PGRST116') {
+      return routeErrorResponse(404, 'Persona not found.', 'PATCH /api/persona');
+    }
+    logger.error('[api/persona] persona lookup failed', selectError);
+    return routeErrorResponse(500, 'Failed to load persona.', 'PATCH /api/persona', {
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
+  }
+  if (!persona) return routeErrorResponse(404, 'Persona not found.', 'PATCH /api/persona');
+  return persona as PatchPersonaRow;
+}
+
 async function rejectPersonaUpdate(
   supabase: SupabaseClient,
   updateError: { code?: string },
@@ -111,6 +138,18 @@ async function rejectPersonaUpdate(
   return routeErrorResponse(500, 'Failed to update persona.', 'PATCH /api/persona');
 }
 
+function patchPersonaId(request: Request): string | NextResponse {
+  const parsedPersonaId = parsePersonaIdQuery(request.url);
+  if (!parsedPersonaId.ok) {
+    return personaValidationError(parsedPersonaId.error, 'PATCH /api/persona', { field: 'personaId' });
+  }
+  const personaId = parsedPersonaId.query.personaId;
+  if (!isUuid(personaId)) {
+    return personaValidationError('personaId must be a UUID.', 'PATCH /api/persona', { field: 'personaId' });
+  }
+  return personaId;
+}
+
 async function patchHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -121,9 +160,9 @@ async function patchHandler(request: Request): Promise<NextResponse> {
     ? createSupabaseServiceClient()
     : await createSupabaseServerClient();
 
-  const parsedPersonaId = parsePersonaIdQuery(request.url);
-  if (!parsedPersonaId.ok) return personaValidationError(parsedPersonaId.error, 'PATCH /api/persona', { field: 'personaId' });
-  const personaId = parsedPersonaId.query.personaId;
+  const personaId = patchPersonaId(request);
+  if (personaId instanceof NextResponse) return personaId;
+
   const parsedPatch = await parsePatchBody(request);
   if (!parsedPatch.ok) {
     return personaValidationError(parsedPatch.error, 'PATCH /api/persona', {
@@ -133,13 +172,8 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
   const patch = parsedPatch.value;
 
-  const { data: persona, error: selectError } = await supabase
-    .from('personas')
-    .select('id, name, photo_path')
-    .eq('id', personaId)
-    .eq('user_id', user.id)
-    .single();
-  if (selectError || !persona) return routeErrorResponse(404, 'Persona not found.', 'PATCH /api/persona');
+  const persona = await loadPatchPersona(supabase, personaId, user.id);
+  if (persona instanceof NextResponse) return persona;
 
   const updates: Database['public']['Tables']['personas']['Update'] = {};
   const stalePaths: string[] = [];

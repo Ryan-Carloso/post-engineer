@@ -1,7 +1,7 @@
 import { runAfterResponse } from '@/lib/after-response';
 import { logger } from '@/lib/logger';
 import { MAX_PUBLISH_ATTEMPTS, SLOT_PUBLISHING } from '@/lib/publisher/constants';
-import { publishFailedProperties } from '@/lib/publisher/events';
+import { classifiedFailureFields, publishFailedProperties } from '@/lib/publisher/events';
 import { stampRetryEvent } from '@/lib/publisher/outcomes';
 import { failedOutcomes, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
@@ -41,7 +41,11 @@ export async function scheduleDayRetry(
   await keepMediaForRetry(deps, slot.id);
   deps.track(
     'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
+    publishFailedProperties(slot, result.failureReason, {
+      retryable: true,
+      attempts: result.maxAttempts,
+      ...classifiedFailureFields(result.outcomes, true),
+    }),
   );
   await runAfterResponse('owner retry mail', () =>
     deps.mailRetrying({

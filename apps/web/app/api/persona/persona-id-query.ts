@@ -2,6 +2,7 @@ import type { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 export function personaIdQuery(
   request: Request,
@@ -13,5 +14,15 @@ export function personaIdQuery(
       error: apiErrorResponse(400, parsed.error, { route, code: ERROR_CODES.VALIDATION_FAILED, field: 'personaId' }),
     };
   }
-  return { personaId: parsed.query.personaId };
+  const personaId = parsed.query.personaId;
+  if (!isUuid(personaId)) {
+    return {
+      error: apiErrorResponse(400, 'personaId must be a UUID.', {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'personaId',
+      }),
+    };
+  }
+  return { personaId };
 }

@@ -43,7 +43,7 @@ async function deleteHandler(
   }
 
   const { id } = await context.params;
-  if (!id || typeof id !== 'string') {
+  if (typeof id !== 'string' || !isUuid(id)) {
     return apiErrorResponse(400, 'Invalid key ID.', { route: 'DELETE /api/api-keys/[id]', field: 'id' });
   }
 

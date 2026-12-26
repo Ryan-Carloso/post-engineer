@@ -63,7 +63,7 @@ interface UseMonthEventResizeReturn {
 
 /**
  * Finds the date of the grid cell under the given viewport coordinates.
- * Uses data-date attributes on day cells via elementFromPoint.
+ * Uses data-date attributes on day cells via elementsFromPoint.
  */
 function getDateAtPoint(
   gridEl: HTMLElement,
@@ -206,6 +206,12 @@ export function useMonthEventResize({
       const event =
         eventsRef.current.find((e) => e.id === resize.eventId) ?? resize.event;
 
+      if (
+        resize.currentStart.getTime() === resize.event.start.getTime() &&
+        resize.currentEnd.getTime() === resize.event.end.getTime()
+      ) {
+        return;
+      }
       onEventChangeRef.current?.({
         ...event,
         start: resize.currentStart,

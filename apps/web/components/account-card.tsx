@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import Image from 'next/image';
 import { reportAccountCardDisplay } from '@/lib/account-card-telemetry';
 import type { AccountLabelOrigin } from '@/lib/account-display-diagnostics';
@@ -86,35 +86,22 @@ function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconn
   );
 }
 
-export default function AccountCard({
-  type,
-  name,
-  email,
-  thumbnail,
-  customUrl,
-  handle,
-  storedDisplayName,
-  labelOrigin,
-  onSelect,
-  selected = false,
-  compact = false,
-  showDisconnect = false,
-  onDisconnect,
-  error = false,
-  notice,
-  onReconnect,
-  fullName = false,
-}: AccountCardProps) {
-  const [thumbnailFailed, setThumbnailFailed] = useState(false);
-  const cardRef = useRef<HTMLElement>(null);
-  const labelRef = useRef<HTMLHeadingElement>(null);
-  const secondaryRef = useRef<HTMLParagraphElement>(null);
+interface DisplayReportArgs {
+  compact: boolean;
+  type: AccountProvider;
+  shownLabel: string;
+  secondaryLabel: string | null;
+  storedDisplayName?: string | null;
+  thumbnail?: string;
+  thumbnailFailed: boolean;
+  labelOrigin?: AccountLabelOrigin;
+  labelRef: RefObject<HTMLHeadingElement | null>;
+  secondaryRef: RefObject<HTMLParagraphElement | null>;
+  cardRef: RefObject<HTMLElement | null>;
+}
 
-  const { t } = useI18n();
-  const tile = useContext(AccountTileContext);
-  const shownLabel = handle || name;
-  const secondaryLabel = tile === null ? email || customUrl || null : null;
-
+function useAccountCardDisplayReport(args: DisplayReportArgs): void {
+  const { compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin, labelRef, secondaryRef, cardRef } = args;
   useLayoutEffect(() => {
     if (compact) return;
     const publish = (): void => {
@@ -138,7 +125,78 @@ export default function AccountCard({
     const observer = new ResizeObserver(() => publish());
     observer.observe(node);
     return () => observer.disconnect();
-  }, [compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin]);
+  }, [compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin, labelRef, secondaryRef, cardRef]);
+}
+
+function CompactAccountCard({ type, name, handle, thumbnail, selected, onSelect }: {
+  type: AccountProvider;
+  name: string;
+  handle?: string;
+  thumbnail?: string;
+  selected: boolean;
+  onSelect?: () => void;
+}) {
+  return (
+    <label
+      data-testid="account-card"
+      data-ui-diff-mask=""
+      title={handle || name}
+      onClick={onSelect}
+      className={cn(
+        'relative block size-16 cursor-pointer overflow-hidden rounded-xl border bg-card transition-colors',
+        selected
+          ? 'border-accent ring-2 ring-accent/15'
+          : 'border-line hover:border-muted-text',
+      )}
+    >
+      <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} unoptimized={type === 'mastodon'} />
+    </label>
+  );
+}
+
+export default function AccountCard({
+  type,
+  name,
+  email,
+  thumbnail,
+  customUrl,
+  handle,
+  storedDisplayName,
+  labelOrigin,
+  onSelect,
+  selected = false,
+  compact = false,
+  showDisconnect = false,
+  onDisconnect,
+  error = false,
+  notice,
+  onReconnect,
+  fullName = false,
+}: AccountCardProps) {
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
+  const thumbnailFailed = thumbnail !== undefined && failedThumbnail === thumbnail;
+  const cardRef = useRef<HTMLElement>(null);
+  const labelRef = useRef<HTMLHeadingElement>(null);
+  const secondaryRef = useRef<HTMLParagraphElement>(null);
+
+  const { t } = useI18n();
+  const tile = useContext(AccountTileContext);
+  const shownLabel = handle || name;
+  const secondaryLabel = tile === null ? email || customUrl || null : null;
+
+  useAccountCardDisplayReport({
+    compact,
+    type,
+    shownLabel,
+    secondaryLabel,
+    storedDisplayName,
+    thumbnail,
+    thumbnailFailed,
+    labelOrigin,
+    labelRef,
+    secondaryRef,
+    cardRef,
+  });
 
   if (tile !== null) {
     return (
@@ -158,20 +216,14 @@ export default function AccountCard({
 
   if (compact) {
     return (
-      <label
-        data-testid="account-card"
-        data-ui-diff-mask=""
-        title={handle || name}
-        onClick={onSelect}
-        className={cn(
-          'relative block size-16 cursor-pointer overflow-hidden rounded-xl border bg-card transition-colors',
-          selected
-            ? 'border-accent ring-2 ring-accent/15'
-            : 'border-line hover:border-muted-text',
-        )}
-      >
-        <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} unoptimized={type === 'mastodon'} />
-      </label>
+      <CompactAccountCard
+        type={type}
+        name={name}
+        handle={handle}
+        thumbnail={thumbnail}
+        selected={selected}
+        onSelect={onSelect}
+      />
     );
   }
 
@@ -193,7 +245,7 @@ export default function AccountCard({
           height={48}
           unoptimized={type === 'mastodon'}
           className="size-12 shrink-0 rounded-full object-cover ring-2 ring-card"
-          onError={() => setThumbnailFailed(true)}
+          onError={() => setFailedThumbnail(thumbnail ?? null)}
         />
       ) : (
         <span
@@ -257,7 +309,8 @@ const AccountAvatar = ({
   selected: boolean;
   unoptimized?: boolean;
 }) => {
-  const [failed, setFailed] = useState(false);
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
+  const failed = thumbnail !== undefined && failedThumbnail === thumbnail;
   const initials = nameInitials(name);
 
   return !thumbnail || failed ? (
@@ -278,7 +331,7 @@ const AccountAvatar = ({
       width={100}
       height={100}
       unoptimized={unoptimized}
-      onError={() => setFailed(true)}
+      onError={() => setFailedThumbnail(thumbnail ?? null)}
       className={cn('size-full scale-125 object-cover', !selected && 'grayscale')}
     />
   );

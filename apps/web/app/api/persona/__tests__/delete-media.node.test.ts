@@ -59,7 +59,7 @@ import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 
 const USER = 'user-1';
 const STRANGER = 'user-2';
-const PERSONA = 'persona-1';
+const PERSONA = '33333333-3333-4333-8333-333333333333';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Row = Record<string, string | null>;

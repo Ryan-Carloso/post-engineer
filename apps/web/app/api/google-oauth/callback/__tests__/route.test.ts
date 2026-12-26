@@ -10,6 +10,7 @@ vi.mock('@/lib/supabase/service', () => ({
 vi.mock('@/lib/social-accounts', () => ({
   upsertSocialAccount: vi.fn(),
   touchSocialAccount: vi.fn(),
+  getSocialAccountTokens: vi.fn(),
 }));
 vi.mock('@/lib/oauth-utils', () => ({
   decodeOAuthState: vi.fn(),
@@ -56,7 +57,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { hashOAuthState } from '@/lib/oauth-connect';
 import { makeOAuthStateStore, type FakeOAuthStateStore } from '@/test/oauth-state-store';
 import { decodeOAuthState, verifyOAuthNonce, oauthPopupResponse } from '@/lib/oauth-utils';
-import { upsertSocialAccount } from '@/lib/social-accounts';
+import { upsertSocialAccount, getSocialAccountTokens } from '@/lib/social-accounts';
+import { AccountNotFoundError } from '@/lib/errors';
 import { createGoogleOAuth2Client } from '@/lib/youtube';
 import { logger } from '@/lib/logger';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
@@ -160,6 +162,7 @@ describe('/api/google-oauth/callback', () => {
       nonce: 'n',
     } as never);
     vi.mocked(upsertSocialAccount).mockResolvedValue({} as never);
+    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'old' }, account: {} } as never);
     vi.mocked(createGoogleOAuth2Client).mockResolvedValue({
       getToken: vi.fn().mockResolvedValue({
         tokens: {
@@ -377,6 +380,62 @@ describe('/api/google-oauth/callback', () => {
       expect.stringContaining('callback failed'),
       expect.objectContaining({ message: 'token fail' }),
     );
+  });
+
+  it('fails the connect without saving when Google omits the access token', async () => {
+    sessionMock(true);
+    serviceKeyMock(true);
+    vi.mocked(createGoogleOAuth2Client).mockResolvedValue({
+      getToken: vi.fn().mockResolvedValue({ tokens: { refresh_token: 'rt' } }),
+      setCredentials: vi.fn(),
+    } as never);
+    await GET(makeRequest('?code=c&state=s'));
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'youtube',
+      'connect',
+      expect.objectContaining({ message: 'Google did not return an access token. Please try connecting again.' }),
+      'user-1',
+    );
+    expect(oauthPopupResponse).toHaveBeenCalledWith(
+      'youtube-oauth-error',
+      expect.objectContaining({ error: 'Google did not return an access token. Please try connecting again.' }),
+    );
+  });
+
+  it('preserves the stored refresh token when Google omits one on reconnect', async () => {
+    sessionMock(true);
+    serviceKeyMock(true);
+    vi.mocked(createGoogleOAuth2Client).mockResolvedValue({
+      getToken: vi.fn().mockResolvedValue({ tokens: { access_token: 'at', token_type: 'Bearer', expiry_date: 12345 } }),
+      setCredentials: vi.fn(),
+    } as never);
+    vi.mocked(getSocialAccountTokens).mockResolvedValueOnce({
+      tokens: { access_token: 'old', refresh_token: 'stored-refresh' },
+      account: {},
+    } as never);
+    await GET(makeRequest('?code=c&state=s'));
+    expect(getSocialAccountTokens).toHaveBeenCalledWith(expect.anything(), 'user-1', 'youtube', 'chan-1');
+    expect(upsertSocialAccount).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tokens: expect.objectContaining({ access_token: 'at', refresh_token: 'stored-refresh' }),
+      }),
+    );
+  });
+
+  it('omits refresh_token instead of storing an empty string for a new account', async () => {
+    sessionMock(true);
+    serviceKeyMock(true);
+    vi.mocked(createGoogleOAuth2Client).mockResolvedValue({
+      getToken: vi.fn().mockResolvedValue({ tokens: { access_token: 'at' } }),
+      setCredentials: vi.fn(),
+    } as never);
+    vi.mocked(getSocialAccountTokens).mockRejectedValueOnce(new AccountNotFoundError('missing'));
+    await GET(makeRequest('?code=c&state=s'));
+    const call = vi.mocked(upsertSocialAccount).mock.calls[0]?.[1];
+    expect(call?.tokens).toMatchObject({ access_token: 'at' });
+    expect(call?.tokens).not.toHaveProperty('refresh_token');
   });
 
   it('MCP flow: the signed-in owner consumes the state and persists with the session client', async () => {

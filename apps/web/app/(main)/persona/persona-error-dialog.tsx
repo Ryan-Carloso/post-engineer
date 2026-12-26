@@ -22,7 +22,7 @@ export const PersonaErrorDialog = () => {
   if (!result || result.success) return null;
 
   const codeKey =
-    result.code !== undefined && result.code in CODE_KEYS
+    result.code !== undefined && Object.prototype.hasOwnProperty.call(CODE_KEYS, result.code)
       ? CODE_KEYS[result.code as keyof typeof CODE_KEYS]
       : undefined;
   let message = result.error ?? t('persona.errServer');
