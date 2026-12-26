@@ -351,6 +351,14 @@ export function parseTokenResponse(
     requiredScopes: options.requiredScope === undefined || options.requiredScope === '' ? undefined : [options.requiredScope],
     refreshMissingMessage: `Google ${request} returned no refresh token. Revoke the app access in Google and connect the blog again.`,
     scopeMissingMessage: () => `Google ${request} did not grant the required Blogger scope (${options.requiredScope}).`,
+    scopeMissingFail: (_missing, granted) => {
+      throw new BloggerError(
+        'insufficient_permissions',
+        'You did not grant the Blogger permission. Connect again and tick the Blogger permission box on the Google consent screen.',
+        403,
+        { detail: `granted_scopes=${granted.join(' ')}` },
+      );
+    },
     fail: (message) => {
       throw new BloggerError('token_error', message, 502);
     },
