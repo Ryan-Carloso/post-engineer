@@ -95,4 +95,19 @@ describe('KeyConnectDialog', () => {
     fireEvent.change(screen.getByTestId('test-password-input'), { target: { value: '5K-secret' } });
     expect(props.onPasswordChange).toHaveBeenCalledWith('5K-secret');
   });
+
+  it('names the handle when it is only whitespace', () => {
+    renderDialog({ handle: '   ', appPassword: 'secret' });
+    expect(screen.getByTestId('test-field-required')).toHaveTextContent('Handle');
+  });
+
+  it('names the password field once the handle is filled', () => {
+    renderDialog({ handle: 'alice', appPassword: '   ' });
+    expect(screen.getByTestId('test-field-required')).toHaveTextContent('Secret');
+  });
+
+  it('hides the field-required hint when both fields are filled', () => {
+    renderDialog({ handle: 'alice', appPassword: 'secret' });
+    expect(screen.queryByTestId('test-field-required')).not.toBeInTheDocument();
+  });
 });

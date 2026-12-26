@@ -99,4 +99,19 @@ describe('WordpressConnectDialog', () => {
     renderDialog(FILLED);
     expect(screen.queryByTestId('wordpress-connect-error')).not.toBeInTheDocument();
   });
+
+  it('names the username once the site URL is filled', () => {
+    renderDialog({ siteUrl: 'https://example.com/blog', username: '   ' });
+    expect(screen.getByTestId('wordpress-field-required')).toHaveTextContent('Username');
+  });
+
+  it('names the application password once site and username are filled', () => {
+    renderDialog({ siteUrl: 'https://example.com/blog', username: 'alice', applicationPassword: '   ' });
+    expect(screen.getByTestId('wordpress-field-required')).toHaveTextContent('Application Password');
+  });
+
+  it('hides the field-required hint when every field is filled', () => {
+    renderDialog(FILLED);
+    expect(screen.queryByTestId('wordpress-field-required')).not.toBeInTheDocument();
+  });
 });
