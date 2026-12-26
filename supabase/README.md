@@ -227,8 +227,10 @@ New media is written to the R2 `videos` bucket, never to Supabase Storage. One b
 | Area | R2 key | Database value |
 | --- | --- | --- |
 | signed direct uploads | `{userId}/direct-uploads/{id}.{ext}` | `video_uploads.storage_path` |
-| persona photos | `personas/{userId}/{personaId}/photo.{ext}` | `personas.photo_path` (without the `personas/` prefix) |
+| persona photos | `personas/{userId}/{personaId}/photo-{uploadId}.{ext}`, one key per upload (older photos: `photo.{ext}`) | `personas.photo_path` (without the `personas/` prefix) |
 | scheduled images | `uploads/scheduled-media/{userId}/{uuid}.{ext}` | `scheduled_posts.media_ref` (without the `uploads/` prefix) |
+
+Persona photos stay private: `GET /api/persona/list` returns a signed URL that stays the same for 30 minutes and expires 90 minutes after that window starts. Avatars load a small copy of it through the Next.js image optimizer (`/_next/image`), which accepts only `personas/` objects of the configured storage. Anyone who holds that exact URL can fetch the small copy, and the optimizer keeps it for at least 4 hours, past the expiry of the signed URL; a self-hosted server can keep answering with it until its image cache is cleared. A new upload always gets a new key, so a cached copy never answers for a newer photo. Storage on plain http, or on a private address, is not resized: the avatar loads the original.
 
 Reads try R2 first and fall back to the Supabase bucket of the same name, so objects that have not been migrated keep working. To move them, run `node apps/web/scripts/migrate-storage-to-r2.mjs` (dry run by default; `--apply` copies and deletes the legacy engine archives; `--delete-source` also removes each Supabase object after its R2 copy is verified by size). It reports `uploads` objects that no slot references so you can decide about them. Once every bucket is empty, drop the fallback in `lib/storage/media-store.ts` and `lib/videos/upload-storage.ts`.
 

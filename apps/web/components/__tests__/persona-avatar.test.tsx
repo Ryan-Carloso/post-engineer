@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('next/image', () => ({
-  default: ({ alt, ...props }: React.ComponentProps<'img'>) => <img alt={alt} {...props} />,
+  default: ({ alt, unoptimized, ...props }: React.ComponentProps<'img'> & { unoptimized?: boolean }) => (
+    <img alt={alt} data-resized={unoptimized !== true} {...props} />
+  ),
 }));
 
 vi.mock('@/lib/ui', () => ({
@@ -125,8 +127,47 @@ describe('PersonaAvatar', () => {
     );
     fireEvent.error(screen.getByAltText('Viva Leve'));
     fireEvent.error(screen.getByAltText('Viva Leve'));
+    expect(screen.getByAltText('Viva Leve')).toHaveAttribute('src', 'https://x.test/p.png');
+    fireEvent.error(screen.getByAltText('Viva Leve'));
     expect(screen.queryByAltText('Viva Leve')).not.toBeInTheDocument();
     expect(screen.getByText('VL')).toBeInTheDocument();
+  });
+
+  it('asks for a resized copy of a stored photo, never the full upload', () => {
+    render(<PersonaAvatar photoUrl="https://x.test/p.png" name="Viva Leve" size={56} />);
+
+    const image = screen.getByAltText('Viva Leve');
+    expect(image).toHaveAttribute('src', 'https://x.test/p.png');
+    expect(image).toHaveAttribute('data-resized', 'true');
+  });
+
+  it('shows the full photo when the resized copy cannot be made', () => {
+    render(<PersonaAvatar photoUrl="https://x.test/p.png" name="Viva Leve" />);
+
+    fireEvent.error(screen.getByAltText('Viva Leve'));
+
+    const image = screen.getByAltText('Viva Leve');
+    expect(image).toHaveAttribute('src', 'https://x.test/p.png');
+    expect(image).toHaveAttribute('data-resized', 'false');
+    expect(image).toHaveClass('opacity-0');
+    fireEvent.load(image);
+    expect(image).not.toHaveClass('opacity-0');
+  });
+
+  it('resizes a bundled sample avatar', () => {
+    render(<PersonaAvatar avatarUrl="/caracter-samples/file-1.png" name="Viva Leve" />);
+
+    expect(screen.getByAltText('Viva Leve')).toHaveAttribute('data-resized', 'true');
+  });
+
+  it.each([
+    ['a photo on plain http storage, which the optimizer cannot reach', { photoUrl: 'http://127.0.0.1:9000/videos/p.png' }],
+    ['an avatar on a host the app does not know', { avatarUrl: 'https://elsewhere.test/a.png' }],
+    ['an inline avatar', { avatarUrl: 'data:image/png;base64,IA' }],
+  ])('loads %s as it is', (_label, urls) => {
+    render(<PersonaAvatar {...urls} name="Viva Leve" />);
+
+    expect(screen.getByAltText('Viva Leve')).toHaveAttribute('data-resized', 'false');
   });
 
   it('ignores the error of a load aborted by unmount', () => {
