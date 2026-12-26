@@ -208,12 +208,16 @@ describe('POST /api/mastodon-connect/start', () => {
     expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
-  it('answers 500 before any network work when the Mastodon redirect URI is not configured', async () => {
+  it('answers 409 before any network work when the Mastodon redirect URI is not configured', async () => {
     delete process.env.MASTODON_REDIRECT_URI;
     delete process.env.MASTODON_REDIRECT_URI_LOCAL;
     const response = await POST(startRequest({ instance: 'mastodon.example' }));
-    expect(response.status).toBe(500);
-    expect(await response.json()).toMatchObject({ code: ERROR_CODES.INTERNAL_ERROR });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+      provider: 'mastodon',
+      error: 'Mastodon is not configured on this server yet.',
+    });
     expect(inspectMastodonInstance).not.toHaveBeenCalled();
     expect(registerMastodonApp).not.toHaveBeenCalled();
     expect(inserted).toHaveLength(0);

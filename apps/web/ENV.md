@@ -3,6 +3,11 @@
 Copy `.env.example` to `.env`, or let `pnpm dev:setup` write it. The
 descriptions live here, not in `.env.example`.
 
+Per-network OAuth variables are optional as a set: a network whose client
+id/secret are unset shows as not configured in the accounts UI (connect
+disabled with a visible reason) instead of erroring, in hosted and
+self-hosted alike. Set both variables (plus the redirect URI) to enable it.
+
 | Variable | Notes |
 | --- | --- |
 | `GOOGLE_CLIENT_ID` | Per network: YouTube. Required to publish there. Google OAuth client id. |

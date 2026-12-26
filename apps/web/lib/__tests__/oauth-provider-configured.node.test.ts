@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import { OAUTH_CONNECT_PROVIDERS, type OAuthConnectProvider } from '@/lib/contracts/providers';
-import { oauthProviderConfigured } from '@/lib/oauth-provider-configured';
+import { oauthProviderConfig, oauthProviderConfigured } from '@/lib/oauth-provider-configured';
 
 const PREFIX: Record<OAuthConnectProvider, string> = {
   youtube: 'GOOGLE',
@@ -54,5 +54,18 @@ describe('oauthProviderConfigured', () => {
     expect(flags.kick).toBe(true);
     expect(flags.tumblr).toBe(true);
     expect(flags.blogger).toBe(true);
+  });
+
+  it('names missing env vars only for self-hosted, never credential values', () => {
+    vi.stubEnv('BLOGGER_CLIENT_ID', '');
+    vi.stubEnv('BLOGGER_CLIENT_SECRET', 'super-secret-value');
+    const hosted = oauthProviderConfig(false);
+    expect(hosted.selfHosted).toBe(false);
+    expect(hosted.providers.blogger).toEqual({ configured: false, missingEnvVars: [] });
+    expect(JSON.stringify(hosted)).not.toContain('BLOGGER_CLIENT_ID');
+    const selfHosted = oauthProviderConfig(true);
+    expect(selfHosted.selfHosted).toBe(true);
+    expect(selfHosted.providers.blogger).toEqual({ configured: false, missingEnvVars: ['BLOGGER_CLIENT_ID'] });
+    expect(JSON.stringify(selfHosted)).not.toContain('super-secret-value');
   });
 });

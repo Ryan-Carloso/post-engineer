@@ -11,7 +11,13 @@ import {
   verifyOAuthNonce,
 } from './oauth-utils';
 
-import { OAUTH_CONNECT_PROVIDERS, isOAuthConnectProvider, type OAuthConnectProvider } from '@/lib/contracts/providers';
+import {
+  OAUTH_CONNECT_PROVIDERS,
+  PROVIDER_CONNECT_REQUIREMENT,
+  isOAuthConnectProvider,
+  type OAuthConnectProvider,
+} from '@/lib/contracts/providers';
+import { missingOAuthEnvVars } from '@/lib/oauth-provider-configured';
 
 export { OAUTH_CONNECT_PROVIDERS, isOAuthConnectProvider, type OAuthConnectProvider };
 
@@ -161,18 +167,12 @@ export async function consumeOAuthState(
 
 export type BuildOAuthConnectUrlResult =
   | { ok: true; authUrl: string; state: string; nonce: string; codeVerifier?: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: 'provider_not_configured' };
 
 type OAuthConnectUrlBuilder = (redirectUri: string) => Promise<BuildOAuthConnectUrlResult>;
 
 const OAUTH_CONNECT_URL_BUILDERS: Record<OAuthConnectProvider, OAuthConnectUrlBuilder> = {
   instagram: async (redirectUri) => {
-    if (!process.env.INSTAGRAM_CLIENT_ID || !process.env.INSTAGRAM_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Instagram credentials are not configured (INSTAGRAM_CLIENT_ID / INSTAGRAM_CLIENT_SECRET).',
-      };
-    }
     const { InstagramService } = await import('./instagram');
     const { state, nonce } = createOAuthState({ provider: 'instagram', redirectUri });
     const authUrl = new InstagramService(redirectUri).getAuthorizationUrl(state);
@@ -186,96 +186,48 @@ const OAUTH_CONNECT_URL_BUILDERS: Record<OAuthConnectProvider, OAuthConnectUrlBu
     return { ok: true, authUrl, state, nonce };
   },
   linkedin: async (redirectUri) => {
-    if (!process.env.LINKEDIN_CLIENT_ID || !process.env.LINKEDIN_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'LinkedIn credentials are not configured (LINKEDIN_CLIENT_ID / LINKEDIN_CLIENT_SECRET).',
-      };
-    }
     const { buildLinkedInAuthorizationUrl } = await import('./linkedin');
     const { state, nonce } = createOAuthState({ provider: 'linkedin', redirectUri });
     const authUrl = buildLinkedInAuthorizationUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce };
   },
   threads: async (redirectUri) => {
-    if (!process.env.THREADS_CLIENT_ID || !process.env.THREADS_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Threads credentials are not configured (THREADS_CLIENT_ID / THREADS_CLIENT_SECRET).',
-      };
-    }
     const { buildThreadsAuthorizationUrl } = await import('./threads');
     const { state, nonce } = createOAuthState({ provider: 'threads', redirectUri });
     const authUrl = buildThreadsAuthorizationUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce };
   },
   facebook: async (redirectUri) => {
-    if (!process.env.FACEBOOK_CLIENT_ID || !process.env.FACEBOOK_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Facebook credentials are not configured (FACEBOOK_CLIENT_ID / FACEBOOK_CLIENT_SECRET).',
-      };
-    }
     const { buildFacebookAuthorizationUrl } = await import('./facebook');
     const { state, nonce } = createOAuthState({ provider: 'facebook', redirectUri });
     const authUrl = buildFacebookAuthorizationUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce };
   },
   pinterest: async (redirectUri) => {
-    if (!process.env.PINTEREST_CLIENT_ID || !process.env.PINTEREST_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Pinterest credentials are not configured (PINTEREST_CLIENT_ID / PINTEREST_CLIENT_SECRET).',
-      };
-    }
     const { buildPinterestAuthorizationUrl } = await import('./pinterest');
     const { state, nonce } = createOAuthState({ provider: 'pinterest', redirectUri });
     const authUrl = buildPinterestAuthorizationUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce };
   },
   kick: async (redirectUri) => {
-    if (!process.env.KICK_CLIENT_ID || !process.env.KICK_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Kick credentials are not configured (KICK_CLIENT_ID / KICK_CLIENT_SECRET).',
-      };
-    }
     const { buildKickAuthUrl } = await import('./kick');
     const { state, nonce } = createOAuthState({ provider: 'kick', redirectUri });
     const { authUrl, codeVerifier } = buildKickAuthUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce, codeVerifier };
   },
   tumblr: async (redirectUri) => {
-    if (!process.env.TUMBLR_CLIENT_ID || !process.env.TUMBLR_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Tumblr credentials are not configured (TUMBLR_CLIENT_ID / TUMBLR_CLIENT_SECRET).',
-      };
-    }
     const { buildTumblrAuthorizationUrl } = await import('./tumblr');
     const { state, nonce } = createOAuthState({ provider: 'tumblr', redirectUri });
     const authUrl = buildTumblrAuthorizationUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce };
   },
   blogger: async (redirectUri) => {
-    if (!process.env.BLOGGER_CLIENT_ID || !process.env.BLOGGER_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Blogger credentials are not configured (BLOGGER_CLIENT_ID / BLOGGER_CLIENT_SECRET).',
-      };
-    }
     const { buildBloggerAuthorizationUrl } = await import('./blogger');
     const { state, nonce } = createOAuthState({ provider: 'blogger', redirectUri });
     const authUrl = buildBloggerAuthorizationUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce };
   },
   fanvue: async (redirectUri) => {
-    if (!process.env.FANVUE_CLIENT_ID || !process.env.FANVUE_CLIENT_SECRET) {
-      return {
-        ok: false,
-        error: 'Fanvue credentials are not configured (FANVUE_CLIENT_ID / FANVUE_CLIENT_SECRET).',
-      };
-    }
     const { buildFanvueAuthUrl } = await import('./fanvue');
     const { state, nonce } = createOAuthState({ provider: 'fanvue', redirectUri });
     const { authUrl, codeVerifier } = buildFanvueAuthUrl(state, redirectUri);
@@ -289,6 +241,10 @@ export async function buildOAuthConnectUrl(
 ): Promise<BuildOAuthConnectUrlResult> {
   if (!isOAuthConnectProvider(provider)) {
     return { ok: false, error: `Unsupported provider: ${String(provider)}.` };
+  }
+  if (missingOAuthEnvVars(provider).length > 0) {
+    const displayName = PROVIDER_CONNECT_REQUIREMENT[provider].displayName;
+    return { ok: false, error: `${displayName} is not configured on this server yet.`, code: 'provider_not_configured' };
   }
   try {
     return await OAUTH_CONNECT_URL_BUILDERS[provider](redirectUri);

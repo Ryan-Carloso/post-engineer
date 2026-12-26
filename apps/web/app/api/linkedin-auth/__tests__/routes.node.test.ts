@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/oauth-utils', () => ({
   createOAuthState: vi.fn(() => ({ state: 'state-xyz', nonce: 'nonce-1' })),
+  oauthRedirectEnvName: vi.fn(() => 'REDIRECT_URI'),
   resolveOAuthRedirectUri: vi.fn(() => 'https://post-engineer.com/api/linkedin-auth/callback'),
   setOAuthNonceCookie: vi.fn(),
   decodeOAuthState: vi.fn(() => ({ provider: 'linkedin', nonce: 'nonce-1' })),
@@ -92,13 +93,15 @@ describe('GET /api/linkedin-auth/start', () => {
     expect(body.auth_url).toContain('linkedin.com');
   });
 
-  it('returns 500 without configured credentials', async () => {
+  it('returns 409 warning without configured credentials', async () => {
     mockSupabase();
     delete process.env.LINKEDIN_CLIENT_ID;
     const res = await startGET();
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { error?: string };
-    expect(body.error).toContain('LINKEDIN_CLIENT_ID');
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error?: string; code?: string; provider?: string };
+    expect(body.error).toBe('LinkedIn is not configured on this server yet.');
+    expect(body.code).toBe('provider_not_configured');
+    expect(body.provider).toBe('linkedin');
   });
 });
 

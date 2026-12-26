@@ -5,15 +5,17 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/oauth-utils', () => ({
   createOAuthState: vi.fn(),
+  oauthRedirectEnvName: vi.fn(() => 'INSTAGRAM_REDIRECT_URI'),
   resolveOAuthRedirectUri: vi.fn(() => 'https://post-engineer.com/api/instagram-auth/callback'),
   setOAuthNonceCookie: vi.fn(),
 }));
 vi.mock('@/lib/api-error-reporting', () => ({
   withApiErrorReporting: (_route: string, handler: unknown) => handler,
   markApiErrorReported: vi.fn(),
+  attachApiErrorProperties: vi.fn(),
 }));
 vi.mock('@/lib/logger', () => ({
-  logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn() },
+  logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock('@/lib/instagram', () => ({
   InstagramService: vi.fn().mockImplementation(() => ({
@@ -57,13 +59,21 @@ describe('/api/instagram-auth/start', () => {
     });
   });
 
-  it('returns 500 when instagram credentials are not configured', async () => {
+  it('returns 409 with a warning when instagram is not configured', async () => {
+    sessionMock(true);
     vi.stubEnv('INSTAGRAM_CLIENT_ID', undefined);
     const res = await GET();
-    expect(res.status).toBe(500);
-    expect(logger.logOAuthError).toHaveBeenCalledWith(
-      'log-1',
-      expect.objectContaining({ message: expect.stringContaining('INSTAGRAM_CLIENT_ID') }),
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.error).toBe('Instagram is not configured on this server yet.');
+    expect(body.error).not.toContain('INSTAGRAM_CLIENT_ID');
+    expect(body.code).toBe('provider_not_configured');
+    expect(body.provider).toBe('instagram');
+    expect(logger.logOAuthError).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('409'),
+      expect.objectContaining({ provider: 'instagram', user_id: 'user-1', missing_env_vars: ['INSTAGRAM_CLIENT_ID'] }),
     );
     expect(markApiErrorReported).toHaveBeenCalledWith(res);
   });

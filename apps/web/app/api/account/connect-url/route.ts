@@ -3,7 +3,8 @@ import { logger } from '@/lib/logger';
 import { apiErrorResponse } from '@/lib/api-error';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { resolveOAuthRedirectUri } from '@/lib/oauth-utils';
+import { oauthRedirectEnvName, resolveOAuthRedirectUri } from '@/lib/oauth-utils';
+import { missingOAuthEnvVars } from '@/lib/oauth-provider-configured';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import {
   buildOAuthConnectUrl,
@@ -13,7 +14,12 @@ import {
   type OAuthConnectProvider,
 } from '@/lib/oauth-connect';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { DIRECT_CONNECT_PROVIDERS, type DirectConnectProvider } from '@/lib/contracts/providers';
+import {
+  DIRECT_CONNECT_PROVIDERS,
+  PROVIDER_CONNECT_REQUIREMENT,
+  serverOAuthEnvPrefix,
+  type DirectConnectProvider,
+} from '@/lib/contracts/providers';
 import { z } from 'zod';
 
 const connectUrlBodySchema = z.object({ provider: z.string() });
@@ -28,7 +34,6 @@ export const CONNECT_URL_ERRORS = {
   DEVTO_REQUIRES_API_KEY: 'devto_requires_api_key',
   HASHNODE_REQUIRES_PERSONAL_ACCESS_TOKEN: 'hashnode_requires_personal_access_token',
   INVALID_PROVIDER: 'invalid_provider',
-  REDIRECT_URI_UNAVAILABLE: 'redirect_uri_unavailable',
   PROVIDER_NOT_CONFIGURED: 'provider_not_configured',
   STATE_STORE_FAILED: 'state_store_failed',
   INTERNAL_ERROR: 'internal_error',
@@ -56,22 +61,89 @@ function errorResponse(
   error: ConnectUrlErrorCode,
   route: string,
   cause?: unknown,
+  options?: { metadata?: Record<string, unknown>; extra?: Record<string, unknown> },
 ): NextResponse {
-  return apiErrorResponse(status, error, { route, cause });
+  return apiErrorResponse(status, error, { route, cause, metadata: options?.metadata, extra: options?.extra });
 }
 
-const REDIRECT_ENV: Record<OAuthConnectProvider, [string, string]> = {
-  instagram: ['INSTAGRAM_REDIRECT_URI_LOCAL', 'INSTAGRAM_REDIRECT_URI'],
-  youtube: ['GOOGLE_REDIRECT_URI_LOCAL', 'GOOGLE_REDIRECT_URI'],
-  linkedin: ['LINKEDIN_REDIRECT_URI_LOCAL', 'LINKEDIN_REDIRECT_URI'],
-  threads: ['THREADS_REDIRECT_URI_LOCAL', 'THREADS_REDIRECT_URI'],
-  facebook: ['FACEBOOK_REDIRECT_URI_LOCAL', 'FACEBOOK_REDIRECT_URI'],
-  pinterest: ['PINTEREST_REDIRECT_URI_LOCAL', 'PINTEREST_REDIRECT_URI'],
-  fanvue: ['FANVUE_REDIRECT_URI_LOCAL', 'FANVUE_REDIRECT_URI'],
-  kick: ['KICK_REDIRECT_URI_LOCAL', 'KICK_REDIRECT_URI'],
-  tumblr: ['TUMBLR_REDIRECT_URI_LOCAL', 'TUMBLR_REDIRECT_URI'],
-  blogger: ['BLOGGER_REDIRECT_URI_LOCAL', 'BLOGGER_REDIRECT_URI'],
-};
+function notConfiguredResponse(provider: OAuthConnectProvider, userId: string, missingEnvVars: string[]): NextResponse {
+  const displayName = PROVIDER_CONNECT_REQUIREMENT[provider].displayName;
+  return errorResponse(409, CONNECT_URL_ERRORS.PROVIDER_NOT_CONFIGURED, 'POST /api/account/connect-url', undefined, {
+    metadata: { provider, user_id: userId, missing_env_vars: missingEnvVars },
+    extra: { provider, message: `${displayName} is not configured on this server yet.` },
+  });
+}
+
+function resolveConfiguredRedirectUri(
+  request: NextRequest,
+  provider: OAuthConnectProvider,
+  userId: string,
+): { redirectUri: string } | { response: NextResponse } {
+  const missing = missingOAuthEnvVars(provider);
+  if (missing.length > 0) {
+    return { response: notConfiguredResponse(provider, userId, missing) };
+  }
+  const prefix = serverOAuthEnvPrefix(provider);
+  const localEnv = `${prefix}_REDIRECT_URI_LOCAL`;
+  const prodEnv = `${prefix}_REDIRECT_URI`;
+  try {
+    return { redirectUri: resolveOAuthRedirectUri(request, localEnv, prodEnv) };
+  } catch {
+    return { response: notConfiguredResponse(provider, userId, [oauthRedirectEnvName(request, localEnv, prodEnv)]) };
+  }
+}
+
+async function buildAndStoreConnectUrl(
+  provider: OAuthConnectProvider,
+  redirectUri: string,
+  userId: string,
+  isApiKey: boolean,
+  logId: string,
+): Promise<NextResponse> {
+  const built = await buildOAuthConnectUrl(provider, redirectUri);
+  if (!built.ok) {
+    if (built.code === CONNECT_URL_ERRORS.PROVIDER_NOT_CONFIGURED) {
+      return notConfiguredResponse(provider, userId, missingOAuthEnvVars(provider));
+    }
+    return errorResponse(
+      500,
+      CONNECT_URL_ERRORS.INTERNAL_ERROR,
+      'POST /api/account/connect-url',
+      new Error(`OAuth connect URL build failed: ${built.error}`),
+      { metadata: { provider, user_id: userId } },
+    );
+  }
+
+  const supabase = createSupabaseServiceClient();
+  try {
+    await storeOAuthState(supabase, {
+      state: built.state,
+      userId,
+      provider,
+      nonce: built.nonce,
+      redirectUri,
+      ...(built.codeVerifier !== undefined ? { codeVerifier: built.codeVerifier } : {}),
+    });
+  } catch (storeError) {
+    return errorResponse(
+      500,
+      CONNECT_URL_ERRORS.STATE_STORE_FAILED,
+      'POST /api/account/connect-url',
+      storeError instanceof Error ? storeError : new Error('Failed to store OAuth state.'),
+    );
+  }
+
+  logger.info('[oauth-connect] connect URL issued', {
+    logId,
+    provider,
+    user_id: userId,
+    stateRef: oauthStateRef(built.state),
+    viaApiKey: isApiKey,
+    redirectUri,
+  });
+
+  return NextResponse.json({ success: true, auth_url: built.authUrl });
+}
 
 async function postHandler(request: NextRequest): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.connectUrl);
@@ -99,53 +171,11 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       return errorResponse(400, CONNECT_URL_ERRORS.INVALID_PROVIDER, 'POST /api/account/connect-url');
     }
 
-    const [localEnv, prodEnv] = REDIRECT_ENV[provider];
-    let redirectUri: string;
-    try {
-      redirectUri = resolveOAuthRedirectUri(request, localEnv, prodEnv);
-    } catch (redirectError) {
-      return errorResponse(500, CONNECT_URL_ERRORS.REDIRECT_URI_UNAVAILABLE, 'POST /api/account/connect-url', redirectError);
-    }
+    const resolved = resolveConfiguredRedirectUri(request, provider, auth.userId);
+    if ('response' in resolved) return resolved.response;
+    const redirectUri = resolved.redirectUri;
 
-    const built = await buildOAuthConnectUrl(provider, redirectUri);
-    if (!built.ok) {
-      return errorResponse(
-        500,
-        CONNECT_URL_ERRORS.PROVIDER_NOT_CONFIGURED,
-        'POST /api/account/connect-url',
-        new Error(`OAuth connect URL build failed: ${built.error}`),
-      );
-    }
-
-    const supabase = createSupabaseServiceClient();
-    try {
-      await storeOAuthState(supabase, {
-        state: built.state,
-        userId: auth.userId,
-        provider,
-        nonce: built.nonce,
-        redirectUri,
-        ...(built.codeVerifier !== undefined ? { codeVerifier: built.codeVerifier } : {}),
-      });
-    } catch (storeError) {
-      return errorResponse(
-        500,
-        CONNECT_URL_ERRORS.STATE_STORE_FAILED,
-        'POST /api/account/connect-url',
-        storeError instanceof Error ? storeError : new Error('Failed to store OAuth state.'),
-      );
-    }
-
-    logger.info('[oauth-connect] connect URL issued', {
-      logId,
-      provider,
-      user_id: auth.userId,
-      stateRef: oauthStateRef(built.state),
-      viaApiKey: auth.isApiKey === true,
-      redirectUri,
-    });
-
-    return NextResponse.json({ success: true, auth_url: built.authUrl });
+    return await buildAndStoreConnectUrl(provider, redirectUri, auth.userId, auth.isApiKey === true, logId);
   } catch (error) {
     const cause = error instanceof Error ? error : new Error('Unknown error.');
     return errorResponse(500, CONNECT_URL_ERRORS.INTERNAL_ERROR, 'POST /api/account/connect-url', cause);

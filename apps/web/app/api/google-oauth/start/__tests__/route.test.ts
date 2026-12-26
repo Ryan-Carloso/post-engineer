@@ -5,16 +5,17 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/oauth-utils', () => ({
   createOAuthState: vi.fn(),
+  oauthRedirectEnvName: vi.fn(() => 'REDIRECT_URI'),
   resolveOAuthRedirectUri: vi.fn(() => 'https://post-engineer.com/api/google-oauth/callback'),
   setOAuthNonceCookie: vi.fn(),
 }));
 vi.mock('@/lib/logger', () => ({
-  logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn() },
+  logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock('@/lib/api-error-reporting', () => ({
   withApiErrorReporting: (_route: string, handler: unknown) => handler,
   resolveReportingUserId: vi.fn(),
-  markApiErrorReported: vi.fn(),
+  markApiErrorReported: vi.fn(), attachApiErrorProperties: vi.fn(),
 }));
 vi.mock('@/lib/youtube', () => ({
   createGoogleOAuth2Client: vi.fn(),
@@ -71,31 +72,37 @@ describe('/api/google-oauth/start', () => {
     expect(setOAuthNonceCookie).toHaveBeenCalled();
   });
 
-  it('returns 500 when the Google credentials are missing', async () => {
+  it('returns 409 warning when YouTube is not configured', async () => {
     sessionMock(true);
     vi.stubEnv('GOOGLE_CLIENT_ID', undefined);
     vi.stubEnv('GOOGLE_CLIENT_SECRET', undefined);
     const res = await GET();
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toContain('GOOGLE_CLIENT_ID');
-    expect(logger.logOAuthError).toHaveBeenCalledWith(
-      'log-1',
-      expect.objectContaining({ message: expect.stringContaining('GOOGLE_CLIENT_ID') }),
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.error).toBe('YouTube is not configured on this server yet.');
+    expect(body.code).toBe('provider_not_configured');
+    expect(body.provider).toBe('youtube');
+    expect(logger.logOAuthError).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('409'),
+      expect.objectContaining({ provider: 'youtube', missing_env_vars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] }),
     );
     expect(markApiErrorReported).toHaveBeenCalledWith(res);
   });
 
-  it('returns 500 when only the Google client secret is missing', async () => {
+  it('returns 409 warning when only the Google client secret is missing', async () => {
     sessionMock(true);
     vi.stubEnv('GOOGLE_CLIENT_SECRET', undefined);
     const res = await GET();
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toContain('GOOGLE_CLIENT_SECRET');
-    expect(logger.logOAuthError).toHaveBeenCalledWith(
-      'log-1',
-      expect.objectContaining({ message: expect.stringContaining('GOOGLE_CLIENT_SECRET') }),
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.error).toBe('YouTube is not configured on this server yet.');
+    expect(body.code).toBe('provider_not_configured');
+    expect(body.provider).toBe('youtube');
+    expect(logger.logOAuthError).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('409'),
+      expect.objectContaining({ provider: 'youtube', missing_env_vars: ['GOOGLE_CLIENT_SECRET'] }),
     );
     expect(markApiErrorReported).toHaveBeenCalledWith(res);
   });

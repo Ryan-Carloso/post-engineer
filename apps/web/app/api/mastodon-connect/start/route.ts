@@ -14,7 +14,7 @@ import {
   registerMastodonApp,
 } from '@/lib/mastodon';
 import { storeOAuthState } from '@/lib/oauth-connect';
-import { resolveOAuthRedirectUri } from '@/lib/oauth-utils';
+import { oauthRedirectEnvName, resolveOAuthRedirectUri } from '@/lib/oauth-utils';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -135,11 +135,12 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   let redirectUri: string;
   try {
     redirectUri = resolveOAuthRedirectUri(request, 'MASTODON_REDIRECT_URI_LOCAL', 'MASTODON_REDIRECT_URI');
-  } catch (error) {
-    return routeErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), ROUTE, {
-      cause: error,
-      code: ERROR_CODES.INTERNAL_ERROR,
-      metadata: { user_id: userId, instance: host, logId },
+  } catch {
+    const missingEnvVars = [oauthRedirectEnvName(request, 'MASTODON_REDIRECT_URI_LOCAL', 'MASTODON_REDIRECT_URI')];
+    return routeErrorResponse(409, formatErrorMessage(ERROR_CODES.PROVIDER_NOT_CONFIGURED, { provider: 'Mastodon' }), ROUTE, {
+      code: ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+      metadata: { provider: 'mastodon', user_id: userId, instance: host, logId, missing_env_vars: missingEnvVars },
+      extra: { provider: 'mastodon' },
     });
   }
 
