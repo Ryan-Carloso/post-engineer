@@ -62,6 +62,13 @@ describe('presignR2Get', () => {
     expect(url.toString()).not.toContain('secret-example');
   });
 
+  it('signs as of a given time, so the same time gives the same URL', async () => {
+    const signedAt = new Date('2026-12-11T12:00:00.000Z');
+    const url = await presignR2Get('personas/u/p/photo.png', 900, signedAt);
+    expect(new URL(url).searchParams.get('X-Amz-Date')).toBe('20261211T120000Z');
+    await expect(presignR2Get('personas/u/p/photo.png', 900, signedAt)).resolves.toBe(url);
+  });
+
   it('throws R2NotConfiguredError without credentials', async () => {
     vi.stubEnv('R2_ACCESS_KEY_ID', '');
     await expect(presignR2Get('k', 900)).rejects.toBeInstanceOf(R2NotConfiguredError);
