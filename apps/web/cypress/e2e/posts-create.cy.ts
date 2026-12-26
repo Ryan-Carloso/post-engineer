@@ -68,31 +68,12 @@ describe('Posts calendar', () => {
 
     cy.intercept('GET', '/api/persona/list', personasPayload()).as('personas');
     cy.intercept('GET', '/api/account', postAccountsPayload()).as('accounts');
-    cy.intercept('GET', '/api/schedule', {
-      success: true,
-      schedules: [
-        {
-          id: NEW_POST_SCHEDULE_ID,
-          persona_id: 'persona-e2e-1',
-          providers: ['youtube'],
-          youtube_account_ids: ['ch-e2e-1'],
-          instagram_account_ids: [],
-          linkedin_account_ids: [],
-          bluesky_account_ids: [],
-          days_of_week: [],
-          start_hour: null,
-          end_hour: null,
-          posts_per_day: 1,
-          timezone: 'Europe/Lisbon',
-          active: true,
-        },
-      ],
-    }).as('schedules');
     const slotAt = frozenNow();
     slotAt.setHours(12, 0, 0, 0);
     const readySlot = {
       id: 'slot-e2e-gen',
       schedule_id: NEW_POST_SCHEDULE_ID,
+      schedule: { personaId: 'persona-e2e-1', providers: ['youtube'], accountIds: ['ch-e2e-1'] },
       slot_at: slotAt.toISOString(),
       status: 'ready',
       title: 'E2E scheduled topic',
