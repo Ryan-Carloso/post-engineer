@@ -48,11 +48,6 @@ vi.mock('@/lib/api-slot-retry', () => ({
   RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
 
-const thumbnailTagsState = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false }));
-vi.mock('@/lib/api-thumbnail-tags', () => ({
-  useSaveThumbnailTagsMutation: () => thumbnailTagsState,
-}));
-
 vi.mock('@/lib/api-replace-media', () => ({
   useReplaceSlotMediaMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
 }));
