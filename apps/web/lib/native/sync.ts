@@ -404,7 +404,7 @@ export async function resyncNativeAccount(
 async function mayAlreadyBeLive(outcome: NativeOutcome, slot: NativeSyncSlot, deps: NativeSyncDeps): Promise<boolean> {
   const publishAt = timeOf(outcome.native.publishAt);
   const isDue = publishAt === null || publishAt <= deps.clock().getTime();
-  const reading = await deps.adapter(outcome.native.network).read(targetOf(outcome, slot, slot.userId));
+  const reading = await deps.adapter(outcome.native.network).read(nativeTargetOf(outcome, slot, slot.userId));
   if (!reading.ok) return isDue && reading.code !== 'not_found';
   if (reading.value.status === 'published') return true;
   return isDue && reading.value.status === 'pending';
