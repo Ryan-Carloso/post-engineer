@@ -188,7 +188,9 @@ export function createVideoMetadata(options: YouTubeUploadOptions): YouTubeVideo
 }
 
 function videoBlob(videoFile: File | Buffer): Blob {
-  return videoFile instanceof File ? videoFile : new Blob([new Uint8Array(videoFile)]);
+  return videoFile instanceof File
+    ? videoFile
+    : new Blob([new Uint8Array(videoFile.buffer, videoFile.byteOffset, videoFile.byteLength)]);
 }
 
 function youtubeUpload(authClient: OAuth2Client, metadata: YouTubeVideoMetadata, contentType: string) {
