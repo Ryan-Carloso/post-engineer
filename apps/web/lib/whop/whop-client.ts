@@ -59,7 +59,7 @@ function truncateDetail(detail: string): string {
   return detail.length > MAX_UPSTREAM_DETAIL_CHARS ? detail.slice(0, MAX_UPSTREAM_DETAIL_CHARS) : detail;
 }
 
-export function sanitizeWhopUpstreamBody(rawBody: string): string | null {
+function sanitizeWhopUpstreamBody(rawBody: string): string | null {
   const text = rawBody.trim();
   if (text === '') return null;
   let parsed: unknown;

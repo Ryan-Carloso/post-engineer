@@ -79,10 +79,7 @@ export class WhopService {
       throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);
     }
     const tokens = await exchangeWhopCode(code, verifier, businessId);
-    const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me', undefined, undefined, {
-      step: 'account_fetch',
-      businessId,
-    });
+    const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me', undefined, undefined, { step: 'account_fetch', businessId });
     let businessName: string | null = null;
     if (typeof account.title === 'string') businessName = account.title;
     else if (typeof account.name === 'string') businessName = account.name;
@@ -176,10 +173,7 @@ export class WhopService {
   async listProducts(ownerId: string, personaId: string) {
     const connection = await this.requireConnection(ownerId, personaId);
     const token = await this.accessToken(connection);
-    const payload = await whopApi(token, 'GET', `/products?account_id=${encodeURIComponent(connection.business_id)}&first=50`, undefined, undefined, {
-      step: 'list_products',
-      businessId: connection.business_id,
-    });
+    const payload = await whopApi(token, 'GET', `/products?account_id=${encodeURIComponent(connection.business_id)}&first=50`, undefined, undefined, { step: 'list_products', businessId: connection.business_id });
     const rows = Array.isArray(payload.data) ? payload.data : [];
     return {
       businessId: connection.business_id,
@@ -481,9 +475,7 @@ export class WhopService {
           token,
           'GET',
           `/payments?account_id=${encodeURIComponent(connection.business_id)}&created_after=${encodeURIComponent(since)}&first=100`,
-          undefined,
-          undefined,
-          { step: 'list_payments', businessId: connection.business_id },
+          undefined, undefined, { step: 'list_payments', businessId: connection.business_id },
         );
         const rows = Array.isArray(payload.data) ? payload.data : [];
         for (const row of rows) {
