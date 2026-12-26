@@ -9,6 +9,7 @@ import { AccountIssues } from './account-issues';
 import { AccountsFrame } from './accounts-frame';
 import { accountKey, NetworkSlotContext } from './persona-network-slot';
 import { PROVIDER_SECTIONS } from './provider-section-list';
+import { WhopAccountsSection } from './whop-accounts-section';
 
 const SHARED_TILE = { removeLabel: null };
 
@@ -26,6 +27,7 @@ export function AccountsSection({ accounts, connected }: { accounts: readonly Ac
           <Card className="space-y-6">
             <AccountIssues accounts={connected.filter((account) => slot.accountIds.has(accountKey(account.provider, accountOption(account).id)))} />
             {sections.map(({ provider, Section }) => <Section key={provider} />)}
+            <WhopAccountsSection />
           </Card>
         </AccountTileContext.Provider>
       </NetworkSlotContext.Provider>

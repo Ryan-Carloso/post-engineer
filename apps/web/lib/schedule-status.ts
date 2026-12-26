@@ -7,9 +7,16 @@ export const SCHEDULED_POST_STATUSES = SLOT_STATUSES;
 
 type ScheduledPostStatus = SlotStatus;
 
+export interface SlotSchedule {
+  personaId: string | null;
+  providers: string[];
+  accountIds: string[];
+}
+
 export interface ScheduledSlot {
   id: string;
   scheduleId: string;
+  schedule?: SlotSchedule | null;
   slotAt: string;
   status: ScheduledPostStatus;
   title: string | null;
@@ -24,6 +31,7 @@ export interface ScheduledSlot {
 export interface SlotRow {
   id: string;
   schedule_id: string;
+  schedule?: SlotSchedule | null;
   slot_at: string;
   status: ScheduledPostStatus;
   title: string | null;
@@ -47,6 +55,7 @@ export function mapSlot(row: SlotRow): ScheduledSlot {
   return {
     id: row.id,
     scheduleId: row.schedule_id,
+    schedule: row.schedule,
     slotAt: row.slot_at,
     status: row.status,
     title: row.title,
@@ -65,8 +74,9 @@ export async function fetchScheduleStatus(limit?: number): Promise<{
   hasAnyPost: boolean;
   hasPublishing?: boolean;
 }> {
-  const url = typeof limit === 'number' ? `/api/schedule/status?limit=${limit}` : '/api/schedule/status';
-  const response = await fetch(url);
+  const params = new URLSearchParams({ mediaUrls: 'false' });
+  if (typeof limit === 'number') params.set('limit', String(limit));
+  const response = await fetch(`/api/schedule/status?${params.toString()}`);
   const data: ScheduleStatusPayload | null = await response.json().catch(() => null);
   if (!response.ok || !data?.success) throw new HttpStatusError('Failed to fetch schedule status', response.status);
   const upcoming = (data.upcoming ?? []).map(mapSlot);

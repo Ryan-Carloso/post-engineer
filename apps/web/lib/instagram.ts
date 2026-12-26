@@ -348,7 +348,11 @@ export class InstagramService {
 
   private pollFailure(error: unknown, creationId: string, attempt: number): void {
     if (error instanceof InstagramApiError) throw error;
-    logger.error('[instagram] waitForContainer polling failed', error, { creationId, attempt });
+    logger.warn('[instagram] waitForContainer polling failed', {
+      creationId,
+      attempt,
+      error: error instanceof Error ? error.message : String(error),
+    });
     if (!isRetryablePollError(error)) this.handleApiError(error, 'waitForContainer', { log: false });
   }
 
@@ -373,10 +377,10 @@ export class InstagramService {
           ),
         );
         const status = (response.data as { status_code?: string }).status_code;
-        if (status === 'FINISHED') return;
-        if (status === 'ERROR') {
+        if (status === 'FINISHED' || status === 'PUBLISHED') return;
+        if (status === 'ERROR' || status === 'EXPIRED') {
           throw new InstagramApiError(
-            `Instagram media processing failed (creation ${creationId}, attempt ${attempt})`,
+            `Instagram media processing failed (creation ${creationId}, status ${status}, attempt ${attempt})`,
             400,
             undefined,
             undefined,

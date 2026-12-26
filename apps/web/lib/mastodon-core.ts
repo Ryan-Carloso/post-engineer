@@ -109,19 +109,14 @@ export interface MastodonDeps {
   signal?: AbortSignal;
 }
 
-export function abortError(signal: AbortSignal): Error {
-  if (signal.reason instanceof Error) return signal.reason;
-  return Object.assign(new Error('The operation was aborted'), { name: 'AbortError', code: 'ABORT_ERR' });
-}
+import { abortError, sleepWithSignal, throwIfAborted } from '@/lib/async-signal';
+
+export { abortError, sleepWithSignal, throwIfAborted };
 
 export function isAbortError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if (error.name === 'AbortError') return true;
   return 'code' in error && error.code === 'ABORT_ERR';
-}
-
-export function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted === true) throw abortError(signal);
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -156,41 +151,6 @@ function defaultLookup(hostname: string, options: { all: true }): Promise<Lookup
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export async function sleepWithSignal(
-  ms: number,
-  sleep: (ms: number) => Promise<void>,
-  signal: AbortSignal | undefined,
-): Promise<void> {
-  throwIfAborted(signal);
-  if (signal === undefined) {
-    await sleep(ms);
-    return;
-  }
-  await new Promise<void>((resolve, reject) => {
-    let settled = false;
-    const onAbort = (): void => {
-      if (settled) return;
-      settled = true;
-      reject(abortError(signal));
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    Promise.resolve(sleep(ms)).then(
-      () => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      },
-      (error: unknown) => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
 }
 
 export function depsOf(deps: MastodonDeps | undefined): Required<Pick<MastodonDeps, 'lookup' | 'request' | 'sleep' | 'now'>> & MastodonDeps {

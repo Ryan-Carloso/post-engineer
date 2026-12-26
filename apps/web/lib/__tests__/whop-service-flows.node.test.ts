@@ -62,6 +62,23 @@ describe('whop connect flow', () => {
     await expect(service.startConnect('other', 'persona-1', 'biz_1')).rejects.toThrow('Persona not found');
   });
 
+  it('rejects connect as not configured instead of failing upstream when credentials are missing', async () => {
+    delete process.env.WHOP_CLIENT_ID;
+    const saved: Record<string, unknown>[] = [];
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForBusiness: async () => null,
+        saveOAuthState: async (row: Record<string, unknown>) => saved.push(row),
+      }),
+    );
+    await expect(service.startConnect('owner-1', 'persona-1', 'biz_1')).rejects.toMatchObject({
+      code: 'WHOP_NOT_CONFIGURED',
+      status: 503,
+    });
+    expect(saved).toHaveLength(0);
+  });
+
   it('rejects a business already connected to another persona', async () => {
     const service = new WhopService(
       fakeStore({

@@ -57,6 +57,14 @@ describe('postYouTubeFirstComment', () => {
     expect(error).toBeInstanceOf(FirstCommentError);
     expect(error).toMatchObject({ statusCode: 403, reason: 'insufficientPermissions' });
   });
+
+  it('fails a 2xx answer without a comment id', async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, {}));
+    await expect(postYouTubeFirstComment({ accessToken: 't', videoId: 'v', text: 'x' })).rejects.toMatchObject({
+      statusCode: 502,
+      message: 'YOUTUBE_COMMENT_FAILED: missing id',
+    });
+  });
 });
 
 describe('postInstagramFirstComment', () => {
@@ -246,6 +254,18 @@ describe('postLinkedInFirstComment', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('fails a 2xx comment response without commentUrn', async () => {
+    fetchMock.mockResolvedValueOnce(reply(201, { $URN: 'urn:li:comment:1' }));
+    await expect(
+      postLinkedInFirstComment({
+        accessToken: 'li-tok',
+        actorUrn: 'urn:li:person:abc',
+        postUrn: 'urn:li:share:7000',
+        text: 'Hello',
+      }),
+    ).rejects.toMatchObject({ statusCode: 502, message: 'LINKEDIN_COMMENT_FAILED: missing commentUrn' });
+  });
+
   it('throws the 403 LinkedIn answers without the scope', async () => {
     fetchMock.mockResolvedValueOnce(reply(403, { status: 403, message: 'Not enough permissions to access: socialActions.CREATE' }));
     await expect(
@@ -281,6 +301,13 @@ describe('postBlueskyFirstComment', () => {
       postBlueskyFirstComment({ accessJwt: 'jwt', did: 'did:plc:abc', post: { uri: post.uri, cid: '' }, text: 'x' }),
     ).rejects.toThrow('no cid');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fails a 2xx reply that returns no uri', async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, {}));
+    await expect(
+      postBlueskyFirstComment({ accessJwt: 'jwt', did: 'did:plc:abc', post, text: 'x' }),
+    ).rejects.toMatchObject({ statusCode: 502, message: 'BLUESKY_COMMENT_FAILED: missing uri' });
   });
 });
 

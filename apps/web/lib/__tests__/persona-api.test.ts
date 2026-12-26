@@ -82,7 +82,7 @@ describe('lib/api — persona', () => {
 
       const personas = await fetchPersonaList();
 
-      expect(fetchMock).toHaveBeenCalledWith('/api/persona/list');
+      expect(fetchMock).toHaveBeenCalledWith('/api/persona/list', { signal: expect.any(AbortSignal) });
       expect(personas).toEqual([
         { id: 'p-1', name: 'Ana', voiceId: 'voz-1' },
       ]);

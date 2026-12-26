@@ -35,7 +35,7 @@ function TopPosts({ rows }: { rows: readonly MetricsRowView[] }) {
     const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - TITLE_LOOKBACK_DAYS);
     return { from: from.toISOString(), to: to.toISOString() };
   });
-  const slots = useScheduleRangeQuery('persona-results', range.from, range.to, true).data?.slots;
+  const slots = useScheduleRangeQuery('persona-results', range.from, range.to, true, false).data?.slots;
   const titles = useMemo(() => new Map(slots?.map((slot) => [slot.id, slot.title])), [slots]);
   const titleOf = (row: MetricsRowView): string => titles.get(row.postId)
     ?? `${PROVIDER_LABELS[row.provider]}, ${new Date(row.publishedAt).toLocaleDateString(LANGUAGE_TAGS[locale], { day: 'numeric', month: 'short' })}`;

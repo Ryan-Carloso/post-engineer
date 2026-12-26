@@ -26,7 +26,10 @@ const MEMBER_ID = 'member-123';
 const ORG_URN = 'urn:li:organization:111';
 
 function makeFile(sizeBytes = 1000): File {
-  return new File([new Uint8Array(sizeBytes)], 'clip.mp4', { type: 'video/mp4' });
+  const bytes = new Uint8Array(sizeBytes);
+  const header = [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70];
+  if (bytes.length >= header.length) bytes.set(header, 0);
+  return new File([bytes], 'clip.mp4', { type: 'video/mp4' });
 }
 
 function formData(overrides: Record<string, string | File | string[]> = {}): FormData {
@@ -186,6 +189,18 @@ describe('handleLinkedinUpload', () => {
     expect(JSON.parse((postCall?.[1] as RequestInit).body as string).content).toEqual({ media: { id: 'urn:li:image:I1' } });
   });
 
+  it('rejects unsupported bytes instead of sending them down the video path', async () => {
+    mockMemberTokens();
+    mockHappyFetch();
+    const res = await handleLinkedinUpload(
+      formData({ video: new File([new Uint8Array([1, 2, 3, 4])], 'note.txt', { type: 'text/plain' }) }),
+      USER_ID,
+    );
+    expect(res.success).toBe(false);
+    expect(res.results[0]).toMatchObject({ success: false, errorCode: 'content_rejected' });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   it('rejects an image over 8 MB before any network call', async () => {
     mockMemberTokens();
     mockHappyFetch();
@@ -218,6 +233,17 @@ describe('handleLinkedinUpload', () => {
     const postCall = mockFetch.mock.calls.find(([url]) => String(url).includes('/rest/posts'));
     const body = JSON.parse((postCall?.[1] as RequestInit).body as string);
     expect(body.author).toBe(ORG_URN);
+  });
+
+  it('reports publish_unknown when the LinkedIn 201 has no post id', async () => {
+    mockMemberTokens();
+    mockHappyFetch();
+    const happy = mockFetch.getMockImplementation();
+    mockFetch.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/rest/posts') ? new Response(JSON.stringify({}), { status: 201 }) : happy!(input, init));
+    const res = await handleLinkedinUpload(formData(), USER_ID);
+    expect(res.success).toBe(false);
+    expect(res.results[0]).toMatchObject({ success: false, errorCode: 'publish_unknown' });
   });
 
   it('emits publish_account_unauthorized when LinkedIn rejects the token with 401', async () => {
@@ -320,6 +346,13 @@ describe('handleLinkedinUpload first comment', () => {
     commentResponse = () => new Response('{}', { status: 500 });
     const res = await handleLinkedinUpload(formData({ firstComment: 'Link in bio' }), USER_ID);
     expect(res.results[0].warnings).toEqual(['FIRST_COMMENT_FAILED']);
+  });
+
+  it('keeps the post published and comments even when last_used_at bookkeeping fails', async () => {
+    vi.mocked(touchSocialAccount).mockRejectedValueOnce(new Error('db down'));
+    const res = await handleLinkedinUpload(formData({ firstComment: 'Link in bio' }), USER_ID);
+    expect(res.results[0]).toEqual({ accountId: MEMBER_ID, success: true, postId: 'urn:li:share:789' });
+    expect(commentCalls()).toHaveLength(1);
   });
 
   it('comments as the organization when the account is one', async () => {

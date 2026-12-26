@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { touchSocialAccount } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import {
   createThreadsContainer,
   publishThreadsContainer,
@@ -153,7 +153,13 @@ export async function handleThreadsUpload(
         onPermalinkError: (error) => logger.warn('upload-content/threads: permalink read failed', { account_id: accountId, error: String(error) }),
       }, call);
 
-      await touchSocialAccount(supabase, ownerUserId, 'threads', accountId);
+      await touchSocialAccountAfterPublish(
+        '[publish-threads] last_used_at touch failed after publishing',
+        supabase,
+        ownerUserId,
+        'threads',
+        accountId,
+      );
       if (published === null) {
         results.push({ accountId, success: true });
         continue;

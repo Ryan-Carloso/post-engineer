@@ -178,14 +178,6 @@ class Logger {
     return logId;
   }
 
-  logUploadStart(logId: string, metadata: Record<string, unknown>): void {
-    console.log('[INFO] [UPLOAD_START]', messageWithLogId(logId, 'Upload started'), metadata);
-  }
-
-  logUploadProgress(logId: string, progress: { uploadedBytes: number; totalBytes: number; percentage: number }): void {
-    console.log('[DEBUG] [UPLOAD_PROGRESS]', messageWithLogId(logId, `Upload progress: ${progress.percentage}%`), progress);
-  }
-
   logUploadSuccess(logId: string, result: { videoId: string; videoUrl: string; duration: number }): void {
     console.log('[INFO] [UPLOAD_SUCCESS]', messageWithLogId(logId, 'Upload completed successfully'), result);
   }
@@ -195,55 +187,11 @@ class Logger {
     reportErrorToPostHog('Upload error', error, { logId, ...metadata });
   }
 
-  logOAuthStart(logId: string): void {
-    console.log('[INFO] [OAUTH_START]', messageWithLogId(logId, 'OAuth flow started'));
-  }
-
-  logOAuthCallback(logId: string, code?: string): void {
-    console.log('[INFO] [OAUTH_CALLBACK]', messageWithLogId(logId, 'OAuth callback received'), { hasCode: !!code });
-  }
-
-  logOAuthSuccess(logId: string, tokens: { access_token?: string; refresh_token?: string }): void {
-    console.log('[INFO] [OAUTH_SUCCESS]', messageWithLogId(logId, 'OAuth completed successfully'), {
-      hasAccessToken: !!tokens.access_token,
-      hasRefreshToken: !!tokens.refresh_token,
-    });
-  }
-
   logOAuthError(logId: string, error: Error): void {
     console.error('[ERROR] [OAUTH_ERROR]', messageWithLogId(logId, 'OAuth flow error'), error);
     reportErrorToPostHog('OAuth flow error', error, { logId });
   }
 
-  logInstagramAuthStart(logId: string): void {
-    console.log('[INFO] [INSTAGRAM_OAUTH_START]', messageWithLogId(logId, 'Instagram OAuth flow started'));
-  }
-
-  logInstagramAuthCallback(logId: string, code?: string): void {
-    console.log('[INFO] [INSTAGRAM_OAUTH_CALLBACK]', messageWithLogId(logId, 'Instagram OAuth callback received'), { hasCode: !!code });
-  }
-
-  logInstagramAuthSuccess(logId: string): void {
-    console.log('[INFO] [INSTAGRAM_OAUTH_SUCCESS]', messageWithLogId(logId, 'Instagram OAuth completed successfully'));
-  }
-
-  logInstagramAuthError(logId: string, error: Error): void {
-    console.error('[ERROR] [INSTAGRAM_OAUTH_ERROR]', messageWithLogId(logId, 'Instagram OAuth flow error'), error);
-    reportErrorToPostHog('Instagram OAuth flow error', error, { logId });
-  }
-
-  logInstagramPostStart(logId: string, igUserId: string): void {
-    console.log('[INFO] [INSTAGRAM_POST_START]', messageWithLogId(logId, 'Starting Instagram post'), { igUserId });
-  }
-
-  logInstagramPostSuccess(logId: string, postId: string): void {
-    console.log('[INFO] [INSTAGRAM_POST_SUCCESS]', messageWithLogId(logId, 'Instagram post created successfully'), { postId });
-  }
-
-  logInstagramPostError(logId: string, error: Error): void {
-    console.error('[ERROR] [INSTAGRAM_POST_ERROR]', messageWithLogId(logId, 'Error creating Instagram post'), error);
-    reportErrorToPostHog('Error creating Instagram post', error, { logId });
-  }
 }
 
 function messageWithLogId(logId: string, message: string): string {
