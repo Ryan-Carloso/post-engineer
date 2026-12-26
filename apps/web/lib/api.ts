@@ -75,11 +75,7 @@ async function fetchPersonaList(): Promise<PersonaRecord[]> {
 }
 
 export function usePersonasQuery() {
-  return useQuery<PersonaRecord[]>({
-    queryKey: ['personas'],
-    queryFn: fetchPersonaList,
-    staleTime: 30_000,
-  });
+  return usePersonaListQuery();
 }
 
 export interface DeletePersonaResult {
@@ -188,7 +184,6 @@ export function useUpdatePersonaMutation() {
       updatePersona(input.personaId, input.formData),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['persona-list'] });
-      void queryClient.invalidateQueries({ queryKey: ['personas'] });
     },
   });
 }
