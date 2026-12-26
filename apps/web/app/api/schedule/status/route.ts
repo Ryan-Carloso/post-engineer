@@ -150,9 +150,14 @@ async function rangeResponse(
   }
   const rows = data ?? [];
   const truncated = rows.length > maxSlots;
-  const capped = rows.slice(0, maxSlots);
+  const capped: { schedule_id: string; status?: unknown; publish_outcomes?: unknown }[] = rows
+    .slice(0, maxSlots)
+    .map((row) => ({
+      ...row,
+      schedule_id: typeof row.schedule_id === 'string' ? row.schedule_id : '',
+    }));
   const [nativeAccounts, schedules] = await Promise.all([
-    readNativeAccountsBatch(supabase, userId, capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes)),
+    readNativeAccountsBatch(supabase, userId, capped.map((row) => row.publish_outcomes)),
     isMachine ? null : readSlotSchedules(supabase, userId, capped),
   ]);
   if (schedules instanceof Error) {
