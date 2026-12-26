@@ -116,6 +116,7 @@ table['POST /api/schedule/slots/[slotId]/dispatch'] = 'schedule_slot_dispatch_re
 table['PUT /api/persona/publishing-accounts'] = 'persona_publishing_accounts_updated';
 table['PUT /api/prompts/[slug]/personas'] = 'prompt_personas_updated';
 table['PUT /api/tool-config'] = 'tool_config_saved';
+table['POST /api/account/delete'] = 'user_account_deleted';
 table['POST /api/live'] = 'live_session_created';
 table['GET /api/live/[id]'] = 'live_session_fetched';
 table['POST /api/live/[id]/end'] = 'live_session_ended';

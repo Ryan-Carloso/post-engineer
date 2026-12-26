@@ -357,6 +357,37 @@ describe('GET /api/account', () => {
     expect(status('rec-expired-401')).toBe('ok');
   });
 
+  it('says why a broken account needs a reconnect, and only for broken accounts', async () => {
+    vi.mocked(createSupabaseServerClient).mockResolvedValue({
+      auth: {
+        getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: 'u1' } }, error: null }),
+        getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'sb-token' } }, error: null }),
+      },
+    } as never);
+    const row = (id: string, needsReconnect: boolean, reason?: string) => ({
+      id, provider: 'instagram', providerAccountId: `ig-${id}`, accountName: id, needsReconnect,
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,
+      accountMetadata: reason === undefined ? {} : { profileSyncFailedReason: reason },
+    });
+    vi.mocked(listSocialAccounts).mockResolvedValue([
+      row('revoked', true, 'unauthorized'),
+      row('unreadable', true, 'TokenDecryptError'),
+      row('unclassified', true, 'TimeoutError'),
+      row('no-reason', true),
+      row('healthy', false, 'unauthorized'),
+    ] as never);
+
+    const res = await GET(new Request('http://localhost/api/account'));
+    const body = (await res.json()) as { accounts: Array<{ recordId: string; statusReason?: string }> };
+    expect(Object.fromEntries(body.accounts.map((account) => [account.recordId, account.statusReason]))).toEqual({
+      revoked: 'unauthorized',
+      unreadable: 'token_undecryptable',
+      unclassified: undefined,
+      'no-reason': undefined,
+      healthy: undefined,
+    });
+  });
+
   it('maps bluesky accounts with did and handle (nao vira instagram)', async () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue({
       auth: {

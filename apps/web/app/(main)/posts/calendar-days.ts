@@ -1,6 +1,5 @@
 import type { ScheduledSlot } from '@/lib/api';
 import type { Locale } from '@/lib/i18n';
-import { calendarGroupOf, type CalendarGroup } from './status';
 
 export interface CalendarDay {
   key: string;
@@ -9,6 +8,8 @@ export interface CalendarDay {
 }
 
 export const FIRST_WEEKDAY: Record<Locale, 0 | 1> = { pt: 0, en: 0 };
+
+export const WEEK_LENGTH = 7;
 
 export const INTL_TAG: Record<Locale, string> = { pt: 'pt-BR', en: 'en-US' };
 
@@ -43,7 +44,7 @@ export function dateFromKey(key: string): Date {
   return new Date(year, month - 1, day);
 }
 
-function addDays(date: Date, days: number): Date {
+export function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
@@ -80,27 +81,28 @@ export function bucketByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(slots: T[],
   return buckets;
 }
 
-export function calendarCounts(slots: Pick<ScheduledSlot, 'status'>[]): Record<CalendarGroup, number> {
-  const counts: Record<CalendarGroup, number> = { published: 0, failed: 0, scheduled: 0 };
-  for (const slot of slots) counts[calendarGroupOf(slot.status)] += 1;
-  return counts;
-}
-
-export function defaultDayForMonth(year: number, month: number, todayKey: string, dayKeysWithPosts: Iterable<string>): string {
-  const prefix = `${monthKey(year, month)}-`;
-  if (todayKey.startsWith(prefix)) return todayKey;
-  let first: string | null = null;
-  for (const key of dayKeysWithPosts) {
-    if (key.startsWith(prefix) && (first === null || key < first)) first = key;
-  }
-  return first ?? `${prefix}01`;
-}
-
 export function countMonthPosts(slotsByDay: Map<string, unknown[]>, year: number, month: number): number {
   const prefix = `${monthKey(year, month)}-`;
   let count = 0;
   for (const [key, slots] of slotsByDay) if (key.startsWith(prefix)) count += slots.length;
   return count;
+}
+
+export function weekFrom(startKey: string): CalendarDay[] {
+  const start = dateFromKey(startKey);
+  return Array.from({ length: WEEK_LENGTH }, (_, index) => {
+    const date = addDays(start, index);
+    return { key: dayKey(date), date, inMonth: true };
+  });
+}
+
+export function monthWeeks(grid: CalendarDay[][]): CalendarDay[][] {
+  return grid.filter((week) => week.some((day) => day.inMonth));
+}
+
+export function isDayKey(value: string | null): value is string {
+  if (value === null || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return dayKey(dateFromKey(value)) === value;
 }
 
 export interface PersonaPhoto {
