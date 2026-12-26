@@ -171,8 +171,8 @@ export function HomeFeed({ toggle }: { toggle: ReactNode }) {
 
   const persona = url.get('persona');
   const model = useMemo(() => {
-    const all = slots ?? [];
-    return homeModel(persona === null ? all : all.filter((slot) => joins.scheduleById.get(slot.scheduleId)?.personaId === persona), now);
+    if (slots === undefined) return homeModel([], now);
+    return homeModel(persona === null ? slots : slots.filter((slot) => joins.scheduleById.get(slot.scheduleId)?.personaId === persona), now);
   }, [slots, persona, joins.scheduleById, now]);
 
   const failed = rangeQuery.isError || joins.isError;

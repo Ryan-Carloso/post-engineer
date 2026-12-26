@@ -55,7 +55,9 @@ export function homeModel(slots: readonly ScheduledSlot[], now: Date): HomeModel
   const days = new Map<string, ScheduledSlot[]>();
   for (const slot of waiting) {
     const key = dayKey(new Date(slot.slotAt));
-    days.set(key, [...(days.get(key) ?? []), slot]);
+    const day = days.get(key);
+    if (day === undefined) days.set(key, [slot]);
+    else day.push(slot);
   }
   return {
     attention,

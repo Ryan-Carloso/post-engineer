@@ -57,25 +57,25 @@ export default function UserPromptRow({
       <SwipeRow actionsLabel={t('userPrompts.showActions', { title: prompt.title })} actions={actions}>
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <h3 className="min-w-0 truncate text-base font-semibold text-ink">
-                <Link
-                  href={`/recipes/${encodeURIComponent(prompt.slug)}`}
-                  data-testid={`user-prompt-link-${prompt.slug}`}
-                  className="hover:text-brand hover:underline"
-                >
-                  {prompt.title}
-                </Link>
-              </h3>
+            <h3 className="truncate text-base font-semibold text-ink">
+              <Link
+                href={`/recipes/${encodeURIComponent(prompt.slug)}`}
+                data-testid={`user-prompt-link-${prompt.slug}`}
+                className="hover:text-brand hover:underline"
+              >
+                {prompt.title}
+              </Link>
+            </h3>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <SectionCaption data-testid={`user-prompt-kind-${prompt.slug}`}>
+                {t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(prompt.kind)])}
+              </SectionCaption>
               <PromptSourceBadge slug={prompt.slug} source={prompt.source} verified={prompt.verified} isPublic={isPublic} withTestId />
             </div>
-            <SectionCaption data-testid={`user-prompt-kind-${prompt.slug}`}>
-              {t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(prompt.kind)])}
-            </SectionCaption>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={onCopy} disabled={busy}>
             <CopyIcon copied={copied} />
-            {copied ? t('userPrompts.copied') : t('userPrompts.copy')}
+            <span className="sr-only sm:not-sr-only">{copied ? t('userPrompts.copied') : t('userPrompts.copy')}</span>
           </Button>
           {onToggleVisibility === undefined ? null : (
             <PromptRowMenu slug={prompt.slug} title={prompt.title} isPublic={isPublic} busy={busy} onToggleVisibility={onToggleVisibility} />
