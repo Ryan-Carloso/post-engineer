@@ -8,6 +8,6 @@ export async function touchSocialAccountAfterPublish(
   try {
     await touchSocialAccount(...args);
   } catch (error) {
-    logger.warn(warning, { accountId: args[3], error });
+    logger.warn(warning, { account_id: args[3], error });
   }
 }

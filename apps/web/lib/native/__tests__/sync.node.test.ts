@@ -136,7 +136,7 @@ function harnessUpdates(
     async update(target, edit, now) {
       recording.updates.push({ target, edit, now });
       const result: NativeResult<{ publishAt: Date }> =
-        updates[index] ?? failure<{ publishAt: Date }>('transient', 'unexpected update');
+        updates[index] ?? failure('transient', 'unexpected update');
       index += 1;
       return result;
     },

@@ -21,7 +21,7 @@ export default async function OAuthConsentPage({
     keys = await getOAuthKeys();
   } catch (error) {
     logger.error('[oauth/consent] OAuth signing keys unavailable', error);
-    throw new Error('OAuth signing keys unavailable');
+    throw new Error('OAuth signing keys unavailable', { cause: error });
   }
   const claims = token ? await verifyConsentRequest(keys, token).catch(() => null) : null;
   if (!claims || !token) {

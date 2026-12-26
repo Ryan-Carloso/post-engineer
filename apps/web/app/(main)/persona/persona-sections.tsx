@@ -139,10 +139,21 @@ interface PersonaBibleMarkdownEditorProps {
 
 function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange, onSaved }: PersonaBibleMarkdownEditorProps) {
   const { t, locale } = useI18n();
-  const [initial] = useState<string>(() => renderPersonaPersonalityMarkdown(stored.bible));
+  const [initial, setInitial] = useState<string>(() => renderPersonaPersonalityMarkdown(stored.bible));
   const [text, setText] = useState<string>(initial);
   const disabled = writing;
   const dirty = text !== initial;
+
+  // Adopt an external bible change (a rollback, or the server state after a
+  // rollback that may have gone through) only while the draft is clean: a
+  // dirty draft is the user's unsaved work and is never overwritten.
+  useEffect(() => {
+    const next = renderPersonaPersonalityMarkdown(stored.bible);
+    if (next !== initial && text === initial) {
+      setInitial(next);
+      setText(next);
+    }
+  }, [stored.bible, initial, text]);
 
   useEffect(() => {
     onDirtyChange(dirty);

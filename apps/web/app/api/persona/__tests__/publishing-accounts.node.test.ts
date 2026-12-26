@@ -50,14 +50,20 @@ function makeSupabase(tables: Record<string, Row[]>) {
           return chain;
         },
         maybeSingle: () => Promise.resolve({ data: apply()[0] ?? null, error: null }),
-        delete: () => ({
-          eq: (col: string, val: unknown) => {
-            filters.push((r) => r[col] === val);
-            const gone = apply();
-            db[table] = rows.filter((r) => !gone.includes(r));
-            return Promise.resolve({ data: null, error: null });
-          },
-        }),
+        delete: () => {
+          const delChain: Record<string, unknown> = {
+            eq: (col: string, val: unknown) => {
+              filters.push((r) => r[col] === val);
+              return delChain;
+            },
+            then: (resolve: (v: { data: null; error: null }) => unknown) => {
+              const gone = apply();
+              db[table] = rows.filter((r) => !gone.includes(r));
+              return Promise.resolve({ data: null, error: null }).then(resolve);
+            },
+          };
+          return delChain;
+        },
         insert: (newRows: Row[]) => {
           db[table] = [...rows, ...newRows];
           return Promise.resolve({ data: newRows, error: null });
