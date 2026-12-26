@@ -161,7 +161,7 @@ GET/PATCH/DELETE /api/prompts/{slug}, /api/prompts/{slug}/personas and
 /api/prompts/{slug}/versions), and the owner-only web routes: persona bible
 rollback (POST /api/persona/bible/rollback), the bible proposal review
 (GET /api/persona/bible/proposals, POST /api/persona/bible/proposals/{id}/approve
-and /reject).
+and /reject) and the account deletion (POST /api/account/delete).
 
 ================================================================================
 SOCIAL ACCOUNTS
