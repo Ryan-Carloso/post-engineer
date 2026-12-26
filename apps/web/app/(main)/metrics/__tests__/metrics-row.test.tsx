@@ -148,6 +148,7 @@ describe('MetricsRow', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'metrics.curveShow' }));
 
     expect(await screen.findByText('metrics.curveNoDrop')).toBeInTheDocument();
+    expect(await screen.findByTestId('retention-curve')).toBeInTheDocument();
     expect(screen.queryByTestId('drop-marker')).toBeNull();
   });
 

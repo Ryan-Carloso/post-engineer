@@ -68,11 +68,19 @@ const UPLOADS = [
 
 function fakeServiceClient(
   uploads: Array<{ id: string; user_id: string; storage_path: string }> = UPLOADS,
+  sharing: { data: Array<{ id: string }> | null; error: { message: string } | null } = { data: [], error: null },
 ) {
   const requeued: Array<{ patch: Record<string, unknown>; options: Record<string, unknown> }> = [];
+  const sharedChain = {
+    eq: () => sharedChain,
+    neq: () => sharedChain,
+    or: () => sharedChain,
+    limit: async () => sharing,
+  };
   const from = vi.fn((table: string) => {
     if (table === 'scheduled_posts') {
       return {
+        select: () => sharedChain,
         upsert: async (patch: Record<string, unknown>, options: Record<string, unknown>) => {
           requeued.push({ patch, options });
           return { error: null };
@@ -218,6 +226,33 @@ describe('removeCancelledMedia', () => {
     });
     expect(typeof requeued[0]?.patch.media_expires_at).toBe('string');
     expect(syncSlotMediaExpiry).toHaveBeenCalledWith('s1');
+  });
+
+  it('keeps a file another post still uses, without a tombstone', async () => {
+    const { client, requeued } = fakeServiceClient(UPLOADS, { data: [{ id: 'other' }], error: null });
+
+    await removeCancelledMedia(
+      client,
+      [
+        slot({ id: 's1', mediaKind: 'upload', mediaRef: UPLOADS[0].id, thumbnailUploadId: UPLOADS[1].id }),
+        slot({ id: 's2', mediaKind: 'image', mediaRef: `scheduled-media/${USER}/a.jpg` }),
+      ],
+      USER,
+    );
+
+    expect(uploadStorageCalls).toEqual([]);
+    expect(imageRemove).not.toHaveBeenCalled();
+    expect(requeued).toEqual([]);
+  });
+
+  it('keeps the file and writes the tombstone when the shared check fails', async () => {
+    const { client, requeued } = fakeServiceClient(UPLOADS, { data: null, error: { message: 'db down' } });
+
+    await removeCancelledMedia(client, [slot({ id: 's1', mediaKind: 'upload', mediaRef: UPLOADS[0].id })], USER);
+
+    expect(uploadStorageCalls).toEqual([]);
+    expect(requeued).toHaveLength(1);
+    expect(requeued[0]?.patch).toMatchObject({ id: 's1', status: 'cancelled', media_ref: UPLOADS[0].id });
   });
 
   it('leaves the row alone when the purge went through', async () => {

@@ -26,6 +26,8 @@ import { personaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { runAfterResponse } from '@/lib/after-response';
+import { releaseDeletedSlotMedia } from '@/lib/publisher/release-deleted-media';
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -262,9 +264,17 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
       .delete({ count: 'exact' })
       .in('schedule_id', scheduleIds)
       .eq('user_id', user.id)
-      .select('id');
+      .select('id, status, media_kind, media_ref, thumbnail_upload_id');
     if (slotsError) return cascadeFail('scheduled_posts', slotsError);
     slotsDeleted = slotsCount ?? 0;
+    if (slotsDeleted > deletedSlots.length) {
+      logger.warn('[api/persona] some deleted posts were not returned; their stored files stay', {
+        personaId,
+        slotsDeleted,
+        returned: deletedSlots.length,
+      });
+    }
+    await runAfterResponse('deleted persona media cleanup', () => releaseDeletedSlotMedia(service, user.id, deletedSlots));
     completedSteps.push('scheduled_posts');
     await syncSlotsDispatch(deletedSlotIds(deletedSlots));
   }

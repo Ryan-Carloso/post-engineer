@@ -321,9 +321,9 @@ describe('DELETE /api/persona cascade', () => {
     const { removed } = setup();
     await del(PERSONA_ID);
     await flushAfterCallbacks();
-    expect(afterResults).toHaveLength(1);
-    expect(afterResults[0]).toBeInstanceOf(Promise);
-    await afterResults[0];
+    expect(afterResults).toHaveLength(2);
+    expect(afterResults.every((result) => result instanceof Promise)).toBe(true);
+    await Promise.all(afterResults);
     expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
   });
 

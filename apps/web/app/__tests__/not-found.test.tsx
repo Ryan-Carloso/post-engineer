@@ -154,6 +154,9 @@ describe('app/not-found', () => {
         }),
     );
     const { unmount } = render(<NotFound />);
+    await waitFor(() => {
+      expect(getClaims).toHaveBeenCalledOnce();
+    });
     unmount();
     deferred.reject({ name: 'AuthApiError', message: 'late', status: 400 });
     await Promise.resolve();
