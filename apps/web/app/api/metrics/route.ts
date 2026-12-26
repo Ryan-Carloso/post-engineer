@@ -172,6 +172,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
   });
 }
 
+export const maxDuration = 60;
+
 export const GET = withApiErrorReporting('GET /api/metrics', getHandler, {
   reportSuccess: false,
   getUserId: resolveReportingUserId,

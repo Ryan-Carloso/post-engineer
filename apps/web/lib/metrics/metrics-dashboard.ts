@@ -1,8 +1,5 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
-import { hashKey, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
-  LIVE_BUDGET_MS,
-  METRICS_REFRESH_MIN_AGE_MS,
   isCoverageReason,
   metricsSearchParams,
   type CoverageItem,
@@ -151,48 +148,16 @@ export function metricsQueryKey(query: MetricsQuery): unknown[] {
   return ['metrics', query.window, query.personaId, query.accountId, query.provider, query.postId];
 }
 
-const LIVE_FOLLOW_UP_BASE_MS = 2_000;
-const LIVE_FOLLOW_UP_PER_COUNT_MS = 100;
-
-export function liveFollowUpDelayMs(live: readonly LiveCountView[], now: number): number | null {
-  const waiting = live.filter(
-    (entry) => entry.fetchedAt === null || Date.parse(entry.fetchedAt) <= now - METRICS_REFRESH_MIN_AGE_MS,
-  ).length;
-  if (waiting === 0) return null;
-  return Math.min(LIVE_BUDGET_MS, LIVE_FOLLOW_UP_BASE_MS + waiting * LIVE_FOLLOW_UP_PER_COUNT_MS);
-}
-
-function useLiveCountsFollowUp(query: MetricsQuery, enabled: boolean, result: MetricsFetchResult | undefined): void {
-  const client = useQueryClient();
-  const key = hashKey(metricsQueryKey(query));
-  const followedUp = useRef<string | null>(null);
-  const followUp = useEffectEvent(async (): Promise<void> => {
-    followedUp.current = key;
-    const next = await fetchMetrics(query);
-    if (next.success) client.setQueryData(metricsQueryKey(query), next);
-  });
-  useEffect(() => {
-    if (!enabled || !result?.success || followedUp.current === key) return undefined;
-    const delay = liveFollowUpDelayMs(result.live, Date.now());
-    if (delay === null) return undefined;
-    const timer = setTimeout(() => void followUp(), delay);
-    return () => clearTimeout(timer);
-  }, [enabled, key, result]);
-}
-
 export function useMetricsQuery(
   query: MetricsQuery,
   options: { enabled?: boolean } = {},
 ): UseQueryResult<MetricsFetchResult, Error> {
-  const enabled = options.enabled ?? true;
-  const metrics = useQuery<MetricsFetchResult, Error>({
+  return useQuery<MetricsFetchResult, Error>({
     queryKey: metricsQueryKey(query),
     queryFn: () => fetchMetrics(query),
     staleTime: 60_000,
-    enabled,
+    enabled: options.enabled ?? true,
   });
-  useLiveCountsFollowUp(query, enabled, metrics.data);
-  return metrics;
 }
 
 export function summarize(rows: MetricsRowView[]): MetricsSummary {

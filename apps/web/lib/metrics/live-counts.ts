@@ -1,9 +1,11 @@
 import type { SocialProvider } from '@/lib/providers/registry';
-import { LIVE_BUDGET_MS, type LiveCountView } from './metrics-query';
+import type { LiveCountView } from './metrics-query';
 import { metricsTargets, type MetricsCounters, type MetricsTarget } from './post-metrics';
 import { classifySnapshotFailure } from './snapshot-failure';
 
+export const METRICS_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
 export const LIVE_MAX_POSTS = 50;
+export const LIVE_BUDGET_MS = 45_000;
 const LIVE_CONCURRENCY = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 

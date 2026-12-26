@@ -35,8 +35,6 @@ export type {
 import type { ReadableMetricsWindow } from '@/lib/contracts/metrics';
 
 export const METRICS_ROW_LIMIT = 500;
-export const METRICS_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
-export const LIVE_BUDGET_MS = 45_000;
 
 export const METRICS_WINDOW_START_HOURS: Record<ReadableMetricsWindow, number> = {
   '24h': 24,
