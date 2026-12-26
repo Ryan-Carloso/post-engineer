@@ -14,6 +14,7 @@ import { presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-me
 import { signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
 import {
   MAX_IMAGE_UPLOAD_BYTES,
+  detectPublishMedia,
   resolveStoredPublishMedia,
   sniffPublishMedia,
   stageFormPublishMedia,
@@ -53,6 +54,18 @@ describe('sniffPublishMedia', () => {
     expect(sniffPublishMedia(Buffer.from([0xff, 0xd8]), 'image/jpeg')).toBeNull();
     expect(sniffPublishMedia(PNG.subarray(0, 7), 'image/png')).toBeNull();
     expect(sniffPublishMedia(Buffer.alloc(0), 'video/mp4')).toBeNull();
+  });
+});
+
+describe('detectPublishMedia', () => {
+  it('reports the sniffed type without handing back the bytes it read', async () => {
+    await expect(detectPublishMedia(new File([MP4], 'v.mp4', { type: 'video/mp4' }))).resolves.toEqual({
+      kind: 'video', contentType: 'video/mp4', extension: 'mp4',
+    });
+    await expect(detectPublishMedia(new File([PNG], 'i.png', { type: 'image/png' }))).resolves.toEqual({
+      kind: 'image', contentType: 'image/png', extension: 'png',
+    });
+    await expect(detectPublishMedia(new File([Buffer.from('hello world!')], 'v.mp4'))).resolves.toBeNull();
   });
 });
 

@@ -427,3 +427,26 @@ describe.each([
     expect(await response.text()).toBe('too large');
   });
 });
+
+describe('requestPinned blob body read failure', () => {
+  it('rejects with the read error instead of waiting for the deadline', async () => {
+    const server = http.createServer((request) => {
+      request.resume();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('no port');
+    const body = new Blob([Buffer.alloc(1024, 1)]);
+    body.slice = () => ({ arrayBuffer: async () => { throw new Error('blob read failed'); } }) as unknown as Blob;
+    try {
+      await expect(
+        requestPinned(`http://upload.invalid:${address.port}/media`, ['127.0.0.1'], {
+          method: 'POST', body, timeoutMs: 2_000,
+        }),
+      ).rejects.toThrow('blob read failed');
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+});

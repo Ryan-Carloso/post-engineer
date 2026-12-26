@@ -190,7 +190,24 @@ export function requestPinned(
       signal.addEventListener('abort', onAbort, { once: true });
     }
     if (bodyBlob !== null) {
-      pipeline(chunksOf(bodyBlob), state.req, () => undefined);
+      const blob = bodyBlob;
+      let bodyReadError: Error | null = null;
+      async function* trackedChunks(): AsyncGenerator<Uint8Array> {
+        try {
+          yield* chunksOf(blob);
+        } catch (error) {
+          bodyReadError = error instanceof Error ? error : new Error(String(error));
+          throw error;
+        }
+      }
+      pipeline(trackedChunks(), state.req, () => {
+        if (bodyReadError === null) return;
+        const error = bodyReadError;
+        settle(() => {
+          state.req?.destroy();
+          reject(error);
+        });
+      });
       return;
     }
     if (bodyBytes !== null) state.req.write(bodyBytes);
