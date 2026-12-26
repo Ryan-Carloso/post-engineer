@@ -140,6 +140,21 @@ describe('attentionSlots covered legs', () => {
     expect(ids(attentionSlots([failedTwin()], NOW))).toEqual(['failed-twin']);
   });
 
+  it('does not cover a text-only slot from schedule and title alone', () => {
+    const textFailed = slot('text-failed', {
+      status: 'failed',
+      title: 'Same announcement',
+      slotAt: at(-1),
+      providerFailures: [ytFailure],
+    });
+    const textTwin = slot('text-twin', {
+      status: 'ready',
+      title: 'Same announcement',
+      targetLegs: [{ provider: 'youtube', accountId: 'a' }],
+    });
+    expect(ids(attentionSlots([textFailed, textTwin], NOW))).toEqual(['text-failed']);
+  });
+
   it('keeps the slot but drops only the covered leg when another leg still fails', () => {
     const igFailure = {
       provider: 'instagram', accountId: 'ig1', code: 'retries_exhausted', status: 'failed' as const, requiresUser: true, notice: '',

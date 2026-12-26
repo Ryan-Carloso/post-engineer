@@ -20,7 +20,7 @@ async function dismissLeg(slotId: string, leg: Omit<AttentionDismissal, 'slotId'
   if (!data?.success) throw new Error(data?.error ?? 'Failed to mark as handled');
 }
 
-export const DISMISS_ATTENTION_MUTATION_KEY = ['dismiss-attention'] as const;
+const DISMISS_ATTENTION_MUTATION_KEY = ['dismiss-attention'] as const;
 
 export function useDismissAttentionMutation() {
   const queryClient = useQueryClient();
@@ -29,7 +29,7 @@ export function useDismissAttentionMutation() {
     mutationFn: async ({ slotId, legs }: { slotId: string; legs: Omit<AttentionDismissal, 'slotId'>[] }) => {
       for (const leg of legs) await dismissLeg(slotId, leg);
     },
-    onSuccess: () => {
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
     },
   });

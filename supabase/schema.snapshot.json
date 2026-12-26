@@ -3337,6 +3337,79 @@
                 "persona_default_accounts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
             }
         },
+        "slot_attention_dismissals": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "slot_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": "''::text",
+                    "notNull": true
+                },
+                {
+                    "name": "code",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "slot_attention_dismissals_delete_own": {
+                    "cmd": "d",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                },
+                "slot_attention_dismissals_insert_own": {
+                    "cmd": "a",
+                    "qual": null,
+                    "withCheck": "(auth.uid() = user_id)"
+                },
+                "slot_attention_dismissals_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "slot_attention_dismissals_pkey": "PRIMARY KEY (id)",
+                "slot_attention_dismissals_leg_key": "UNIQUE (user_id, slot_id, provider, account_id, code)",
+                "slot_attention_dismissals_code_check": "CHECK (((char_length(code) >= 1) AND (char_length(code) <= 128)))",
+                "slot_attention_dismissals_slot_id_fkey": "FOREIGN KEY (slot_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
+                "slot_attention_dismissals_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "slot_attention_dismissals_provider_check": "CHECK (((char_length(provider) >= 1) AND (char_length(provider) <= 64)))",
+                "slot_attention_dismissals_account_id_check": "CHECK ((char_length(account_id) <= 256))"
+            }
+        },
         "post_metrics_daily_attempts": {
             "rls": true,
             "columns": [

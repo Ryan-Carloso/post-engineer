@@ -29,7 +29,12 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   const rawBody: unknown = await request.json().catch(() => null);
   const parsed = DismissBodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return apiErrorResponse(400, 'A provider, account and failure code are required.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
+    const field = parsed.error.issues[0]?.path.join('.') ?? 'provider';
+    return apiErrorResponse(400, 'A provider, account and failure code are required.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: field === '' ? 'provider' : field,
+    });
   }
 
   const supabase = await createSupabaseServerClient();

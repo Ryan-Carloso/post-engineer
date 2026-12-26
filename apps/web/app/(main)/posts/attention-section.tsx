@@ -43,7 +43,7 @@ function RowMeta({ facts }: { facts: RowFacts }) {
 
 type DismissLeg = Omit<AttentionDismissal, 'slotId'>;
 
-export function dismissLegsFor(slot: ScheduledSlot): DismissLeg[] {
+function dismissLegsFor(slot: ScheduledSlot): DismissLeg[] {
   const legs = new Map<string, DismissLeg>();
   for (const failure of visibleFailures(slot.providerFailures, slot.userNotices)) {
     legs.set(`${failure.provider}:${failure.accountId}:${failure.code}`, {

@@ -57,8 +57,8 @@ function samePost(a: ScheduledSlot, b: ScheduledSlot): boolean {
   if (titleA === '' || titleA !== titleB) return false;
   const refA = a.mediaRef ?? null;
   const refB = b.mediaRef ?? null;
-  if (refA !== null && refB !== null) return refA === refB;
-  return a.scheduleId === b.scheduleId;
+  if (refA === null || refB === null) return false;
+  return refA === refB;
 }
 
 function twinFailedLeg(twin: ScheduledSlot, leg: AttentionLeg): boolean {
@@ -94,7 +94,7 @@ function isDismissed(slot: ScheduledSlot, leg: AttentionLeg, dismissals: readonl
   );
 }
 
-export function openLegs(
+function openLegs(
   slot: ScheduledSlot,
   all: readonly ScheduledSlot[],
   dismissals: readonly AttentionDismissal[] = [],
