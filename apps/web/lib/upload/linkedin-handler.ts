@@ -34,6 +34,22 @@ export interface LinkedinUploadResponse {
   results: LinkedinAccountResult[];
 }
 
+type LinkedinMediaCheck = { ok: true; isImage: boolean } | { ok: false; error: string };
+
+async function checkLinkedinMedia(rawFile: File): Promise<LinkedinMediaCheck> {
+  if (rawFile.size > LINKEDIN_VIDEO_MAX_BYTES) {
+    return { ok: false, error: 'LinkedIn video exceeds the 5 GB limit' };
+  }
+  const media = await detectPublishMedia(rawFile);
+  if (media === null) {
+    return { ok: false, error: 'File must be an MP4 or MOV video, or a JPEG or PNG image' };
+  }
+  if (media.kind === 'image' && rawFile.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return { ok: false, error: 'Image exceeds the 8 MB limit' };
+  }
+  return { ok: true, isImage: media.kind === 'image' };
+}
+
 export async function handleLinkedinUpload(
   formData: FormData,
   ownerUserId: string,
@@ -56,18 +72,11 @@ export async function handleLinkedinUpload(
   if (!(rawFile instanceof File)) {
     return { success: false, results: [accountFailure('', 'A video or image file is required', 'content_rejected')] };
   }
-  if (rawFile.size > LINKEDIN_VIDEO_MAX_BYTES) {
-    return { success: false, results: [accountFailure('', 'LinkedIn video exceeds the 5 GB limit', 'content_rejected')] };
+  const mediaCheck = await checkLinkedinMedia(rawFile);
+  if (!mediaCheck.ok) {
+    return { success: false, results: [accountFailure('', mediaCheck.error, 'content_rejected')] };
   }
-
-  const media = await detectPublishMedia(rawFile);
-  if (media === null) {
-    return { success: false, results: [accountFailure('', 'File must be an MP4 or MOV video, or a JPEG or PNG image', 'content_rejected')] };
-  }
-  const isImage = media.kind === 'image';
-  if (isImage && rawFile.size > MAX_IMAGE_UPLOAD_BYTES) {
-    return { success: false, results: [accountFailure('', 'Image exceeds the 8 MB limit', 'content_rejected')] };
-  }
+  const isImage = mediaCheck.isImage;
   const supabase = createSupabaseServiceClient();
   const results: LinkedinAccountResult[] = [];
 
