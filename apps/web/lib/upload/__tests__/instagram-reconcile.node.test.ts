@@ -166,6 +166,21 @@ describe('Instagram publish reconciliation', () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
+  it('measures the republish grace from the latest ambiguous POST, not the first', async () => {
+    const resume: PendingRemote = {
+      id: 'c1',
+      checks: 3,
+      firstCheckAt: minutesAgo(60),
+      stage: 'reconciling',
+      publishAttemptedAt: minutesAgo(50),
+      lastPublishAttemptedAt: minutesAgo(2),
+    };
+    routeGet('FINISHED');
+    const error = await publishInstagramAccount(makeCall(resume), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
   it('treats 2207006 as already consumed and reconciles instead of creating a new container', async () => {
     const resume: PendingRemote = {
       id: 'c1',

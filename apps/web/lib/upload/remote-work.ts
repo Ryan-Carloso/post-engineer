@@ -17,6 +17,7 @@ const pendingRemoteSchema = z.object({
   firstCheckAt: isoDateTime,
   stage: z.enum(['finishing', 'reconciling']).optional(),
   publishAttemptedAt: isoDateTime.optional(),
+  lastPublishAttemptedAt: isoDateTime.optional(),
   captionHash: z.string().min(1).max(128).optional(),
   nextCheckAt: isoDateTime.optional(),
 });

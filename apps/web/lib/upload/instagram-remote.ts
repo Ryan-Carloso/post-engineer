@@ -141,6 +141,7 @@ async function publishOnce(flow: Flow, remote: PendingRemote): Promise<Instagram
     ...remote,
     stage: 'reconciling',
     publishAttemptedAt: remote.publishAttemptedAt ?? nowOf(flow).toISOString(),
+    lastPublishAttemptedAt: nowOf(flow).toISOString(),
     captionHash: flow.captionHash,
   };
   try {
@@ -187,7 +188,8 @@ async function publishReady(flow: Flow, remote: PendingRemote, deadlinePassed: b
   if (remote.publishAttemptedAt === undefined) return publishOnce(flow, remote);
   const now = nowOf(flow);
   const attemptedAt = Date.parse(remote.publishAttemptedAt);
-  const graceLeftMs = attemptedAt + INSTAGRAM_REPUBLISH_GRACE_MS - now.getTime();
+  const lastAttemptedAt = Date.parse(remote.lastPublishAttemptedAt ?? remote.publishAttemptedAt);
+  const graceLeftMs = lastAttemptedAt + INSTAGRAM_REPUBLISH_GRACE_MS - now.getTime();
   if (graceLeftMs > 0) throw parked(flow, remote, Math.ceil(graceLeftMs / 1000));
   if (now.getTime() - attemptedAt > INSTAGRAM_AUTO_PUBLISH_WINDOW_MS) {
     if (deadlinePassed) throw unknown(remote);
