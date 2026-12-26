@@ -5,7 +5,7 @@ export interface PersonaScope {
   withUnassigned: boolean;
 }
 
-export const POSTGREST_MAX_ROWS = 1000;
+const POSTGREST_MAX_ROWS = 1000;
 
 export function selectPosts(supabase: SupabaseClient, scope: PersonaScope | null, columns: string) {
   if (scope === null) return supabase.from('scheduled_posts').select<string, Record<string, unknown>>(columns);
