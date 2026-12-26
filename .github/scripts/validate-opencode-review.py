@@ -5,21 +5,13 @@ Run: python3 .github/scripts/validate-opencode-review.py
 Guards the design decisions of the OpenCode review workflow:
 - direct `opencode run` (no --standalone flag), no third-party wrapper
 - static model chain in REVIEW_MODELS: OpenCode free models via the built-in provider (never redefined as openai-compatible), configured models declare full capabilities
-- the job always runs; the OpenCode Go primary runs only when
-  OPENCODE_GO_API_KEY is set and its absence is logged, never faked
-- the primary model is never beaten by a reserve
+- the job always runs; the OpenCode Go primary runs only when OPENCODE_GO_API_KEY is set and its absence is logged, never faked; the primary model is never beaten by a reserve
 - Go primary always reviews in parallel chunks (race produced 0 bytes/timeout); the free race runs only without the Go key or after the chunked primary (tool-free chunk retry included) produced no verdict at all
-- both keys masked in logs and scrubbed from review.md before the comment
-  is posted
+- both keys masked in logs and scrubbed from review.md before the comment is posted
 - a new PR comment per push, never updated in place (header carries head SHA)
 - least-privilege permissions, superseded-run cancellation
 - .env* cleanup before the agent runs (real secrets are gitignored and never committed)
-- the checklist carries only classes no deterministic check proves (no
-  type/MCP-parity or migration/workflow sections); a CRITICAL/MAJOR needs
-  double proof (call-site quote plus callee/contract definition quote) or
-  the grounding verifier demotes it to MINOR and it does not block; the
-  grading rubric is attached to every review run; chunk timeout 15m with
-  one 10m tool-free retry, job timeout 40m
+- the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR; the rubric is attached to every run; chunk 15m, one 10m retry, job 40m
 """
 from __future__ import annotations
 
@@ -253,30 +245,17 @@ def main() -> int:
     )
     check(
         "only a proven CRITICAL or MAJOR blocks merge",
-        "Only a proven CRITICAL or MAJOR blocks merge." in prompt
-        and "never blocks merge on its own" in prompt
-        and "No material findings." in prompt,
+        "Only a proven CRITICAL or MAJOR blocks merge." in prompt and "never blocks merge on its own" in prompt and "No material findings." in prompt,
         "Ryan 2026-12-26: a MINOR is advisory; an unproven CRITICAL/MAJOR is demoted to MINOR and does not block",
     )
     checklist = (REVIEW_DIR / "review-checklist.md").read_text()
-    check(
-        "checklist carries no sections CI already proves",
-        "## 7." not in checklist and "## 8." not in checklist,
-        "type/MCP-parity and migration/workflow classes are decided by CI and the policy lints, not the LLM",
-    )
+    check("checklist carries no sections CI already proves", "## 7." not in checklist and "## 8." not in checklist, "type/MCP-parity and migration/workflow classes are decided by CI and the policy lints, not the LLM")
     check(
         "both prompts require double proof for CRITICAL and MAJOR",
-        "Double proof for CRITICAL and MAJOR" in prompt
-        and "Double proof for CRITICAL and MAJOR" in notools_prompt
-        and "sem prova dupla" in (Path(__file__).resolve().parent / "verify-review-grounding.py").read_text(),
+        "Double proof for CRITICAL and MAJOR" in prompt and "Double proof for CRITICAL and MAJOR" in notools_prompt and "sem prova dupla" in (Path(__file__).resolve().parent / "review-double-proof.py").read_text(),
         "a CRITICAL/MAJOR without a call-site quote plus a definition quote is demoted to MINOR by the grounding verifier",
     )
-    check(
-        "the grading rubric is attached to every review run",
-        '--file ".github/REVIEW_RUBRIC.md"' in chunked
-        and ".github/review/review-checklist.md .github/REVIEW_RUBRIC.md" in text,
-        "chunked chunks and the free race both receive REVIEW_RUBRIC.md",
-    )
+    check("the grading rubric is attached to every review run", '--file ".github/REVIEW_RUBRIC.md"' in chunked and ".github/review/review-checklist.md .github/REVIEW_RUBRIC.md" in text, "chunked chunks and the free race both receive REVIEW_RUBRIC.md")
     english = "Write the entire review in English."
     for name in (
         "review-prompt.md",
@@ -397,14 +376,12 @@ def main() -> int:
     check(
         "masking happens before any LLM output is logged",
         text.index("Mask provider secrets") < text.index("Verify review grounding"),
-        "the add-mask step must precede the grounding step, which echoes "
-        "dropped finding headings",
+        "the add-mask step must precede the grounding step, which echoes dropped finding headings",
     )
     check(
         "scrubs review.verified.md before posting",
         "review.verified.md" in text and "***REDACTED***" in text,
-        "the scrub step must target the posted artifact review.verified.md, "
-        "not the raw review.md",
+        "the scrub step must target the posted artifact review.verified.md, not the raw review.md",
     )
     check(
         "scrubs every provider secret from review.md",
@@ -461,10 +438,7 @@ def main() -> int:
         "reviewer instructions file is referenced",
         "review-instructions.md" in text,
     )
-    check(
-        "model chain comes from a repo variable",
-        "vars.REVIEW_MODELS" in text,
-    )
+    check("model chain comes from a repo variable", "vars.REVIEW_MODELS" in text)
     check("heuristic script invoked", "review-heuristics.py" in text)
     check("review context script invoked", "review-context.py" in text)
     check(
@@ -482,10 +456,7 @@ def main() -> int:
         and re.fullmatch(r"actions/upload-artifact@[0-9a-f]{40}", upload_uses[0]) is not None,
         f"upload uses={upload_uses}",
     )
-    check(
-        "upload-artifact is not a floating tag",
-        not any(item.startswith("actions/upload-artifact@v") for item in uses),
-    )
+    check("upload-artifact is not a floating tag", not any(item.startswith("actions/upload-artifact@v") for item in uses))
 
     root = Path(__file__).resolve().parent.parent.parent
     agent_text = (root / ".opencode" / "agent" / "reviewer.md").read_text()
@@ -498,8 +469,7 @@ def main() -> int:
     check(
         "reviewer agent step budget is 120",
         re.search(r"^steps:\s*120\s*$", frontmatter, re.M) is not None,
-        "steps: 40 died on PR #586 (83 files, diff truncated at 200 KB); "
-        "120 gives the reviewer room to finish",
+        "steps: 40 died on PR #586 (83 files, diff truncated at 200 KB); 120 gives the reviewer room to finish",
     )
     check(
         "reviewer denies edit and bash",

@@ -8,44 +8,30 @@ The review prompt requires, per finding:
     <the exact cited lines, quoted verbatim>
     ```
 
-On PR #224 the only finding was a real CRITICAL, and this script dropped it.
-The model wrapped the location in backticks and cited a diff-hunk range. The old regex treated the whole backticked token as the
-path, the path "did not exist", and the posted comment said no findings
-survived — which reads as a clean review. The cited lines (61-66) were
-also diff-hunk offsets, not HEAD lines; the old check only required the
-range to fall inside the file.
+On PR #224 the only finding was a real CRITICAL, and this script dropped
+it: the model wrapped the location in backticks and cited a diff-hunk
+range (61-66, not HEAD lines), the old regex treated the whole backticked
+token as the path, and the comment read as a clean review.
 
 This revision:
 
 1. Accepts backticks, quotes, angle brackets, a trailing period,
    ``path#L12-L34``, ``path:12``, markdown links, and ``PR`` (no code
    location; the quote is checked against ``--context``).
-2. Re-anchors line numbers from the verbatim quote and notes the
-   correction on the following line (not on the Location line, so a
-   later pass can parse it).
+2. Re-anchors line numbers from the verbatim quote and notes the correction on the following line (not on the Location line, so a later pass can parse it).
 3. Confines paths to the checkout (no ``..``, no absolute paths).
-4. Never hides a finding. A finding whose quote is found stays in the
-   main list. A finding whose file or lines cannot be matched is posted
-   in full under ``## Unverified findings — location could not be matched``,
-   with the location exactly as the model cited it and a best-guess file
-   when one can be resolved. The guess cleans the cited path (backticks,
-   quotes, commas, trailing punctuation, ``:line`` suffixes, ``./``
-   prefixes) and, failing that, matches a unique basename against
-   ``--files``. When every finding is unverified, or the model ignored
-   the ``### SEVERITY:`` format, the output starts with
-   ``<!-- review-grounding: not-reviewed -->`` and the process exits 1.
-   A fully unverified review must not look like a clean pass. A review
-   that states there is nothing to report, with no finding-like markup,
-   is published unchanged and exits 0.
+4. Never hides a finding. A matched finding stays in the main list; an
+   unmatched one is posted in full under ``## Unverified findings`` with
+   the cited location and a best-guess file (cleaned path, else a unique
+   basename match against ``--files``). When every finding is unverified,
+   or the model ignored the ``### SEVERITY:`` format, the output starts
+   with ``<!-- review-grounding: not-reviewed -->`` and exits 1 — a fully
+   unverified review must not look like a clean pass. A review stating
+   there is nothing to report is published unchanged and exits 0.
 
-5. Double proof: a CRITICAL or MAJOR finding needs two distinct verbatim
-   quotes — the call site (first fence) and the definition of the callee
-   or contract it cites (a second fence before the ``Suggested fix:``
-   block, found verbatim somewhere in the checkout or the PR context).
-   A CRITICAL/MAJOR without double proof is demoted to MINOR with a
-   ``sem prova dupla`` note and no longer blocks. After demotion the
-   Verdict line is recomputed: REQUEST_CHANGES only when a proven
-   CRITICAL/MAJOR (kept or unverified) remains, APPROVE otherwise.
+5. Double proof (review-double-proof.py): a CRITICAL/MAJOR without a
+   second, distinct verbatim quote of the callee/contract definition is
+   demoted to MINOR and the Verdict line is recomputed from what remains.
 
 Usage:
     python3 verify-review-grounding.py <review.md> <output.md> \\
@@ -54,7 +40,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 from pathlib import Path
@@ -85,17 +70,13 @@ UNVERIFIED_SECTION_HEADING = "## Unverified findings — location could not be m
 
 PATH_RESOLVED_NOTE = "_Path resolved from the cited location._"
 
-DEMOTION_NOTE = (
-    "_Demoted to MINOR (sem prova dupla): a CRITICAL/MAJOR finding needs "
-    "two verbatim quotes — the call site and the definition of the callee "
-    "or contract it cites. Only one quote could be verified, so this "
-    "finding does not block merge._"
+import importlib.util as _ilu
+
+_DP_SPEC = _ilu.spec_from_file_location(
+    "review_double_proof", Path(__file__).resolve().parent / "review-double-proof.py"
 )
-
-VERDICT_LINE_RE = re.compile(r"^Verdict:\s*(APPROVE|REQUEST_CHANGES)\s*$", re.MULTILINE)
-
-_SKIP_WALK_DIRS = {".git", "node_modules", ".next", "dist", "__pycache__"}
-_MAX_PROOF_FILE_BYTES = 2_000_000
+double_proof = _ilu.module_from_spec(_DP_SPEC)
+_DP_SPEC.loader.exec_module(double_proof)
 
 _LINE_SUFFIX_RE = re.compile(
     r"(?:#L\d+(?:-L?\d+)?|:\d+(?:\s*[-–]\s*\d+)?)\s*$"
@@ -105,12 +86,8 @@ _WRAP_CHARS = "`'\"<>, \t"
 
 
 class Check(NamedTuple):
-    """Outcome of verifying one finding.
-
-    ``guess`` is a repo-relative file the citation resolved to when the
-    quote itself could not be verified. ``guess_how`` says how, so the
-    posted note can name the rule. Matched findings leave both empty.
-    """
+    """Outcome of verifying one finding. ``guess``/``guess_how`` name the
+    best-guess file when the quote itself could not be verified."""
 
     ok: bool
     reason: str
@@ -140,12 +117,8 @@ def _normalize_rel(path: str) -> str:
 
 
 def clean_location_token(raw: str) -> str:
-    """Strip wrapping noise but keep a ``:line`` suffix for ``parse_location``.
-
-    Strips a markdown-link target, a copied correction note, wrapping
-    backticks, quotes, angle brackets, and commas, trailing punctuation,
-    and ``./`` prefixes.
-    """
+    """Strip wrapping noise (link target, correction note, backticks,
+    quotes, commas, trailing punctuation, ``./``) but keep ``:line``."""
     value = raw.strip()
     value = CORRECTION_SUFFIX_RE.sub("", value).strip()
     link = re.match(r"^\[[^\]]*\]\(([^)]+)\)$", value)
@@ -210,14 +183,9 @@ def parse_location(raw: str) -> tuple[str, int | None, int | None]:
 
 
 def split_findings(text: str) -> tuple[str, list[tuple[str, str]], str]:
-    """Return (preamble, [(heading, body)], tail). Fence-aware.
-
-    Heading detection skips fenced code: a verbatim quote of markdown may
-    itself contain a ``### `` line, and that must not split the finding.
-    A trailing ``Verdict:`` / ``Refuted:`` / ``No material findings`` line
-    is preserved as the tail so process text can be dropped without
-    losing the verdict.
-    """
+    """Return (preamble, [(heading, body)], tail). Fence-aware: headings
+    inside fenced quotes do not split a finding; a trailing ``Verdict:`` /
+    ``Refuted:`` / ``No material findings`` line is kept as the tail."""
     preamble: list[str] = []
     tail: list[str] = []
     findings: list[tuple[str, str]] = []
@@ -262,131 +230,6 @@ def first_fence(body: str) -> str | None:
         else:
             collected.append(line)
     return None
-
-
-def fence_blocks(body: str) -> list[str]:
-    """Contents of every fenced block in ``body``, in order."""
-    blocks: list[str] = []
-    collected: list[str] | None = None
-    for line in body.splitlines():
-        if collected is None:
-            if FENCE_OPEN_RE.match(line):
-                collected = []
-        elif line.strip() == "```":
-            blocks.append("\n".join(collected))
-            collected = None
-        else:
-            collected.append(line)
-    return blocks
-
-
-def proof_quote(body: str) -> str | None:
-    """The definition quote of a finding, when one is present.
-
-    It is the second fenced block, it must start before the
-    ``Suggested fix:`` block (whose fence is the fix, not a quote), and it
-    must differ from the call-site quote.
-    """
-    fix_index = body.find("Suggested fix:")
-    region = body if fix_index == -1 else body[:fix_index]
-    blocks = fence_blocks(region)
-    if len(blocks) < 2:
-        return None
-    first, second = blocks[0], blocks[1]
-    if not second.strip() or normalize(second).strip() == normalize(first).strip():
-        return None
-    if not _substantive(second.splitlines()):
-        return None
-    return second
-
-
-def _checkout_files(root: Path) -> list[Path]:
-    found: list[Path] = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_WALK_DIRS)
-        for name in sorted(filenames):
-            candidate = Path(dirpath) / name
-            try:
-                if candidate.stat().st_size <= _MAX_PROOF_FILE_BYTES:
-                    found.append(candidate)
-            except OSError:
-                continue
-    return found
-
-
-def quote_in_checkout(
-    quote: str,
-    root: Path,
-    context: Path | None,
-    changed: list[str],
-    primary: str | None,
-) -> bool:
-    """True when ``quote`` appears verbatim in the checkout or the context."""
-    if context is not None and context.is_file():
-        context_text = normalize(context.read_text(encoding="utf-8", errors="replace"))
-        if normalize(quote).strip() in context_text:
-            return True
-    candidates: list[Path] = []
-    seen: set[Path] = set()
-
-    def add(candidate: Path | None) -> None:
-        if candidate is not None and candidate not in seen:
-            seen.add(candidate)
-            candidates.append(candidate)
-
-    if primary:
-        add(_contained_file(root, _normalize_rel(primary)))
-    for rel in changed:
-        add(_contained_file(root, rel))
-    root_resolved = root.resolve()
-    for candidate in _checkout_files(root_resolved):
-        add(candidate)
-    for candidate in candidates:
-        try:
-            lines = candidate.read_text(encoding="utf-8", errors="replace").splitlines()
-        except OSError:
-            continue
-        if find_snippet(lines, quote, None) is not None:
-            return True
-    return False
-
-
-def has_double_proof(
-    body: str,
-    root: Path,
-    context: Path | None,
-    changed: list[str],
-) -> bool:
-    """True when the finding carries a verified, distinct definition quote."""
-    quote = proof_quote(body)
-    if quote is None:
-        return False
-    loc_line = next(
-        (line for line in body.splitlines() if LOCATION_LINE_RE.match(line)), None
-    )
-    primary: str | None = None
-    if loc_line is not None:
-        parsed = LOCATION_LINE_RE.match(loc_line)
-        if parsed is not None:
-            primary, _start, _end = parse_location(parsed.group(1))
-            if primary.upper() == "PR":
-                primary = None
-    return quote_in_checkout(quote, root, context, changed, primary)
-
-
-def severity_of(heading: str) -> str:
-    match = SEVERITY_RE.match(heading)
-    return match.group(1).upper() if match else ""
-
-
-def demote_heading(heading: str) -> str:
-    return SEVERITY_RE.sub("MINOR", heading, count=1)
-
-
-def recompute_verdict(tail: str, blocking: bool) -> str:
-    """Rewrite the Verdict line so only proven CRITICAL/MAJOR block."""
-    verdict = "REQUEST_CHANGES" if blocking else "APPROVE"
-    return VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
 
 
 def _substantive(lines: list[str]) -> bool:
@@ -434,12 +277,8 @@ def _rewrite_location(
     real_end: int,
     note_path: bool,
 ) -> str:
-    """Point Location at the quote's real span.
-
-    Notes are the following lines, not a suffix of the Location line. A
-    suffix made the line unparseable on the verify pass (the note was
-    captured as part of the path).
-    """
+    """Point Location at the quote's real span. Notes go on the following
+    lines, never as a suffix of the Location line (unparseable)."""
     replacement = f"**Location:** {path}:{real_start}-{real_end}"
     notes: list[str] = []
     if note_path:
@@ -728,13 +567,13 @@ def main(argv: list[str] | None = None) -> int:
     for heading, body in findings:
         check = verify_finding(heading, body, root, context, changed)
         if check.ok:
-            severity = severity_of(heading)
-            if severity in {"CRITICAL", "MAJOR"} and not has_double_proof(
-                check.body, root, context, changed
+            severity = double_proof.severity_of(heading)
+            if severity in {"CRITICAL", "MAJOR"} and not double_proof.has_double_proof(
+                check.body, root, context
             ):
                 print(f"demoted finding (sem prova dupla): {heading}")
-                heading = demote_heading(heading)
-                body_out = check.body.strip() + "\n\n" + DEMOTION_NOTE
+                heading = double_proof.demote_heading(heading)
+                body_out = check.body.strip() + "\n\n" + double_proof.DEMOTION_NOTE
             else:
                 body_out = check.body.strip()
                 if severity in {"CRITICAL", "MAJOR"}:
@@ -742,7 +581,7 @@ def main(argv: list[str] | None = None) -> int:
             kept.append(f"### {heading}\n{body_out}")
         else:
             unverified.append((heading, check))
-            if severity_of(heading) in {"CRITICAL", "MAJOR"}:
+            if double_proof.severity_of(heading) in {"CRITICAL", "MAJOR"}:
                 blocking = True
             print(f"unverified finding ({check.reason}): {heading}")
 
@@ -757,7 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     if unverified:
         parts.append(render_unverified(unverified))
     if tail.strip():
-        parts.append(recompute_verdict(tail.strip(), blocking))
+        parts.append(double_proof.recompute_verdict(tail.strip(), blocking))
     body = "\n\n".join(parts) + "\n"
     if not kept:
         _write_not_reviewed(dst, body)
