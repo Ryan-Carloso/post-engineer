@@ -42,8 +42,8 @@ describe('posts calendar shots', () => {
     cy.visit('/posts?view=calendar', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
 
-    cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
-    cy.get('[role="combobox"]').eq(0).click();
+    cy.get('[role="combobox"]').eq(1).should('not.be.disabled');
+    cy.get('[role="combobox"]').eq(1).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
@@ -57,7 +57,7 @@ describe('posts calendar shots', () => {
     cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
-    cy.get('[role="combobox"]').eq(1).click();
+    cy.get('[role="combobox"]').eq(0).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
     cy.get('[role="listbox"]:visible').then(($content) => {
@@ -77,8 +77,8 @@ describe('posts calendar shots', () => {
     cy.visit('/posts?view=calendar', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
 
-    cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
-    cy.get('[role="combobox"]').eq(0).click();
+    cy.get('[role="combobox"]').eq(1).should('not.be.disabled');
+    cy.get('[role="combobox"]').eq(1).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
@@ -92,7 +92,7 @@ describe('posts calendar shots', () => {
     cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
-    cy.get('[role="combobox"]').eq(1).click();
+    cy.get('[role="combobox"]').eq(0).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
     cy.get('[role="listbox"]:visible').then(($content) => {
