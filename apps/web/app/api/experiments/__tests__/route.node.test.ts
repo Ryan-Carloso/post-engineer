@@ -92,6 +92,16 @@ describe('GET /api/experiments', () => {
     expect(readPromptComparison).not.toHaveBeenCalled();
   });
 
+  it('rejects duplicate window and __proto__ parameters with 400 before any read', async () => {
+    const duplicate = await get('?window=3d&window=28d');
+    expect(duplicate.status).toBe(400);
+    expect(await duplicate.json()).toMatchObject({ code: 'VALIDATION_FAILED', error: 'Duplicate window parameter.' });
+    const proto = await get('?__proto__=x');
+    expect(proto.status).toBe(400);
+    expect(await proto.json()).toMatchObject({ code: 'VALIDATION_FAILED', error: 'Unknown query parameter.' });
+    expect(readPromptComparison).not.toHaveBeenCalled();
+  });
+
   it('answers the auth error unchanged', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: null, error: NextResponse.json({ success: false }, { status: 401 }) } as never);
     const response = await get();

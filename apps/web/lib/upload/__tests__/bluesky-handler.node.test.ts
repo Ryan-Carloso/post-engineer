@@ -107,7 +107,7 @@ function responseFor(url: string): Response {
     return new Response(JSON.stringify({ blob: { $type: 'blob', ref: { $link: 'bafk-image' }, mimeType: 'image/png', size: 9 } }), { status: 200 });
   }
   if (url.includes('createRecord')) {
-    return new Response(JSON.stringify({ uri: `at://${DID}/app.bsky.feed.post/post-1` }), { status: 200 });
+    return new Response(JSON.stringify({ uri: `at://${DID}/app.bsky.feed.post/post-1`, cid: 'bafyreipostcid' }), { status: 200 });
   }
   return new Response('{}', { status: 404 });
 }
@@ -201,6 +201,36 @@ describe('handleBlueskyUpload', () => {
     const headers = posted!.headers as Record<string, string>;
     expect(headers['Content-Type']).toBe('application/json');
     expect(headers.Authorization).toBe('Bearer jwt-1');
+  });
+
+  it('sends emoji and ZWJ captions intact instead of slicing UTF-16 code units', async () => {
+    mockHappyFetch();
+    const caption = '👍👍 👨‍👩‍👧‍👦';
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])], 'photo.png', { type: 'image/png' });
+    const res = await handleBlueskyUpload(formData({ video: png, caption }), USER_ID);
+    expect(res.success).toBe(true);
+    const posted = savedCalls.find((call) => call.url.includes('createRecord'));
+    const recordBody = JSON.parse(String(posted!.body)) as { record: { text: string } };
+    expect(recordBody.record.text).toBe(caption);
+  });
+
+  it('fails with publish_unknown when createRecord returns no uri or cid', async () => {
+    mockSession();
+    mockFetch.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('createRecord')) {
+        return new Response(JSON.stringify({ uri: `at://${DID}/app.bsky.feed.post/post-1` }), { status: 200 });
+      }
+      return responseFor(url);
+    });
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])], 'photo.png', { type: 'image/png' });
+    const res = await handleBlueskyUpload(formData({ video: png }), USER_ID);
+    expect(res.results[0]).toMatchObject({
+      success: false,
+      accountId: DID,
+      errorCode: 'publish_unknown',
+      error: expect.stringContaining('uri or cid'),
+    });
   });
 
   it('publishes an image: one uploadBlob call and an images embed, no video service', async () => {
@@ -404,6 +434,16 @@ describe('handleBlueskyUpload first comment', () => {
     expect(res.success).toBe(true);
     expect(res.results[0]).toMatchObject({ success: true, warnings: ['FIRST_COMMENT_FAILED'] });
     expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
+  });
+
+  it('keeps the published post and replies even when last_used_at bookkeeping fails', async () => {
+    mockPostThenComment(200);
+    vi.mocked(touchSocialAccount).mockRejectedValueOnce(new Error('db down'));
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])], 'photo.png', { type: 'image/png' });
+    const res = await handleBlueskyUpload(formData({ video: png, firstComment: 'Link in bio' }), USER_ID);
+    expect(res.success).toBe(true);
+    expect(res.results[0]).toEqual({ accountId: DID, success: true, postId: `at://${DID}/app.bsky.feed.post/post-1` });
+    expect(commentRecords()).toHaveLength(1);
   });
 
   it('warns FIRST_COMMENT_TOO_LONG over 300 graphemes without a second record', async () => {

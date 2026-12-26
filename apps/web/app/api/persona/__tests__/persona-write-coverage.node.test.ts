@@ -60,7 +60,7 @@ describe('POST/PATCH personaWrite coverage', () => {
     const form = new FormData();
     form.append('name', 'Nova');
     const res = await PATCH(
-      new Request('http://localhost/api/persona?personaId=persona-uuid-1', { method: 'PATCH', body: form }),
+      new Request('http://localhost/api/persona?personaId=11111111-1111-4111-8111-111111111111', { method: 'PATCH', body: form }),
     );
     expect(res.status).toBe(429);
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.personaWrite, USER_ID);

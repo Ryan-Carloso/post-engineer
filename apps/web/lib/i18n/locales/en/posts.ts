@@ -39,6 +39,8 @@ export const posts = {
   scriptTitle: 'Script',
   scriptStatusUsed: 'Used',
   scriptStatusInProduction: 'In production',
+  scriptStatusReady: 'Ready',
+  scriptStatusDiscarded: 'Discarded',
   scriptView: 'View script',
   metricsTitle: 'Metrics',
   metricsWindows: 'Metrics window',

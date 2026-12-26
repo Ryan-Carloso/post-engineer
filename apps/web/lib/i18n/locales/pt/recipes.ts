@@ -3,6 +3,7 @@ export const recipesI18nPt = {
   copyFullPrompt: 'Copie este prompt',
   copyTitle: 'Prompt completo',
   copiedPrompt: 'Copiado!',
+  copyFailed: 'Não foi possível copiar. Selecione o texto e copie.',
   copyExplanation:
       'Copiar coloca o prompt completo na sua área de transferência. Cole no seu agente — Cursor, Claude, Muse, OpenCode ou qualquer agente — e ele pergunta o que precisa e roda com o servidor MCP do Post Engineer.',
   copyNext:

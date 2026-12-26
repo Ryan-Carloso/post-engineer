@@ -23,6 +23,7 @@ vi.mock('@/lib/logger', () => ({
 import { GET } from '../route';
 import { parseStatusLimit as parseLimit } from '@/lib/contracts/schedule';
 import { ListPostsInRangeResponseSchema, ListPostsResponseSchema, RANGE_STATUSES } from '@/lib/contracts/schedule';
+import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -89,7 +90,12 @@ function mockAuthSession(auth: unknown, error: unknown) {
 
 function mockViewPostsClient(schedules: Array<{ id: string; persona_id: string | null }>, posts: Record<string, unknown>[]) {
   return postsTableFake({
-    schedules: schedules.map((schedule) => ({ ...schedule, user_id: USER_ID })),
+    schedules: schedules.map((schedule) => ({
+      ...schedule,
+      user_id: USER_ID,
+      providers: [],
+      ...Object.fromEntries(Object.values(SCHEDULE_ACCOUNT_COLUMNS).map((column) => [column, []])),
+    })),
     posts: posts.map((post) => ({ ...post, user_id: USER_ID })),
   });
 }
@@ -1128,7 +1134,24 @@ describe('GET range mode', () => {
   const TO = '2026-12-01T00:00:00.000Z';
   const url = `https://example.com/api/schedule/status?from=${FROM}&to=${TO}`;
 
-  function mockRangeClient(rows: unknown[], error: unknown = null) {
+  const SCHEDULE_ROW = {
+    persona_id: 'p1',
+    providers: ['youtube'],
+    ...Object.fromEntries(Object.values(SCHEDULE_ACCOUNT_COLUMNS).map((column) => [column, []])),
+    youtube_account_ids: ['yt-1'],
+  };
+
+  function mockRangeClient(rows: unknown[], error: unknown = null, schedulesError: unknown = null) {
+    const scheduleIdReads: string[][] = [];
+    const schedulesChain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      in: vi.fn(async (_column: string, ids: string[]) => {
+        scheduleIdReads.push(ids);
+        if (schedulesError !== null) return { data: null, error: schedulesError };
+        return { data: ids.filter((id) => id !== 'gone').map((id) => ({ ...SCHEDULE_ROW, id })), error: null };
+      }),
+    };
     const chain = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
@@ -1146,7 +1169,7 @@ describe('GET range mode', () => {
       then: (resolve: (value: unknown) => void) =>
         resolve({ data: [{ provider_account_id: 'yt-1', account_name: 'Channel One' }], error: null }),
     };
-    return { from: vi.fn((_table: string) => chain), chain };
+    return { from: vi.fn((table: string) => (table === 'schedules' ? schedulesChain : chain)), chain, schedulesChain, scheduleIdReads };
   }
 
   beforeEach(() => {
@@ -1183,6 +1206,52 @@ describe('GET range mode', () => {
     expect(client.chain.gte).toHaveBeenCalledWith('slot_at', FROM);
     expect(client.chain.lt).toHaveBeenCalledWith('slot_at', TO);
     expect(client.chain.in).toHaveBeenCalledWith('status', [...RANGE_STATUSES]);
+  });
+
+  it('sends a browser the persona, networks and accounts of each post, read for the posts it returns', async () => {
+    const slot = { slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', error: null, published_at: null };
+    const client = mockRangeClient([
+      { ...slot, id: 'a', schedule_id: 's1' },
+      { ...slot, id: 'b', schedule_id: 's1' },
+      { ...slot, id: 'c', schedule_id: 'gone' },
+    ]);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+
+    const body = await (await GET(new Request(url))).json();
+
+    const schedule = { personaId: 'p1', providers: ['youtube'], accountIds: ['yt-1'] };
+    expect(body.slots.map((row: { schedule: unknown }) => row.schedule)).toEqual([schedule, schedule, null]);
+    expect(client.scheduleIdReads).toEqual([['s1', 'gone']]);
+    expect(client.schedulesChain.eq).toHaveBeenCalledWith('user_id', USER_ID);
+  });
+
+  it('answers 500 when the schedules of the posts cannot be read', async () => {
+    const rows = [{ id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', schedule_id: 's1', error: null, published_at: null }];
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(mockRangeClient(rows, null, { message: 'boom' }) as never);
+
+    const response = await GET(new Request(url));
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ success: false, code: 'INTERNAL_ERROR' });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[api/schedule/status] schedules read failed',
+      expect.objectContaining({ message: 'slot schedules read failed: boom' }),
+    );
+  });
+
+  it.each([
+    ['api key', { userId: USER_ID, accessToken: 'pe_k', isApiKey: true }],
+    ['oauth', { userId: USER_ID, accessToken: 'oauth', isOAuth: true }],
+  ])('leaves the range answer of %s callers as it was', async (_name, auth) => {
+    const rows = [{ id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', schedule_id: 's1', error: null, published_at: null }];
+    const client = mockRangeClient(rows);
+    mockAuthSession(auth, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const body = await (await GET(new Request(url))).json();
+
+    expect(body.slots[0]).not.toHaveProperty('schedule');
+    expect(client.from).not.toHaveBeenCalledWith('schedules');
   });
 
 
@@ -1316,6 +1385,18 @@ describe('GET range mode', () => {
     expect(client.chain.range).not.toHaveBeenCalled();
   });
 
+  it('rejects a machine range over 62 days with the 30-day machine cap message', async () => {
+    const client = mockRangeClient([]);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const response = await GET(new Request('https://example.com/api/schedule/status?from=2026-08-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z'));
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('The range cannot exceed 30 days.');
+    expect(body.field).toBe('range');
+    expect(client.chain.limit).not.toHaveBeenCalled();
+  });
+
   it('accepts a machine range of exactly 30 days', async () => {
     const client = mockRangeClient([]);
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
@@ -1323,6 +1404,20 @@ describe('GET range mode', () => {
     const response = await GET(new Request(url));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ success: true, slots: [], truncated: false });
+  });
+
+  it('says the month is cut when the database itself stops at 1000 rows', async () => {
+    const rows = Array.from({ length: 1461 }, (_, i) => ({
+      id: `slot-${i}`, slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', schedule_id: 's1', error: null, published_at: null,
+    }));
+    const client = mockRangeClient(rows);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+
+    const body = await (await GET(new Request(url))).json();
+
+    expect(body.slots).toHaveLength(1000);
+    expect(body.truncated).toBe(true);
+    expect(client.chain.range.mock.calls).toEqual([[0, 999], [1000, 1000]]);
   });
 
   it('caps a machine range at 200 slots with truncated=true', async () => {

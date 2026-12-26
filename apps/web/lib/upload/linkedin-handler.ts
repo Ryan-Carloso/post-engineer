@@ -1,7 +1,9 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import {
   LINKEDIN_VIDEO_MAX_BYTES,
+  LinkedinPublishResponseError,
   createLinkedInMemberPost,
   createLinkedInOrganizationPost,
   uploadLinkedInImage,
@@ -32,6 +34,25 @@ export interface LinkedinUploadResponse {
   results: LinkedinAccountResult[];
 }
 
+type LinkedinMediaRead =
+  | { ok: true; buffer: Uint8Array; image: boolean; declaredType: string }
+  | { ok: false; error: string };
+
+async function readLinkedinMedia(rawFile: File): Promise<LinkedinMediaRead> {
+  if (rawFile.size > LINKEDIN_VIDEO_MAX_BYTES) {
+    return { ok: false, error: 'LinkedIn video exceeds the 5 GB limit' };
+  }
+  const buffer = new Uint8Array(await rawFile.arrayBuffer());
+  const sniffed = sniffPublishMedia(Buffer.from(buffer), rawFile.type);
+  if (sniffed === null) {
+    return { ok: false, error: 'File must be an MP4 or MOV video, or a JPEG or PNG image' };
+  }
+  if (sniffed.kind === 'image' && buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
+    return { ok: false, error: 'Image exceeds the 8 MB limit' };
+  }
+  return { ok: true, buffer, image: sniffed.kind === 'image', declaredType: rawFile.type || 'video/mp4' };
+}
+
 export async function handleLinkedinUpload(
   formData: FormData,
   ownerUserId: string,
@@ -54,17 +75,11 @@ export async function handleLinkedinUpload(
   if (!(rawFile instanceof File)) {
     return { success: false, results: [accountFailure('', 'A video or image file is required', 'content_rejected')] };
   }
-
-  if (rawFile.size > LINKEDIN_VIDEO_MAX_BYTES) {
-    return { success: false, results: [accountFailure('', 'LinkedIn video exceeds the 5 GB limit', 'content_rejected')] };
+  const media = await readLinkedinMedia(rawFile);
+  if (!media.ok) {
+    return { success: false, results: [accountFailure('', media.error, 'content_rejected')] };
   }
-
-  const buffer = new Uint8Array(await rawFile.arrayBuffer());
-  const sniffed = sniffPublishMedia(Buffer.from(buffer), rawFile.type);
-  const isImage = sniffed !== null && sniffed.kind === 'image';
-  if (isImage && buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
-    return { success: false, results: [accountFailure('', 'Image exceeds the 8 MB limit', 'content_rejected')] };
-  }
+  const { buffer, image: isImage, declaredType } = media;
   const supabase = createSupabaseServiceClient();
   const results: LinkedinAccountResult[] = [];
 
@@ -91,7 +106,7 @@ export async function handleLinkedinUpload(
       if (isImage) {
         mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer, signal);
       } else {
-        const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
+        const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: declaredType });
         mediaUrn = (await uploadToCompletion(upload, buffer, signal)).video;
       }
 
@@ -99,7 +114,13 @@ export async function handleLinkedinUpload(
         ? await createLinkedInOrganizationPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal)
         : await createLinkedInMemberPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal);
 
-      await touchSocialAccount(supabase, ownerUserId, 'linkedin', accountId);
+      await touchSocialAccountAfterPublish(
+        '[publish-linkedin] last_used_at touch failed after publishing',
+        supabase,
+        ownerUserId,
+        'linkedin',
+        accountId,
+      );
       results.push({
         accountId,
         success: true,
@@ -111,7 +132,8 @@ export async function handleLinkedinUpload(
       });
     } catch (error) {
       reportAccountUnauthorized('linkedin', accountId, ownerUserId, error);
-      results.push(accountFailure(accountId, error));
+      const code = error instanceof LinkedinPublishResponseError ? 'publish_unknown' : undefined;
+      results.push(accountFailure(accountId, error, code));
     }
   }
 

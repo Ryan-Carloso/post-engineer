@@ -63,7 +63,7 @@ function dbFailure(constraint = 'personas_identity_card_object_check', code = '2
 } {
   return {
     message: `new row for relation "personas" violates check constraint "${constraint}"`,
-    details: `Failing row contains (persona-uuid-1, Maria, {"identity": {"face": {"eyes": "${DB_ROW_SENTINEL}"}}}).`,
+    details: `Failing row contains (11111111-1111-4111-8111-111111111111, Maria, {"identity": {"face": {"eyes": "${DB_ROW_SENTINEL}"}}}).`,
     hint: null,
     code,
   };
@@ -79,15 +79,15 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
     insert: vi.fn((values: Record<string, unknown>) => {
       inserted.push(values);
       return { select: vi.fn(() => ({ single: vi.fn(async () => (
-        failure !== null ? { data: null, error: failure } : { data: { id: 'persona-uuid-1' }, error: null }
+        failure !== null ? { data: null, error: failure } : { data: { id: '11111111-1111-4111-8111-111111111111' }, error: null }
       )) })) };
     }),
     select: vi.fn(() => ({
       eq: vi.fn(() => ({
         eq: vi.fn(() => ({
-          maybeSingle: vi.fn(async () => ({ data: { id: 'persona-uuid-1' }, error: null })),
+          maybeSingle: vi.fn(async () => ({ data: { id: '11111111-1111-4111-8111-111111111111' }, error: null })),
           single: vi.fn(async () => ({
-            data: { id: 'persona-uuid-1', name: 'Maria', photo_path: 'u/p/photo.png', avatar_url: null, voice_id: 'v', voice_audio_path: null, cta_type: 'follow', cta_url: null, cta_instruction: null },
+            data: { id: '11111111-1111-4111-8111-111111111111', name: 'Maria', photo_path: 'u/p/photo.png', avatar_url: null, voice_id: 'v', voice_audio_path: null, cta_type: 'follow', cta_url: null, cta_instruction: null },
             error: null,
           })),
         })),
@@ -115,7 +115,15 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
     })),
   };
   const binding = {
-    delete: vi.fn(() => ({ eq: vi.fn(async () => ({ error: null })) })),
+    select: vi.fn(() => ({
+      eq: vi.fn(async () => ({ data: [], error: null })),
+    })),
+    delete: vi.fn(() => {
+      const builder: Record<string, unknown> = {};
+      builder.eq = vi.fn(() => builder);
+      builder.then = (resolve: (value: unknown) => void) => resolve({ error: null });
+      return builder;
+    }),
     insert: vi.fn(() => ({ error: null })),
   };
   const client = {
@@ -155,7 +163,7 @@ function createRequest(card?: string, photoUploadId?: string): Request {
 function patchRequest(fields: Record<string, string>): Request {
   const formData = new FormData();
   for (const [key, value] of Object.entries(fields)) formData.set(key, value);
-  return new Request('http://localhost/api/persona?personaId=persona-uuid-1', { method: 'PATCH', body: formData });
+  return new Request('http://localhost/api/persona?personaId=11111111-1111-4111-8111-111111111111', { method: 'PATCH', body: formData });
 }
 
 async function errorOf(res: Response): Promise<string> {
