@@ -262,6 +262,7 @@ describe('stored files of a deleted persona', () => {
       'GET scheduled_posts',
       'DELETE scheduled_posts',
       'GET scheduled_posts',
+      'GET scheduled_posts',
       'DELETE schedules',
       'DELETE personas',
     ]);
@@ -389,7 +390,7 @@ describe('stored files a persona delete must keep', () => {
       posts: [videoPost('a'), imagePost('b')],
       uploads: [upload(VIDEO)],
       fail: 'GET scheduled_posts',
-      failSkip: 2,
+      failSkip: 3,
     });
     expect((await deletePersona()).status).toBe(200);
     await runBackground();

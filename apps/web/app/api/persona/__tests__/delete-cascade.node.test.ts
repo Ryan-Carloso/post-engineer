@@ -91,7 +91,12 @@ function baseTables(): Record<string, Row[]> {
 const SERVER_ROW_CAP = 1000;
 const MAX_IDS_IN_URL = 400;
 
-function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, removeError: unknown = null) {
+function makeClient(
+  tables: Record<string, Row[]>,
+  deleteErrorOn?: string,
+  removeError: unknown = null,
+  deleteNoopOn?: string,
+) {
   const deletes: string[] = [];
   const from = (table: string) => {
     const predicates: Array<(row: Row) => boolean> = [];
@@ -137,6 +142,10 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
               resolve({ data: null, error: { message: 'boom' }, count: null });
               return;
             }
+            if (deleteNoopOn === table) {
+              resolve({ data: [], error: null, count: 0 });
+              return;
+            }
             const doomed = (tables[table] ?? []).filter((row) =>
               delPredicates.every((p) => p(row)),
             );
@@ -176,9 +185,10 @@ function setup(
   deleteErrorOn?: string,
   isApiKey = false,
   removeError: unknown = null,
+  deleteNoopOn?: string,
 ) {
   const t = tables ?? baseTables();
-  const { client, deletes, removed } = makeClient(t, deleteErrorOn, removeError);
+  const { client, deletes, removed } = makeClient(t, deleteErrorOn, removeError, deleteNoopOn);
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
@@ -442,6 +452,51 @@ describe('DELETE /api/persona cascade', () => {
     expect(tables.scheduled_posts.some((r) => r.id === 'slot-4')).toBe(false);
     const dispatched = vi.mocked(syncSlotsDispatch).mock.calls.flatMap((call) => call[0] as string[]);
     expect(dispatched).toContain('slot-4');
+  });
+
+  it('also deletes a post created on an earlier schedule batch while a later batch is deleting', async () => {
+    const tables = baseTables();
+    tables.schedules = Array.from({ length: 101 }, (_, i) => ({
+      id: `sched-x${String(i).padStart(3, '0')}`,
+      persona_id: PERSONA_ID,
+      user_id: USER_ID,
+    }));
+    tables.scheduled_posts = tables.schedules.map((schedule, i) => ({
+      id: `slot-x${String(i).padStart(3, '0')}`,
+      schedule_id: schedule.id,
+      user_id: USER_ID,
+    }));
+    const { tables: t } = setup(tables);
+    let dispatchCalls = 0;
+    vi.mocked(syncSlotsDispatch).mockImplementation(async () => {
+      dispatchCalls += 1;
+      if (dispatchCalls === 2) {
+        t.scheduled_posts.push({ id: 'slot-late', schedule_id: 'sched-x000', user_id: USER_ID });
+      }
+      return [];
+    });
+
+    const response = await del(PERSONA_ID);
+
+    expect(response.status).toBe(200);
+    expect(t.scheduled_posts.some((r) => r.id === 'slot-late')).toBe(false);
+    const dispatched = vi.mocked(syncSlotsDispatch).mock.calls.flatMap((call) => call[0] as string[]);
+    expect(dispatched).toContain('slot-late');
+  });
+
+  it('fails instead of looping forever when a post delete reports success but removes nothing', async () => {
+    const { tables } = setup(undefined, undefined, false, null, 'scheduled_posts');
+
+    const response = await del(PERSONA_ID);
+
+    expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[api/persona] cascade delete failed at scheduled_posts',
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(tables.scheduled_posts.some((r) => r.id === 'slot-1')).toBe(true);
+    expect(tables.personas.some((r) => r.id === PERSONA_ID)).toBe(true);
   });
 
   it('leaves no orphan rows behind', async () => {

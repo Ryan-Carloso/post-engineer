@@ -262,6 +262,40 @@ async function deleteSlotsByIds(
   return { slotsDeleted: deleted };
 }
 
+async function drainScheduleBatchSlots(
+  service: ReturnType<typeof createSupabaseServiceClient>,
+  userId: string,
+  personaId: string,
+  batch: string[],
+  slotsDeleted: number,
+  fail: PersonaDeleteFail,
+): Promise<{ slotsDeleted: number; found: boolean } | { failure: NextResponse }> {
+  let deleted = slotsDeleted;
+  let found = false;
+  for (;;) {
+    let slotIds: string[];
+    try {
+      slotIds = await readAllIds(() =>
+        service
+          .from('scheduled_posts')
+          .select('id', { count: 'exact' })
+          .in('schedule_id', batch)
+          .eq('user_id', userId),
+      );
+    } catch (error) {
+      return { failure: fail('scheduled_posts-select', error, deleted) };
+    }
+    if (slotIds.length === 0) return { slotsDeleted: deleted, found };
+    found = true;
+    const swept = await deleteSlotsByIds(service, userId, personaId, slotIds, deleted, fail);
+    if ('failure' in swept) return swept;
+    if (swept.slotsDeleted === deleted) {
+      return { failure: fail('scheduled_posts', new Error('post delete made no progress'), deleted) };
+    }
+    deleted = swept.slotsDeleted;
+  }
+}
+
 async function deletePersonaSlots(
   service: ReturnType<typeof createSupabaseServiceClient>,
   userId: string,
@@ -270,25 +304,15 @@ async function deletePersonaSlots(
   fail: PersonaDeleteFail,
 ): Promise<{ slotsDeleted: number } | { failure: NextResponse }> {
   let slotsDeleted = 0;
-  for (const batch of idBatches(scheduleIds)) {
-    for (;;) {
-      let slotIds: string[];
-      try {
-        slotIds = await readAllIds(() =>
-          service
-            .from('scheduled_posts')
-            .select('id', { count: 'exact' })
-            .in('schedule_id', batch)
-            .eq('user_id', userId),
-        );
-      } catch (error) {
-        return { failure: fail('scheduled_posts-select', error, slotsDeleted) };
-      }
-      if (slotIds.length === 0) break;
-      const swept = await deleteSlotsByIds(service, userId, personaId, slotIds, slotsDeleted, fail);
-      if ('failure' in swept) return swept;
-      slotsDeleted = swept.slotsDeleted;
+  for (;;) {
+    let foundAny = false;
+    for (const batch of idBatches(scheduleIds)) {
+      const drained = await drainScheduleBatchSlots(service, userId, personaId, batch, slotsDeleted, fail);
+      if ('failure' in drained) return drained;
+      slotsDeleted = drained.slotsDeleted;
+      foundAny = foundAny || drained.found;
     }
+    if (!foundAny) break;
   }
   return { slotsDeleted };
 }
