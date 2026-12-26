@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REVIEW_PRIMARY_MODEL: opencode-go/beam-contributor
+  REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
 
 jobs:
@@ -136,6 +136,7 @@ jobs:
           model_options = {"opencode-go": {"reasoningEffort": "high"}}
           capabilities = {
               "beam-contributor": {"interleaved": {"field": "reasoning_content"}, "limit": {"context": 1048576, "output": 131072}},
+              "iceman-contributor-free": {"interleaved": {"field": "reasoning_content"}, "limit": {"context": 1048576, "output": 131072}},
               "nvidia/nemotron-3-ultra-550b-a55b:free": {"limit": {"context": 1000000, "output": 65536}},
           }
           def model_entry(provider, model):
