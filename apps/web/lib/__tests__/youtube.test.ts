@@ -255,7 +255,7 @@ describe('uploadYouTubeVideo', () => {
       vi.stubGlobal('Blob', RealBlob);
     }
 
-    const views = seenParts.flat().filter((part): part is Uint8Array => ArrayBuffer.isView(part));
+    const views = seenParts.flat().filter((part): part is Uint8Array<ArrayBuffer> => part instanceof Uint8Array);
     const videoView = views.find((view) => view.byteLength === pooled.byteLength);
     expect(videoView).toBeDefined();
     expect(videoView?.buffer).toBe(backing.buffer);
