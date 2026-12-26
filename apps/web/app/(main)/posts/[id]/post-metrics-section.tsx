@@ -73,37 +73,24 @@ const MetricsDayPills = ({
 }: {
   windows: readonly MetricsWindow[];
   selected: MetricsWindow;
-  onSelect?: (window: MetricsWindow) => void;
+  onSelect: (window: MetricsWindow) => void;
 }) => {
   const { t } = useI18n();
   return (
-    <div
-      className="relative grid grid-cols-3 gap-1.5"
-      role={onSelect === undefined ? undefined : 'tablist'}
-      aria-label={onSelect === undefined ? undefined : t('posts.metricsWindows')}
-      aria-hidden={onSelect === undefined ? true : undefined}
-    >
-      {onSelect === undefined ? null : (
-        <SlidingHighlight activeSelector="[aria-selected='true']" className="rounded-full bg-primary" />
-      )}
-      {windows.map((window) =>
-        onSelect === undefined ? (
-          <span key={window} className={pillClassName(window === selected)}>
-            {t(WINDOW_LABEL_KEY[window])}
-          </span>
-        ) : (
-          <button
-            key={window}
-            type="button"
-            role="tab"
-            aria-selected={window === selected}
-            onClick={() => onSelect(window)}
-            className={pillClassName(window === selected)}
-          >
-            {t(WINDOW_LABEL_KEY[window])}
-          </button>
-        ),
-      )}
+    <div className="relative grid grid-cols-3 gap-1.5" role="tablist" aria-label={t('posts.metricsWindows')}>
+      <SlidingHighlight activeSelector="[aria-selected='true']" className="rounded-full bg-primary" />
+      {windows.map((window) => (
+        <button
+          key={window}
+          type="button"
+          role="tab"
+          aria-selected={window === selected}
+          onClick={() => onSelect(window)}
+          className={pillClassName(window === selected)}
+        >
+          {t(WINDOW_LABEL_KEY[window])}
+        </button>
+      ))}
     </div>
   );
 };
