@@ -248,7 +248,7 @@ export async function queueDirectPublish(
   const slotId = await insertSlot(deps, userId, input, row, scheduleId, slotAt, text);
   await deps.seedNative(slotId);
   await syncDispatchQuietly(deps, slotId, logId);
-  logger.info('[publish-by-id] slot queued', { logId, metadata: { slotId, uploadId: row.id, provider: input.provider } });
+  logger.info('[publish-by-id] slot queued', { logId, metadata: { slotId, upload_id: row.id, provider: input.provider } });
   return { id: slotId, slotAt, status: 'ready' };
 }
 

@@ -191,7 +191,7 @@ async function refreshCandidateOnce(
     if (saved === 'row_changed') {
       deps.logger.info('[token-refresh] account changed during refresh, kept the newer row', {
         provider: candidate.provider,
-        accountId: candidate.providerAccountId,
+        account_id: candidate.providerAccountId,
       });
       return outcome('row_changed');
     }
@@ -218,7 +218,7 @@ async function refreshCandidateOnce(
 function alreadyRefreshed(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): TokenRefreshResult {
   deps.logger.info('[token-refresh] another run already refreshed the account', {
     provider: candidate.provider,
-    accountId: candidate.providerAccountId,
+    account_id: candidate.providerAccountId,
   });
   return 'skipped';
 }
@@ -330,7 +330,7 @@ async function refreshCandidate(
   }
   deps.logger.info('[token-refresh] account is being refreshed by another run', {
     provider: initial.provider,
-    accountId: initial.providerAccountId,
+    account_id: initial.providerAccountId,
   });
   return 'skipped';
 }

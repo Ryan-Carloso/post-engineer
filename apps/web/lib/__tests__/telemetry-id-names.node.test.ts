@@ -43,7 +43,9 @@ const TELEMETRY_ARG_INDEX = new Map<string, number[]>(Object.entries({
 function telemetryArgs(call: ts.CallExpression): Array<[number, string]> {
   const name = calleeName(call.expression);
   const isLogger = /(^|\.)logger$/.test(receiverText(call.expression));
-  if (isLogger && name === 'warn') return [[1, 'logger.warn metadata']];
+  if (isLogger && (name === 'warn' || name === 'info' || name === 'debug')) {
+    return [[1, `logger.${name} metadata`]];
+  }
   if (isLogger && name === 'error') return [[1, 'logger.error cause'], [2, 'logger.error metadata']];
   if (name === 'captureException') {
     return [[call.arguments.length >= 3 ? 2 : 1, 'captureException properties']];

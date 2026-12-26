@@ -195,7 +195,7 @@ function recordSnapshotFailure(
     logger.info('[post-metrics] snapshot skipped: account gone', {
       postId: post.id,
       provider: target.provider,
-      accountId: target.accountId,
+      account_id: target.accountId,
     });
     return false;
   }
@@ -203,7 +203,7 @@ function recordSnapshotFailure(
     logger.info('[post-metrics] snapshot skipped: insights not available for this post/account', {
       postId: post.id,
       provider: target.provider,
-      accountId: target.accountId,
+      account_id: target.accountId,
       status,
       metaCode,
     });

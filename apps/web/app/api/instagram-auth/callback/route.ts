@@ -92,7 +92,7 @@ async function getHandler(request: NextRequest) {
     logId,
     stateRef,
     viaMcp: callbackAuth.viaMcp,
-    userId,
+    user_id: userId,
   });
 
 
@@ -200,7 +200,7 @@ async function getHandler(request: NextRequest) {
       logId,
       stateRef,
       viaMcp: callbackAuth.viaMcp,
-      userId,
+      user_id: userId,
       igUserId: profile.userdId,
       username: profile.username,
     });
