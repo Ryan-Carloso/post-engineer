@@ -33,9 +33,9 @@
         "data-bound-api-keys-e-sessão--account-panel-story": {
           "id": "data-bound-api-keys-e-sessão--account-panel-story",
           "name": "AccountPanel (sessão mock)",
-          "snippet": "const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) => (\n  <WithMockSession>\n    <div style={{ maxWidth: 360 }}>\n      <AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} />\n    </div>\n  </WithMockSession>\n);",
+          "snippet": "const AccountPanelStory = () => (\n  <WithMockSession>\n    <div style={{ maxWidth: 360 }}>\n      <AccountPanel />\n    </div>\n  </WithMockSession>\n);",
           "template": [
-            "const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) => (\n  <WithMockSession>\n    <div style={{ maxWidth: 360 }}>\n      <AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} />\n    </div>\n  </WithMockSession>\n);"
+            "const AccountPanelStory = () => (\n  <WithMockSession>\n    <div style={{ maxWidth: 360 }}>\n      <AccountPanel />\n    </div>\n  </WithMockSession>\n);"
           ]
         },
         "data-bound-api-keys-e-sessão--app-shell-story": {
