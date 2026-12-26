@@ -1,29 +1,31 @@
 'use client';
 
 import Link from 'next/link';
-import { RotateCcw } from 'lucide-react';
+import { useState } from 'react';
+import { RotateCcw, TriangleAlert } from 'lucide-react';
 import type { ScheduledSlot } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { ProviderIcon } from '@/components/provider-icon';
-import { SpinnerIcon } from '@/lib/ui';
+import { Card } from '@/components/ui/card';
+import { useRetrySlotMutation } from '@/lib/api-slot-retry';
 import { useI18n } from '@/lib/i18n/provider';
-import type { SocialProvider } from '@/lib/contracts/providers';
-import { formatTime } from './post-card';
+import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
+import type { PostJoins } from './post-joins';
 import { PublishAccountNotices } from './publish-user-notice';
 import { SlotThumb } from './slot-thumb';
 import { failureCopy, visibleFailures } from './[id]/post-failure-notice';
-import { shownAt } from './home-days';
 
 const RECONNECT_CODES: ReadonlySet<string> = new Set(['token_expired', 'token_missing', 'disconnected', 'insufficient_scopes']);
 const MAX_ICONS = 4;
+const PREVIEW = 3;
 
-export interface HomeRowFacts {
+interface RowFacts {
   personaName: string | null;
   providers: readonly SocialProvider[];
 }
 
-function RowMeta({ facts }: { facts: HomeRowFacts }) {
+function RowMeta({ facts }: { facts: RowFacts }) {
   return (
     <span className="mt-1.5 flex min-w-0 items-center gap-2 text-sm text-muted-text">
       {facts.providers.length > 0 && (
@@ -37,42 +39,15 @@ function RowMeta({ facts }: { facts: HomeRowFacts }) {
   );
 }
 
-export function HomeRow({ slot, facts }: { slot: ScheduledSlot; facts: HomeRowFacts }) {
-  const { t, locale } = useI18n();
-  const title = slot.title ?? t('posts.unknownTitle');
-  return (
-    <Link
-      href={`/posts/${slot.id}`}
-      aria-label={t('posts.cardOpenDetail', { title })}
-      data-status={slot.status}
-      className="group flex items-center gap-4 rounded-2xl p-2 transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-brand"
-    >
-      <SlotThumb media={slot.media} />
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-base leading-snug font-medium text-ink">{title}</span>
-        <RowMeta facts={facts} />
-      </span>
-      {slot.status === 'publishing' ? (
-        <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-brand [&_svg]:size-4">
-          <SpinnerIcon />
-          {t('home.publishing')}
-        </span>
-      ) : (
-        <span className="shrink-0 pr-2 text-sm text-muted-text tabular-nums">{formatTime(shownAt(slot), locale)}</span>
-      )}
-    </Link>
-  );
-}
-
 interface AttentionRowProps {
   slot: ScheduledSlot;
-  facts: HomeRowFacts;
+  facts: RowFacts;
   retrying: boolean;
   retryFailed: boolean;
   onRetry: () => void;
 }
 
-export function AttentionRow({ slot, facts, retrying, retryFailed, onRetry }: AttentionRowProps) {
+function AttentionRow({ slot, facts, retrying, retryFailed, onRetry }: AttentionRowProps) {
   const { t } = useI18n();
   const title = slot.title ?? t('posts.unknownTitle');
   const notices = slot.userNotices;
@@ -85,9 +60,9 @@ export function AttentionRow({ slot, facts, retrying, retryFailed, onRetry }: At
       <div className="flex min-w-0 flex-1 items-start gap-4">
         <SlotThumb media={slot.media} />
         <div className="min-w-0 flex-1">
-          <h2 className="line-clamp-2 text-base leading-snug font-medium text-ink">
+          <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink">
             <Link href={`/posts/${slot.id}`} className="inline min-h-0 hover:underline">{title}</Link>
-          </h2>
+          </h3>
           {failures.map((failure) => (
             <p key={`${failure.provider}:${failure.accountId}:${failure.code}`} className="mt-1 text-sm text-destructive">
               {failureCopy(t, failure)}
@@ -118,5 +93,56 @@ export function AttentionRow({ slot, facts, retrying, retryFailed, onRetry }: At
         )}
       </div>
     </li>
+  );
+}
+
+function rowFacts(slot: ScheduledSlot, joins: PostJoins, removedLabel: string): RowFacts {
+  const schedule = slot.schedule;
+  if (schedule === undefined || schedule === null) return { personaName: null, providers: [] };
+  const personaName = schedule.personaId === null ? null : joins.personaNameById.get(schedule.personaId) ?? removedLabel;
+  return { personaName, providers: schedule.providers.filter(isSocialProvider) };
+}
+
+export function AttentionSection({ slots, joins }: { slots: ScheduledSlot[]; joins: PostJoins }) {
+  const { t } = useI18n();
+  const retry = useRetrySlotMutation();
+  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  if (slots.length === 0) return null;
+  const shown = expanded ? slots : slots.slice(0, PREVIEW);
+  const hidden = slots.length - shown.length;
+  return (
+    <Card as="section" variant="clipped" padding="none" aria-label={t('home.attention')} data-testid="home-attention" className="mt-6 border-destructive/35">
+      <div className="flex items-center gap-3 bg-destructive-soft/50 py-2 pr-2 pl-4 text-destructive">
+        <TriangleAlert aria-hidden className="size-5 shrink-0" />
+        <h2 className="min-w-0 flex-1 text-base leading-snug font-semibold">
+          {slots.length === 1 ? t('home.headlineAttentionOne') : t('home.headlineAttentionMany', { count: slots.length })}
+        </h2>
+        <Button type="button" variant="outline" className="shrink-0 bg-card text-destructive" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? t('home.attentionHide') : t('home.attentionShow')}
+        </Button>
+      </div>
+      {open && (
+        <div className="p-4 sm:px-5">
+          <ul className="divide-y divide-hairline">
+            {shown.map((slot) => (
+              <AttentionRow
+                key={slot.id}
+                slot={slot}
+                facts={rowFacts(slot, joins, t('posts.personaFallback'))}
+                retrying={retry.isPending}
+                retryFailed={retry.isError && retry.variables === slot.id}
+                onRetry={() => retry.mutate(slot.id)}
+              />
+            ))}
+          </ul>
+          {hidden > 0 && (
+            <Button type="button" variant="ghost" size="sm" className="mt-4 text-ink hover:bg-sunken" onClick={() => setExpanded(true)}>
+              {t('home.showMore', { count: hidden })}
+            </Button>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }

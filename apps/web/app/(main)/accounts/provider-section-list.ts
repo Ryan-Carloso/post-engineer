@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react';
+import type { AccountProvider } from '@/lib/contracts/providers';
+import {
+  BloggerAccountsSection,
+  BlueskyAccountsSection,
+  DevtoAccountsSection,
+  FacebookAccountsSection,
+  FanvueAccountsSection,
+  GhostAccountsSection,
+  HashnodeAccountsSection,
+  InstagramAccountsSection,
+  KickAccountsSection,
+  LinkedinAccountsSection,
+  MastodonAccountsSection,
+  PinterestAccountsSection,
+  TelegramAccountsSection,
+  ThreadsAccountsSection,
+  ThreespeakAccountsSection,
+  TumblrAccountsSection,
+  WordpressAccountsSection,
+  YoutubeAccountsSection,
+} from './provider-sections';
+
+export const PROVIDER_SECTIONS: readonly { provider: AccountProvider; Section: () => ReactNode }[] = [
+  { provider: 'youtube', Section: YoutubeAccountsSection },
+  { provider: 'instagram', Section: InstagramAccountsSection },
+  { provider: 'bluesky', Section: BlueskyAccountsSection },
+  { provider: 'linkedin', Section: LinkedinAccountsSection },
+  { provider: 'threads', Section: ThreadsAccountsSection },
+  { provider: 'facebook', Section: FacebookAccountsSection },
+  { provider: 'pinterest', Section: PinterestAccountsSection },
+  { provider: 'fanvue', Section: FanvueAccountsSection },
+  { provider: 'kick', Section: KickAccountsSection },
+  { provider: 'tumblr', Section: TumblrAccountsSection },
+  { provider: '3speak', Section: ThreespeakAccountsSection },
+  { provider: 'telegram', Section: TelegramAccountsSection },
+  { provider: 'ghost', Section: GhostAccountsSection },
+  { provider: 'wordpress', Section: WordpressAccountsSection },
+  { provider: 'blogger', Section: BloggerAccountsSection },
+  { provider: 'mastodon', Section: MastodonAccountsSection },
+  { provider: 'devto', Section: DevtoAccountsSection },
+  { provider: 'hashnode', Section: HashnodeAccountsSection },
+];

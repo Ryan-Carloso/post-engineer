@@ -177,7 +177,7 @@ def main() -> int:
     )
     check(
         "the primary model gets a bounded head start",
-        "REVIEW_PRIMARY_MODEL: opencode-go/beam-contributor" in text
+        "REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free" in text
         and 'head_start="${REVIEW_HEAD_START_SECONDS:-480}"' in race
         and 'first_timeout="${REVIEW_FIRST_TIMEOUT:-20m}"' in race,
     )

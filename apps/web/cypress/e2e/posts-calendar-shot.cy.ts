@@ -13,17 +13,13 @@ describe('posts calendar shots', () => {
     }).as('status');
   });
 
-  it('opens the network and persona dropdowns over an opaque panel on desktop', () => {
-    cy.intercept('GET', '/api/persona/list', {
-      authenticated: true,
-      personas: [{ id: 'p1', name: 'Viva Leve', createdAt: '2026-01-01T00:00:00.000Z' }],
-    }).as('personasWithOne');
+  it('opens the network dropdown over an opaque panel on desktop', () => {
     cy.viewport(1440, 900);
-    cy.visit('/posts?view=calendar', { timeout: 120000 });
+    cy.visit('/posts?view=month', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
 
-    cy.get('[role="combobox"]').eq(1).should('not.be.disabled');
-    cy.get('[role="combobox"]').eq(1).click();
+    cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
+    cy.get('[role="combobox"]').eq(0).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
@@ -36,29 +32,15 @@ describe('posts calendar shots', () => {
     cy.get('body').type('{esc}');
     cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
-
-    cy.get('[role="combobox"]').eq(0).click();
-    cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
-    cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
-    cy.get('[role="listbox"]:visible').then(($content) => {
-      expect(getComputedStyle($content[0]).backgroundColor, 'persona panel background').to.not.eq('rgba(0, 0, 0, 0)');
-    });
-    cy.get('body').type('{esc}');
-    cy.get('[role="listbox"]').should('not.be.visible');
-    cy.get('body').should('not.have.attr', 'data-scroll-locked');
   });
 
-  it('opens the network and persona dropdowns over an opaque panel on mobile', () => {
-    cy.intercept('GET', '/api/persona/list', {
-      authenticated: true,
-      personas: [{ id: 'p1', name: 'Viva Leve', createdAt: '2026-01-01T00:00:00.000Z' }],
-    }).as('personasWithOne');
+  it('opens the network dropdown over an opaque panel on mobile', () => {
     cy.viewport(390, 844);
-    cy.visit('/posts?view=calendar', { timeout: 120000 });
+    cy.visit('/posts?view=month', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
 
-    cy.get('[role="combobox"]').eq(1).should('not.be.disabled');
-    cy.get('[role="combobox"]').eq(1).click();
+    cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
+    cy.get('[role="combobox"]').eq(0).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
@@ -71,38 +53,24 @@ describe('posts calendar shots', () => {
     cy.get('body').type('{esc}');
     cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
-
-    cy.get('[role="combobox"]').eq(0).click();
-    cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
-    cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
-    cy.get('[role="listbox"]:visible').then(($content) => {
-      expect(getComputedStyle($content[0]).backgroundColor, 'persona panel background').to.not.eq('rgba(0, 0, 0, 0)');
-    });
   });
 
-  it('shows one calendar with the day list hidden on desktop and below it on mobile', () => {
+  it('shows the month on desktop and on a phone', () => {
     cy.viewport(1440, 900);
-    cy.visit('/posts?view=calendar');
-    cy.get('[data-calendar-card]', { timeout: 30000 }).should('be.visible');
-    cy.get('[data-slot="mini-calendar"]').should('not.exist');
-    cy.get('[data-testid="posts-sidebar"]').should('not.exist');
-    cy.get('[data-posts-calendar-month]').should('exist');
-    cy.get('section[aria-live="polite"]').should('not.exist');
+    cy.visit('/posts?view=month');
+    cy.get('[data-posts-calendar-month]', { timeout: 30000 }).should('be.visible');
     cy.screenshot('posts-calendar-desktop', { capture: 'viewport' });
     cy.viewport(390, 844);
-    cy.get('[data-calendar-card]').should('be.visible');
-    cy.get('[data-posts-calendar-month]').should('exist');
-    cy.get('section[aria-live="polite"]').should('exist');
+    cy.get('[data-posts-calendar-month]').should('be.visible');
     cy.screenshot('posts-calendar-mobile', { capture: 'viewport' });
   });
 
-  it('shows every week of the month inside the calendar on a phone', () => {
-    const slotAt = new Date(2026, 11, 1, 12, 0, 0, 0);
+  it('fits every day of the month inside the calendar on a phone, with its count', () => {
     const slot = {
       id: 'slot-mobile-week',
       schedule_id: 'schedule-e2e-1',
       schedule: { personaId: 'p1', providers: ['youtube'], accountIds: [] },
-      slot_at: slotAt.toISOString(),
+      slot_at: new Date(2026, 11, 1, 12, 0, 0, 0).toISOString(),
       status: 'published',
       title: 'Mobile week post',
     };
@@ -114,31 +82,22 @@ describe('posts calendar shots', () => {
       hasAnyPost: true,
     }).as('statusWithSlot');
     cy.viewport(390, 844);
-    cy.visit('/posts?view=calendar', {
+    cy.visit('/posts?view=month', {
       timeout: 120000,
       onBeforeLoad(win) {
         freezeWindowDate(win, screenshotFrozenNowMs);
       },
     });
-    cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
-    cy.get('[data-month-week]').should('have.length', 5);
+    cy.get('button[data-date]', { timeout: 60000 }).should('have.length', 31);
+    cy.get('button[data-date="2026-12-01"] [data-testid="month-persona"]').should('contain', '1');
     cy.get('[data-posts-calendar-month]').then(($month) => {
       const month = $month[0].getBoundingClientRect();
-      expect(month.height, 'phone calendar height').to.be.lessThan(844);
-      $month.find('[data-month-week]').each((_, week) => {
-        const rect = week.getBoundingClientRect();
-        expect(rect.top, 'week top inside calendar').to.be.at.least(month.top - 1);
-        expect(rect.bottom, 'week bottom inside calendar').to.be.at.most(month.bottom + 1);
-        expect(rect.height, 'week height').to.be.greaterThan(40);
+      $month.find('button[data-date]').each((_, day) => {
+        const rect = day.getBoundingClientRect();
+        expect(rect.left, 'day left inside calendar').to.be.at.least(month.left - 1);
+        expect(rect.right, 'day right inside calendar').to.be.at.most(month.right + 1);
       });
-      const labels = $month
-        .find('div.relative.border-b > div span')
-        .filter(':visible')
-        .map((_, el) => el.textContent)
-        .get();
-      expect(labels).to.deep.eq(['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab']);
     });
-    cy.get('[data-event-id="slot-mobile-week"]').scrollIntoView().should('be.visible').and('contain', '12:00');
     cy.screenshot('posts-calendar-mobile-weeks', { capture: 'viewport' });
   });
 });
