@@ -54,7 +54,7 @@ export async function personaExists(supabase: SupabaseClient, userId: string, pe
     .eq('user_id', userId)
     .maybeSingle();
   if (error) {
-    logger.error('[persona-memory] persona lookup failed', { personaId, code: error.code });
+    logger.error('[persona-memory] persona lookup failed', { persona_id: personaId, code: error.code });
     return null;
   }
   return data !== null;
@@ -77,7 +77,7 @@ export async function listMemories(
     .order('created_at', { ascending: false })
     .limit(options.limit);
   if (error) {
-    logger.error('[persona-memory] list failed', { personaId, code: error.code });
+    logger.error('[persona-memory] list failed', { persona_id: personaId, code: error.code });
     return null;
   }
   const memories = memoriesFromRows(data);

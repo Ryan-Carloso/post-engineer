@@ -37,7 +37,7 @@ export async function markAccountNeedsReconnect(
       .eq('needs_reconnect', false);
     if (error) {
       logger.error('[ACCOUNT] Failed to mark needs_reconnect', new Error(error.message), {
-        userId,
+        user_id: userId,
         provider,
         providerAccountId,
       });
@@ -46,7 +46,7 @@ export async function markAccountNeedsReconnect(
     logger.error(
       '[ACCOUNT] Failed to mark needs_reconnect',
       error instanceof Error ? error : new Error('Failed to mark needs_reconnect'),
-      { userId, provider, providerAccountId },
+      { user_id: userId, provider, providerAccountId },
     );
   }
 }

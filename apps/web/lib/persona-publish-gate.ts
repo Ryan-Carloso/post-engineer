@@ -5,7 +5,7 @@ import type { SocialProvider } from '@/lib/providers/registry';
 
 export type PublishGate =
   | { ok: true }
-  | { ok: false; failure: { status: 400 | 403 | 404 | 500; error: string; code?: string; personaId?: string; field?: string } };
+  | { ok: false; failure: { status: 400 | 403 | 404 | 500; error: string; code?: string; field?: string } };
 
 export interface PublishCallerAuth {
   userId: string;
@@ -22,10 +22,9 @@ export function resolvePublishGate(auth: PublishCallerAuth): PublishGate {
 
 export function gateFailureExtra(
   failure: Extract<PublishGate, { ok: false }>['failure'],
-): { code?: string; personaId?: string } {
-  const extra: { code?: string; personaId?: string } = {};
+): { code?: string } {
+  const extra: { code?: string } = {};
   if (failure.code !== undefined) extra.code = failure.code;
-  if (failure.personaId !== undefined) extra.personaId = failure.personaId;
   return extra;
 }
 

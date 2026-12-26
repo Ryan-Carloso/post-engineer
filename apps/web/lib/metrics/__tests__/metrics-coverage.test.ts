@@ -420,7 +420,7 @@ describe('fetchCoverage', () => {
     expect(items[0]).toMatchObject({ provider: 'youtube', externalId: 'abc123', reason: 'retrying' });
     expect(logger.warn).toHaveBeenCalledWith(
       '[metrics-coverage] rows read hit its cap; coverage may overstate missing snapshots',
-      { userId: 'user-1', window: '3d' },
+      { user_id: 'user-1', window: '3d' },
     );
   });
 

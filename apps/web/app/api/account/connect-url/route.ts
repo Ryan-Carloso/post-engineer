@@ -139,7 +139,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
     logger.info('[oauth-connect] connect URL issued', {
       logId,
       provider,
-      userId: auth.userId,
+      user_id: auth.userId,
       stateRef: oauthStateRef(built.state),
       viaApiKey: auth.isApiKey === true,
       redirectUri,

@@ -77,7 +77,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     .eq('persona_id', personaId)
     .eq('user_id', auth.userId);
   if (counted.error) {
-    logger.error('[api/persona/memory] count failed', { personaId, code: counted.error.code });
+    logger.error('[api/persona/memory] count failed', { persona_id: personaId, code: counted.error.code });
     return internalError(POST_ROUTE, 'Failed to save the persona memory.');
   }
   if ((counted.count ?? 0) >= PERSONA_MEMORY_MAX_PER_PERSONA) {
@@ -102,7 +102,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     .single();
   const memory = error ? null : memoryFromRow(data);
   if (memory === null) {
-    logger.error('[api/persona/memory] insert failed', { personaId, code: error?.code ?? 'bad_row' });
+    logger.error('[api/persona/memory] insert failed', { persona_id: personaId, code: error?.code ?? 'bad_row' });
     return internalError(POST_ROUTE, 'Failed to save the persona memory.');
   }
   return NextResponse.json({ success: true, memory }, { status: 201 });

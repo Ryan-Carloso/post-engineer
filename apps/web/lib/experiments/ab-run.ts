@@ -121,7 +121,7 @@ export async function evaluateUserExperiments(
       if (await evaluateOne(supabase, userId, test, logger)) report.finished += 1;
     } catch (error) {
       report.errors += 1;
-      logger.error('[experiments] test evaluation failed; the next metrics fire retries', error, { userId, experimentId: test.id });
+      logger.error('[experiments] test evaluation failed; the next metrics fire retries', error, { user_id: userId, experimentId: test.id });
     }
   }
   return report;

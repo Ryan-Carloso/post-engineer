@@ -41,7 +41,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     p_now: new Date().toISOString(),
   });
   if (error) {
-    logger.error('[api/schedule/slots] retry failed', error, { slotId, userId: auth.userId });
+    logger.error('[api/schedule/slots] retry failed', error, { slotId, user_id: auth.userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
   }
   if (data === 'ok') {

@@ -92,8 +92,8 @@ export async function nearDuplicateCopyWarning(
     candidates = await loadRecentCopy(supabase, input.userId, readable.personaId, input.excludeScheduleId);
   } catch (error) {
     logger.error('[publish-existing] near-duplicate copy read failed', error, {
-      userId: input.userId,
-      personaId: readable.personaId,
+      user_id: input.userId,
+      persona_id: readable.personaId,
     });
     return null;
   }

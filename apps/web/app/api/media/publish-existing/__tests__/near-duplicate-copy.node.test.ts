@@ -161,8 +161,8 @@ describe('nearDuplicateCopyWarning', () => {
     const { client } = fakeSupabase({ schedules: { data: null, error: readError } });
     await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(logger.error).toHaveBeenCalledWith('[publish-existing] near-duplicate copy read failed', readError, {
-      userId: USER_ID,
-      personaId: PERSONA,
+      user_id: USER_ID,
+      persona_id: PERSONA,
     });
   });
 
@@ -174,8 +174,8 @@ describe('nearDuplicateCopyWarning', () => {
     });
     await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(logger.error).toHaveBeenCalledWith('[publish-existing] near-duplicate copy read failed', readError, {
-      userId: USER_ID,
-      personaId: PERSONA,
+      user_id: USER_ID,
+      persona_id: PERSONA,
     });
   });
 
@@ -185,7 +185,7 @@ describe('nearDuplicateCopyWarning', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[publish-existing] near-duplicate copy read failed',
       expect.objectContaining({ message: 'schedules exploded' }),
-      { userId: USER_ID, personaId: PERSONA },
+      { user_id: USER_ID, persona_id: PERSONA },
     );
   });
 

@@ -60,7 +60,7 @@ describe('answerMetricsFire', () => {
     await answer.work();
     expect(d.logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('next metrics alarm not set'),
-      expect.objectContaining({ userId: USER }),
+      expect.objectContaining({ user_id: USER }),
     );
   });
 
@@ -74,7 +74,7 @@ describe('answerMetricsFire', () => {
     expect(d.logger.error).toHaveBeenCalledWith(
       expect.stringContaining('metrics collection failed'),
       expect.any(Error),
-      { userId: USER },
+      { user_id: USER },
     );
   });
 
@@ -101,7 +101,7 @@ describe('answerMetricsFire', () => {
     expect(d.logger.error).toHaveBeenCalledWith(
       expect.stringContaining('expired caption text not purged'),
       expect.any(Error),
-      { userId: USER },
+      { user_id: USER },
     );
   });
 
@@ -155,7 +155,7 @@ describe('answerMetricsFire', () => {
     expect(d.logger.error).toHaveBeenCalledWith(
       expect.stringContaining('next metrics alarm not set after the fire'),
       expect.any(Error),
-      { userId: USER },
+      { user_id: USER },
     );
   });
 
@@ -170,7 +170,7 @@ describe('answerMetricsFire', () => {
     expect(d.logger.error).toHaveBeenCalledWith(
       expect.stringContaining('caption collection failed'),
       expect.any(Error),
-      { userId: USER },
+      { user_id: USER },
     );
   });
 
@@ -194,7 +194,7 @@ describe('answerMetricsFire', () => {
     expect(d.collect).toHaveBeenCalledWith(USER);
     expect(d.collectCaptions).toHaveBeenCalledTimes(1);
     expect(d.rearm).toHaveBeenCalledWith(USER, true);
-    expect(d.logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { userId: USER });
+    expect(d.logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { user_id: USER });
   });
 
   it('warns with the counts when some tests were not evaluated', async () => {
@@ -204,7 +204,7 @@ describe('answerMetricsFire', () => {
     if (answer.status !== 202) throw new Error('expected a claim');
     await answer.work();
     expect(d.logger.warn).toHaveBeenCalledWith(expect.stringContaining('tests were not evaluated'), {
-      userId: USER,
+      user_id: USER,
       running: 2,
       finished: 1,
       errors: 1,
@@ -228,7 +228,7 @@ describe('answerMetricsFire', () => {
     if (answer.status !== 202) throw new Error('expected a claim');
     await answer.work();
     expect(d.logger.warn).toHaveBeenCalledWith(expect.stringContaining('captions were not collected'), {
-      userId: USER,
+      user_id: USER,
       saved: 1,
       deferred: 0,
       errors: 1,

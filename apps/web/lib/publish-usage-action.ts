@@ -31,7 +31,7 @@ export async function readPublishUsage(): Promise<PublishUsageResult> {
       usage: { ...window, publishedThisMonth, monthlyLimit: isSelfHosted() ? null : betaMonthlyPostLimit() },
     };
   } catch (cause) {
-    logger.error('[access] could not read the publish usage', cause, { userId });
+    logger.error('[access] could not read the publish usage', cause, { user_id: userId });
     return { success: false, error: 'publish usage unavailable' };
   }
 }

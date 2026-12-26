@@ -302,7 +302,7 @@ describe('collectPostMetrics', () => {
       postId: 'post-1',
       provider: 'youtube',
       externalId: 'abc123',
-      accountId: 'unknown',
+      account_id: 'unknown',
     });
     expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
@@ -418,7 +418,7 @@ describe('collectPostMetrics', () => {
       postId: 'post-1',
       provider: 'instagram',
       externalId: 'media-9',
-      accountId: 'ig-acct',
+      account_id: 'ig-acct',
       status: 400,
       metaCode: 100,
     });
@@ -442,7 +442,7 @@ describe('collectPostMetrics', () => {
     expect(logger.info).toHaveBeenCalledWith('[post-metrics] snapshot skipped: insights not available for this post/account', {
       postId: 'post-1',
       provider: 'facebook',
-      accountId: '111',
+      account_id: '111',
       status: 400,
       metaCode: 200,
     });

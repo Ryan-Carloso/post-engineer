@@ -95,7 +95,7 @@ describe('createTokenRefreshStore.listExpiring', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[token-refresh] stored token could not be decrypted',
       expect.any(Error),
-      { provider: 'instagram', accountId: 'ig-0' },
+      { provider: 'instagram', account_id: 'ig-0' },
     );
   });
 

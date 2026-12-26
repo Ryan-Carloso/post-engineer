@@ -343,8 +343,8 @@ describe('DELETE /api/persona cascade', () => {
       USER_ID,
       'persona_deleted',
       expect.objectContaining({
-        userId: USER_ID,
-        personaId: PERSONA_ID,
+        user_id: USER_ID,
+        persona_id: PERSONA_ID,
         schedulesDeleted: 2,
         slotsDeleted: 3,
       }),
@@ -411,7 +411,7 @@ describe('DELETE /api/persona cascade', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[api/persona] cascade delete failed at schedules',
       expect.anything(),
-      expect.objectContaining({ personaId: PERSONA_ID }),
+      expect.objectContaining({ persona_id: PERSONA_ID }),
     );
     expect(deletes).toEqual(['scheduled_posts', 'schedules']);
   });

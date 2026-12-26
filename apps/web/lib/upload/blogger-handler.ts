@@ -135,7 +135,7 @@ async function publishBloggerAccount(
     const remote = remoteAccountResult(accountId, error);
     if (remote !== null) return remote;
     logger.warn('upload-content/blogger: one blog failed (continuing with the rest)', {
-      accountId,
+      account_id: accountId,
       error: error instanceof Error ? error.message : 'Unknown error',
     });
     reportAccountUnauthorized('blogger', accountId, ownerUserId, error);
