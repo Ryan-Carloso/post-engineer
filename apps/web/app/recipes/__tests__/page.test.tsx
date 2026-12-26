@@ -34,6 +34,8 @@ vi.mock('@/components/ui/api-keys-section', () => ({
   ),
 }));
 
+vi.mock('../components/my-prompts-section', () => ({ default: () => <section data-testid="my-prompts-section" /> }));
+
 import RecipesPage from '../page';
 import { SignedInProvider } from '@/components/session-gate';
 import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
@@ -55,14 +57,14 @@ describe('/recipes setup page', () => {
     });
   });
 
-  it('shows only the API key and MCP setup steps, with no prompts or role recipes', () => {
+  it('shows the two setup steps and then the prompts of the person', () => {
     renderPage(true);
     expect(screen.getByRole('heading', { name: 'API and MCP setup' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Create your API key' })).toBeInTheDocument();
     expect(screen.getByTestId('api-keys-section')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Send the setup prompt to your agent' })).toBeInTheDocument();
     expect(screen.queryByTestId('recipes-hub')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('my-prompts-section')).not.toBeInTheDocument();
+    expect(screen.getByTestId('my-prompts-section')).toBeInTheDocument();
     expect(screen.queryByText('Role setup recipes')).not.toBeInTheDocument();
   });
 
@@ -77,6 +79,7 @@ describe('/recipes setup page', () => {
   it('shows a sign-in call to action to a visitor who is not signed in', () => {
     renderPage(false);
     expect(screen.queryByTestId('api-keys-section')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('my-prompts-section')).not.toBeInTheDocument();
     const cta = screen.getByRole('link', { name: 'Sign in or create an account' });
     expect(cta).toHaveAttribute('href', '/login?next=/recipes');
     expect(screen.getByText('Sign in to create your API key.')).toBeInTheDocument();

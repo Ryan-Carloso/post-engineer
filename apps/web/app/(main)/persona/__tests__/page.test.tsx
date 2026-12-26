@@ -47,7 +47,6 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/social-accounts-queries', () => {
   const empty = () => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null });
   return {
-    useRumbleAccountsQuery: vi.fn(empty),
     useTelegramAccountsQuery: vi.fn(empty),
     useTumblrAccountsQuery: vi.fn(empty),
     useGhostAccountsQuery: vi.fn(empty),
@@ -286,7 +285,7 @@ describe('app/(main)/persona/page — edit', () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
     vi.mocked(useUpdatePersonaMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
     searchParams.value = new URLSearchParams();
-    pathname.value = '/personas/p-1/identidade';
+    pathname.value = '/personas/p-1';
     const onSaved = vi.fn();
     const user = userEvent.setup();
     function KitSubmit() {

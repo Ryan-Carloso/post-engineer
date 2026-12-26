@@ -60,7 +60,7 @@ export async function storeScheduledImage(
   try {
     await putMedia('uploads', path, buffer, contentType);
   } catch (error) {
-    logger.error('[publish-existing] scheduled image storage failed', error, { userId });
+    logger.error('[publish-existing] scheduled image storage failed', error, { user_id: userId });
     throw new ExistingMediaError(
       formatErrorMessage(ERROR_CODES.INTERNAL_ERROR),
       500,

@@ -58,7 +58,7 @@ async function personaScheduleIds(supabase: SupabaseClient, userId: string, pers
       supabase.from('schedules').select('id', { count: 'exact' }).eq('user_id', userId).eq('persona_id', personaId),
     );
   } catch (error) {
-    logger.error('[persona-context] schedule lookup failed', { personaId, error: errorText(error) });
+    logger.error('[persona-context] schedule lookup failed', { persona_id: personaId, error: errorText(error) });
     return null;
   }
 }
@@ -128,7 +128,7 @@ async function newestPosts(
       return z.array(ContextPostRowSchema).parse(data);
     });
   } catch (error) {
-    logger.error('[persona-context] post lookup failed', { personaId, error: errorText(error) });
+    logger.error('[persona-context] post lookup failed', { persona_id: personaId, error: errorText(error) });
     return null;
   }
 }
@@ -176,7 +176,7 @@ async function readLiftViews(
     .limit(PERSONA_CONTEXT_METRIC_ROW_CAP + 1);
   const rows = parseMetricRows(result, 'lift metrics');
   if (rows.length > PERSONA_CONTEXT_METRIC_ROW_CAP) {
-    logger.warn('[persona-context] lift metrics truncated, lift left empty', { personaId, cap: PERSONA_CONTEXT_METRIC_ROW_CAP });
+    logger.warn('[persona-context] lift metrics truncated, lift left empty', { persona_id: personaId, cap: PERSONA_CONTEXT_METRIC_ROW_CAP });
     return null;
   }
   return liftViewsByPost(rows);
@@ -236,7 +236,7 @@ export async function recentPersonaPosts(
     });
   } catch (error) {
     logger.error('[persona-context] post facts lookup failed', {
-      personaId,
+      persona_id: personaId,
       error: errorText(error),
     });
     return null;

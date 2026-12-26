@@ -4,11 +4,9 @@ import { createFanvuePost } from '@/lib/fanvue-posts';
 import { publishFacebookMedia } from '@/lib/facebook';
 import { createLinkedInMemberPost, uploadLinkedInImage } from '@/lib/linkedin';
 import { publishPinterestImage } from '@/lib/pinterest';
-import { uploadRumbleVideo } from '@/lib/rumble';
 import { publishToTelegram } from '@/lib/telegram';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0]);
-const MP4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -65,22 +63,6 @@ describe('a provider request combines the call signal with its own timeout', () 
       file: new Blob([PNG], { type: 'image/png' }),
       filename: 'photo.png',
       caption: 'hello',
-      signal,
-    });
-    expectEveryRequestAborts(abort);
-  });
-
-  it('Rumble', async () => {
-    fetchMock.mockImplementation(async () => json({ video_id: 'v1' }));
-    const { signal, abort } = callSignal();
-    await uploadRumbleVideo({
-      accessToken: 'a'.repeat(40),
-      channelId: 'c1',
-      title: 'My video',
-      description: 'The description',
-      video: new Blob([MP4], { type: 'video/mp4' }),
-      filename: 'clip.mp4',
-      contentType: 'video/mp4',
       signal,
     });
     expectEveryRequestAborts(abort);

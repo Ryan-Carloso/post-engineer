@@ -41,7 +41,8 @@ describe('PostMetricsSection', () => {
     const selected = screen.getByRole('tab', { name: 'posts.metricsRange3d' });
     const unselected = screen.getByRole('tab', { name: 'posts.metricsRange7d' });
     expect(selected.className).toContain('h-9');
-    expect(selected.className).toContain('bg-primary');
+    expect(selected).toHaveAttribute('aria-selected', 'true');
+    expect(selected.parentElement?.querySelector('[data-sliding-highlight]')).toHaveClass('bg-primary');
     expect(selected.className).toContain('focus:outline-none');
     expect(unselected.className).toContain('h-9');
     expect(unselected.className).toContain('bg-muted');

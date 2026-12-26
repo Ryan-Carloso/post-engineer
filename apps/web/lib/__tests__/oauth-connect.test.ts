@@ -514,7 +514,7 @@ describe('oauth-connect logging', () => {
       expect.stringContaining('stored'),
       expect.objectContaining({
         provider: 'instagram',
-        userId: 'user-9',
+        user_id: 'user-9',
         stateRef: oauthStateRef('raw-state-log-1'),
       })
     );
@@ -555,7 +555,7 @@ describe('oauth-connect logging', () => {
     await consumeOAuthState(store as never, 'raw-state-log-2', 'user-2');
     expect(logger.info).toHaveBeenCalledWith(
       expect.stringContaining('consumed'),
-      expect.objectContaining({ provider: 'youtube', userId: 'user-2' })
+      expect.objectContaining({ provider: 'youtube', user_id: 'user-2' })
     );
   });
 
@@ -677,7 +677,7 @@ describe('oauth-connect logging', () => {
     expect(result.ok).toBe(true);
     expect(logger.info).toHaveBeenCalledWith(
       expect.stringContaining('MCP'),
-      expect.objectContaining({ userId: 'api-key-owner' })
+      expect.objectContaining({ user_id: 'api-key-owner' })
     );
   });
 

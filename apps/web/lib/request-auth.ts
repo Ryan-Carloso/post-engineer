@@ -19,7 +19,6 @@ interface SupabaseSessionAuth {
   isApiKey?: boolean;
   isOAuth?: boolean;
   keyId?: string;
-  personaIds?: string[] | null;
   displayName?: string;
 }
 
@@ -108,7 +107,6 @@ async function resolveSupabaseSession(request?: Request): Promise<SupabaseSessio
           accessToken: candidateKey,
           isApiKey: true,
           keyId: resolved.keyId,
-          personaIds: resolved.personaIds,
         },
         error: null,
       };

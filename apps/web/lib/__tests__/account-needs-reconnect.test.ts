@@ -52,7 +52,7 @@ describe('markAccountNeedsReconnect', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[ACCOUNT] Failed to mark needs_reconnect',
       expect.anything(),
-      expect.objectContaining({ userId: 'user-1', provider: 'youtube', providerAccountId: 'UC1' }),
+      expect.objectContaining({ user_id: 'user-1', provider: 'youtube', providerAccountId: 'UC1' }),
     );
   });
 });

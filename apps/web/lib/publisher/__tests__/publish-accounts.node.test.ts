@@ -572,13 +572,13 @@ describe('publishSlotAccounts', () => {
     expect(publish.mock.calls[0]![0].formData.get('firstComment')).toBe('Link in bio');
     expect(result.outcomes[0]!.warnings).toEqual(['first_comment_failed']);
 
-    const rumble = makeSlot({
+    const fanvue = makeSlot({
       firstComment: 'Link in bio',
-      schedule: makeSchedule({ providers: ['rumble'], accountIds: { ...emptyAccountIds(), rumble: ['ru-1'] } }),
+      schedule: makeSchedule({ providers: ['fanvue'], accountIds: { ...emptyAccountIds(), fanvue: ['fv-1'] } }),
     });
-    const rumblePublish = vi.fn<PublishFn>(async () => completed([{ accountId: 'ru-1', success: true, videoUrl: 'u' }]));
-    await setup(rumble, rumblePublish).run();
-    expect(rumblePublish.mock.calls[0]![0].formData.has('firstComment')).toBe(false);
+    const fanvuePublish = vi.fn<PublishFn>(async () => completed([{ accountId: 'fv-1', success: true, videoUrl: 'u' }]));
+    await setup(fanvue, fanvuePublish).run();
+    expect(fanvuePublish.mock.calls[0]![0].formData.has('firstComment')).toBe(false);
   });
 
   it('omits the first comment field when the slot has none', async () => {

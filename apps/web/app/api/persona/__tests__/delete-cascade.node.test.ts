@@ -143,7 +143,7 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
             tables[table] = (tables[table] ?? []).filter(
               (row) => !delPredicates.every((p) => p(row)),
             );
-            resolve({ data: doomed, error: null, count: doomed.length });
+            resolve({ data: doomed.slice(0, SERVER_ROW_CAP), error: null, count: doomed.length });
           },
         };
         return delBuilder;
@@ -174,7 +174,7 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
 function setup(
   tables?: Record<string, Row[]>,
   deleteErrorOn?: string,
-  personaIds: string[] | null = null,
+  isApiKey = false,
   removeError: unknown = null,
 ) {
   const t = tables ?? baseTables();
@@ -182,7 +182,7 @@ function setup(
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, personaIds, accessToken: 'cookie-token' },
+    auth: { userId: USER_ID, accessToken: 'cookie-token', isApiKey, keyId: isApiKey ? 'key-1' : undefined },
     error: null,
   } as never);
   return { tables: t, deletes, removed, client };
@@ -225,7 +225,7 @@ describe('DELETE /api/persona cascade', () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue(session.client as never);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(service.client as never);
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: USER_ID, personaIds: null, accessToken: 'cookie-token', isApiKey: false },
+      auth: { userId: USER_ID, accessToken: 'cookie-token', isApiKey: false },
       error: null,
     } as never);
 
@@ -369,7 +369,7 @@ describe('DELETE /api/persona cascade', () => {
       expect(logger.error).toHaveBeenCalledWith(
         '[api/persona] cascade delete failed at scheduled_posts',
         expect.anything(),
-        expect.objectContaining({ personaId: PERSONA_ID, slotsDeleted: 700 }),
+        expect.objectContaining({ persona_id: PERSONA_ID, slotsDeleted: 700 }),
       );
 
       const retry = await del(PERSONA_ID);
@@ -381,8 +381,40 @@ describe('DELETE /api/persona cascade', () => {
     });
   });
 
+  it('deletes over 1000 posts on one schedule in slot batches, cancelling every alarm', async () => {
+    const tables = baseTables();
+    const posts = Array.from({ length: 1200 }, (_, index) => ({
+      id: `slot-${String(index).padStart(5, '0')}`,
+      schedule_id: 'sched-1',
+      user_id: USER_ID,
+      status: 'published',
+      media_kind: null,
+      media_ref: null,
+      thumbnail_upload_id: null,
+    }));
+    const { tables: after, deletes } = setup({
+      personas: tables.personas,
+      schedules: [
+        { id: 'sched-1', persona_id: PERSONA_ID, user_id: USER_ID },
+        { id: 'sched-9', persona_id: OTHER_PERSONA, user_id: OTHER_USER },
+      ],
+      scheduled_posts: [...posts, { id: 'slot-9', schedule_id: 'sched-9', user_id: OTHER_USER }],
+    });
+
+    const res = await del(PERSONA_ID);
+
+    expect(res.status).toBe(200);
+    expect(after.scheduled_posts.map((row) => row.id)).toEqual(['slot-9']);
+    expect(deletes).toEqual([...Array<string>(12).fill('scheduled_posts'), 'schedules', 'personas']);
+    const alarmed = vi.mocked(syncSlotsDispatch).mock.calls.flatMap(([ids]) => [...ids]);
+    expect(alarmed).toHaveLength(1200);
+    expect(new Set(alarmed).size).toBe(1200);
+    await vi.waitFor(() => expect(posthogMock.captureAs).toHaveBeenCalledTimes(1));
+    expect(posthogMock.captureAs.mock.calls[0]?.[2]).toMatchObject({ schedulesDeleted: 1, slotsDeleted: 1200 });
+  });
+
   it('logs storage cleanup failures on the after() path without failing the delete', async () => {
-    setup(undefined, undefined, null, { message: 'storage down' });
+    setup(undefined, undefined, false, { message: 'storage down' });
     const res = await del(PERSONA_ID);
     expect(res.status).toBe(200);
     await flushAfterCallbacks();
@@ -423,9 +455,9 @@ describe('DELETE /api/persona cascade', () => {
     const { removed } = setup();
     await del(PERSONA_ID);
     await flushAfterCallbacks();
-    expect(afterResults).toHaveLength(1);
-    expect(afterResults[0]).toBeInstanceOf(Promise);
-    await afterResults[0];
+    expect(afterResults).toHaveLength(2);
+    expect(afterResults.every((result) => result instanceof Promise)).toBe(true);
+    await Promise.all(afterResults);
     expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
   });
 
@@ -445,8 +477,8 @@ describe('DELETE /api/persona cascade', () => {
       USER_ID,
       'persona_deleted',
       expect.objectContaining({
-        userId: USER_ID,
-        personaId: PERSONA_ID,
+        user_id: USER_ID,
+        persona_id: PERSONA_ID,
         schedulesDeleted: 2,
         slotsDeleted: 3,
       }),
@@ -484,13 +516,11 @@ describe('DELETE /api/persona cascade', () => {
     expect(tables.personas).toHaveLength(2);
   });
 
-  it('returns 403 PERSONA_SCOPE_DENIED for an API key outside persona scope', async () => {
-    const { deletes } = setup(baseTables(), undefined, ['other-persona']);
+  it('lets an API key delete any persona of its owner', async () => {
+    const { deletes } = setup(baseTables(), undefined, true);
     const res = await del(PERSONA_ID);
-    const body = (await res.json()) as { code: string };
-    expect(res.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(deletes).toEqual([]);
+    expect(res.status).toBe(200);
+    expect(deletes).toContain('personas');
   });
 
   it('returns 429 when the rate limiter rejects the request', async () => {
@@ -515,7 +545,7 @@ describe('DELETE /api/persona cascade', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[api/persona] cascade delete failed at schedules',
       expect.anything(),
-      expect.objectContaining({ personaId: PERSONA_ID }),
+      expect.objectContaining({ persona_id: PERSONA_ID }),
     );
     expect(deletes).toEqual(['scheduled_posts', 'schedules']);
   });

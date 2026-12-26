@@ -82,7 +82,7 @@ describe('POST /api/videos/uploads/[uploadId]/complete', () => {
     expect(posthogMock.captureAs).toHaveBeenCalledWith('user-uuid-1', 'video_upload_completed', {
       route: 'POST /api/videos/uploads/[uploadId]/complete',
       status: 200,
-      userId: 'user-uuid-1',
+      user_id: 'user-uuid-1',
       upload_id: payload.uploadId,
     });
     expect(payload.uploadId).toBe('upload-1');

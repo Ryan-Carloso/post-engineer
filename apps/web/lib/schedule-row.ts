@@ -11,7 +11,6 @@ export interface ScheduleRow {
   pinterest_account_ids: string[];
   pinterest_board_id: string | null;
   threespeak_account_ids: string[];
-  rumble_account_ids: string[];
   fanvue_account_ids: string[];
   telegram_account_ids: string[];
   tumblr_account_ids: string[];
@@ -41,7 +40,6 @@ export interface ScheduleAccountSelection {
   pinterestAccountIds: string[];
   pinterestBoardId: string | null;
   threespeakAccountIds: string[];
-  rumbleAccountIds: string[];
   fanvueAccountIds: string[];
   telegramAccountIds: string[];
   tumblrAccountIds: string[];
@@ -79,7 +77,6 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     pinterestAccountIds: row.pinterest_account_ids,
     pinterestBoardId: row.pinterest_board_id ?? null,
     threespeakAccountIds: row.threespeak_account_ids,
-    rumbleAccountIds: row.rumble_account_ids,
     fanvueAccountIds: row.fanvue_account_ids,
     telegramAccountIds: row.telegram_account_ids,
     tumblrAccountIds: row.tumblr_account_ids === null || row.tumblr_account_ids === undefined ? [] : row.tumblr_account_ids,

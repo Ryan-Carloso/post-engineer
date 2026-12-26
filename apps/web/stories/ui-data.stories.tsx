@@ -22,19 +22,13 @@ const meta = {
 
 export default meta;
 
-const LINKS = {
-  whatsappUrl: 'https://wa.me/5511999999999',
-  whatsappGroupUrl: 'https://chat.whatsapp.com/exemplo',
-  githubUrl: 'https://github.com/Ryan-Carloso/post-engineer',
-};
-
 export const BetaUsageAdmitted: StoryObj = {
   name: 'BetaUsageCard admitted',
   render: () => (
     <div style={{ maxWidth: 420 }}>
       <BetaUsageCard
         state={{ kind: 'admitted', published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
-        {...LINKS}
+       
       />
     </div>
   ),
@@ -44,7 +38,7 @@ export const BetaUsageWaiting: StoryObj = {
   name: 'BetaUsageCard waiting',
   render: () => (
     <div style={{ maxWidth: 420 }}>
-      <BetaUsageCard state={{ kind: 'waiting' }} {...LINKS} />
+      <BetaUsageCard state={{ kind: 'waiting' }} />
     </div>
   ),
 };
@@ -53,7 +47,7 @@ export const CommunityLinksStory: StoryObj = {
   name: 'CommunityLinks',
   render: () => (
     <div style={{ maxWidth: 360 }}>
-      <CommunityLinks {...LINKS} />
+      <CommunityLinks />
     </div>
   ),
 };

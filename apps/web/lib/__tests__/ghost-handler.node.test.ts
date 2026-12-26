@@ -140,7 +140,7 @@ describe('handleGhostUpload', () => {
     });
     expect(logger.warn).toHaveBeenCalledWith(
       '[publish-ghost] last_used_at touch failed after publishing',
-      { accountId: ADMIN_BASE, error: touchError },
+      { account_id: ADMIN_BASE, error: touchError },
     );
     expect(reportAccountUnauthorized).not.toHaveBeenCalled();
   });

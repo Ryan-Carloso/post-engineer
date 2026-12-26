@@ -1,6 +1,6 @@
 export const mcpToolDescEn = {
   toolDescPersonas: 'List personas and read one with its accounts',
-  toolDescPersonasWrite: 'Create, change and delete a persona',
+  toolDescPersonasWrite: 'Create, change and delete a persona (its stored videos and images go too)',
   toolDescPersonaPersonality: 'Who the persona is, as markdown: summary, backstory, audience, tone of voice, catchphrases, what to avoid and content pillars',
   toolDescPersonaPersonalityWrite: 'Write the persona personality markdown or propose a change backed by a test',
   toolDescPersonaMemory: 'Shared memory of a persona: the context pack and the learnings every agent reads',
@@ -11,7 +11,7 @@ export const mcpToolDescEn = {
   toolDescToolConfig: 'Saved search and stock tool setup — keys stored encrypted, never shown back',
   toolDescToolConfigWrite: 'Save the search and stock tool setup',
   toolDescLive: 'Your live multistream session: destination status, links and errors — stream keys are never shown',
-  toolDescLiveWrite: 'Create or end a live on YouTube, Facebook, Rumble and Kick; the runner gets the connections by pairing code',
+  toolDescLiveWrite: 'Create or end a live on YouTube, Facebook and Kick; the runner gets the connections by pairing code',
   toolDescSchedules: 'Your publishing schedules: the recurring rules and one post in full',
   toolDescSchedulesWrite: 'Change a post: cancel a schedule (with a preview), retitle, retry, replace the media, resync and tag a YouTube thumbnail',
   toolDescPosts: 'Your upcoming and published posts',

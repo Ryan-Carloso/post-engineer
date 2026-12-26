@@ -144,7 +144,7 @@ afterEach(() => {
 });
 
 function fill(label: string, value: string): void {
-  fireEvent.change(screen.getByLabelText(new RegExp(label, 'i')), { target: { value } });
+  fireEvent.change(within(screen.getByTestId('user-prompt-form')).getByLabelText(new RegExp(label, 'i')), { target: { value } });
 }
 
 async function fillKind(kind: string): Promise<void> {
@@ -173,7 +173,7 @@ describe('MyPromptsSection', () => {
     expect(await screen.findByTestId('user-prompt-my-prompt')).toBeInTheDocument();
     expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument();
     expect(screen.getByTestId('user-prompt-visibility-my-prompt')).toHaveTextContent('Private');
-    expect(screen.getByTestId('user-prompt-kind-my-prompt')).toHaveTextContent('Kind: Script');
+    expect(screen.getByTestId('user-prompt-kind-my-prompt')).toHaveTextContent('Script');
     expect(requests.find((request) => request.method === 'POST')?.body).toEqual({
       title: 'My prompt',
       prompt: 'Write three beats.',
@@ -212,8 +212,10 @@ describe('MyPromptsSection', () => {
     expect(save).toBeEnabled();
   });
 
+  const manyPrompts = () => Array.from({ length: 9 }, (_, index) => own(`extra-${index}`, 'private', { kind: 'script' }));
+
   it('filters the list by kind through the API query parameter', async () => {
-    stored = [own('scripty', 'private', { kind: 'script' }), own('vid', 'private', { kind: 'video' })];
+    stored = [own('scripty', 'private', { kind: 'script' }), own('vid', 'private', { kind: 'video' }), ...manyPrompts()];
     renderSection();
     expect(await screen.findByTestId('user-prompt-scripty')).toBeInTheDocument();
     const user = userEvent.setup();
@@ -256,15 +258,19 @@ describe('MyPromptsSection', () => {
     expect(await screen.findByText('Renamed')).toBeInTheDocument();
   });
 
-  it('makes a private prompt public and back to private with the row button, no review in between', async () => {
+  it('makes a private prompt public and back to private from the row menu, no review in between', async () => {
     stored = [own('mine', 'private')];
     renderSection();
     const row = await screen.findByTestId('user-prompt-mine');
-    expect(within(row).queryByRole('button', { name: 'Make private' })).not.toBeInTheDocument();
-    fireEvent.click(within(row).getByRole('button', { name: 'Make public' }));
+    const user = userEvent.setup();
+    await user.click(within(row).getByTestId('user-prompt-menu-mine'));
+    expect(screen.queryByRole('menuitem', { name: 'Make private' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Make public' }));
     await waitFor(() => expect(screen.getByTestId('user-prompt-visibility-mine')).toHaveTextContent('Public'));
     expect(requests.find((request) => request.method === 'PATCH')?.body).toEqual({ visibility: 'public' });
-    fireEvent.click(within(screen.getByTestId('user-prompt-mine')).getByRole('button', { name: 'Make private' }));
+    await waitFor(() => expect(screen.getByTestId('user-prompt-menu-mine')).toBeEnabled());
+    await user.click(screen.getByTestId('user-prompt-menu-mine'));
+    await user.click(screen.getByRole('menuitem', { name: 'Make private' }));
     await waitFor(() => expect(screen.getByTestId('user-prompt-visibility-mine')).toHaveTextContent('Private'));
   });
 
@@ -273,7 +279,9 @@ describe('MyPromptsSection', () => {
     renderSection();
     const row = await screen.findByTestId('user-prompt-mine');
     nextFailure = { status: 409, body: { success: false, error: 'duplicate key value', code: 'PROMPT_SLUG_TAKEN' } };
-    fireEvent.click(within(row).getByRole('button', { name: 'Make public' }));
+    const user = userEvent.setup();
+    await user.click(within(row).getByTestId('user-prompt-menu-mine'));
+    await user.click(screen.getByRole('menuitem', { name: 'Make public' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Another public prompt already uses this prompt address.');
     expect(screen.getByTestId('user-prompt-visibility-mine')).toHaveTextContent('Private');
   });
@@ -284,10 +292,10 @@ describe('MyPromptsSection', () => {
     renderSection();
     const row = await screen.findByTestId('user-prompt-mine');
     confirm.mockReturnValueOnce(false);
-    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Hold to delete' }));
     expect(requests.some((request) => request.method === 'DELETE')).toBe(false);
     confirm.mockReturnValueOnce(true);
-    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Hold to delete' }));
     await waitFor(() => expect(screen.queryByTestId('user-prompt-mine')).not.toBeInTheDocument());
     expect(requests.filter((request) => request.method === 'DELETE')).toHaveLength(1);
   });
@@ -303,7 +311,7 @@ describe('MyPromptsSection', () => {
   });
 
   it('filters the own prompts by what the user types and says when nothing matches', async () => {
-    stored = [own('alpha', 'private'), own('beta', 'public')];
+    stored = [own('alpha', 'private'), own('beta', 'public'), ...manyPrompts()];
     renderSection();
     const box = await screen.findByTestId('user-prompts-search');
     fireEvent.change(box, { target: { value: 'ALPHA' } });
@@ -314,6 +322,14 @@ describe('MyPromptsSection', () => {
     expect(screen.getByText('No prompt matches your search.')).toBeInTheDocument();
     fireEvent.change(box, { target: { value: '' } });
     expect(screen.getByTestId('user-prompt-beta')).toBeInTheDocument();
+  });
+
+  it('shows no filters while the list is short enough to scan', async () => {
+    stored = [own('alpha', 'private'), own('beta', 'public')];
+    renderSection();
+    expect(await screen.findByTestId('user-prompt-alpha')).toBeInTheDocument();
+    expect(screen.queryByTestId('user-prompts-search')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('user-prompts-kind-filter')).not.toBeInTheDocument();
   });
 
   it('leaves community prompts to the public prompts section and hides the search box without own prompts', async () => {
@@ -340,9 +356,11 @@ describe('MyPromptsSection', () => {
     const row = await screen.findByTestId('user-prompt-mine');
     let release: (response: Response) => void = () => undefined;
     vi.stubGlobal('fetch', vi.fn<typeof fetch>(() => new Promise<Response>((resolve) => { release = resolve; })));
-    fireEvent.click(within(row).getByRole('button', { name: 'Make public' }));
-    await waitFor(() => expect(within(row).getByRole('button', { name: 'Edit' })).toBeDisabled());
-    expect(within(row).getByRole('button', { name: 'Delete' })).toBeDisabled();
+    const user = userEvent.setup();
+    await user.click(within(row).getByTestId('user-prompt-menu-mine'));
+    await user.click(screen.getByRole('menuitem', { name: 'Make public' }));
+    await waitFor(() => expect(within(row).getByRole('button', { name: 'Edit', hidden: true })).toBeDisabled());
+    expect(within(row).getByRole('button', { name: 'Hold to delete', hidden: true })).toBeDisabled();
     release(Response.json({ success: true, prompt: detail(own('mine', 'public')) }));
   });
 
@@ -372,7 +390,7 @@ describe('MyPromptsSection', () => {
     renderSection();
     const row = await screen.findByTestId('user-prompt-mine');
     nextFailure = { status: 500, body: { success: false, error: 'internal detail' } };
-    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Hold to delete' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
     expect(screen.queryByText(/internal detail/)).not.toBeInTheDocument();
     expect(screen.getByTestId('user-prompt-mine')).toBeInTheDocument();

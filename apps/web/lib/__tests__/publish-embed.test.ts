@@ -48,9 +48,7 @@ describe('resolvePublishEmbed', () => {
       .toBe('https://t.me/novidades/9?embed=1&discussion=0');
   });
 
-  it('embeds a Rumble video and a 3Speak video', () => {
-    expect(resolvePublishEmbed([link('rumble', 'https://rumble.com/v6abcde-titulo.html')])?.embedUrl)
-      .toBe('https://rumble.com/embed/v6abcde/');
+  it('embeds a 3Speak video', () => {
     expect(resolvePublishEmbed([link('3speak', 'https://3speak.tv/watch?v=alice/my-video')])?.embedUrl)
       .toBe('https://3speak.tv/embed?v=alice/my-video');
   });
@@ -132,7 +130,6 @@ describe('resolvePublishEmbed', () => {
       'https://www.facebook.com',
       'https://www.threads.net',
       'https://t.me',
-      'https://rumble.com',
       'https://3speak.tv',
       'https://assets.pinterest.com',
       'https://www.linkedin.com',

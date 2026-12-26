@@ -15,7 +15,6 @@ vi.mock('@/lib/i18n/provider', () => {
     'apiKeys.promptKeyNote': 'The prompt never carries your key.',
     'apiKeys.docsCopied': 'Copied!',
     'apiKeys.toolsTitle': 'Available tools',
-    'apiKeys.toolsSubtitle': 'Tools your agent gets.',
     'apiKeys.agentSetupLabel': 'Where will you use the MCP?',
     'apiKeys.agentSetupGptRemoteMcp': 'GPT (remote MCP)',
     'apiKeys.agentSetupClaudeCode': 'Claude Code',
@@ -66,7 +65,6 @@ describe('McpDocsSection', () => {
 
     expect(screen.getByText('Install prompt')).toBeInTheDocument();
     expect(screen.getByText('Available tools')).toBeInTheDocument();
-    expect(screen.getByText('Tools your agent gets.')).toBeInTheDocument();
     expect(screen.getByTestId('copy-mcp-prompt-btn')).toHaveTextContent('Copy prompt');
     const help = screen.getByRole('link', { name: 'Need help?' });
     expect(help).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));

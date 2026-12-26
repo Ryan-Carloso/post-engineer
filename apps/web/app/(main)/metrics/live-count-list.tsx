@@ -1,5 +1,6 @@
 'use client';
 
+import { RollingNumber } from '@/components/motion/rolling-number';
 import { cn } from '@/lib/utils';
 import type { LiveCountView } from '@/lib/contracts/metrics';
 
@@ -34,7 +35,7 @@ export function LiveCountList({ live, label, formatNumber, formatDate, unreadLab
             </span>
           </span>
           <span className="shrink-0 text-right text-ink tabular-nums">
-            <span className="block">{entry.views === null ? missingViewsLabel : formatNumber(entry.views)}</span>
+            <span className="block"><RollingNumber value={entry.views === null ? missingViewsLabel : formatNumber(entry.views)} amount={entry.views} /></span>
             {entry.viewsPerDay !== null && (
               <span className="block text-xs text-muted-text">{perDayLabel(formatNumber(entry.viewsPerDay))}</span>
             )}

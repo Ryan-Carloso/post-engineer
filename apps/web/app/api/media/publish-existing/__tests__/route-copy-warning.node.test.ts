@@ -175,7 +175,6 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
     expect(events).toEqual(['copy-check', 'insert:schedules', 'insert:scheduled_posts']);
     expect(nearDuplicateCopyWarning).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ userId: USER_ID }),
       {
         userId: USER_ID,
         personaId: PERSONA_ID,
@@ -195,16 +194,15 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
     await expect(response.json()).resolves.not.toHaveProperty('warnings');
   });
 
-  it('hands the caller auth to the check so a scoped API key stays within its personas', async () => {
-    authAs({ isApiKey: true, keyId: 'key-1', personaIds: [PERSONA_ID] });
+  it('checks the copy within the named persona for an API key', async () => {
+    authAs({ isApiKey: true, keyId: 'key-1' });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('scheduled'));
 
     expect(nearDuplicateCopyWarning).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ isApiKey: true, personaIds: [PERSONA_ID] }),
-      expect.objectContaining({ personaId: PERSONA_ID }),
+      expect.objectContaining({ userId: USER_ID, personaId: PERSONA_ID }),
     );
   });
 
@@ -216,7 +214,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
 
   it('passes the warning to the queued publish path', async () => {
     vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
-    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null });
+    authAs({ isApiKey: true, keyId: 'key-1' });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));
@@ -239,7 +237,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
 
   it('passes the warning to the queue replay so a retry keeps it', async () => {
     vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
-    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null });
+    authAs({ isApiKey: true, keyId: 'key-1' });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));

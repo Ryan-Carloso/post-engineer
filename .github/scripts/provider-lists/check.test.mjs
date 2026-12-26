@@ -19,8 +19,8 @@ const tsViolations = (text, file = 'apps/web/lib/x.ts') => findViolations(scanTs
 
 describe('loadProviders', () => {
   it('reads the list and the named subsets from the home file', () => {
-    assert.equal(providers.length, 19);
-    assert.deepEqual([...subsets.DIRECT_CONNECT_PROVIDERS], ['bluesky', '3speak', 'rumble', 'telegram', 'ghost', 'wordpress', 'devto', 'hashnode']);
+    assert.equal(providers.length, 18);
+    assert.deepEqual([...subsets.DIRECT_CONNECT_PROVIDERS], ['bluesky', '3speak', 'telegram', 'ghost', 'wordpress', 'devto', 'hashnode']);
     assert.ok('OAUTH_CONNECT_PROVIDERS' in subsets);
     assert.ok('IMAGE_PROVIDERS' in subsets);
     assert.ok('TITLE_PROVIDERS' in subsets);
@@ -47,11 +47,11 @@ describe('mentions', () => {
 describe('violationOf', () => {
   const at = (kind, named, home = false) => violationOf({ file: 'f', line: 1, kind, providers: named }, { providers, subsets, home });
   it('ignores a group under three providers', () => {
-    assert.equal(at('list', ['youtube', 'rumble']), null);
-    assert.equal(at('chain', ['youtube', 'rumble', 'youtube']), null);
+    assert.equal(at('list', ['youtube', 'kick']), null);
+    assert.equal(at('chain', ['youtube', 'kick', 'youtube']), null);
   });
   it('flags any list outside a home file, even a full copy or a named subset', () => {
-    assert.match(at('list', ['bluesky', '3speak', 'rumble']), /hand-typed provider list/);
+    assert.match(at('list', ['bluesky', '3speak', 'kick']), /hand-typed provider list/);
     assert.match(at('list', [...providers]), /hand-typed provider list/);
     assert.equal(at('list', [...providers], true), null);
   });
@@ -65,30 +65,30 @@ describe('violationOf', () => {
     assert.equal(at('text', [...subsets.OAUTH_CONNECT_PROVIDERS]), null);
   });
   it('flags a map or string that skips a provider and names the missing ones', () => {
-    assert.match(at('map', providers.filter((provider) => provider !== 'fanvue')), /per-provider map names 18 of 19 providers, missing: fanvue/);
-    assert.match(at('text', ['youtube', 'instagram', 'bluesky']), /string names 3 of 19/);
+    assert.match(at('map', providers.filter((provider) => provider !== 'fanvue')), /per-provider map names 17 of 18 providers, missing: fanvue/);
+    assert.match(at('text', ['youtube', 'instagram', 'bluesky']), /string names 3 of 18/);
     assert.match(at('map', providers.filter((provider) => provider !== 'fanvue'), true), /missing: fanvue/);
   });
 });
 
 describe('scanTs', () => {
   it('finds arrays and string unions', () => {
-    assert.deepEqual(tsKinds(`const a = [${ALL}];`), [['list', 19]]);
+    assert.deepEqual(tsKinds(`const a = [${ALL}];`), [['list', 18]]);
     assert.deepEqual(tsKinds("type P = 'youtube' | 'instagram' | 'linkedin';"), [['list', 3]]);
   });
   it('finds object maps with quoted, unquoted and computed keys, and interface members', () => {
     assert.deepEqual(tsKinds("const m = { youtube: 1, 'instagram': 2, ['bluesky']: 3 };"), [['map', 3]]);
-    assert.deepEqual(tsKinds('interface S { youtubeAccountIds: string[]; instagramAccountIds: string[]; rumbleAccountIds: string[] }'), [['map', 3]]);
-    assert.deepEqual(tsKinds('type S = { youtube_account_ids: string[]; instagram_account_ids: string[]; rumble_account_ids: string[] };'), [['map', 3]]);
+    assert.deepEqual(tsKinds('interface S { youtubeAccountIds: string[]; instagramAccountIds: string[]; hashnodeAccountIds: string[] }'), [['map', 3]]);
+    assert.deepEqual(tsKinds('type S = { youtube_account_ids: string[]; instagram_account_ids: string[]; hashnode_account_ids: string[] };'), [['map', 3]]);
   });
   it('finds ternary, if/else-if, ||, and switch chains once each', () => {
     assert.deepEqual(tsKinds("const h = p === 'youtube' ? a : p === 'instagram' ? b : p === 'bluesky' ? c : d;"), [['chain', 3]]);
     assert.deepEqual(tsKinds("if (p === 'youtube') a(); else if (p === 'instagram') b(); else if (p === 'bluesky') c();"), [['chain', 3]]);
-    assert.deepEqual(tsKinds("const t = p === 'youtube' || p === 'rumble' || p === 'fanvue';"), [['chain', 3]]);
+    assert.deepEqual(tsKinds("const t = p === 'youtube' || p === 'kick' || p === 'fanvue';"), [['chain', 3]]);
     assert.deepEqual(tsKinds("switch (p) { case 'youtube': break; case 'instagram': break; case 'bluesky': break; }"), [['chain', 3]]);
   });
   it('finds providers inside a string and a template literal', () => {
-    assert.deepEqual(tsKinds("const s = 'id, youtube_account_ids, instagram_account_ids, rumble_account_ids';"), [['text', 3]]);
+    assert.deepEqual(tsKinds("const s = 'id, youtube_account_ids, instagram_account_ids, hashnode_account_ids';"), [['text', 3]]);
     assert.deepEqual(tsKinds('const s = `for youtube/instagram/${x} and bluesky`;'), [['text', 3]]);
   });
   it('reports nothing for single providers and for constants read by name', () => {
@@ -139,7 +139,7 @@ describe('scanPython', () => {
   it('finds dicts keyed by provider and if/elif and boolean chains', () => {
     assert.deepEqual(python('M = {"youtube": 1, "instagram": 2, "bluesky": 3}\n'), [['map', 3]]);
     assert.deepEqual(python('if p == "youtube":\n    a()\nelif p == "instagram":\n    b()\nelif p == "bluesky":\n    c()\n'), [['chain', 3]]);
-    assert.deepEqual(python('ok = p == "youtube" or p == "rumble" or p == "fanvue"\n'), [['chain', 3]]);
+    assert.deepEqual(python('ok = p == "youtube" or p == "kick" or p == "fanvue"\n'), [['chain', 3]]);
   });
   it('finds runs of sibling if statements that share a subject', () => {
     assert.deepEqual(python('if p == "youtube":\n    a()\nif p == "instagram":\n    b()\nif p == "bluesky":\n    c()\n'), [['chain', 3]]);

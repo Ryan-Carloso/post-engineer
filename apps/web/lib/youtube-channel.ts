@@ -26,7 +26,7 @@ export async function fetchYouTubeChannel(
   authClient: OAuth2Client,
   channel: { mine: true } | { id: string },
 ): Promise<YouTubeChannelProfile | null> {
-  const youtube = getYouTubeClient(authClient);
+  const youtube = await getYouTubeClient(authClient);
   const response = await youtube.channels.list(
     {
       part: ['snippet', 'statistics'],

@@ -53,7 +53,6 @@ describe('GET /api/metrics/last-24h', () => {
     expect(fetchLast24h).toHaveBeenCalledWith(
       { marker: 'service' }, 'user-1',
       expect.objectContaining({ personaId: null, provider: null, accountId: null }),
-      { personaIds: null },
     );
   });
 
@@ -93,16 +92,18 @@ describe('GET /api/metrics/last-24h', () => {
     expect(fetchLast24h).toHaveBeenCalledWith(
       expect.anything(), 'user-1',
       expect.objectContaining({ personaId: PERSONA, accountId: 'yt', provider: 'youtube' }),
-      { personaIds: null },
     );
   });
 
-  it('limits a persona-scoped API key to its uuid personas', async () => {
+  it('reads all personas of the owner for an API key', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA, 'not-a-uuid'] }, error: null,
+      auth: { userId: 'user-1', isApiKey: true, keyId: 'key-1' }, error: null,
     } as never);
     await get();
-    expect(fetchLast24h).toHaveBeenCalledWith(expect.anything(), 'user-1', expect.anything(), { personaIds: [PERSONA] });
+    expect(fetchLast24h).toHaveBeenCalledWith(
+      expect.anything(), 'user-1',
+      expect.objectContaining({ personaId: null }),
+    );
   });
 
   it('answers 500 and logs when the read fails', async () => {

@@ -4,10 +4,8 @@ import { Suspense } from 'react';
 import {
   LoginAgreeNote,
   LoginAuthNotice,
-  LoginBottomBar,
   LoginCard,
   LoginCardHeader,
-  LoginHero,
   LoginPasswordDisclosure,
   LoginTopBar,
 } from './login-chrome';
@@ -24,29 +22,25 @@ export {
 
 export default function Login() {
   return (
-    <div className="flex min-h-screen">
-      <LoginHero />
-      <section className="relative flex flex-1 flex-col bg-surface">
-        <LoginTopBar />
-        <div className="flex flex-1 items-center justify-center px-5 py-12">
-          <LoginCard>
-            <LoginCardHeader />
+    <div className="flex min-h-screen flex-col bg-surface">
+      <LoginTopBar />
+      <main className="flex flex-1 items-center justify-center px-5 py-12">
+        <LoginCard>
+          <LoginCardHeader />
+          <Suspense fallback={null}>
+            <LoginAuthNotice />
+          </Suspense>
+          <Suspense fallback={null}>
+            <OAuthLogin />
+          </Suspense>
+          <LoginPasswordDisclosure>
             <Suspense fallback={null}>
-              <LoginAuthNotice />
+              <PasswordLogin />
             </Suspense>
-            <Suspense fallback={null}>
-              <OAuthLogin />
-            </Suspense>
-            <LoginPasswordDisclosure>
-              <Suspense fallback={null}>
-                <PasswordLogin />
-              </Suspense>
-            </LoginPasswordDisclosure>
-            <LoginAgreeNote />
-          </LoginCard>
-        </div>
-        <LoginBottomBar />
-      </section>
+          </LoginPasswordDisclosure>
+          <LoginAgreeNote />
+        </LoginCard>
+      </main>
     </div>
   );
 }

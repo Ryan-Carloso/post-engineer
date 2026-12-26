@@ -21,7 +21,7 @@ export async function savePersonaBinding(
     await setPersonaDefaultAccounts({ supabase, userId, personaId, accounts: binding });
     return { ok: true };
   } catch (error) {
-    logger.error('[api/persona] persona binding save failed; rolling back creation', error, { personaId });
+    logger.error('[api/persona] persona binding save failed; rolling back creation', error, { persona_id: personaId });
     await rollbackCreatedPersona(
       supabase,
       { userId, personaId, photoPath: photoPathToRollback },

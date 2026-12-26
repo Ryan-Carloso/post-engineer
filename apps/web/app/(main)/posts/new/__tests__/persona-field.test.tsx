@@ -46,10 +46,9 @@ function renderField(overrides: Partial<Parameters<typeof PersonaField>[0]> = {}
 }
 
 describe('PersonaField', () => {
-  it('renders the label, hint and the none option as the current value', () => {
+  it('renders the label and the none option as the current value', () => {
     renderField();
     expect(screen.getByText('composer.personaLabel')).toBeInTheDocument();
-    expect(screen.getByText('composer.personaHint')).toBeInTheDocument();
     expect(screen.getByLabelText('composer.personaLabel')).toHaveTextContent('composer.personaNone');
   });
 
@@ -95,12 +94,12 @@ describe('PersonaField', () => {
     expect(screen.getByLabelText('composer.personaLabel')).toBeDisabled();
   });
 
-  it('warns when the persona has no bound accounts, linking to the persona kit publishing step', () => {
+  it('warns when the persona has no bound accounts, linking to the persona page', () => {
     renderField({ value: 'persona-1', boundCount: 0 });
     expect(screen.getByText('composer.personaNoBound')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'composer.personaNoBoundAction' })).toHaveAttribute(
       'href',
-      '/personas/persona-1/contas',
+      '/personas/persona-1',
     );
   });
 

@@ -22,6 +22,9 @@ import { failureCopy, visibleFailures } from './[id]/post-failure-notice';
 
 const MAX_STATUS_ICONS = 3;
 
+const FAN_ICON_CLASS =
+  '-ml-2 flex size-6 items-center justify-center rounded-full border border-line bg-card transition-[margin] duration-200 ease-out first:ml-0 group-hover/card:ml-0.5 group-focus-visible/card:ml-0.5 first:group-hover/card:ml-0 first:group-focus-visible/card:ml-0 pointer-coarse:ml-0.5';
+
 export function PostRow({
   slot,
   personaName,
@@ -83,9 +86,11 @@ export function PostRow({
               </span>
               <span className="shrink-0 tabular-nums">{when}</span>
               {accounts.length > 0 && (
-                <span className="flex shrink-0 items-center gap-1">
+                <span className="flex shrink-0 items-center">
                   {accounts.slice(0, MAX_STATUS_ICONS).map((account) => (
-                    <ProviderIcon key={`${account.provider}:${account.id}`} provider={account.provider} />
+                    <span key={`${account.provider}:${account.id}`} className={FAN_ICON_CLASS}>
+                      <ProviderIcon provider={account.provider} />
+                    </span>
                   ))}
                 </span>
               )}

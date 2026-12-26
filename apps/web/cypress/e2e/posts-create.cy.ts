@@ -7,10 +7,9 @@ function frozenNow(): Date {
 }
 
 function visitPosts() {
-  cy.visit('/posts', {
+  cy.visit('/posts?view=calendar', {
     onBeforeLoad(win) {
       freezeWindowDate(win, screenshotFrozenNowMs);
-      win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
     },
   });
 }
@@ -119,7 +118,7 @@ describe('Posts calendar', () => {
     visitPosts();
     cy.get('[data-testid=mcp-onboard-card]').should('not.exist');
     cy.get('[role=dialog]').should('not.exist');
-    cy.get('[data-testid=new-post-button]').should('have.attr', 'href', '/posts/new');
+    cy.get('[data-testid=nav-new-post]').should('have.attr', 'href', '/posts/new');
   });
 
   it('drives the calendar: pick a day, change month, go to today', () => {

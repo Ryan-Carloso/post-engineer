@@ -37,7 +37,7 @@ describe('resetYouTubeRetentionWindows', () => {
     await resetYouTubeRetentionWindows('user-1', 'chan-1');
 
     expect(logger.error).toHaveBeenCalledWith('[youtube-oauth] retention windows reset failed', {
-      userId: 'user-1',
+      user_id: 'user-1',
       channelId: 'chan-1',
       error: 'db down',
     });
@@ -50,7 +50,7 @@ describe('resetYouTubeRetentionWindows', () => {
     await expect(resetYouTubeRetentionWindows('user-1', 'chan-1')).resolves.toBeUndefined();
 
     expect(logger.error).toHaveBeenCalledWith('[youtube-oauth] retention windows reset threw', {
-      userId: 'user-1',
+      user_id: 'user-1',
       channelId: 'chan-1',
       error: 'missing service key',
     });

@@ -75,7 +75,6 @@ export function personaCardOperationSchemas({ success, object, str }) {
       description: 'Reads the identity card of one persona. It is never part of the persona list.',
       query: [{ name: 'personaId', required: true }],
       response: success({ identityCard: { ...identityCard, nullable: true } }),
-      extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },
     },
     'POST /api/persona/identity-card': {
       description:
@@ -87,7 +86,6 @@ export function personaCardOperationSchemas({ success, object, str }) {
         cardVersion: { type: 'integer', enum: [...IDENTITY_CARD_ACCEPTED_VERSIONS] },
       }),
       extraResponses: {
-        403: 'A persona-scoped API key that does not include this persona.',
         409: 'The persona has no identity card (IDENTITY_CARD_MISSING).',
       },
     },

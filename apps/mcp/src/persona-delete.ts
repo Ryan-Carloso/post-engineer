@@ -19,7 +19,7 @@ function previewText(preview: DeletePreview, confirmToken: string, note: string)
   const summary =
     `Deleting persona "${preview.persona.name}" would remove ` +
     `${counts.schedules} schedule(s), ${counts.upcomingSlots} upcoming slot(s), ` +
-    `${counts.publishedSlots} published slot(s) and ${counts.failedSlots} failed slot(s).`;
+    `${counts.publishedSlots} published slot(s) and ${counts.failedSlots} failed slot(s). Their stored videos and images are deleted too, unless another post uses them.`;
   return `${note}\n${summary}\n${jsonText(preview)}\nNothing was deleted. To delete, call personas_write with action "delete", the same persona and confirmToken "${confirmToken}".`;
 }
 

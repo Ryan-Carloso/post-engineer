@@ -60,15 +60,13 @@ function renderFields(overrides: {
 }
 
 describe('PostFields', () => {
-  it('renders the title and description with counters and hints', () => {
+  it('renders the title and description with counters', () => {
     renderFields();
     expect(screen.getByText('composer.fieldsLabel')).toBeInTheDocument();
     expect(screen.getByLabelText('composer.titleLabel')).toHaveValue('Hello');
     expect(screen.getByText('5/100')).toBeInTheDocument();
-    expect(screen.getByText('composer.titleHint({"count":100})')).toBeInTheDocument();
     expect(screen.getByLabelText('composer.descriptionLabel')).toHaveValue('World');
     expect(screen.getByText('5/5000')).toBeInTheDocument();
-    expect(screen.getByText('composer.descriptionHint({"count":5000})')).toBeInTheDocument();
   });
 
   it('calls onChange for the title and description', () => {
