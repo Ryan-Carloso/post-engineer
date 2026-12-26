@@ -233,20 +233,23 @@ async function getHandler(request: Request): Promise<NextResponse> {
     .select(`id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`)
     .eq('user_id', userId)
     .in('status', ['ready'])
-    .order('slot_at', { ascending: true });
+    .order('slot_at', { ascending: true })
+    .order('id', { ascending: true });
   let recentQuery = supabase
     .from('scheduled_posts')
     .select(RESULT_SELECT)
     .eq('user_id', userId)
     .in('status', ['published', 'failed', 'expired'])
-    .order('slot_at', { ascending: false });
+    .order('slot_at', { ascending: false })
+    .order('id', { ascending: true });
   let publishingQuery = supabase
     .from('scheduled_posts')
     .select(RESULT_SELECT)
     .eq('user_id', userId)
     .in('status', ['publishing'])
     .or(PUBLISHING_OUTCOME_OR_FILTER)
-    .order('slot_at', { ascending: true });
+    .order('slot_at', { ascending: true })
+    .order('id', { ascending: true });
   let anyPostQuery = supabase.from('scheduled_posts').select('id').eq('user_id', userId);
   let publishingAnyQuery = supabase
     .from('scheduled_posts')

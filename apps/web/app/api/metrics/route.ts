@@ -21,6 +21,8 @@ import { fetchCoverage } from '@/lib/metrics/metrics-coverage';
 import { liveCountsFor } from '@/lib/metrics/live-counts-store';
 import type { MetricsQuery } from '@/lib/metrics/metrics-query';
 
+const MAX_POST_IDS_PER_URL = 200;
+
 interface MetricsFilterable<TSelf> {
   eq(column: string, filterValue: string): TSelf;
   is(column: string, filterValue: null): TSelf;
@@ -101,18 +103,22 @@ async function getHandler(request: Request): Promise<NextResponse> {
       records.slice(0, METRICS_ROW_LIMIT).map((record) => record.post_id),
     )];
     if (postIds.length > 0) {
-      const { data: postData, error: postError } = await supabase
-        .from('scheduled_posts')
-        .select('id, published_at')
-        .eq('user_id', auth.userId)
-        .in('id', postIds)
-        .limit(METRICS_ROW_LIMIT);
+      const reads = await Promise.all(
+        Array.from({ length: Math.ceil(postIds.length / MAX_POST_IDS_PER_URL) }, (_, batch) =>
+          supabase
+            .from('scheduled_posts')
+            .select('id, published_at')
+            .eq('user_id', auth.userId)
+            .in('id', postIds.slice(batch * MAX_POST_IDS_PER_URL, (batch + 1) * MAX_POST_IDS_PER_URL))
+            .limit(METRICS_ROW_LIMIT),
+        ),
+      );
+      const postError = reads.find((read) => read.error)?.error;
       if (postError) {
         logger.error('[api/metrics] publish-date lookup failed', postError);
         return apiErrorResponse(500, 'Failed to load metrics.', { route: 'GET /api/metrics', cause: postError });
       }
-      const postRecords = Array.isArray(postData) ? postData : [];
-      for (const record of postRecords) {
+      for (const record of reads.flatMap((read) => (Array.isArray(read.data) ? read.data : []))) {
         if (typeof record.id === 'string' && typeof record.published_at === 'string') {
           publishDateByPostId.set(record.id, record.published_at);
         }
