@@ -36,7 +36,7 @@ async function resolveYouTubeTokens(
   tokens: GoogleTokens,
   userId: string,
   channelId: string,
-): Promise<{ payload: SocialTokenPayload; tokenExpiresAt: Date | null }> {
+): Promise<{ socialToken: SocialTokenPayload; tokenExpiresAt: Date | null }> {
   if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
     throw new Error('Google did not return an access token. Please try connecting again.');
   }
@@ -44,14 +44,14 @@ async function resolveYouTubeTokens(
     typeof tokens.refresh_token === 'string' && tokens.refresh_token !== ''
       ? tokens.refresh_token
       : await existingRefreshToken(userId, channelId);
-  const payload: SocialTokenPayload = {
+  const socialToken: SocialTokenPayload = {
     access_token: tokens.access_token,
     token_type: typeof tokens.token_type === 'string' && tokens.token_type !== '' ? tokens.token_type : 'Bearer',
     expiry_date: typeof tokens.expiry_date === 'number' ? tokens.expiry_date : undefined,
   };
-  if (refreshToken !== undefined) payload.refresh_token = refreshToken;
+  if (refreshToken !== undefined) socialToken.refresh_token = refreshToken;
   return {
-    payload,
+    socialToken,
     tokenExpiresAt: typeof tokens.expiry_date === 'number' ? new Date(tokens.expiry_date) : null,
   };
 }
@@ -171,7 +171,7 @@ async function getHandler(request: NextRequest) {
         statistics,
         profileSyncedAt: new Date().toISOString(),
       },
-      tokens: resolvedTokens.payload,
+      tokens: resolvedTokens.socialToken,
       tokenExpiresAt: resolvedTokens.tokenExpiresAt,
     });
 

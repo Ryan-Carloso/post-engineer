@@ -222,8 +222,7 @@ def main() -> int:
         "free models still run without paid keys",
         "free models only" in text,
     )
-    prompt_path = PROMPT
-    prompt = prompt_path.read_text()
+    prompt = PROMPT.read_text()
     notools_prompt = NOTOOLS_PROMPT.read_text()
     check(
         "prompt requires verbatim code quotes",
@@ -250,7 +249,6 @@ def main() -> int:
         "zero `### CRITICAL|MAJOR|MINOR` finding headings" in prompt
         and "No material findings." in prompt,
     )
-    review_dir = REVIEW_DIR
     english = "Write the entire review in English."
     for name in (
         "review-prompt.md",
@@ -260,21 +258,15 @@ def main() -> int:
     ):
         check(
             f"{name} requires English output",
-            english in (review_dir / name).read_text(),
+            english in (REVIEW_DIR / name).read_text(),
             "posted review text must be required to be English",
         )
-    check(
-        "grounding verifier script invoked in workflow",
-        "verify-review-grounding.py" in text,
-    )
+    check("grounding verifier script invoked in workflow", "verify-review-grounding.py" in text)
     check(
         "grounding receives the changed-file list",
         "review.md review.verified.md --context pr-context.md --files pr-files.txt" in text,
     )
-    check(
-        "mechanical checks script invoked in workflow",
-        "review-mechanical-checks.py" in text,
-    )
+    check("mechanical checks script invoked in workflow", "review-mechanical-checks.py" in text)
     check(
         "mechanical checks section appended to the comment",
         "## Mechanical checks" in text,

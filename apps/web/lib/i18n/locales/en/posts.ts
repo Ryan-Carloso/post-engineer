@@ -88,6 +88,7 @@ export const posts = {
   notFound: 'Post not found — it may have been deleted.',
   detailLoadError: 'Could not load this post. Please try again.',
   detailRetry: 'Try again',
+  toastDismiss: 'Dismiss',
   deleteError: 'Could not delete this post. Try again.',
   deleteErrorConflict: 'This post can no longer be deleted in its current state.',
   deleteErrorNotFound: 'This post no longer exists.',
