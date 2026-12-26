@@ -13,6 +13,14 @@ import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { YOUTUBE_CHANNEL_NAME_FALLBACK } from '@/lib/providers/registry';
 import { resetYouTubeRetentionWindows } from '@/lib/metrics/reset-retention';
+import {
+  grantedScopesOf,
+  isInsufficientScopeError,
+  missingYouTubeScopes,
+  YOUTUBE_REQUIRED_SCOPES,
+  YOUTUBE_SCOPE_NOT_GRANTED_MESSAGE,
+  youtubeScopeNotGrantedError,
+} from '@/lib/youtube-connect-scope';
 
 async function getHandler(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -48,11 +56,41 @@ async function getHandler(request: NextRequest) {
     const { tokens } = await oauth2Client.getToken(code);
     oauth2Client.setCredentials(tokens);
 
+    const grantedScopes = grantedScopesOf(tokens.scope);
+    const missingScopes = missingYouTubeScopes(tokens.scope);
+    if (missingScopes !== null && missingScopes.length > 0) {
+      logger.warn('[youtube-oauth] YouTube permission not granted', {
+        userId,
+        grantedScopes,
+        missingScopes,
+      });
+      await reportProfileFetchFailed('youtube', 'connect', youtubeScopeNotGrantedError(missingScopes), userId);
+      return oauthPopupResponse('youtube-oauth-error', {
+        error: YOUTUBE_SCOPE_NOT_GRANTED_MESSAGE,
+      });
+    }
+
     let channel: Awaited<ReturnType<typeof fetchYouTubeChannel>>;
     try {
       channel = await fetchYouTubeChannel(oauth2Client, { mine: true });
     } catch (channelError) {
-      logger.error('[youtube-oauth] channel read failed', channelError);
+      if (isInsufficientScopeError(channelError)) {
+        logger.warn('[youtube-oauth] YouTube permission not granted', {
+          userId,
+          grantedScopes,
+          missingScopes: [...YOUTUBE_REQUIRED_SCOPES],
+        });
+        await reportProfileFetchFailed(
+          'youtube',
+          'connect',
+          youtubeScopeNotGrantedError(YOUTUBE_REQUIRED_SCOPES),
+          userId,
+        );
+        return oauthPopupResponse('youtube-oauth-error', {
+          error: YOUTUBE_SCOPE_NOT_GRANTED_MESSAGE,
+        });
+      }
+      logger.error('[youtube-oauth] channel read failed', channelError, { userId, grantedScopes });
       await reportProfileFetchFailed('youtube', 'connect', channelError, userId);
       return oauthPopupResponse('youtube-oauth-error', {
         error: 'Could not read your YouTube channel. Please try again.',
