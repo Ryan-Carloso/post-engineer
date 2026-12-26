@@ -265,6 +265,26 @@ jobs:
       WAKEUP_URL: https://wakeup.e2e.invalid
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
+      GOOGLE_CLIENT_ID: e2e-google-client-id
+      GOOGLE_CLIENT_SECRET: e2e-google-client-secret
+      INSTAGRAM_CLIENT_ID: e2e-instagram-client-id
+      INSTAGRAM_CLIENT_SECRET: e2e-instagram-client-secret
+      LINKEDIN_CLIENT_ID: e2e-linkedin-client-id
+      LINKEDIN_CLIENT_SECRET: e2e-linkedin-client-secret
+      THREADS_CLIENT_ID: e2e-threads-client-id
+      THREADS_CLIENT_SECRET: e2e-threads-client-secret
+      FACEBOOK_CLIENT_ID: e2e-facebook-client-id
+      FACEBOOK_CLIENT_SECRET: e2e-facebook-client-secret
+      PINTEREST_CLIENT_ID: e2e-pinterest-client-id
+      PINTEREST_CLIENT_SECRET: e2e-pinterest-client-secret
+      FANVUE_CLIENT_ID: e2e-fanvue-client-id
+      FANVUE_CLIENT_SECRET: e2e-fanvue-client-secret
+      TUMBLR_CLIENT_ID: e2e-tumblr-client-id
+      TUMBLR_CLIENT_SECRET: e2e-tumblr-client-secret
+      BLOGGER_CLIENT_ID: e2e-blogger-client-id
+      BLOGGER_CLIENT_SECRET: e2e-blogger-client-secret
+      KICK_CLIENT_ID: e2e-kick-client-id
+      KICK_CLIENT_SECRET: e2e-kick-client-secret
     defaults:
       run:
         working-directory: apps/web
@@ -365,6 +385,26 @@ jobs:
       WAKEUP_URL: https://wakeup.e2e.invalid
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
+      GOOGLE_CLIENT_ID: e2e-google-client-id
+      GOOGLE_CLIENT_SECRET: e2e-google-client-secret
+      INSTAGRAM_CLIENT_ID: e2e-instagram-client-id
+      INSTAGRAM_CLIENT_SECRET: e2e-instagram-client-secret
+      LINKEDIN_CLIENT_ID: e2e-linkedin-client-id
+      LINKEDIN_CLIENT_SECRET: e2e-linkedin-client-secret
+      THREADS_CLIENT_ID: e2e-threads-client-id
+      THREADS_CLIENT_SECRET: e2e-threads-client-secret
+      FACEBOOK_CLIENT_ID: e2e-facebook-client-id
+      FACEBOOK_CLIENT_SECRET: e2e-facebook-client-secret
+      PINTEREST_CLIENT_ID: e2e-pinterest-client-id
+      PINTEREST_CLIENT_SECRET: e2e-pinterest-client-secret
+      FANVUE_CLIENT_ID: e2e-fanvue-client-id
+      FANVUE_CLIENT_SECRET: e2e-fanvue-client-secret
+      TUMBLR_CLIENT_ID: e2e-tumblr-client-id
+      TUMBLR_CLIENT_SECRET: e2e-tumblr-client-secret
+      BLOGGER_CLIENT_ID: e2e-blogger-client-id
+      BLOGGER_CLIENT_SECRET: e2e-blogger-client-secret
+      KICK_CLIENT_ID: e2e-kick-client-id
+      KICK_CLIENT_SECRET: e2e-kick-client-secret
     defaults:
       run:
         working-directory: apps/web

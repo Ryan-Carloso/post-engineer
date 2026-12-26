@@ -67,7 +67,7 @@ vi.mock('@/lib/oauth-utils', async (importOriginal) => {
   return {
     ...actual,
     oauthRedirectEnvName: vi.fn(() => 'REDIRECT_URI'),
-  resolveOAuthRedirectUri: vi.fn(() => 'https://app.example/api/blogger-connect/callback'),
+    resolveOAuthRedirectUri: vi.fn(() => 'https://app.example/api/blogger-connect/callback'),
     setOAuthNonceCookie: vi.fn(),
     clearOAuthNonceCookie: vi.fn(),
     oauthPopupResponse: (type: string, data: unknown) => Response.json({ type, data }),
