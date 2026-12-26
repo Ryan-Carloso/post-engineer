@@ -195,45 +195,65 @@ function deletedSlotIds(rows: unknown): string[] {
   });
 }
 
+type PersonaDeleteFail = (step: string, error: unknown, slotsDeleted: number) => NextResponse;
+
+async function deleteSlotsByIds(
+  service: ReturnType<typeof createSupabaseServiceClient>,
+  userId: string,
+  personaId: string,
+  slotIds: string[],
+  slotsDeleted: number,
+  fail: PersonaDeleteFail,
+): Promise<{ slotsDeleted: number } | { failure: NextResponse }> {
+  let deleted = slotsDeleted;
+  for (const slotBatch of idBatches(slotIds)) {
+    const { data: deletedSlots, error: slotsError, count: slotsCount } = await service
+      .from('scheduled_posts')
+      .delete({ count: 'exact' })
+      .in('id', slotBatch)
+      .eq('user_id', userId)
+      .select('id, status, media_kind, media_ref, thumbnail_upload_id');
+    if (slotsError) return { failure: fail('scheduled_posts', slotsError, deleted) };
+    deleted += slotsCount ?? 0;
+    if ((slotsCount ?? 0) > deletedSlots.length) {
+      logger.warn('[api/persona] some deleted posts were not returned; their stored files stay', {
+        persona_id: personaId,
+        slotsDeleted: deleted,
+        returned: deletedSlots.length,
+      });
+    }
+    await runAfterResponse('deleted persona media cleanup', () => releaseDeletedSlotMedia(service, userId, deletedSlots));
+    await syncSlotsDispatch(deletedSlotIds(deletedSlots));
+  }
+  return { slotsDeleted: deleted };
+}
+
 async function deletePersonaSlots(
   service: ReturnType<typeof createSupabaseServiceClient>,
   userId: string,
   personaId: string,
   scheduleIds: string[],
-  fail: (step: string, error: unknown, slotsDeleted: number) => NextResponse,
+  fail: PersonaDeleteFail,
 ): Promise<{ slotsDeleted: number } | { failure: NextResponse }> {
   let slotsDeleted = 0;
   for (const batch of idBatches(scheduleIds)) {
-    let slotIds: string[];
-    try {
-      slotIds = await readAllIds(() =>
-        service
-          .from('scheduled_posts')
-          .select('id', { count: 'exact' })
-          .in('schedule_id', batch)
-          .eq('user_id', userId),
-      );
-    } catch (error) {
-      return { failure: fail('scheduled_posts-select', error, slotsDeleted) };
-    }
-    for (const slotBatch of idBatches(slotIds)) {
-      const { data: deletedSlots, error: slotsError, count: slotsCount } = await service
-        .from('scheduled_posts')
-        .delete({ count: 'exact' })
-        .in('id', slotBatch)
-        .eq('user_id', userId)
-        .select('id, status, media_kind, media_ref, thumbnail_upload_id');
-      if (slotsError) return { failure: fail('scheduled_posts', slotsError, slotsDeleted) };
-      slotsDeleted += slotsCount ?? 0;
-      if ((slotsCount ?? 0) > deletedSlots.length) {
-        logger.warn('[api/persona] some deleted posts were not returned; their stored files stay', {
-          persona_id: personaId,
-          slotsDeleted,
-          returned: deletedSlots.length,
-        });
+    for (;;) {
+      let slotIds: string[];
+      try {
+        slotIds = await readAllIds(() =>
+          service
+            .from('scheduled_posts')
+            .select('id', { count: 'exact' })
+            .in('schedule_id', batch)
+            .eq('user_id', userId),
+        );
+      } catch (error) {
+        return { failure: fail('scheduled_posts-select', error, slotsDeleted) };
       }
-      await runAfterResponse('deleted persona media cleanup', () => releaseDeletedSlotMedia(service, userId, deletedSlots));
-      await syncSlotsDispatch(deletedSlotIds(deletedSlots));
+      if (slotIds.length === 0) break;
+      const swept = await deleteSlotsByIds(service, userId, personaId, slotIds, slotsDeleted, fail);
+      if ('failure' in swept) return swept;
+      slotsDeleted = swept.slotsDeleted;
     }
   }
   return { slotsDeleted };

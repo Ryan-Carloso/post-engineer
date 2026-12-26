@@ -425,6 +425,25 @@ describe('DELETE /api/persona cascade', () => {
     );
   });
 
+  it('also deletes a post created on a schedule while the delete is already running', async () => {
+    const { tables } = setup();
+    let inserted = false;
+    vi.mocked(syncSlotsDispatch).mockImplementation(async () => {
+      if (!inserted) {
+        inserted = true;
+        tables.scheduled_posts.push({ id: 'slot-4', schedule_id: 'sched-1', user_id: USER_ID });
+      }
+      return [];
+    });
+
+    const response = await del(PERSONA_ID);
+
+    expect(response.status).toBe(200);
+    expect(tables.scheduled_posts.some((r) => r.id === 'slot-4')).toBe(false);
+    const dispatched = vi.mocked(syncSlotsDispatch).mock.calls.flatMap((call) => call[0] as string[]);
+    expect(dispatched).toContain('slot-4');
+  });
+
   it('leaves no orphan rows behind', async () => {
     const { tables } = setup();
     await del(PERSONA_ID);
