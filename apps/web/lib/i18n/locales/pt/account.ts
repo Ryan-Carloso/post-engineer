@@ -12,4 +12,24 @@ export const accountI18nPt = {
   signOutAllDevicesCancel: 'Cancelar',
   signOutAllDevicesError:
     'Não foi possível encerrar as sessões. Tente novamente — os outros dispositivos continuam com sessão ativa.',
+  deleteSectionHint: 'Apaga a conta e tudo o que está nela.',
+  deleteOpen: 'Apagar conta',
+  deleteTitle: 'Apagar sua conta?',
+  deleteGone:
+    'Isto é permanente. Apagamos personas, posts, agendamentos, métricas, prompts, chaves de API, conexões, vídeos e fotos.',
+  deleteStays: 'Posts já publicados continuam nas redes. Produtos e assinaturas continuam no Whop.',
+  deleteSeat: 'Sua vaga no beta é liberada e pode não estar disponível se você voltar.',
+  deleteTypeEmail: 'Digite {email} para confirmar',
+  deleteCancel: 'Cancelar',
+  deleteConfirm: 'Apagar conta',
+  deleteAnyway: 'Apagar mesmo assim',
+  deletePending: 'Apagando…',
+  deletePendingHint: 'Pode levar alguns minutos. Não feche esta página.',
+  deleteSignIn: 'Por segurança, entre de novo antes de apagar a conta.',
+  deleteSignInAgain: 'Entrar de novo',
+  deletePublishing: 'Um post está sendo publicado agora. Tente de novo em alguns minutos.',
+  deleteNetworks:
+    'Não deu para cancelar os agendamentos destas redes: {networks}. Se continuar, eles ainda podem ser publicados. Os outros agendamentos nas redes já foram cancelados.',
+  deleteRefused: 'Não foi possível apagar a conta agora. Tente de novo em um minuto.',
+  deleteIncomplete: 'A exclusão não terminou e parte dos dados pode já ter sido apagada. Tente de novo.',
 } as const;

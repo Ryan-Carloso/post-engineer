@@ -12,4 +12,24 @@ export const accountI18nEn = {
   signOutAllDevicesCancel: 'Cancel',
   signOutAllDevicesError:
     'Could not sign out your sessions. Try again — your other devices are still signed in.',
+  deleteSectionHint: 'Deletes the account and everything in it.',
+  deleteOpen: 'Delete account',
+  deleteTitle: 'Delete your account?',
+  deleteGone:
+    'This is permanent. We delete your personas, posts, schedules, metrics, prompts, API keys, connections, videos and photos.',
+  deleteStays: 'Posts already published stay on the networks. Products and memberships stay on Whop.',
+  deleteSeat: 'Your beta seat is released and may not be available if you come back.',
+  deleteTypeEmail: 'Type {email} to confirm',
+  deleteCancel: 'Cancel',
+  deleteConfirm: 'Delete account',
+  deleteAnyway: 'Delete anyway',
+  deletePending: 'Deleting…',
+  deletePendingHint: 'This can take a few minutes. Do not close this page.',
+  deleteSignIn: 'For your security, sign in again before deleting the account.',
+  deleteSignInAgain: 'Sign in again',
+  deletePublishing: 'A post is publishing right now. Try again in a few minutes.',
+  deleteNetworks:
+    'We could not cancel what is scheduled on {networks}. If you continue, it may still be published. Everything else scheduled on the networks was already cancelled.',
+  deleteRefused: 'The account could not be deleted right now. Try again in a minute.',
+  deleteIncomplete: 'The deletion did not finish and some data may already be gone. Try again.',
 } as const;
