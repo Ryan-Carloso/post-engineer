@@ -5,12 +5,13 @@ import { accountTables, idOf, seedAccount } from './seed-account';
 const h = vi.hoisted(() => ({
   client: { current: {} as unknown },
   removeNative: vi.fn(),
+  readNative: vi.fn(),
   liveToken: vi.fn(),
   revokeWhop: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => h.client.current }));
-vi.mock('@/lib/native/adapter', () => ({ getNativeAdapter: () => ({ remove: h.removeNative }) }));
+vi.mock('@/lib/native/adapter', () => ({ getNativeAdapter: () => ({ remove: h.removeNative, read: h.readNative }) }));
 vi.mock('@/lib/live-tokens', () => ({ liveAccessToken: h.liveToken }));
 vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotsDispatch: vi.fn(async () => []), syncSlotDispatch: vi.fn() }));
 vi.mock('@/lib/dispatch/media-expiry', () => ({ syncMediaExpiry: vi.fn(async () => 'scheduled') }));
@@ -30,6 +31,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(() => 'id'), warn: vi.fn(() => 'id'), error: vi.fn(() => 'id') },
 }));
 
+import { assertAccessActive } from '@/lib/access';
 import { deleteAccount } from '@/lib/account-deletion/delete-account';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { syncMediaExpiry } from '@/lib/dispatch/media-expiry';
@@ -67,7 +69,7 @@ function filesOf(userId: string): string[] {
   );
 }
 
-function nativePost(accountIds: string[]): void {
+function nativePost(accountIds: string[], native: Record<string, unknown> = {}): void {
   const row = post();
   if (row === undefined) throw new Error('seed a post first');
   row.publish_outcomes = accountIds.map((accountId) => ({
@@ -76,7 +78,7 @@ function nativePost(accountIds: string[]): void {
     video: '',
     status: 'scheduled',
     attempts: 1,
-    native: { network: 'youtube', remoteId: `remote-${accountId}`, publishAt: minutes(600), syncedVersion: 1, status: 'scheduled' },
+    native: { network: 'youtube', remoteId: `remote-${accountId}`, publishAt: minutes(600), syncedVersion: 1, status: 'scheduled', ...native },
   }));
 }
 
@@ -88,6 +90,7 @@ beforeEach(() => {
   vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret-example');
   vi.clearAllMocks();
   h.removeNative.mockResolvedValue({ ok: true, value: null });
+  h.readNative.mockResolvedValue({ ok: true, value: { status: 'scheduled', url: null } });
   h.revokeWhop.mockResolvedValue(undefined);
   h.liveToken.mockRejectedValue(new Error('token expired'));
   vi.mocked(syncMediaExpiry).mockResolvedValue('scheduled');
@@ -242,13 +245,63 @@ describe('posts scheduled on a network', () => {
     expect(h.removeNative).toHaveBeenCalledTimes(2);
   });
 
-  it('restores access and deletes nothing when the network refuses', async () => {
+  it.each([
+    ['scheduled', -1],
+    ['scheduled', 0],
+    ['unknown', -30],
+    ['out_of_sync', -5],
+  ])('leaves a %s item on the network when its publish time was %i minutes away', async (status, at) => {
+    nativePost(['a'], { status, publishAt: minutes(at) });
+    await expect(wipe()).resolves.toEqual({ status: 'deleted' });
+    expect(h.removeNative).not.toHaveBeenCalled();
+  });
+
+  it('leaves an item the network already published ahead of its time', async () => {
+    nativePost(['a']);
+    h.readNative.mockResolvedValue({ ok: true, value: { status: 'published', url: null } });
+    await expect(wipe()).resolves.toEqual({ status: 'deleted' });
+    expect(h.removeNative).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['its publish time is missing', { publishAt: undefined }, null],
+    ['its publish time is unreadable', { publishAt: 'soon' }, null],
+    ['it publishes in less than two minutes', { publishAt: minutes(1) }, null],
+    ['the network cannot be read', {}, { ok: false, code: 'transient', message: 'down' }],
+    ['the network has no clear state for it', {}, { ok: true, value: { status: 'pending', url: null } }],
+  ])('names the network instead of removing when %s', async (_name, native, reading) => {
+    nativePost(['a'], native);
+    if (reading !== null) h.readNative.mockResolvedValue(reading);
+    const refusal = { status: 'scheduled_on_networks', networks: ['YouTube'] };
+    await expect(wipe()).resolves.toEqual(refusal);
+    await expect(wipe()).resolves.toEqual(refusal);
+    expect(h.removeNative).not.toHaveBeenCalled();
+    await expect(wipe(true)).resolves.toEqual({ status: 'deleted' });
+  });
+
+  it('cancels a post that was scheduled there between the first pass and the revoke', async () => {
+    backend.beforeCall = (call) => {
+      if (call === 'rpc revoke_access') nativePost(['late']);
+    };
+    await expect(wipe()).resolves.toEqual({ status: 'deleted' });
+    expect(h.removeNative).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks a network that refused only once when the user accepts it', async () => {
+    nativePost(['a']);
+    h.removeNative.mockResolvedValue({ ok: false, code: 'unauthorized', message: 'expired' });
+    await wipe(true);
+    expect(h.removeNative).toHaveBeenCalledTimes(1);
+  });
+
+  it('never revokes access and deletes nothing when the network refuses', async () => {
     nativePost(['a', 'b']);
     h.removeNative.mockResolvedValue({ ok: false, code: 'unauthorized', message: 'expired' });
     await expect(wipe()).resolves.toEqual({ status: 'scheduled_on_networks', networks: ['YouTube'] });
     expect(profile()?.access_until).toBe(ACCESS_UNTIL);
     expect(rowsLeft(ANA)).toHaveLength(accountTables().length);
     expect(filesOf(ANA)).toHaveLength(6);
+    expect(backend.calls).not.toContain('rpc revoke_access');
     expect(writes().filter((call) => !call.startsWith('update'))).toEqual([]);
   });
 
@@ -272,12 +325,47 @@ describe('posts scheduled on a network', () => {
     await expect(wipe()).resolves.toEqual({ status: 'deleted' });
   });
 
-  it('reports access that could not be restored', async () => {
-    nativePost(['a']);
-    h.removeNative.mockResolvedValue({ ok: false, code: 'unauthorized', message: 'expired' });
+});
+
+describe('restoring access', () => {
+  const restores = () => backend.calls.filter((call) => call === 'update user_profiles');
+
+  beforeEach(() => {
+    backend.beforeCall = (call) => {
+      if (call === 'rpc revoke_access') Object.assign(post() ?? {}, { status: 'publishing', publish_not_before: minutes(5) });
+      if (call === 'update user_profiles' && restores().length === 2) backend.failures.delete(call);
+    };
+  });
+
+  it('tries again after a failed write', async () => {
     backend.failures.set('update user_profiles', { message: 'down' });
+    await expect(wipe()).resolves.toEqual({ status: 'publishing' });
+    expect(restores()).toHaveLength(3);
+    expect(profile()?.access_until).toBe(ACCESS_UNTIL);
+  });
+
+  it('fails instead of answering "publishing" when access stays revoked', async () => {
+    const start = backend.beforeCall;
+    backend.beforeCall = (call) => {
+      if (call !== 'update user_profiles') start(call);
+    };
+    backend.failures.set('update user_profiles', { message: 'down' });
+    await expect(wipe()).rejects.toThrow('access restore failed: down');
+    expect(restores()).toHaveLength(3);
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('could not be restored'),
+      expect.anything(),
+      { userId: ANA, accessUntil: ACCESS_UNTIL },
+    );
+  });
+});
+
+describe('a token that outlives the account', () => {
+  it('cannot bring the profile and its beta seat back', async () => {
     await wipe();
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('could not be restored'), expect.anything(), expect.objectContaining({ userId: ANA }));
+    const response = await assertAccessActive(ANA, { route: 'POST /x' });
+    expect(response?.status).toBe(401);
+    expect(profile()).toBeUndefined();
   });
 });
 
@@ -356,9 +444,10 @@ describe('failures and reruns', () => {
   });
 
   it('restores access when time runs out before anything was deleted', async () => {
-    nativePost(['a']);
     backend.beforeCall = (call) => {
-      if (call === 'rpc revoke_access') vi.setSystemTime(NOW.getTime() + 240_000);
+      if (call !== 'rpc revoke_access') return;
+      nativePost(['a']);
+      vi.setSystemTime(NOW.getTime() + 240_000);
     };
     await expect(wipe()).resolves.toEqual({ status: 'in_progress' });
     expect(profile()?.access_until).toBe(ACCESS_UNTIL);

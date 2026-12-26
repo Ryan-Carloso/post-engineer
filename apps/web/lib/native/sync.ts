@@ -126,7 +126,7 @@ export function assertNotFrozen(slot: NativeSyncSlot, now: Date): NativeRefusal 
   return null;
 }
 
-function targetOf(outcome: NativeOutcome, slot: NativeSyncSlot, userId: string): NativeTarget {
+export function nativeTargetOf(outcome: NativeOutcome, slot: NativeSyncSlot, userId: string): NativeTarget {
   return {
     network: outcome.native.network,
     userId,
@@ -202,7 +202,7 @@ async function fallbackToAlarm(
   deps: NativeSyncDeps,
 ): Promise<Attempt> {
   const network = outcome.native.network;
-  const removed = await deps.adapter(network).remove(targetOf(outcome, slot, slot.userId));
+  const removed = await deps.adapter(network).remove(nativeTargetOf(outcome, slot, slot.userId));
   if (!removed.ok && removed.code !== 'not_found') return { ok: false, refusal: removalRefusal(network, removed) };
   return { ok: true, value: { kind: 'alarm', outcome, network } };
 }
@@ -218,7 +218,7 @@ async function updateRemote(
   const network = outcome.native.network;
   const updated = await deps
     .adapter(network)
-    .update(targetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt, network), now);
+    .update(nativeTargetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt, network), now);
   if (updated.ok) return { ok: true, value: { kind: 'updated', outcome, network, publishAt: updated.value.publishAt } };
   if (HARD_FAILURES.includes(updated.code)) return { ok: false, refusal: editRefusal(network, updated) };
   return { ok: true, value: { kind: 'out_of_sync', outcome, network, reason: updated.message } };
@@ -297,7 +297,7 @@ async function removeOne(
   deps: NativeSyncDeps,
 ): Promise<RemovalAttempt> {
   const network = outcome.native.network;
-  const removed = await deps.adapter(network).remove(targetOf(outcome, slot, slot.userId));
+  const removed = await deps.adapter(network).remove(nativeTargetOf(outcome, slot, slot.userId));
   if (removed.ok || removed.code === 'not_found') return { ok: true };
   if (removed.code === 'unsupported') {
     markOutOfSync(outcome, network, removed.message, { remoteDeleteRefused: true });
@@ -329,11 +329,11 @@ function findNativeOutcome(
 }
 
 export async function cancelNativeForSlot(
-  input: { slot: NativeSyncSlot },
+  input: { slot: NativeSyncSlot; only?: readonly NativeOutcome[] },
   deps: NativeSyncDeps,
 ): Promise<NativeCancelResult> {
   const { slot } = input;
-  const natives = cancellableNativeOutcomes(slot);
+  const natives = input.only ?? cancellableNativeOutcomes(slot);
   if (natives.length === 0) return { ok: true, removed: [] };
   const removed: NativeNetwork[] = [];
   const refusals: NativeRefusal[] = [];

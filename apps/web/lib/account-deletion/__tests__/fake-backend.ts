@@ -108,6 +108,13 @@ export class FakeBackend {
     const builder = {
       select: () => builder,
       delete: () => { operation = 'delete'; return builder; },
+      upsert: async (row: Row) => {
+        const failure = this.record(`upsert ${table}`);
+        if (failure === null && !this.rows[table].some((item) => item.id === row.id)) {
+          this.rows[table].push({ access_until: '2099-01-01T00:00:00.000Z', ...row });
+        }
+        return { error: failure };
+      },
       update: (values: Row) => { operation = 'update'; patch = values; return builder; },
       eq: where('eq'),
       gt: where('gt'),
@@ -140,6 +147,12 @@ export class FakeBackend {
     storage: { from: (bucket: string) => this.bucket(bucket) },
     auth: {
       admin: {
+        getUserById: async (userId: string) => {
+          const failure = this.record('getUserById');
+          if (failure !== null) return { data: { user: null }, error: failure };
+          if (this.authUsers.has(userId)) return { data: { user: { id: userId } }, error: null };
+          return { data: { user: null }, error: { message: 'User not found', status: 404 } };
+        },
         deleteUser: async (userId: string) => {
           const failure = this.record('deleteUser');
           if (failure !== null) return { error: failure };

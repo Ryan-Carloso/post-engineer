@@ -22,18 +22,32 @@ interface AccessWindow {
   accessUntil: string;
 }
 
+class AccountGoneError extends Error {}
+
+async function findAccessWindow(supabase: SupabaseClient<Database>, userId: string): Promise<AccessWindow | null> {
+  const { data, error } = await supabase.from('user_profiles').select('access_until').eq('id', userId).maybeSingle();
+  if (error) throw new Error(`access lookup failed: ${error.message}`);
+  return data === null ? null : { accessUntil: data.access_until };
+}
+
+async function assertAuthUserExists(supabase: SupabaseClient<Database>, userId: string): Promise<void> {
+  const { data, error } = await supabase.auth.admin.getUserById(userId);
+  if (error?.status === 404) throw new AccountGoneError('the account of this session was deleted');
+  if (error) throw new Error(`auth user lookup failed: ${error.message}`);
+  if (!data.user) throw new AccountGoneError('the account of this session was deleted');
+}
+
 export async function readAccessWindow(supabase: SupabaseClient<Database>, userId: string): Promise<AccessWindow> {
-  const { error: ensureError } = await supabase
+  const existing = await findAccessWindow(supabase, userId);
+  if (existing !== null) return existing;
+  await assertAuthUserExists(supabase, userId);
+  const { error } = await supabase
     .from('user_profiles')
     .upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
-  if (ensureError) throw new Error(`access profile upsert failed: ${ensureError.message}`);
-  const { data, error } = await supabase
-    .from('user_profiles')
-    .select('access_until')
-    .eq('id', userId)
-    .single();
-  if (error) throw new Error(`access lookup failed: ${error.message}`);
-  return { accessUntil: data.access_until };
+  if (error) throw new Error(`access profile upsert failed: ${error.message}`);
+  const created = await findAccessWindow(supabase, userId);
+  if (created === null) throw new Error('access lookup failed: the new profile is missing');
+  return created;
 }
 
 export async function readMonthlyPublishedPosts(supabase: SupabaseClient<Database>, userId: string): Promise<number> {
@@ -80,6 +94,9 @@ export async function assertAccessActive(
   try {
     window = await readAccessWindow(supabase, userId);
   } catch (error) {
+    if (error instanceof AccountGoneError) {
+      return apiErrorResponse(401, 'This account no longer exists.', { route: options.route });
+    }
     logger.error('[access] could not read the access window; blocking the action', error, { userId });
     return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route: options.route,

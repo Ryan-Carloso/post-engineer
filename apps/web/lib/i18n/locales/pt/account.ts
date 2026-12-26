@@ -27,9 +27,9 @@ export const accountI18nPt = {
   deletePendingHint: 'Pode levar alguns minutos. Não feche esta página.',
   deleteSignIn: 'Por segurança, entre de novo antes de apagar a conta.',
   deleteSignInAgain: 'Entrar de novo',
-  deletePublishing: 'Um post está sendo publicado agora. Tente de novo em alguns minutos.',
+  deletePublishing: 'Um post está sendo publicado agora. Isso pode levar até 30 minutos. Tente de novo depois.',
   deleteNetworks:
-    'Não deu para cancelar os agendamentos destas redes: {networks}. Se continuar, eles ainda podem ser publicados. Os outros agendamentos nas redes já foram cancelados.',
+    'Não deu para cancelar os agendamentos destas redes: {networks}. Se continuar, eles ainda podem ser publicados. Os outros agendamentos nas redes já foram cancelados, e uma live já encerrada continua encerrada.',
   deleteRefused: 'Não foi possível apagar a conta agora. Tente de novo em um minuto.',
   deleteIncomplete: 'A exclusão não terminou e parte dos dados pode já ter sido apagada. Tente de novo.',
 } as const;

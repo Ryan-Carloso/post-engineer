@@ -255,9 +255,9 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_BIBLE_CHANGED: 'The persona bible changed meanwhile: reload it and try again.',
   ORIGIN_NOT_ALLOWED: 'This action must be sent as JSON from the app itself.',
   RECENT_SIGN_IN_REQUIRED: 'Sign in again to confirm it is you, then delete the account.',
-  ACCOUNT_DELETE_PUBLISHING: 'A post is publishing right now, so nothing was deleted. Try again in a few minutes.',
+  ACCOUNT_DELETE_PUBLISHING: 'A post is publishing right now, so nothing was deleted. This can take up to 30 minutes. Try again after that.',
   ACCOUNT_DELETE_SCHEDULED_ON_NETWORKS:
-    'Posts scheduled on {networks} could not be cancelled, so the account was not deleted. Remove them there, or confirm that they stay.',
+    'Posts scheduled on {networks} could not be cancelled, so the account was not deleted. Remove them there, or confirm that they stay. What was already cancelled, or a live that already ended, stays that way.',
   ACCOUNT_DELETE_INCOMPLETE: 'The account deletion did not finish and some data may already be gone. Try again.',
 };
 

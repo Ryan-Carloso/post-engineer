@@ -27,9 +27,9 @@ export const accountI18nEn = {
   deletePendingHint: 'This can take a few minutes. Do not close this page.',
   deleteSignIn: 'For your security, sign in again before deleting the account.',
   deleteSignInAgain: 'Sign in again',
-  deletePublishing: 'A post is publishing right now. Try again in a few minutes.',
+  deletePublishing: 'A post is publishing right now. This can take up to 30 minutes. Try again after that.',
   deleteNetworks:
-    'We could not cancel what is scheduled on {networks}. If you continue, it may still be published. Everything else scheduled on the networks was already cancelled.',
+    'We could not cancel what is scheduled on {networks}. If you continue, it may still be published. Everything else scheduled on the networks was already cancelled, and a live that already ended stays ended.',
   deleteRefused: 'The account could not be deleted right now. Try again in a minute.',
   deleteIncomplete: 'The deletion did not finish and some data may already be gone. Try again.',
 } as const;

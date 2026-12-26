@@ -1,8 +1,10 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isJsonRecord } from '@/lib/json-record';
 import { getNativeAdapter } from '@/lib/native/adapter';
 import type { NativeSyncDeps, NativeSyncSlot, NativeOutcome } from '@/lib/native/sync';
+import { isNativeNetwork, parseNativeState, type NativeNetwork } from '@/lib/native/types';
 import { createPublisherStore } from '@/lib/publisher/store';
 import { loadOutcomes } from '@/lib/publisher/types';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -11,6 +13,7 @@ const SLOT_COLUMNS =
   'id, user_id, slot_at, publish_not_before, media_kind, title, description, youtube_tags, publish_outcomes';
 
 const USER_PAGE_SIZE = 200;
+const SETTLED_NATIVE_STATUSES: readonly unknown[] = ['confirmed', 'cancelled'];
 const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'publishing', 'failed', 'expired'];
 
 interface SlotRow {
@@ -90,17 +93,36 @@ export async function loadNativeSyncSlotsOfSchedule(
   return slotsOf(data);
 }
 
+export interface NativeUserSlot {
+  slot: NativeSyncSlot;
+  unreadable: NativeNetwork[];
+}
+
+function unreadableNetworks(outcomes: unknown): NativeNetwork[] {
+  if (!Array.isArray(outcomes)) return [];
+  return outcomes.filter(isJsonRecord).flatMap((outcome) => {
+    const { native, provider } = outcome;
+    if (!isJsonRecord(native) || SETTLED_NATIVE_STATUSES.includes(native.status)) return [];
+    if (parseNativeState(native) !== null) return [];
+    const network = isNativeNetwork(native.network) ? native.network : provider;
+    return isNativeNetwork(network) ? [network] : [];
+  });
+}
+
 export async function loadNativeSyncSlotsOfUser(
   supabase: SupabaseClient,
   userId: string,
   afterId: string | null,
-): Promise<NativeSyncSlot[]> {
+): Promise<NativeUserSlot[]> {
   const owned = supabase.from('scheduled_posts').select(SLOT_COLUMNS).eq('user_id', userId);
   const { data, error } = await (afterId === null ? owned : owned.gt('id', afterId))
     .order('id', { ascending: true })
     .limit(USER_PAGE_SIZE);
   if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
-  return slotsOf(data);
+  return data.flatMap((row) => {
+    const slot = nativeSyncSlotOf(row);
+    return slot === null ? [] : [{ slot, unreadable: unreadableNetworks(row.publish_outcomes) }];
+  });
 }
 
 export function nativeOutcomeOf(

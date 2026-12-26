@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nProvider } from '@/lib/i18n/provider';
+import { accountI18nEn } from '@/lib/i18n/locales/en/account';
 import { accountI18nPt as copy } from '@/lib/i18n/locales/pt/account';
 
 const h = vi.hoisted(() => ({
@@ -171,6 +172,13 @@ describe('DeleteAccountSection', () => {
     expect(confirmButton()).toBeEnabled();
     expect(h.assign).not.toHaveBeenCalled();
     expect(h.expired).toHaveBeenCalledTimes(response().status < 500 ? 1 : 0);
+  });
+
+  it('says how long a publishing post can block, and that an ended live stays ended', () => {
+    expect(copy.deletePublishing).toContain('até 30 minutos');
+    expect(accountI18nEn.deletePublishing).toContain('up to 30 minutes');
+    expect(copy.deleteNetworks).toContain('live já encerrada continua encerrada');
+    expect(accountI18nEn.deleteNetworks).toContain('live that already ended stays ended');
   });
 
   it('treats a lost connection as an unfinished deletion', async () => {
