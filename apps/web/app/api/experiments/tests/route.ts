@@ -5,7 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ListExperimentsQuerySchema, QueueExperimentBodySchema } from '@/lib/contracts/experiment-tests';
-import { checkPersonaScope, personaNotFound, personaRouteSession } from '@/lib/persona-route-auth';
+import { validatePersonaId, personaNotFound, personaRouteSession } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { listPersonaTests, queueTest, type QueueOutcome } from '@/lib/experiments/ab-tests-store';
 import { accountNotBound, testFailed, testInvalid } from '@/lib/experiments/ab-route-errors';
@@ -20,7 +20,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
   const query = ListExperimentsQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!query.success) return testInvalid(GET_ROUTE, query.error, '');
-  const personaId = checkPersonaScope(auth.personaIds, query.data.personaId, GET_ROUTE);
+  const personaId = validatePersonaId(query.data.personaId, GET_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   try {
     const tests = await listPersonaTests(createSupabaseServiceClient(), auth.userId, personaId);
@@ -45,7 +45,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (raw instanceof NextResponse) return raw;
   const body = QueueExperimentBodySchema.safeParse(raw);
   if (!body.success) return testInvalid(POST_ROUTE, body.error, 'body');
-  const personaId = checkPersonaScope(auth.personaIds, body.data.personaId, POST_ROUTE);
+  const personaId = validatePersonaId(body.data.personaId, POST_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   let outcome: QueueOutcome;
   try {

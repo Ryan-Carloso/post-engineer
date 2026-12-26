@@ -13,7 +13,6 @@ const ACCOUNT_IDS = {
   facebook: [],
   pinterest: [],
   '3speak': [],
-  rumble: [],
   fanvue: [],
   telegram: [],
   tumblr: [], ghost: [],

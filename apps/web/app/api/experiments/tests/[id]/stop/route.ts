@@ -4,7 +4,6 @@ import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { isMachineCaller, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { loadTest, stopTest, type StopOutcome } from '@/lib/experiments/ab-tests-store';
@@ -23,7 +22,7 @@ async function postHandler(request: Request, context: { params: Promise<{ id: st
   let outcome: StopOutcome;
   try {
     const test = await loadTest(supabase, auth.userId, id);
-    if (test === null || !isPersonaAllowed(auth.personaIds, test.personaId)) return testNotFound(ROUTE);
+    if (test === null) return testNotFound(ROUTE);
     outcome = await stopTest(supabase, auth.userId, id, isMachineCaller(auth) ? 'agent' : 'owner');
   } catch (error) {
     return testFailed(ROUTE, 'Failed to stop the test.', error);

@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const onUserActivity = vi.hoisted(() => vi.fn(async () => undefined));
 const getUser = vi.fn();
 const readAccessWindow = vi.fn();
 const readMonthlyPublishedPosts = vi.fn();
 const serviceClient = { tag: 'service' };
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/dispatch/user-activity', () => ({ onUserActivity }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(() => 'err-id') } }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => ({ auth: { getUser } }) }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => serviceClient }));
@@ -59,12 +61,24 @@ describe('readPublishUsage', () => {
     getUser.mockResolvedValue({ data: { user: null }, error: { message: 'Auth session missing!' } });
     await expect(readPublishUsage()).resolves.toEqual({ success: true, usage: null });
     expect(readAccessWindow).not.toHaveBeenCalled();
+    expect(onUserActivity).not.toHaveBeenCalled();
+  });
+
+  it('notes the activity of the signed-in user, even when the usage read fails', async () => {
+    readAccessWindow.mockRejectedValue(new Error('down'));
+    await expect(readPublishUsage()).resolves.toMatchObject({ success: false });
+    expect(onUserActivity).toHaveBeenCalledExactlyOnceWith('user-1');
+  });
+
+  it('does not wait for the activity hook before answering', async () => {
+    onUserActivity.mockImplementationOnce(() => new Promise<undefined>(() => undefined));
+    await expect(readPublishUsage()).resolves.toMatchObject({ success: true, usage: { publishedThisMonth: 37 } });
   });
 
   it('logs and reports a failure when the month count cannot be read', async () => {
     const cause = new Error('monthly post count failed: down');
     readMonthlyPublishedPosts.mockRejectedValue(cause);
     await expect(readPublishUsage()).resolves.toEqual({ success: false, error: 'publish usage unavailable' });
-    expect(logger.error).toHaveBeenCalledWith('[access] could not read the publish usage', cause, { userId: 'user-1' });
+    expect(logger.error).toHaveBeenCalledWith('[access] could not read the publish usage', cause, { user_id: 'user-1' });
   });
 });

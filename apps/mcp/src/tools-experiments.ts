@@ -7,7 +7,7 @@ import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 export const PromptComparisonShape = {
   window: z.enum(METRICS_WINDOWS).optional().describe('Metrics window to compare: 3d, 7d (default) or 28d.'),
-  persona: PERSONA_REF.optional().describe('Only count the posts of this persona, by name or id. A persona-scoped key can only narrow to one of its own personas.'),
+  persona: PERSONA_REF.optional().describe('Only count the posts of this persona, by name or id.'),
 };
 export const PromptComparisonSchema = z.object({
   window: PromptComparisonShape.window,

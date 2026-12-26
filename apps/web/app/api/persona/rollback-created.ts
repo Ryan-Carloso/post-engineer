@@ -22,7 +22,7 @@ export async function rollbackCreatedPersona(
     .eq('persona_id', created.personaId)
     .eq('user_id', created.userId);
   if (schedulesSelectError) {
-    logger.error(failureMessage, schedulesSelectError, { personaId: created.personaId, step: 'schedules-select' });
+    logger.error(failureMessage, schedulesSelectError, { persona_id: created.personaId, step: 'schedules-select' });
   }
   const scheduleIds = (Array.isArray(scheduleRows) ? scheduleRows : [])
     .map((row) => (typeof row === 'object' && row !== null ? (row as { id: unknown }).id : null))
@@ -35,7 +35,7 @@ export async function rollbackCreatedPersona(
       .in('schedule_id', scheduleIds)
       .eq('user_id', created.userId);
     if (slotsError) {
-      logger.error(failureMessage, slotsError, { personaId: created.personaId, step: 'scheduled_posts' });
+      logger.error(failureMessage, slotsError, { persona_id: created.personaId, step: 'scheduled_posts' });
     }
   }
 
@@ -45,7 +45,7 @@ export async function rollbackCreatedPersona(
     .eq('persona_id', created.personaId)
     .eq('user_id', created.userId);
   if (metricsError) {
-    logger.error(failureMessage, metricsError, { personaId: created.personaId, step: 'post_metrics' });
+    logger.error(failureMessage, metricsError, { persona_id: created.personaId, step: 'post_metrics' });
   }
 
   const { error: schedulesDeleteError } = await service
@@ -54,7 +54,7 @@ export async function rollbackCreatedPersona(
     .eq('persona_id', created.personaId)
     .eq('user_id', created.userId);
   if (schedulesDeleteError) {
-    logger.error(failureMessage, schedulesDeleteError, { personaId: created.personaId, step: 'schedules' });
+    logger.error(failureMessage, schedulesDeleteError, { persona_id: created.personaId, step: 'schedules' });
   }
 
   const { error } = await service
@@ -63,7 +63,7 @@ export async function rollbackCreatedPersona(
     .eq('id', created.personaId)
     .eq('user_id', created.userId);
   if (error) {
-    logger.error(failureMessage, error, { personaId: created.personaId });
+    logger.error(failureMessage, error, { persona_id: created.personaId });
   }
   await rollbackStoragePath(supabase, created.photoPath);
 }

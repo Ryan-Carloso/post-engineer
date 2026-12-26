@@ -27,7 +27,7 @@ interface Fixtures {
   schedule?: Record<string, unknown> | null;
   slots?: Record<string, unknown>[];
   persona?: Record<string, unknown> | null;
-  auth?: { isApiKey?: boolean; personaIds?: string[] | null };
+  auth?: { isApiKey?: boolean };
 }
 
 function fakeClient(fixtures: Fixtures) {
@@ -71,7 +71,7 @@ function request(query: string): NextRequest {
 function arrange(fixtures: Fixtures) {
   const { client, slotFilters } = fakeClient(fixtures);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, isApiKey: fixtures.auth?.isApiKey ?? false, personaIds: fixtures.auth?.personaIds ?? null },
+    auth: { userId: USER_ID, isApiKey: fixtures.auth?.isApiKey ?? false, keyId: 'key-1' },
     error: null,
   } as never);
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
@@ -139,12 +139,12 @@ describe('GET /api/schedule/cancel-preview', () => {
     expect((await response.json()).error).toContain('Schedule not found');
   });
 
-  it('refuses a scoped key on a schedule of another persona', async () => {
-    arrange({ schedule: SCHEDULE, auth: { isApiKey: true, personaIds: ['some-other-persona'] } });
+  it('answers an API key for a schedule of any persona of its owner', async () => {
+    arrange({ schedule: SCHEDULE, persona: PERSONA, slots: SLOTS, auth: { isApiKey: true } });
 
     const response = await GET(request(`?id=${SCHEDULE_ID}`));
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(200);
   });
 
   it('reports nothing to cancel for a schedule with no unpublished post', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, ThreadsError, TumblrError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError, providerAccountFailure } from '@/lib/upload/account-error';
 
@@ -61,13 +61,9 @@ describe('classifyUploadAccountError', () => {
     });
   });
 
-  it('maps local validation to content_rejected and a dead Rumble token to token_expired', () => {
+  it('maps local validation to content_rejected', () => {
     expect(classifyUploadAccountError(new ValidationError('No video file was sent')).errorCode).toBe('content_rejected');
     expect(classifyUploadAccountError(new ValidationError('FILE_TOO_LARGE')).errorCode).toBe('content_rejected');
-    expect(
-      classifyUploadAccountError(new RumbleError('invalid_token', 'RUMBLE_PUBLISH_FAILED: invalid access token', 200)).errorCode,
-    ).toBe('token_expired');
-    expect(classifyUploadAccountError(new RumbleError('upload_failed', 'Rumble upload failed', 503)).errorCode).toBe('transient');
   });
 
   it('maps typed Dev.to errors to account codes', () => {

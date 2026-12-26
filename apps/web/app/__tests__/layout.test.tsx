@@ -53,18 +53,11 @@ describe('app/layout — RootLayout', () => {
     expect(body?.className).toContain('min-h-dvh');
   });
 
-  it('renders the WhatsApp support button with the built-in number', () => {
+  it('leaves the WhatsApp button to the public pages', () => {
     render(<RootLayout>content</RootLayout>);
-    const link = screen.getByRole('link', { name: 'WhatsApp' });
-    expect(link).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
-    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
   });
 
-  it('opens WhatsApp with the localized help message prefilled', () => {
-    render(<RootLayout>content</RootLayout>);
-    const link = screen.getByRole('link', { name: 'WhatsApp' });
-    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/351962248268\?text=.+/);
-  });
 });
 
 describe('root layout metadata icons', () => {

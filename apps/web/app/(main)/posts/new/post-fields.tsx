@@ -81,9 +81,6 @@ export function PostFields({
             onChange={(event) => onChange({ title: event.target.value })}
             className={INPUT_CLASS}
           />
-          <FieldHint>
-            {t('composer.titleHint', { count: TITLE_MAX_LENGTH })}
-          </FieldHint>
           {issueFor('title') !== null && <InlineFieldError message={issueFor('title') ?? ''} />}
         </div>
 
@@ -105,9 +102,6 @@ export function PostFields({
             onChange={(event) => onChange({ description: event.target.value })}
             className={INPUT_CLASS}
           />
-          <FieldHint>
-            {t('composer.descriptionHint', { count: DESCRIPTION_MAX_LENGTH })}
-          </FieldHint>
           {issueFor('description') !== null && (
             <InlineFieldError message={issueFor('description') ?? ''} />
           )}

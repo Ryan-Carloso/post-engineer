@@ -99,6 +99,18 @@ function lastOutcomes(store: ReturnType<typeof makeStore>): AccountOutcome[] {
   return (update?.publish_outcomes ?? []) as AccountOutcome[];
 }
 
+async function confirmThrice(spy: AdapterSpy, outcome: AccountOutcome): Promise<AccountOutcome | undefined> {
+  let current = outcome;
+  for (const at of ['2026-11-27T18:06:00.000Z', '2026-11-27T18:11:00.000Z', '2026-11-27T18:26:00.000Z']) {
+    const run = build({ now: new Date(at), outcomes: [current], adapter: spy });
+    await publishSlot(run.deps, run.slot);
+    const next = lastOutcomes(run.store)[0];
+    if (next === undefined) return undefined;
+    current = next;
+  }
+  return current;
+}
+
 describe('the access check before a native publish', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -241,8 +253,127 @@ describe('the confirm check after a native publish', () => {
     const outcome = lastOutcomes(third.store)[0];
     expect(outcome).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true });
     expect(outcome?.native?.status).toBe('unknown');
-    expect(outcome?.notice).toContain('Check YouTube');
+    expect(outcome?.notice).toBe(
+      'YouTube did not tell us whether it published this post. Check YouTube before posting it again: ' +
+        'this slot will not publish it a second time.',
+    );
+    expect(outcome?.detail).toBe('native confirm still scheduled after 3 checks');
+    expect(outcome?.error).toBeNull();
     expect(third.store.updates.at(-1)).toMatchObject({ status: 'failed' });
+  });
+
+  it('classifies a dead-token confirm read as reconnect-required, never as opaque unknown', async () => {
+    const dead = adapter({
+      network: 'facebook',
+      read: vi.fn<NativeAdapter['read']>(async () => ({
+        ok: false,
+        code: 'unauthorized',
+        message: 'Meta rejected the page token Bearer secret-token-value',
+      })),
+    });
+    const outcome = await confirmThrice(
+      dead,
+      scheduled({
+        provider: 'facebook',
+        accountId: 'fb-1',
+        native: { network: 'facebook', remoteId: 'post-1', publishAt: SLOT_AT, syncedVersion: 1, status: 'scheduled' },
+        nextEventAt: CONFIRM_AT,
+      }),
+    );
+
+    expect(outcome).toMatchObject({ status: 'failed', code: 'token_expired', requiresUser: true });
+    expect(outcome?.native).toMatchObject({ status: 'unknown', checks: 3, confirmFailureCode: 'unauthorized' });
+    expect(outcome?.notice).toBe(
+      'Facebook may already have published this post, but we could not confirm it because the account ' +
+        'connection is no longer valid. Reconnect Facebook, then check Facebook before posting it again: ' +
+        'this slot will not publish it a second time.',
+    );
+    expect(outcome?.detail).toBe('native confirm unauthorized after 3 checks: Meta rejected the page token Bearer [redacted]');
+    expect(outcome?.error).toBe('Meta rejected the page token Bearer [redacted]');
+    expect(JSON.stringify(outcome)).not.toContain('secret-token-value');
+  });
+
+  it('keeps a transient confirm failure as publish_unknown with the adapter code and scrubbed detail', async () => {
+    const flaky = adapter({
+      read: vi.fn<NativeAdapter['read']>(async () => ({
+        ok: false,
+        code: 'transient',
+        message: 'network down Bearer secret-token-value',
+      })),
+    });
+    const outcome = await confirmThrice(flaky, scheduled({ nextEventAt: CONFIRM_AT }));
+
+    expect(outcome).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true });
+    expect(outcome?.native).toMatchObject({ status: 'unknown', checks: 3, confirmFailureCode: 'transient' });
+    expect(outcome?.notice).toBe(
+      'YouTube did not tell us whether it published this post. Check YouTube before posting it again: ' +
+        'this slot will not publish it a second time.',
+    );
+    expect(outcome?.detail).toBe('native confirm transient after 3 checks: network down Bearer [redacted]');
+    expect(outcome?.error).toBe('network down Bearer [redacted]');
+    expect(JSON.stringify(outcome)).not.toContain('secret-token-value');
+  });
+
+  it('an unauthorized confirm read stays reconnect-required even when a later check fails transiently', async () => {
+    const codes = ['unauthorized', 'unauthorized', 'transient'] as const;
+    let call = 0;
+    const mixed = adapter({
+      read: vi.fn<NativeAdapter['read']>(async () => {
+        const code = codes[call] ?? 'transient';
+        call += 1;
+        return { ok: false, code, message: code === 'unauthorized' ? 'token revoked' : 'network down' };
+      }),
+    });
+    const outcome = await confirmThrice(mixed, scheduled({ nextEventAt: CONFIRM_AT }));
+
+    expect(outcome).toMatchObject({ status: 'failed', code: 'token_expired', requiresUser: true });
+    expect(outcome?.native).toMatchObject({ status: 'unknown', checks: 3, confirmFailureCode: 'unauthorized' });
+    expect(outcome?.detail).toBe('native confirm unauthorized after 3 checks: token revoked');
+  });
+
+  it('a confirm read that recovers after an unauthorized failure still marks the post published', async () => {
+    let call = 0;
+    const recovering = adapter({
+      read: vi.fn<NativeAdapter['read']>(async () => {
+        call += 1;
+        if (call === 1) return { ok: false, code: 'unauthorized', message: 'token revoked' };
+        return { ok: true, value: { status: 'published', url: 'https://www.youtube.com/watch?v=vid-1' } };
+      }),
+    });
+    const first = build({ now: CONFIRM_FIRE, outcomes: [scheduled({ nextEventAt: CONFIRM_AT })], adapter: recovering });
+    await publishSlot(first.deps, first.slot);
+    const afterFirst = lastOutcomes(first.store)[0];
+    expect(afterFirst).toMatchObject({ status: 'scheduled', native: { checks: 1, confirmFailureCode: 'unauthorized' } });
+
+    const second = build({
+      now: new Date('2026-11-27T18:11:00.000Z'),
+      outcomes: afterFirst === undefined ? [] : [afterFirst],
+      adapter: recovering,
+    });
+    await publishSlot(second.deps, second.slot);
+
+    const outcome = lastOutcomes(second.store)[0];
+    expect(outcome).toMatchObject({ status: 'published', videoUrl: 'https://www.youtube.com/watch?v=vid-1' });
+    expect(outcome?.native?.status).toBe('confirmed');
+    expect(outcome?.native?.confirmFailureCode).toBeUndefined();
+    expect(outcome?.detail).toBeUndefined();
+  });
+
+  it('a successful confirm read after an unauthorized failure clears the reconnect classification', async () => {
+    let call = 0;
+    const recovering = adapter({
+      read: vi.fn<NativeAdapter['read']>(async () => {
+        call += 1;
+        if (call === 1) return { ok: false, code: 'unauthorized', message: 'token revoked' };
+        return { ok: true, value: { status: 'scheduled', url: null } };
+      }),
+    });
+    const outcome = await confirmThrice(recovering, scheduled({ nextEventAt: CONFIRM_AT }));
+
+    expect(outcome).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true });
+    expect(outcome?.native?.confirmFailureCode).toBeUndefined();
+    expect(outcome?.detail).toBe('native confirm still scheduled after 3 checks');
+    expect(outcome?.error).toBeNull();
   });
 
   it('fails the account with a clear message when the item is gone', async () => {
@@ -258,9 +389,10 @@ describe('the confirm check after a native publish', () => {
     await publishSlot(deps, slot);
 
     const outcome = lastOutcomes(store)[0];
-    expect(outcome).toMatchObject({ status: 'failed' });
-    expect(outcome?.native?.status).toBe('cancelled');
-    expect(outcome?.error).toContain('no longer has this scheduled post');
+    expect(outcome).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true });
+    expect(outcome?.native).toMatchObject({ status: 'cancelled', checks: 1, confirmFailureCode: 'not_found' });
+    expect(outcome?.error).toBe('YouTube no longer has this scheduled post, so it was not published');
+    expect(outcome?.detail).toBe('native confirm not_found after 1 check: YouTube no longer has this scheduled post, so it was not published');
     expect(outcome?.nextEventAt).toBeUndefined();
   });
 

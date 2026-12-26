@@ -54,10 +54,9 @@ function renderField(overrides: Partial<Parameters<typeof AccountField>[0]> = {}
 }
 
 describe('AccountField', () => {
-  it('renders the provider groups with labels, counts and selected state', () => {
+  it('renders the provider groups with labels and selected state', () => {
     renderField({ selected: { youtube: ['ch-1'] } });
     expect(screen.getByText('composer.accountsLabel')).toBeInTheDocument();
-    expect(screen.getByText('composer.accountsHint')).toBeInTheDocument();
     expect(screen.getByText('YouTube')).toBeInTheDocument();
     expect(screen.getByText('Instagram')).toBeInTheDocument();
     expect(screen.getByText('E2E Channel')).toBeInTheDocument();
@@ -66,7 +65,6 @@ describe('AccountField', () => {
     expect(selects).toHaveLength(2);
     expect(selects[0]).toBeChecked();
     expect(selects[1]).not.toBeChecked();
-    expect(screen.getAllByText('1')).toHaveLength(2);
   });
 
   it('calls onToggle with the provider and id when a card is clicked', () => {

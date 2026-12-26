@@ -1,67 +1,57 @@
 'use client';
 
+import Link from 'next/link';
 import { usePersonaListQuery } from '@/lib/api';
+import { Button } from '@/components/ui/button';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useI18n } from '@/lib/i18n/provider';
 import { PlusIcon, ProfileIcon } from '@/lib/ui';
-import { EmptyState } from '@/components/ui/empty-state';
+import { AccountsSection } from '../accounts/accounts-section';
 import { PersonasList } from './personas-sections';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 
-export default function PersonasPage() {
+export default function ChannelsPage() {
   const { t } = useI18n();
-  const personasQuery = usePersonaListQuery();
+  return (
+    <div className="space-y-14">
+      <section>
+        <PageHeader
+          title={t('nav.channels')}
+          actions={<Button asChild variant="outline"><Link href="/persona"><PlusIcon />{t('personas.createNew')}</Link></Button>}
+        />
+        <div className="mt-8"><Personas /></div>
+      </section>
+      <AccountsSection />
+    </div>
+  );
+}
 
-  if (personasQuery.isError) {
+function Personas() {
+  const { t } = useI18n();
+  const query = usePersonaListQuery();
+  if (query.isError) {
     return (
       <EmptyState
         tone="error"
-        titleAs="h1"
+        titleAs="h2"
         title={t('personas.loadError')}
         description={t('personas.loadErrorHint')}
         action={(
-          <Button variant="ghost"
-            type="button"
-            disabled={personasQuery.isFetching}
-            onClick={() => void personasQuery.refetch()}
-            className="inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink disabled:opacity-60"
-          >
-            {t('personas.tryAgain')}
-          </Button>
+          <Button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{t('personas.tryAgain')}</Button>
         )}
       />
     );
   }
-
-  const loading = personasQuery.isPending || personasQuery.isLoading || personasQuery.data === undefined;
-  const personas = personasQuery.data ?? [];
-
+  const personas = query.data;
+  if (personas === undefined) return <DeferredLoading loading label={t('loading.page')} />;
   return (
-    <div className="space-y-8">
-      <PageHeader variant="accent" icon={<ProfileIcon />} title={t('personas.title')} description={t('personas.subtitle')} />
-      <DeferredLoading loading={loading} label={t('loading.page')}>
-        {personas.length === 0 ? (
-          <EmptyState
-            icon={ProfileIcon}
-            titleAs="h2"
-            title={t('personas.emptyTitle')}
-            description={t('personas.emptyHint')}
-            action={(
-              <Link
-                href="/persona"
-                className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink shadow-sm transition-all hover:bg-accent-hover hover:shadow-md [&_svg]:size-4"
-              >
-                <PlusIcon />
-                {t('personas.createFirst')}
-              </Link>
-            )}
-          />
-        ) : (
-          <PersonasList personas={personas} />
-        )}
-      </DeferredLoading>
-    </div>
+    <>
+      {personas.length === 0 ? (
+        <EmptyState icon={ProfileIcon} titleAs="h2" title={t('personas.emptyTitle')} description={t('personas.emptyHint')} />
+      ) : (
+        <PersonasList personas={personas} />
+      )}
+    </>
   );
 }

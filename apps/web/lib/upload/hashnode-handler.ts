@@ -127,7 +127,7 @@ async function publishAccount(input: {
       await touchSocialAccount(supabase, ownerUserId, 'hashnode', accountId);
     } catch (error) {
       logger.warn('[publish-hashnode] last_used_at touch failed after publishing', {
-        accountId,
+        account_id: accountId,
         error,
       });
     }

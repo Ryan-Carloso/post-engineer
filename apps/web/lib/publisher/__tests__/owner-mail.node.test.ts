@@ -108,11 +108,11 @@ describe('notifyPublishFailed', () => {
   it('falls back to the raw account id and to the provider label when the name is unknown', async () => {
     const { deps, fetchMock } = build({ accounts: [] });
     await notifyPublishFailed(
-      { ...FAILED, failures: [{ provider: 'rumble', accountId: 'ru-9', reason: '' }, { provider: 'fanvue', accountId: '', reason: 'x' }] },
+      { ...FAILED, failures: [{ provider: 'mastodon', accountId: 'ru-9', reason: '' }, { provider: 'fanvue', accountId: '', reason: 'x' }] },
       deps,
     );
     const { text } = sentBody(fetchMock);
-    expect(text).toContain('Rumble — ru-9');
+    expect(text).toContain('Mastodon — ru-9');
     expect(text).toContain('Fanvue — Fanvue — x');
   });
 

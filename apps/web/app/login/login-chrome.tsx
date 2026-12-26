@@ -6,85 +6,17 @@ import { useSearchParams } from 'next/navigation';
 import ThemeSwitcher from '@/components/theme-switcher';
 import { useI18n } from '@/lib/i18n/provider';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
-import { LegalLinks } from '@/components/ui/legal-links';
-import { BoltIcon } from '@/lib/ui';
 import AppLogo from '@/components/ui/app-logo';
-import { ArrowRight, CalendarDays, ChartBar } from 'lucide-react';
 
-export const LoginHero = () => {
-  const { t } = useI18n();
-  const features = [
-    { titleKey: 'feature1Title' as const, hintKey: 'feature1Hint' as const, icon: <BoltIcon /> },
-    { titleKey: 'feature2Title' as const, hintKey: 'feature2Hint' as const, icon: <CalendarDays className="size-5 text-brand" /> },
-    { titleKey: 'feature3Title' as const, hintKey: 'feature3Hint' as const, icon: <ChartBar className="size-5 text-brand" /> },
-  ];
-  return (
-    <aside className="relative hidden w-[52%] flex-col justify-between overflow-hidden bg-ink p-12 lg:flex xl:p-16">
-      <div className="relative flex items-center gap-2.5">
-        <AppLogo size={40} className="rounded-xl shadow-lg" />
-        <span className="text-xl font-bold tracking-tight text-on-ink">Post Engineer</span>
-      </div>
-
-      <div className="relative max-w-lg">
-        <span className="inline-flex rounded-full bg-card/10 px-4 py-1.5 text-xs font-semibold text-brand ring-1 ring-white/10">
-          {t('login.heroBadge')}
-        </span>
-        <h1 className="leading-tight mt-6 text-4xl font-extrabold tracking-tight text-on-ink xl:text-5xl">
-          {t('login.heroTitle')}{' '}
-          <span className="text-brand">
-            {t('login.heroTitleAccent')}
-          </span>
-        </h1>
-        <p className="mt-5 text-lg leading-relaxed text-on-ink/60">
-          {t('login.heroDescription')}
-        </p>
-
-        <ul className="mt-10 space-y-6">
-          {features.map((feature) => (
-            <li key={feature.titleKey} className="flex items-center gap-4">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand/15 text-brand ring-1 ring-brand/25 [&>svg]:size-5">
-                {feature.icon}
-              </span>
-              <div>
-                <p className="font-semibold text-on-ink">{t(`login.${feature.titleKey}`)}</p>
-                <p className="text-sm text-on-ink/55">{t(`login.${feature.hintKey}`)}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="relative flex items-center gap-2 text-brand">
-        <p className="text-lg font-medium italic">{t('login.heroNote')}</p>
-      </div>
-    </aside>
-  );
-};
-
-export const LoginTopBar = () => {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center justify-end gap-4 px-8 pt-7">
-      <ThemeSwitcher className="p-0.5" />
-      <LocaleSwitcher />
-      <p className="text-sm text-muted-text">
-        {t('login.noAccount')}{' '}
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
-        >
-          {t('login.createAccount')}
-          <ArrowRight className="size-3.5" />
-        </Link>
-      </p>
-    </div>
-  );
-};
+export const LoginTopBar = () => (
+  <div className="flex items-center justify-end gap-4 px-5 pt-5 sm:px-8">
+    <ThemeSwitcher className="p-0.5" />
+    <LocaleSwitcher />
+  </div>
+);
 
 export const LoginCard = ({ children }: { children: ReactNode }) => (
-  <div className="w-full max-w-md rounded-3xl border border-hairline bg-card p-8 shadow-xl sm:p-10">
-    {children}
-  </div>
+  <div className="w-full max-w-sm">{children}</div>
 );
 
 export const LoginPasswordDisclosure = ({ children }: { children: ReactNode }) => {
@@ -103,16 +35,10 @@ export const LoginCardHeader = () => {
   const { t } = useI18n();
   return (
     <div className="mb-8 text-center">
-      <div className="flex items-center justify-center gap-2.5">
-        <AppLogo size={40} className="rounded-xl shadow-lg" />
-        <span className="text-xl font-bold tracking-tight text-ink">Post Engineer</span>
-      </div>
-      <h2 className="mt-6 text-3xl font-bold tracking-tight text-ink">
+      <AppLogo size={48} className="mx-auto rounded-xl" />
+      <h1 className="mt-5 text-2xl font-semibold tracking-tight text-ink">
         {t('login.title')}
-      </h2>
-      <p className="mx-auto mt-2.5 max-w-xs text-sm leading-relaxed text-muted-text">
-        {t('login.subtitle')}
-      </p>
+      </h1>
     </div>
   );
 };
@@ -139,7 +65,7 @@ export const LoginAuthNotice = () => {
 export const LoginAgreeNote = () => {
   const { t } = useI18n();
   return (
-    <p className="mt-7 border-t border-sunken pt-6 text-center text-xs leading-relaxed text-faint">
+    <p className="mt-7 text-center text-xs leading-relaxed text-faint">
       {t('login.agreePrefix')}{' '}
       <Link href="/terms" className="font-medium text-brand hover:underline">
         {t('footer.terms')}
@@ -150,15 +76,5 @@ export const LoginAgreeNote = () => {
       </Link>
       .
     </p>
-  );
-};
-
-export const LoginBottomBar = () => {
-  const { t } = useI18n();
-  return (
-    <div className="flex flex-col items-center gap-3 px-8 pb-7 text-xs text-faint sm:flex-row sm:justify-between">
-      <p>{t('footer.rights', { year: new Date().getFullYear() })}</p>
-      <LegalLinks className="gap-5" />
-    </div>
   );
 };

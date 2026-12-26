@@ -76,22 +76,20 @@ beforeEach(() => {
 });
 
 describe('loadLivePosts', () => {
-  it('keeps published posts in the persona filter and hides persona-less posts from a scoped key', async () => {
+  it('keeps published posts in the requested persona filter and includes persona-less posts unfiltered', async () => {
     const { client } = fakeClient({ scheduled_posts: POSTS, schedules: SCHEDULES });
-    const all = await loadLivePosts(client, 'user-1', { personaId: null, personaIds: null });
+    const all = await loadLivePosts(client, 'user-1', { personaId: null });
     expect(all.map((post) => post.id)).toEqual(['own', 'other', 'orphan']);
     expect(all[2]?.outcomes).toEqual([]);
-    const persona = await loadLivePosts(client, 'user-1', { personaId: PERSONA, personaIds: null });
+    const persona = await loadLivePosts(client, 'user-1', { personaId: PERSONA });
     expect(persona.map((post) => post.id)).toEqual(['own']);
-    const none = await loadLivePosts(client, 'user-1', { personaId: METRICS_NONE, personaIds: null });
+    const none = await loadLivePosts(client, 'user-1', { personaId: METRICS_NONE });
     expect(none.map((post) => post.id)).toEqual(['orphan']);
-    const scoped = await loadLivePosts(client, 'user-1', { personaId: null, personaIds: [PERSONA] });
-    expect(scoped.map((post) => post.id)).toEqual(['own']);
   });
 
   it('throws when the posts read fails', async () => {
     const { client } = fakeClient({ scheduled_posts: { data: null, error: { message: 'down' } } });
-    await expect(loadLivePosts(client, 'user-1', { personaId: null, personaIds: null })).rejects.toThrow('live posts lookup failed: down');
+    await expect(loadLivePosts(client, 'user-1', { personaId: null })).rejects.toThrow('live posts lookup failed: down');
   });
 });
 
@@ -109,7 +107,7 @@ describe('liveCountsFor', () => {
       { scheduled_posts: POSTS, schedules: SCHEDULES, post_metrics_latest: latest },
       { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
     );
-    const live = await liveCountsFor(client, 'user-1', { personaId: PERSONA, personaIds: null }, { provider: null, accountId: null });
+    const live = await liveCountsFor(client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null });
     expect(rpc).toHaveBeenCalledWith('claim_post_metrics_refresh', expect.objectContaining({
       p_user_id: 'user-1',
       p_min_age: '3600 seconds',
@@ -124,10 +122,10 @@ describe('liveCountsFor', () => {
 
   it('answers no live counts, and logs, when a read fails', async () => {
     const { client } = fakeClient({ scheduled_posts: { data: null, error: { message: 'down' } } });
-    expect(await liveCountsFor(client, 'user-1', { personaId: null, personaIds: null }, { provider: null, accountId: null })).toEqual([]);
+    expect(await liveCountsFor(client, 'user-1', { personaId: null }, { provider: null, accountId: null })).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith('[metrics-live] live posts unavailable', { error: 'live posts lookup failed: down' });
     const failingClaim = fakeClient({ scheduled_posts: POSTS, schedules: SCHEDULES }, { data: null, error: { message: 'busy' } });
-    expect(await liveCountsFor(failingClaim.client, 'user-1', { personaId: null, personaIds: null }, { provider: null, accountId: null })).toEqual([]);
+    expect(await liveCountsFor(failingClaim.client, 'user-1', { personaId: null }, { provider: null, accountId: null })).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith('[metrics-live] live counts unavailable', { error: 'live refresh claim failed: busy' });
   });
 
@@ -145,7 +143,7 @@ describe('liveCountsFor', () => {
       { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
     );
     const live = await liveCountsFor(
-      client, 'user-1', { personaId: PERSONA, personaIds: null }, { provider: null, accountId: null }, { refresh: 'background' },
+      client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null }, { refresh: 'background' },
     );
     expect(live).toEqual([expect.objectContaining({ postId: 'own', views: 12 })]);
     expect(fetchLiveCounters).not.toHaveBeenCalled();
@@ -162,7 +160,7 @@ describe('liveCountsFor', () => {
       { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
     );
     await liveCountsFor(
-      client, 'user-1', { personaId: PERSONA, personaIds: null }, { provider: null, accountId: null }, { refresh: 'background' },
+      client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null }, { refresh: 'background' },
     );
     await vi.waitFor(() => expect(fetchLiveCounters).toHaveBeenCalledTimes(1));
   });

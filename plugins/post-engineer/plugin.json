@@ -23,7 +23,7 @@
       "interface": {
         "displayName": "Post Engineer",
         "shortDescription": "Publish social media posts",
-        "longDescription": "Post Engineer schedules and publishes finished videos and images to the social accounts of your personas: YouTube, Instagram, Facebook, TikTok, LinkedIn, Threads, Pinterest, Bluesky, Telegram, Rumble, 3Speak and Fanvue. Use it to keep a publishing calendar, upload media, create scripts, run experiments, and read the metrics of what was published. It does not generate video or images: bring media from your own tool, upload it, then publish. The OAuth connection reaches every persona in the account, including personas created later; to limit an agent to specific personas, use the local MCP server with an API key instead.",
+        "longDescription": "Post Engineer schedules and publishes finished videos and images to the social accounts of your personas: YouTube, Instagram, Facebook, TikTok, LinkedIn, Threads, Pinterest, Bluesky, Telegram, 3Speak and Fanvue. Use it to keep a publishing calendar, upload media, create scripts, run experiments, and read the metrics of what was published. It does not generate video or images: bring media from your own tool, upload it, then publish. The OAuth connection reaches every persona in the account, including personas created later; to limit an agent to specific personas, use the local MCP server with an API key instead.",
         "developerName": "Ryan Carlos da Costa",
         "category": "Creativity",
         "capabilities": [

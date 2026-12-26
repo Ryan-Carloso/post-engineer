@@ -33,7 +33,6 @@ export const ScheduleRowSchema = z.object({
   pinterest_account_ids: z.array(z.string()),
   pinterest_board_id: z.string().nullable(),
   threespeak_account_ids: z.array(z.string()),
-  rumble_account_ids: z.array(z.string()),
   fanvue_account_ids: z.array(z.string()),
   telegram_account_ids: z.array(z.string()),
   tumblr_account_ids: z.array(z.string()),

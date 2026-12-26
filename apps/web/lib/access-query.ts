@@ -19,10 +19,11 @@ export async function fetchAccessStatus(now: () => Date = () => new Date()): Pro
   return { ...status, publishedThisMonth: result.usage.publishedThisMonth, monthlyLimit: result.usage.monthlyLimit };
 }
 
-export function useAccessQuery() {
+export function useAccessQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<AccessSnapshot | null>({
     queryKey: ACCESS_QUERY_KEY,
     queryFn: () => fetchAccessStatus(),
     staleTime: 5 * 60_000,
+    enabled,
   });
 }

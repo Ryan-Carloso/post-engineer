@@ -326,7 +326,6 @@ describe('a Meta body is not an HTTP status', () => {
     expect(classifyAccountBreak(new Error('unable to authenticate data'))).toBe('token_undecryptable');
     expect(classifyAccountBreak({ name: 'BlueskyError', code: 'email_not_verified' })).toBe('email_not_verified');
     expect(classifyAccountBreak({ name: 'BlueskyError', code: 'invalid_credentials' })).toBe('unauthorized');
-    expect(isUnauthorizedError({ name: 'RumbleError', code: 'invalid_token' })).toBe(true);
     expect(isUnauthorizedError(new Error('Unauthorized'))).toBe(true);
     expect(isUnauthorizedError(new Error('unauthorized extra'))).toBe(false);
   });

@@ -43,7 +43,7 @@ export async function loadReplaySlots(
     .eq('user_id', userId)
     .maybeSingle();
   if (existingError) {
-    logger.error('[publish-existing] idempotency lookup failed', existingError, { scheduleId, userId });
+    logger.error('[publish-existing] idempotency lookup failed', existingError, { schedule_id: scheduleId, user_id: userId });
     return { error: internalError(route) };
   }
   if (!existing) return null;
@@ -53,7 +53,7 @@ export async function loadReplaySlots(
     .eq('schedule_id', scheduleId)
     .order('slot_at');
   if (slotsError) {
-    logger.error('[publish-existing] replay slots lookup failed', slotsError, { scheduleId, userId });
+    logger.error('[publish-existing] replay slots lookup failed', slotsError, { schedule_id: scheduleId, user_id: userId });
     return { error: internalError(route) };
   }
   const rows: unknown[] = Array.isArray(slots) ? slots : [];

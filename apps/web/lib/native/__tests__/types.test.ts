@@ -73,6 +73,16 @@ describe('parseNativeState', () => {
     ).toMatchObject({ remoteUrl: 'https://youtu.be/vid-1', checks: 1, outOfSyncReason: 'the network refused the edit' });
   });
 
+  it('remembers the last native confirm failure code and drops an unknown one', () => {
+    expect(parseNativeState(state({ status: 'unknown', checks: 3, confirmFailureCode: 'unauthorized' }))).toMatchObject({
+      status: 'unknown',
+      checks: 3,
+      confirmFailureCode: 'unauthorized',
+    });
+    expect(parseNativeState(state({ confirmFailureCode: 'exploded' }))).not.toHaveProperty('confirmFailureCode');
+    expect(parseNativeState(state({ confirmFailureCode: 190 }))).not.toHaveProperty('confirmFailureCode');
+  });
+
   it('remembers that the network refused the delete', () => {
     expect(parseNativeState(state({ status: 'out_of_sync', resyncable: false }))).toMatchObject({
       status: 'out_of_sync',

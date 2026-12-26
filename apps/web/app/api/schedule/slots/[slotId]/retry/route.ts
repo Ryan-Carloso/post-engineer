@@ -4,7 +4,6 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { personaScopeOf } from '@/lib/post-detail';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
@@ -28,7 +27,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
 
   const supabase =
     auth.isApiKey === true || auth.isOAuth === true ? createSupabaseServiceClient() : await createSupabaseServerClient();
-  const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
+  const owned = await loadOwnedSlot(supabase, slotId, auth.userId);
   if ('error' in owned) return owned.error;
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
@@ -42,7 +41,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     p_now: new Date().toISOString(),
   });
   if (error) {
-    logger.error('[api/schedule/slots] retry failed', error, { slotId, userId: auth.userId });
+    logger.error('[api/schedule/slots] retry failed', error, { slotId, user_id: auth.userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
   }
   if (data === 'ok') {

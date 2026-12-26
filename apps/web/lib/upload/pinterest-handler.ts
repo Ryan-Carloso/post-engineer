@@ -109,7 +109,8 @@ async function publishAccount(upload: PinterestUpload, accountId: string): Promi
     const remote = remoteAccountResult(accountId, error);
     if (remote !== null) return remote;
     logger.warn('upload-content/pinterest: one account failed (continuing with the rest)', {
-      metadata: { accountId, error: error instanceof Error ? error.message : 'Unknown error' },
+      account_id: accountId,
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
     reportAccountUnauthorized('pinterest', accountId, upload.ownerUserId, error);
     return accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error'));

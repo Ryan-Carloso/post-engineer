@@ -105,7 +105,7 @@ describe('storeScheduledImage', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[publish-existing] scheduled image storage failed',
       expect.objectContaining({ message: 'bucket gone' }),
-      expect.objectContaining({ userId: USER_ID }),
+      expect.objectContaining({ user_id: USER_ID }),
     );
   });
 });

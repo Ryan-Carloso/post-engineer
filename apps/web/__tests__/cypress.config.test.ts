@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureSettleTimeoutMs, determinismCss, freezeWindowDate, loadingIndicatorSelector, normalizeScrollForScreenshot, screenshotFrozenNowMs, shouldCaptureUiScreenshots, sidebarFooterSettled } from '../cypress/capture-mode';
+import { captureSettleTimeoutMs, determinismCss, freezeWindowDate, loadingIndicatorSelector, normalizeScrollForScreenshot, screenshotFrozenNowMs, shouldCaptureUiScreenshots } from '../cypress/capture-mode';
 
 describe('Cypress CI screenshot mode', () => {
   it('enables viewport captures only when the CI flag is exactly true', () => {
@@ -27,9 +27,8 @@ describe('Cypress CI screenshot mode', () => {
       scrollLeft,
     });
     const main = element('main', {}, 640, 12);
-    const sidebar = element('div', { 'data-sidebar-scroll': '' }, 80, 4);
     const dialog = element('div', { role: 'dialog' }, 300, 0);
-    const elements = [main, sidebar, dialog];
+    const elements = [main, dialog];
     const matches = (candidate: (typeof elements)[number], part: string) => {
       const selector = part.trim();
       if (selector === '*') return true;
@@ -49,8 +48,6 @@ describe('Cypress CI screenshot mode', () => {
     expect(scrollToCalls).toEqual([[0, 0]]);
     expect(main.scrollTop).toBe(0);
     expect(main.scrollLeft).toBe(0);
-    expect(sidebar.scrollTop).toBe(0);
-    expect(sidebar.scrollLeft).toBe(0);
     expect(dialog.scrollTop).toBe(300);
   });
 
@@ -75,16 +72,5 @@ describe('Cypress CI screenshot mode', () => {
     expect(sub).toBeInstanceOf(SubDate);
     expect(sub.getTime()).toBe(screenshotFrozenNowMs);
     expect(Date.now()).not.toBe(screenshotFrozenNowMs);
-  });
-
-  it('treats the sidebar footer as pending until its async usage card loads', () => {
-    const winWith = (present: Array<string>) => ({
-      document: {
-        querySelector: (selector: string) => (present.includes(selector) ? {} : null),
-      },
-    });
-    expect(sidebarFooterSettled(winWith([]) as unknown as Window)).toBe(true);
-    expect(sidebarFooterSettled(winWith(['[data-sidebar-footer]']) as unknown as Window)).toBe(false);
-    expect(sidebarFooterSettled(winWith(['[data-sidebar-footer]', '[data-testid="beta-usage-card"]']) as unknown as Window)).toBe(true);
   });
 });

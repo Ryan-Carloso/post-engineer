@@ -18,7 +18,7 @@ readonly E2E_ACCESS_UNTIL="2999-01-01T00:00:00Z"
 auth_headers=(-H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "Content-Type: application/json")
 
 user_body="$(jq -n --arg email "$E2E_TEST_EMAIL" --arg password "$E2E_TEST_PASSWORD" \
-  '{email: $email, password: $password, email_confirm: true, user_metadata: {onboarding_wizard_seen: true}}')"
+  '{email: $email, password: $password, email_confirm: true}')"
 user_json="$(curl -fsS -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/admin/users" "${auth_headers[@]}" -d "$user_body")"
 user_id="$(jq -er '.id' <<<"$user_json")"
 

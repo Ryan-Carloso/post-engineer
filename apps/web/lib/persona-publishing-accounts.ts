@@ -4,7 +4,7 @@ import { SOCIAL_PROVIDERS, type SocialProvider } from './providers/registry';
 export type PersonaDefaultAccounts = Record<SocialProvider, string[]>;
 
 export function emptyPersonaDefaultAccounts(): PersonaDefaultAccounts {
-  return { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] };
+  return { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] };
 }
 
 export function totalBoundAccounts(accounts: PersonaDefaultAccounts): number {
@@ -198,44 +198,6 @@ export async function getPersonaDefaultAccountsForPersonas(
     defaults[provider].push(accountId);
   }
   return byPersona;
-}
-
-function stringFieldValues(rows: { [field: string]: unknown }[] | null, field: string): string[] {
-  const values: string[] = [];
-  if (rows !== null) {
-    for (const row of rows) {
-      const value = row[field];
-      if (typeof value === 'string' && value !== '') values.push(value);
-    }
-  }
-  return values;
-}
-
-export async function listAccountBoundPersonaIds(
-  supabase: SupabaseClient,
-  userId: string,
-  provider: SocialProvider,
-  providerAccountId: string,
-): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('persona_default_accounts')
-    .select('persona_id')
-    .eq('provider', provider)
-    .eq('provider_account_id', providerAccountId);
-  if (error) {
-    throw new Error(`Failed to list account persona bindings: ${error.message}`);
-  }
-  const boundIds = [...new Set(stringFieldValues(data, 'persona_id'))];
-  if (boundIds.length === 0) return [];
-  const { data: owned, error: ownedError } = await supabase
-    .from('personas')
-    .select('id')
-    .eq('user_id', userId)
-    .in('id', boundIds);
-  if (ownedError) {
-    throw new Error(`Failed to list account persona bindings: ${ownedError.message}`);
-  }
-  return stringFieldValues(owned, 'id');
 }
 
 export interface SetPersonaDefaultAccountsParams {

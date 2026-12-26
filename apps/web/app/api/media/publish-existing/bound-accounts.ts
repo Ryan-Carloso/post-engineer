@@ -18,7 +18,7 @@ function personaNotFound(route: string): NextResponse {
 }
 
 function lookupFailed(route: string, error: unknown, userId: string): NextResponse {
-  logger.error('[publish-existing] persona lookup failed', error, { userId });
+  logger.error('[publish-existing] persona lookup failed', error, { user_id: userId });
   return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
     route,
     code: ERROR_CODES.INTERNAL_ERROR,
