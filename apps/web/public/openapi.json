@@ -684,16 +684,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -789,16 +779,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5034,7 +5014,7 @@
                                 },
                                 "publishFailures": {
                                   "type": "object",
-                                  "description": "Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. A persona-scoped key counts only its personas. The group with a null versionId is always zero.",
+                                  "description": "Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. The group with a null versionId is always zero.",
                                   "properties": {
                                     "failed": {
                                       "type": "integer",
@@ -5150,7 +5130,7 @@
             "name": "personaId",
             "in": "query",
             "required": false,
-            "description": "Compare only the videos of this persona. A malformed value answers 400. A persona outside the scope of a scoped API key returns no results; the filter never widens that scope.",
+            "description": "Compare only the videos of this persona. A malformed value answers 400.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -5394,16 +5374,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "personaId is outside the scope of the API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5663,16 +5633,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "personaId is outside the scope of the API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6111,7 +6071,7 @@
             }
           },
           "404": {
-            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
+            "description": "Unknown script (SCRIPT_NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6382,7 +6342,7 @@
             }
           },
           "404": {
-            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
+            "description": "Unknown script (SCRIPT_NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6688,16 +6648,6 @@
               }
             }
           },
-          "403": {
-            "description": "personaId is outside the scope of the API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -6890,16 +6840,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -7081,16 +7021,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7516,16 +7446,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -7658,16 +7578,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7817,16 +7727,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8014,16 +7914,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -8136,16 +8026,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8693,7 +8573,7 @@
             }
           },
           "404": {
-            "description": "No such post, or a persona-scoped API key whose scope does not hold the post persona.",
+            "description": "No such post.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9140,16 +9020,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The persona or a destination account is outside the key scope.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10090,16 +9960,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -10474,16 +10334,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Persona not found.",
             "content": {
@@ -10743,16 +10593,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11154,7 +10994,7 @@
             }
           },
           "404": {
-            "description": "No such test, or a persona-scoped API key whose scope does not hold the test persona.",
+            "description": "No such test.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11395,16 +11235,6 @@
               }
             }
           },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found.",
             "content": {
@@ -11637,16 +11467,6 @@
           },
           "401": {
             "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {

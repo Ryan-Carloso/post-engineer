@@ -3,7 +3,6 @@ import { WHATSAPP_GROUP_URL } from '@/lib/public-links';
 export const ERROR_CODES = {
   PERSONA_NOT_FOUND: 'PERSONA_NOT_FOUND',
   PERSONA_ACCESS_DENIED: 'PERSONA_ACCESS_DENIED',
-  PERSONA_SCOPE_DENIED: 'PERSONA_SCOPE_DENIED',
   SOCIAL_ACCOUNT_NOT_OWNED: 'SOCIAL_ACCOUNT_NOT_OWNED',
   INVALID_PROVIDER_ACCOUNT: 'INVALID_PROVIDER_ACCOUNT',
   NO_CONNECTED_ACCOUNTS: 'NO_CONNECTED_ACCOUNTS',
@@ -119,7 +118,6 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_NOT_FOUND: 'Persona does not exist or is not accessible.',
   PERSONA_ACCESS_DENIED: 'You do not have access to this persona.',
-  PERSONA_SCOPE_DENIED: 'This API key cannot access the selected persona.',
   SOCIAL_ACCOUNT_NOT_OWNED: 'Selected {provider} account does not belong to this user.',
   INVALID_PROVIDER_ACCOUNT: 'Selected account cannot be used with this provider.',
   NO_CONNECTED_ACCOUNTS: 'No connected {provider} account found.',

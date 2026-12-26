@@ -24,7 +24,6 @@ export const persona = {
   errServer: 'Não foi possível conectar ao servidor. Tente novamente.',
   errCodeNotFound: 'Esta persona não existe mais ou não está acessível.',
   errCodeAccessDenied: 'Você não tem acesso a esta persona.',
-  errCodeScopeDenied: 'Esta chave de API não pode acessar a persona selecionada.',
   errCodeAccountNotOwned: 'Uma conta selecionada não pertence à sua conta. Desvincule-a e tente de novo.',
   errCodeInvalidAccount: 'Uma conta selecionada não pode ser usada na rede dela. Verifique as contas vinculadas.',
   errCodeAccountNotBound: 'Uma conta selecionada não está vinculada a esta persona. Vincule-a primeiro.',

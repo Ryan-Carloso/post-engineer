@@ -81,7 +81,6 @@ export interface LiveStore {
   claimPairing(id: string, hash: string, nowIso: string): Promise<boolean>;
   accountExists(userId: string, provider: LiveProvider, accountId: string): Promise<boolean>;
   personaExists(userId: string, personaId: string): Promise<boolean>;
-  accountBoundToPersona(personaId: string, provider: LiveProvider, accountId: string): Promise<boolean>;
   getRumbleConnection(userId: string, accountId: string): Promise<string | null | undefined>;
   setRumbleConnection(userId: string, accountId: string, encrypted: string): Promise<boolean>;
 }
@@ -207,17 +206,6 @@ export function createLiveStore(supabase: SupabaseClient<Database>): LiveStore {
         .eq('user_id', userId)
         .maybeSingle();
       if (error) throw fail('load the persona', error.message);
-      return data !== null;
-    },
-    async accountBoundToPersona(personaId, provider, accountId) {
-      const { data, error } = await supabase
-        .from('persona_default_accounts')
-        .select('persona_id')
-        .eq('persona_id', personaId)
-        .eq('provider', provider)
-        .eq('provider_account_id', accountId)
-        .maybeSingle();
-      if (error) throw fail('load the persona account binding', error.message);
       return data !== null;
     },
     async getRumbleConnection(userId, accountId) {

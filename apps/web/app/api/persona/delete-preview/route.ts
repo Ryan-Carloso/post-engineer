@@ -7,7 +7,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { scopedPersonaIdQuery } from '../persona-id-query';
+import { personaIdQuery } from '../persona-id-query';
 
 const ROUTE = 'GET /api/persona/delete-preview';
 const UPCOMING_SLOT_STATUSES = ['ready', 'publishing'] as const;
@@ -22,7 +22,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
       ? createSupabaseServiceClient()
       : await createSupabaseServerClient();
 
-  const requested = scopedPersonaIdQuery(request, auth.personaIds, ROUTE);
+  const requested = personaIdQuery(request, ROUTE);
   if ('error' in requested) return requested.error;
   const personaId = requested.personaId;
 

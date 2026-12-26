@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
@@ -10,7 +9,7 @@ import { AuthError } from '@/lib/errors';
 import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { getYouTubeVideoInfo } from '@/lib/youtube';
 import { AnalyticsAuthError, analyticsDate, queryRetentionCurve, videoSnippet } from '@/lib/youtube-analytics';
-import { UUID, isProvisional, parseRetentionCurveQuery } from '@/lib/metrics/metrics-query';
+import { isProvisional, parseRetentionCurveQuery } from '@/lib/metrics/metrics-query';
 import { findRetentionDrop, videoDurationSeconds } from '@/lib/metrics/retention-drop';
 
 const ROUTE = 'GET /api/metrics/retention-curve';
@@ -38,12 +37,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
     .eq('provider', 'youtube')
     .eq('account_id', parsed.account)
     .eq('external_id', parsed.video);
-  if (isScopedApiKey(auth)) {
-    const personaIds = (auth.personaIds ?? []).filter((id) => UUID.test(id));
-    lookup = personaIds.length > 0
-      ? lookup.or(`persona_id.in.(${personaIds.join(',')}),persona_id.is.null`)
-      : lookup.is('persona_id', null);
-  }
   const { data, error } = await lookup.order('collected_at', { ascending: false }).limit(1);
   if (error) {
     logger.error('[api/metrics/retention-curve] ownership lookup failed', error);

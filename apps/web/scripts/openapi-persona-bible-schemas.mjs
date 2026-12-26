@@ -62,7 +62,6 @@ export function personaBibleOperationSchemas({ success, object, str }) {
       description: 'Reads the personality of one persona as the stored bible object. It is never part of the persona list.',
       query: [{ name: 'personaId', required: true }],
       response: success({ bible, bibleUpdatedAt }),
-      extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },
     },
     'GET /api/persona/bible/versions': {
       description: 'Lists the saved versions of one persona bible, newest first, with who wrote each, the reason and the evidence posts.',
@@ -89,7 +88,6 @@ export function personaBibleOperationSchemas({ success, object, str }) {
         },
         nextBefore: { type: 'integer', nullable: true, description: 'Pass as before for the next page; null on the last page.' },
       }),
-      extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },
     },
     'POST /api/persona/bible/proposals': {
       description: `Proposes a change to the persona bible backed by a finished test of the persona labelled clear; one test backs one proposal. changes names 1 to ${PERSONA_BIBLE_PROPOSAL_MAX_FIELDS} bible fields with a new value or null; a list adds or removes at most ${PERSONA_BIBLE_PROPOSAL_MAX_ITEM_CHANGES} items, at most ${PERSONA_BIBLE_PROPOSAL_MAX_NEW_CATCHPHRASES} new catchphrase keeping at most ${PERSONA_BIBLE_PROPOSAL_CATCHPHRASES_MAX}. Core fields (${Object.keys(PERSONA_BIBLE_FIELD_LAYERS).filter((field) => PERSONA_BIBLE_FIELD_LAYERS[field] === 'core').join(', ')}) wait for the owner; a change that only sets list items its test variable backs (${Object.entries(PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE).map(([variable, fields]) => `${variable}: ${fields.length === 0 ? 'none' : fields.join(', ')}`).join('; ')}) is saved at once as a new version authored by agent, and any other change waits for the owner.`,
@@ -138,7 +136,6 @@ export function personaBibleOperationSchemas({ success, object, str }) {
       extraResponses: {
         201: 'Proposal created.',
         400: 'Invalid input, a test that is not a finished clear test of this persona, or a change over the bounds.',
-        403: 'A persona-scoped API key that does not include this persona.',
         404: 'Persona not found.',
         409: 'The test already backs a proposal (PERSONA_BIBLE_PROPOSAL_TEST_USED).',
       },
@@ -148,7 +145,6 @@ export function personaBibleOperationSchemas({ success, object, str }) {
         'Replaces the whole bible of one persona and keeps the old one: a changed save becomes a new numbered version, authored by agent for an API key or OAuth app and by owner for the web session; an identical save with no reason keeps the newest version. Send null, or a bible with only version, to clear it; a clear keeps the history and writes no version.',
       request: { ...object({ personaId: str, bible, reason }, ['personaId', 'bible']), additionalProperties: false },
       response: success({ bible, bibleUpdatedAt, version }),
-      extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },
     },
   };
 }

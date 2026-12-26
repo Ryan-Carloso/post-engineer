@@ -27,16 +27,9 @@ export function validateApiKeyFormat(rawKey: string): boolean {
   return rawKey.length >= MIN_KEY_LENGTH;
 }
 
-export function storedPersonaIds(value: unknown): string[] | null {
-  if (value === null) return null;
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === 'string');
-}
-
 export interface ResolvedApiKey {
   userId: string;
   keyId: string;
-  personaIds: string[] | null;
 }
 
 export const API_KEY_RESOLVE_CACHE_TTL_MS = 60_000;
@@ -60,11 +53,7 @@ function cachedResolvedApiKey(keyHash: string, nowMs: number): ResolvedApiKey | 
     apiKeyResolveCache.delete(keyHash);
     return null;
   }
-  return {
-    userId: entry.value.userId,
-    keyId: entry.value.keyId,
-    personaIds: entry.value.personaIds === null ? null : [...entry.value.personaIds],
-  };
+  return { userId: entry.value.userId, keyId: entry.value.keyId };
 }
 
 function rememberResolvedApiKey(keyHash: string, value: ResolvedApiKey, nowMs: number): void {
@@ -73,11 +62,7 @@ function rememberResolvedApiKey(keyHash: string, value: ResolvedApiKey, nowMs: n
     if (typeof oldest === 'string') apiKeyResolveCache.delete(oldest);
   }
   apiKeyResolveCache.set(keyHash, {
-    value: {
-      userId: value.userId,
-      keyId: value.keyId,
-      personaIds: value.personaIds === null ? null : [...value.personaIds],
-    },
+    value: { userId: value.userId, keyId: value.keyId },
     expiresAtMs: nowMs + API_KEY_RESOLVE_CACHE_TTL_MS,
   });
 }
@@ -97,7 +82,7 @@ export async function resolveApiKey(
 
   const { data, error } = await supabase
     .from('user_api_keys')
-    .select('id, user_id, persona_ids, revoked_at, last_used_at')
+    .select('id, user_id, revoked_at, last_used_at')
     .eq('key_hash', keyHash)
     .is('revoked_at', null)
     .single();
@@ -108,12 +93,9 @@ export async function resolveApiKey(
 
   await touchApiKeyLastUsed(supabase, data.id as string, data.last_used_at);
 
-  const personaIds = storedPersonaIds(data.persona_ids);
-
   const resolved: ResolvedApiKey = {
     userId: data.user_id as string,
     keyId: data.id as string,
-    personaIds,
   };
   rememberResolvedApiKey(keyHash, resolved, Date.now());
   return resolved;
@@ -148,25 +130,3 @@ async function touchApiKeyLastUsed(
   }
 }
 
-export interface PersonaScopeContext {
-  isApiKey?: boolean;
-  personaIds?: string[] | null;
-}
-
-export function isScopedApiKey<T extends PersonaScopeContext>(
-  auth: T,
-): auth is T & { isApiKey: true; personaIds: string[] } {
-  return (
-    auth.isApiKey === true &&
-    auth.personaIds !== null &&
-    auth.personaIds !== undefined
-  );
-}
-
-export function isPersonaAllowed(
-  scope: readonly string[] | null | undefined,
-  personaId: string,
-): boolean {
-  if (scope === null || scope === undefined) return true;
-  return scope.includes(personaId);
-}

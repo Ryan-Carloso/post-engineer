@@ -36,7 +36,7 @@ describe('OAuth consent — signed request', () => {
     cy.contains('h1', 'Conectar E2E MCP client?').should('be.visible');
     cy.contains('Este aplicativo quer agir no seu Post Engineer').should('be.visible');
 
-    cy.get('[data-testid="oauth-persona-scope-notice"]')
+    cy.get('[data-testid="oauth-persona-notice"]')
       .should('be.visible')
       .and('contain', 'todas as suas personas')
       .and('contain', 'API key');

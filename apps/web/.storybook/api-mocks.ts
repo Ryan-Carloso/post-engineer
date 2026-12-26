@@ -8,7 +8,6 @@ const STORY_API_KEYS = [
     id: 'key-1',
     name: 'Deploy',
     keyPrefix: 'pe_live_ab12',
-    personaIds: ['persona-ana'],
     createdAt: '2026-12-01T12:00:00.000Z',
     lastUsedAt: '2026-12-10T12:00:00.000Z',
     revokedAt: null,
@@ -17,7 +16,6 @@ const STORY_API_KEYS = [
     id: 'key-2',
     name: 'Todas as personas',
     keyPrefix: 'pe_live_cd34',
-    personaIds: null,
     createdAt: '2026-12-02T12:00:00.000Z',
     lastUsedAt: null,
     revokedAt: null,
@@ -26,7 +24,6 @@ const STORY_API_KEYS = [
     id: 'key-3',
     name: 'Revogada',
     keyPrefix: 'pe_live_ef56',
-    personaIds: [],
     createdAt: '2026-11-01T12:00:00.000Z',
     lastUsedAt: null,
     revokedAt: '2026-12-05T12:00:00.000Z',
@@ -49,8 +46,7 @@ function route(url: string, method: string): Response | null {
       name: 'Chave do Storybook',
       key: 'pe_live_storybook',
       keyPrefix: 'pe_live_st',
-      personaIds: null,
-      createdAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
     });
   }
   if (path.startsWith('/api/api-keys/') && method === 'PATCH') {
