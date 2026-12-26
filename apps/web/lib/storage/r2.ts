@@ -44,11 +44,11 @@ export function r2ObjectUrl(bucketUrl: string, key: string): string {
   return `${bucketUrl}/${key.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-export async function presignR2Get(key: string, ttlSeconds: number): Promise<string> {
+export async function presignR2Get(key: string, ttlSeconds: number, signedAt: Date = new Date()): Promise<string> {
   const { client, bucketUrl } = r2Config();
   const signed = await client.sign(`${r2ObjectUrl(bucketUrl, key)}?X-Amz-Expires=${ttlSeconds}`, {
     method: 'GET',
-    aws: { signQuery: true },
+    aws: { signQuery: true, datetime: signedAt.toISOString().replace(/[:-]|\.\d{3}/g, '') },
   });
   return signed.url;
 }
