@@ -8,7 +8,6 @@ describe('error-codes', () => {
     const required = [
       'PERSONA_NOT_FOUND',
       'PERSONA_ACCESS_DENIED',
-      'PERSONA_SCOPE_DENIED',
       'SOCIAL_ACCOUNT_NOT_OWNED',
       'INVALID_PROVIDER_ACCOUNT',
       'NO_CONNECTED_ACCOUNTS',

@@ -65,6 +65,47 @@ describe('terminal publish failure reporting', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
+  it('carries the native confirm code, check count and scrubbed detail on a native terminal failure', () => {
+    reportTerminalProviderFailures('slot-1', [
+      outcome({
+        provider: 'facebook',
+        accountId: 'fb-1',
+        attempts: 1,
+        code: 'token_expired',
+        requiresUser: true,
+        detail: 'native confirm unauthorized after 3 checks: Meta rejected the page token Bearer secret-token-value',
+        native: {
+          network: 'facebook',
+          remoteId: 'post-1',
+          publishAt: '2026-12-25T20:00:00.000Z',
+          syncedVersion: 1,
+          status: 'unknown',
+          checks: 3,
+          confirmFailureCode: 'unauthorized',
+        },
+      }),
+    ]);
+
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[publisher] terminal publish failure',
+      expect.objectContaining({ name: 'TerminalPublishFailure', message: 'terminal publish failure: facebook+token_expired' }),
+      {
+        slotId: 'slot-1',
+        provider: 'facebook',
+        error_code: 'token_expired',
+        fingerprint: 'publish:facebook:token_expired',
+        $exception_fingerprint: 'publish:facebook:token_expired',
+        requiresUser: true,
+        attempts: 1,
+        native_confirm_code: 'unauthorized',
+        native_confirm_checks: 3,
+        detail: 'native confirm unauthorized after 3 checks: Meta rejected the page token Bearer [redacted]',
+      },
+    );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('secret-token-value');
+  });
+
   it('never reports a retrying or published outcome', () => {
     reportTerminalProviderFailures('slot-1', [
       outcome({ status: 'retrying', code: 'transient' }),

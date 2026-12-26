@@ -5,7 +5,6 @@ import { accountLimitKey, accountPublishLimitsOf, loadAccountPublishLimits, type
 import { truncateBlueskyCaption } from '@/lib/bluesky';
 import { FACEBOOK_TEXT_MAX_CHARS } from '@/lib/facebook';
 import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/lib/pinterest';
-import { RUMBLE_TITLE_MAX_LENGTH } from '@/lib/rumble';
 import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { HASHNODE_TITLE_MAX_CHARS, HASHNODE_CONTENT_MAX_CHARS } from '@/lib/hashnode-limits';
 import { TUMBLR_TEXT_MAX_CHARS } from '@/lib/tumblr';
@@ -212,16 +211,6 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   '3speak': accountsSpec('3speak', (ctx) => [['caption', ctx.copy]]),
-  rumble: {
-    fields: (ctx) => [
-      ['title', truncateChars(ctx.title, RUMBLE_TITLE_MAX_LENGTH)],
-      ['description', ctx.copy],
-    ],
-    validate: (ctx) => {
-      validateAccounts('rumble', ctx);
-      ensure(truncateChars(ctx.title, RUMBLE_TITLE_MAX_LENGTH).trim() !== '', 'rumble publish requires a non-empty title');
-    },
-  },
   fanvue: {
     fields: (ctx) => [
       ['title', truncateChars(ctx.title, FANVUE_TITLE_MAX_CHARS)],
@@ -393,13 +382,19 @@ export async function loadPlanAccountLimits(
   userId: string,
   schedule: Pick<PublishSchedule, 'providers' | 'accountIds'>,
 ): Promise<Record<string, AccountPublishLimits>> {
+  const loads = await Promise.allSettled(
+    schedule.providers.map(async (provider) => {
+      if (!isSocialProvider(provider) || provider === 'mastodon') return [];
+      const ids = schedule.accountIds[provider];
+      if (ids === undefined || ids === null || ids.length === 0) return [];
+      const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
+      return Object.entries(loaded).map(([accountId, value]) => ({ key: accountLimitKey(provider, accountId), value }));
+    }),
+  );
   const limits: Record<string, AccountPublishLimits> = {};
-  for (const provider of schedule.providers) {
-    if (!isSocialProvider(provider) || provider === 'mastodon') continue;
-    const ids = schedule.accountIds[provider];
-    if (ids === undefined || ids === null || ids.length === 0) continue;
-    const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
-    for (const [accountId, value] of Object.entries(loaded)) limits[accountLimitKey(provider, accountId)] = value;
+  for (const load of loads) {
+    if (load.status === 'rejected') throw load.reason;
+    for (const { key, value } of load.value) limits[key] = value;
   }
   return limits;
 }

@@ -48,6 +48,8 @@ const ACTIONS: Record<string, string[]> = {
   experiments: ['results', 'tests'],
   experiments_write: ['queue', 'next_variant', 'stop'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
+  commerce: ['status', 'products', 'sales'],
+  commerce_write: ['create_product', 'checkout_link'],
   live: ['get'],
   live_write: ['create', 'end', 'pairing_code'],
   skills: ['list', 'get'],
@@ -75,7 +77,7 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 23 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 25 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 
@@ -227,8 +229,7 @@ describe('every action runs its handler against the client', () => {
         id: 'sched-1', personaId: null, providers: [], youtubeAccountIds: [],
         instagramAccountIds: [], linkedinAccountIds: [], blueskyAccountIds: [],
         threadsAccountIds: [], facebookAccountIds: [], pinterestAccountIds: [],
-        pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [],
-        fanvueAccountIds: [], telegramAccountIds: [], tumblrAccountIds: [], ghostAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], hashnodeAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
+        pinterestBoardId: null, threespeakAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], tumblrAccountIds: [], ghostAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], hashnodeAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
     }],

@@ -3,7 +3,6 @@ import { commentWarningsFromOutcomes, type FirstCommentOutcomeWarning } from './
 import { resolvePublishLinks, type PublishLink } from './publish-links';
 import { buildScheduleDetail, type ScheduleDetailRow } from './post-detail-schedule';
 import { noticesFromOutcomes, retryScheduleFromOutcomes, type PublishProviderFailure, type PublishUserNotice } from './publish-user-notice';
-import { isPersonaAllowed, isScopedApiKey, type PersonaScopeContext } from './api-keys';
 import { logger } from './logger';
 import { postUrlFor } from './post-url';
 import { scrubSecretValues } from './scrub-error-text';
@@ -20,15 +19,6 @@ import { nativeYouTubePublishAt, slotDispatchState } from './post-detail-dispatc
 import type { NativeAccountSummary } from './native/accounts';
 import type { PostThumbnailTags } from './contracts/thumbnail-tags';
 import { loadPostThumbnailTags } from './post-thumbnail-tags';
-
-export function personaScopeOf(auth: PersonaScopeContext): readonly string[] | null {
-  return isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
-}
-
-function inPersonaScope(scope: readonly string[] | null, personaId: string | null): boolean {
-  if (scope === null || personaId === null) return true;
-  return isPersonaAllowed(scope, personaId);
-}
 
 export interface SlotPostDetail {
   slot: {
@@ -90,7 +80,6 @@ async function readScript(
   supabase: SupabaseClient,
   row: { id: string; script_id: string | null },
   userId: string,
-  personaScope: readonly string[] | null,
 ): Promise<PostScriptFacts | null> {
   if (typeof row.script_id !== 'string' || row.script_id.length === 0) return null;
   const { data: scriptRow, error: scriptError } = await supabase
@@ -104,7 +93,7 @@ async function readScript(
   }
   if (scriptRow === null) return null;
   const candidate = scriptRow as { id: string; title: string; hook: string; status: string; persona_id: string; user_id: string };
-  const inScope = candidate.user_id === userId && inPersonaScope(personaScope, candidate.persona_id);
+  const inScope = candidate.user_id === userId;
   return inScope
     ? { id: candidate.id, title: candidate.title, hook: candidate.hook, status: candidate.status }
     : null;
@@ -150,7 +139,6 @@ export async function getSlotPost(
   supabase: SupabaseClient,
   slotId: string,
   userId: string,
-  personaScope: readonly string[] | null,
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
@@ -188,14 +176,13 @@ export async function getSlotPost(
 
   const { data: schedule, error: scheduleError } = await supabase
     .from('schedules')
-    .select('id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, timezone, publish_mode')
+    .select('id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, timezone, publish_mode')
     .eq('id', row.schedule_id)
     .eq('user_id', userId)
     .maybeSingle();
   if (scheduleError) throw scheduleError;
   const scheduleRow = schedule as ScheduleDetailRow | null;
   if (!scheduleRow) return null;
-  if (!inPersonaScope(personaScope, scheduleRow.persona_id)) return null;
 
   const promptRef = slotPromptRef(row);
   let thumbnailPromise: Promise<string | null> = Promise.resolve(null);
@@ -212,9 +199,9 @@ export async function getSlotPost(
     promptRef === null
       ? Promise.resolve(null)
       : readPostPromptFacts({ legacyOnly: () => createSupabaseServiceClient() }, promptRef),
-    readScript(supabase, row, userId, personaScope),
+    readScript(supabase, row, userId),
     row.status === 'published'
-      ? readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)
+      ? readPostMetrics(supabase, row.id, userId, scheduleRow.persona_id, row.published_at)
       : Promise.resolve<PostMetricsWindow[]>([]),
     readSlotLiveMetrics(userId, row, scheduleRow.persona_id),
     thumbnailPromise,

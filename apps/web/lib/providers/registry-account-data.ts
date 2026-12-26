@@ -67,16 +67,7 @@ export interface ThreespeakAccountData {
   connectedAt: number;
   lastUsed: number;
   status?: AccountSyncStatus;
-}
-
-export interface RumbleAccountData {
-  provider: 'rumble';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  pausedReason?: 'rc_quota';
 }
 
 export interface KickAccountData {
@@ -196,6 +187,6 @@ export interface HashnodeAccountData {
   status?: AccountSyncStatus;
 }
 
-export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | TumblrAccountData | GhostAccountData | WordpressAccountData
+export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | TumblrAccountData | GhostAccountData | WordpressAccountData
   | BloggerAccountData | MastodonAccountData | HashnodeAccountData;
 

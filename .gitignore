@@ -3,6 +3,7 @@ node_modules/
 
 .next/
 apps/web/tsconfig.bun.json
+apps/web/.eslintcache
 apps/web/.vitest-report.json
 apps/web/.vitest-shard-timings.json
 apps/web/.shard-marker.json

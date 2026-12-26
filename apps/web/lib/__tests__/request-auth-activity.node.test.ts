@@ -62,7 +62,6 @@ describe('requireSupabaseSession user-activity hook', () => {
     vi.spyOn(apiKeysModule, 'resolveApiKey').mockResolvedValue({
       userId: 'user-key',
       keyId: 'key-1',
-      personaIds: null,
     });
     await requireSupabaseSession(new Request('http://localhost/api/schedule', { headers: { authorization: `Bearer ${API_KEY}` } }));
     expect(onUserActivity).toHaveBeenCalledExactlyOnceWith('user-key');

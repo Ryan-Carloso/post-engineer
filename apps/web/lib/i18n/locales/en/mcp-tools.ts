@@ -1,6 +1,6 @@
 export const mcpToolDescEn = {
   toolDescPersonas: 'List personas and read one with its accounts',
-  toolDescPersonasWrite: 'Create, change and delete a persona',
+  toolDescPersonasWrite: 'Create, change and delete a persona (its stored videos and images go too)',
   toolDescPersonaPersonality: 'Who the persona is, as markdown: summary, backstory, audience, tone of voice, catchphrases, what to avoid and content pillars',
   toolDescPersonaPersonalityWrite: 'Write the persona personality markdown or propose a change backed by a test',
   toolDescPersonaMemory: 'Shared memory of a persona: the context pack and the learnings every agent reads',
@@ -11,7 +11,7 @@ export const mcpToolDescEn = {
   toolDescToolConfig: 'Saved search and stock tool setup — keys stored encrypted, never shown back',
   toolDescToolConfigWrite: 'Save the search and stock tool setup',
   toolDescLive: 'Your live multistream session: destination status, links and errors — stream keys are never shown',
-  toolDescLiveWrite: 'Create or end a live on YouTube, Facebook, Rumble and Kick; the runner gets the connections by pairing code',
+  toolDescLiveWrite: 'Create or end a live on YouTube, Facebook and Kick; the runner gets the connections by pairing code',
   toolDescSchedules: 'Your publishing schedules: the recurring rules and one post in full',
   toolDescSchedulesWrite: 'Change a post: cancel a schedule (with a preview), retitle, retry, replace the media, resync and tag a YouTube thumbnail',
   toolDescPosts: 'Your upcoming and published posts',
@@ -21,5 +21,7 @@ export const mcpToolDescEn = {
   toolDescExperiments: 'Compare your prompts in each account and read the A/B tests of a persona',
   toolDescExperimentsWrite: 'Queue, assign and stop the A/B tests of a persona',
   toolDescPublishVideo: 'Upload a finished video or image, or write text for Blogger, and publish it now or schedule it; Ghost takes images only',
+  toolDescCommerce: 'Whop commerce: connection status, products, revenue per post and persona',
+  toolDescCommerceWrite: 'Create and publish a Whop product with pricing; create tracked checkout links for posts',
   toolDescSkills: 'Read the official Post Engineer skills with their promptRefs',
 } as const;

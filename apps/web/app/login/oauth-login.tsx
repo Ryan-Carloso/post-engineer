@@ -105,7 +105,7 @@ const LoginButton = ({
       variant="outline"
       disabled={disabled}
       onClick={() => onLogin(provider)}
-      className="mt-3 h-auto w-full gap-3 rounded-2xl border-hairline bg-card px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-all first-of-type:mt-0 hover:-translate-y-px hover:border-line hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:text-base"
+      className="mt-3 h-12 w-full gap-3 first-of-type:mt-0"
     >
       {provider === 'google' ? <GoogleMark /> : <GithubMark />}
       <span>{buttonLabel}</span>

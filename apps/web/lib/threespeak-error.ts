@@ -1,5 +1,5 @@
 export class ThreespeakError extends Error {
-  readonly code: 'invalid_credentials' | 'login_failed' | 'upload_failed' | 'register_failed' | 'publish_failed' | 'unknown';
+  readonly code: 'invalid_credentials' | 'login_failed' | 'upload_failed' | 'register_failed' | 'publish_failed' | 'rc_quota' | 'unknown';
   readonly status?: number;
   readonly detail?: string;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, ThreadsError, TumblrError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError, providerAccountFailure } from '@/lib/upload/account-error';
 
@@ -39,6 +39,16 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new ThreespeakError('upload_failed', '3Speak upload failed', { status: 503 })).errorCode).toBe('transient');
   });
 
+  it('maps Hive RC mana to rc_quota and upgrades a generic rejection to it', () => {
+    const error = new ThreespeakError('rc_quota', 'Hive RC mana is insufficient for this post.', { detail: 'has_mana' });
+    expect(classifyUploadAccountError(error)).toEqual({
+      error: 'Hive RC mana is insufficient for this post.',
+      errorCode: 'rc_quota',
+      detail: 'has_mana',
+    });
+    expect(classifyUploadAccountError(error, 'publish_rejected').errorCode).toBe('rc_quota');
+  });
+
   it('carries 3Speak Hive detail into the account failure', () => {
     expect(
       accountFailure('alice', new ThreespeakError('publish_failed', 'Hive request failed.', { detail: 'node exploded' })),
@@ -51,13 +61,9 @@ describe('classifyUploadAccountError', () => {
     });
   });
 
-  it('maps local validation to content_rejected and a dead Rumble token to token_expired', () => {
+  it('maps local validation to content_rejected', () => {
     expect(classifyUploadAccountError(new ValidationError('No video file was sent')).errorCode).toBe('content_rejected');
     expect(classifyUploadAccountError(new ValidationError('FILE_TOO_LARGE')).errorCode).toBe('content_rejected');
-    expect(
-      classifyUploadAccountError(new RumbleError('invalid_token', 'RUMBLE_PUBLISH_FAILED: invalid access token', 200)).errorCode,
-    ).toBe('token_expired');
-    expect(classifyUploadAccountError(new RumbleError('upload_failed', 'Rumble upload failed', 503)).errorCode).toBe('transient');
   });
 
   it('maps typed Dev.to errors to account codes', () => {

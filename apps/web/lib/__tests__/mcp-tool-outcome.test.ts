@@ -49,7 +49,6 @@ beforeEach(() => {
   vi.spyOn(apiKeys, 'resolveApiKey').mockResolvedValue({
     userId: 'user-api',
     keyId: 'key-1',
-    personaIds: null,
   });
 });
 

@@ -103,6 +103,37 @@ describe('noticesFromOutcomes', () => {
     ]);
   });
 
+  it('presents a parked RC quota retry with regenerated copy, a retry time and no user action', () => {
+    const retryAt = new Date(Date.now() + 25 * 60 * 60 * 1000).toISOString();
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: '3speak',
+        accountId: 'projeto-europa',
+        status: 'retrying',
+        code: 'rc_quota',
+        requiresUser: true,
+        notice: 'stored sentence that must not be trusted',
+        retryAt,
+        detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
+      },
+    ]);
+    expect(userNotices).toEqual([]);
+    expect(providerFailures).toHaveLength(1);
+    expect(providerFailures[0]).toMatchObject({
+      provider: '3speak',
+      accountId: 'projeto-europa',
+      code: 'rc_quota',
+      status: 'retrying',
+      requiresUser: false,
+      nextRetryAt: retryAt,
+    });
+    expect(providerFailures[0]?.notice).toContain('RC mana regenerates on its own');
+    expect(providerFailures[0]?.notice).toContain('powering up HIVE is optional');
+    expect(providerFailures[0]?.notice).toContain('Automatic retry is scheduled for');
+    expect(providerFailures[0]?.notice).not.toContain('stored sentence');
+    expect(providerFailures[0]?.detail).toContain('has_mana');
+  });
+
   it('forces requiresUser for publish_unknown even on legacy rows without the stored flag', () => {
     const notice = 'Fanvue may already have published this video, but the publish record was lost.';
     const { userNotices, providerFailures } = noticesFromOutcomes([
@@ -515,7 +546,7 @@ describe('USER_NOTICE_OUTCOME_FILTER', () => {
 
   it('keeps an upload limit visible beside the user notices, retrying or exhausted', () => {
     expect(PUBLISHING_OUTCOME_OR_FILTER).toBe(
-      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}]',
+      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}],publish_outcomes.cs.[{"code":"rc_quota"}]',
     );
   });
 });

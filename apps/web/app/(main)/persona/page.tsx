@@ -3,8 +3,7 @@
 import React, { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { FormProvider } from 'react-hook-form';
-import { PersonaIdentityCardSection, PersonaMemorySection } from './persona-sections';
-import { PersonaPreferencesSection } from './persona-preferences-section';
+import { PersonaAiLabelField } from './persona-ai-label-field';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
 import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaFormSync } from './persona-form-sync';
@@ -19,7 +18,6 @@ import {
 import { PageHeader } from '@/components/ui/page-header';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
-import { ProfileIcon } from '@/lib/ui';
 
 export default function PersonaPage() {
   return (
@@ -52,16 +50,14 @@ const PersonaPageContent = () => {
   return (
     <FormProvider {...methods}>
       <PersonaFormSync />
-      <div className="space-y-8">
-        <PageHeader variant="accent" icon={<ProfileIcon />} title={t(editId ? 'personas.editTitle' : 'persona.title')} description={t(editId ? 'personas.editSubtitle' : 'persona.subtitle')} />
+      <div className="mx-auto max-w-3xl space-y-5">
+        <PageHeader title={t(editId ? 'personas.editTitle' : 'persona.title')} />
         <div className="space-y-5">
           <Card as="section" className="space-y-6">
             <PersonaNameField />
             <PersonaAvatarSection />
+            <PersonaAiLabelField />
           </Card>
-          <PersonaIdentityCardSection personaId={editingPersonaId} />
-          <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
-          <PersonaPreferencesSection />
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />
           <PersonaFeedback />

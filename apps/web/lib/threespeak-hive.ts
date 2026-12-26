@@ -1,5 +1,4 @@
-import { PrivateKey, cryptoUtils } from '@hiveio/dhive';
-import type { Operation, Transaction } from '@hiveio/dhive';
+import type { Operation, PrivateKey, Transaction } from '@hiveio/dhive';
 import { ThreespeakError } from '@/lib/threespeak-error';
 import {
   errorMessage,
@@ -26,6 +25,7 @@ const THREESPEAK_BENEFICIARIES = [
 const HIVE_RPC_NODES = ['https://api.hive.blog', 'https://api.deathwing.me', 'https://anyx.io'];
 const HIVE_AUTHORITY_ERROR =
   /missing posting authority|missing required posting authority|missing required authority|missing authority|not authorized|invalid signature|unknown key|irrelevant signature|verify authority/i;
+const HIVE_RC_QUOTA_ERROR = /\bhas_mana\b|not enough RC mana/i;
 const TRANSACTION_EXPIRATION_MS = 60_000;
 
 class HiveRpcError extends Error {
@@ -118,9 +118,10 @@ export async function loginToThreespeak(
 ): Promise<{ username: string; accessToken: string }> {
   const normalized = normalizeHiveUsername(username);
   const trimmedKey = postingKey.trim();
+  const { PrivateKey: HivePrivateKey } = await import('@hiveio/dhive');
   let privateKey: PrivateKey;
   try {
-    privateKey = PrivateKey.fromString(trimmedKey);
+    privateKey = HivePrivateKey.fromString(trimmedKey);
   } catch {
     throw new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.');
   }
@@ -299,6 +300,12 @@ function hiveFailureDetail(error: HiveRpcError): string {
 }
 
 function broadcastFailure(error: HiveRpcError): ThreespeakError {
+  if (HIVE_RC_QUOTA_ERROR.test(error.message)) {
+    return new ThreespeakError('rc_quota', 'Hive RC mana is insufficient for this post.', {
+      cause: error,
+      detail: hiveFailureDetail(error),
+    });
+  }
   if (HIVE_AUTHORITY_ERROR.test(error.message)) {
     return new ThreespeakError('invalid_credentials', 'Hive rejected the posting key.', {
       cause: error,
@@ -317,9 +324,10 @@ export async function publishThreespeakUploadedVideo(
   fetchFn: typeof fetch = fetch,
 ): Promise<{ videoId: string; permalink: string }> {
   const username = normalizeHiveUsername(input.username);
+  const { PrivateKey: HivePrivateKey } = await import('@hiveio/dhive');
   let privateKey: PrivateKey;
   try {
-    privateKey = PrivateKey.fromString(input.postingKey.trim());
+    privateKey = HivePrivateKey.fromString(input.postingKey.trim());
   } catch {
     throw new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.');
   }
@@ -431,6 +439,7 @@ async function broadcastHivePost(
   fetchFn: typeof fetch,
   signal?: AbortSignal,
 ): Promise<void> {
+  const { cryptoUtils } = await import('@hiveio/dhive');
   let propsRaw: unknown;
   try {
     propsRaw = await hiveRpc<unknown>('condenser_api.get_dynamic_global_properties', [], fetchFn, signal);

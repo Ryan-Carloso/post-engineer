@@ -2,7 +2,7 @@
 
 > Post Engineer lets AI agents schedule and auto-publish videos and images
 > they made elsewhere to YouTube, Instagram, LinkedIn, Threads, Facebook Pages,
-> Bluesky, Rumble and more. Personas group the publishing accounts of one
+> Bluesky and more. Personas group the publishing accounts of one
 > brand or character. Post Engineer does not generate media: bring the file
 > from your own tool. Publishing is free during the closed beta; request access in the WhatsApp group.
 > Post Engineer is open source under the Apache-2.0 license
@@ -126,7 +126,7 @@ POST /api/media/publish-existing needs a firstComment (at most 1000
 characters) whenever publishing.providers names a network with a comment API:
 YouTube, Instagram, Bluesky, LinkedIn, Threads or Telegram. Without
 it the route answers 400 with field "firstComment". Networks that take no
-comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Blogger) skip it, so a request that
+comment (Pinterest, 3Speak, Fanvue, Facebook, Blogger) skip it, so a request that
 targets only those may omit it.
 
 POST /api/videos/publish-by-id queues a completed upload for one network and
@@ -195,13 +195,18 @@ GET    /api/experiments/tests                                 list a persona's A
 POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
 POST   /api/experiments/tests/next-variant                    pick the test variant of the next post (null when no test needs it)
 POST   /api/experiments/tests/{id}/stop                       stop a queued or running test; the next queued one starts
-POST   /api/live                                              create a live multistream session (YouTube, Facebook, Rumble); returns a pairing code unless every destination fails, never stream keys
+GET    /api/whop/status                            Whop connection status for one persona (connect and variant picking are UI-only)
+GET    /api/whop/products                          products and pricing variants of the connected Whop business
+POST   /api/whop/products                                     create and publish a Whop product with pricing variants, no draft
+POST   /api/whop/checkout-links                               tracked Whop checkout link for one post with the picked variant
+GET    /api/whop/sales               Whop revenue per persona or post, gross before Whop fees and taxes
+POST   /api/live                                              create a live multistream session (YouTube, Facebook, Kick); returns a pairing code unless every destination fails, never stream keys
 GET    /api/live/{id}                                         get a live session (destination status, links, errors)
 POST   /api/live/{id}/end                                     end a live session everywhere
 POST   /api/live/{id}/pairing                                 mint a fresh single-use pairing code for the local runner
 
 Not in this list: session-only routes (OAuth callbacks, API key management,
-logout, GET /api/health, PUT /api/live/rumble-key), the pairing-code-only
+logout, GET /api/health), the pairing-code-only
 POST /api/live/pairing/exchange the local runner calls, the public
 GET /api/version, the web-only prompt library routes (GET/POST /api/prompts,
 GET/PATCH/DELETE /api/prompts/{slug}, /api/prompts/{slug}/personas and
@@ -215,15 +220,14 @@ SOCIAL ACCOUNTS
 ================================================================================
 
 Supported: YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky,
-3Speak, Rumble, Fanvue, Pinterest, Telegram, WordPress and Blogger. Connect via
+3Speak, Fanvue, Pinterest, Telegram, WordPress and Blogger. Connect via
 POST /api/account/connect-url (returns an https auth_url to open in a
 browser). Blogger connects with Google OAuth and one connected account is
 one blog: the callback lists the account's blogs and the user picks which
 blog to connect in the web app popup before the account appears. The networks
 without OAuth are connected from the web app at
 https://post-engineer.com/accounts, where the credential is entered in the
-browser: Bluesky with an app password, 3Speak with a Hive posting key, Rumble
-with a channel ID and an access token issued by emailing bd@rumble.com,
+browser: Bluesky with an app password, 3Speak with a Hive posting key,
 Telegram with a @BotFather bot token, the chat ID or @username, and chatType
 channel or group (a channel bot must be an administrator who can post, a
 group bot a member allowed to send), and
@@ -247,7 +251,7 @@ The same API key works everywhere.
 
 ## MCP tools
 
-23 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
+25 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
 - `personas` — Your personas, read-only: list them and read one with its bound publishing accounts. Actions: `list`, `get`.
 - `personas_write` — Create, update and delete personas (avatar, language, niche). Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `create`, `update`, `delete`.
@@ -270,8 +274,10 @@ The same API key works everywhere.
 - `experiments_write` — Run A/B tests of a persona on one YouTube account: queue a test of one variable (hook, thumbnail or title), ask which variant the next post gets, or stop a test. Actions: `queue`, `next_variant`, `stop`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
 - `skills` — Read the official Post Engineer skills bundled with the server: list their slugs, versions and promptRefs, or get one skill in full to follow it and attribute the post or script. Actions: `list`, `get`.
+- `commerce` — Whop commerce for a persona, read-only: connection status, products, and revenue per post and persona, gross before Whop fees and taxes. Connecting and variant picking happen in the Post Engineer UI only. Actions: `status`, `products`, `sales`.
+- `commerce_write` — Create and publish a Whop product with pricing variants directly, and create the tracked checkout link for a post with the variant the user picked in the UI. Actions: `create_product`, `checkout_link`.
 - `live` — Your live multistream session, read-only: destination status, links and errors. Stream keys are never returned. Actions: `get`.
-- `live_write` — Go live on YouTube, Facebook, Rumble and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result. Actions: `create`, `end`, `pairing_code`.
+- `live_write` — Go live on YouTube, Facebook and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result. Actions: `create`, `end`, `pairing_code`.
 - Prompts: prompt recipes live in local skill files; official skills are read with the skills tool or as MCP resources at `skill://official/<slug>` and managed with `post-engineer-mcp skills install|list|export`.
 
 ## More

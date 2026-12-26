@@ -38,7 +38,7 @@ export default function HubStep({
         </span>
         <SectionHeader
           size="lg"
-          title={title}
+          title={<span className="text-2xl font-semibold">{title}</span>}
           titleId={`hub-step-${number}`}
           description={hint}
           className="min-w-0 pt-0.5"

@@ -146,7 +146,7 @@ export interface Database {
         id: string;
         session_id: string;
         user_id: string;
-        provider: 'youtube' | 'facebook' | 'rumble' | 'kick';
+        provider: 'youtube' | 'facebook' | 'kick';
         provider_account_id: string;
         external_id: string | null;
         external_stream_id: string | null;
@@ -162,7 +162,7 @@ export interface Database {
         id?: string;
         session_id: string;
         user_id: string;
-        provider: 'youtube' | 'facebook' | 'rumble' | 'kick';
+        provider: 'youtube' | 'facebook' | 'kick';
         provider_account_id: string;
         external_id?: string | null;
         external_stream_id?: string | null;
@@ -178,7 +178,7 @@ export interface Database {
         id?: string;
         session_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'facebook' | 'rumble' | 'kick';
+        provider?: 'youtube' | 'facebook' | 'kick';
         provider_account_id?: string;
         external_id?: string | null;
         external_stream_id?: string | null;
@@ -614,7 +614,7 @@ export interface Database {
         id: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         account_id: string;
         external_id: string;
         metrics_window: '24h' | '3d' | '7d' | '28d';
@@ -640,7 +640,7 @@ export interface Database {
         id?: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         account_id: string;
         external_id: string;
         metrics_window: '24h' | '3d' | '7d' | '28d';
@@ -666,7 +666,7 @@ export interface Database {
         id?: string;
         post_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         account_id?: string;
         external_id?: string;
         metrics_window?: '24h' | '3d' | '7d' | '28d';
@@ -695,7 +695,7 @@ export interface Database {
         id: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         external_id: string;
         snapshot_date: string;
         views: number | null;
@@ -708,7 +708,7 @@ export interface Database {
         id?: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         external_id: string;
         snapshot_date: string;
         views?: number | null;
@@ -721,7 +721,7 @@ export interface Database {
         id?: string;
         post_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         external_id?: string;
         snapshot_date?: string;
         views?: number | null;
@@ -1112,7 +1112,6 @@ export interface Database {
         pinterest_account_ids: string[];
         pinterest_board_id: string | null;
         threespeak_account_ids: string[];
-        rumble_account_ids: string[];
         fanvue_account_ids: string[];
         telegram_account_ids: string[];
         wordpress_account_ids: string[];
@@ -1148,7 +1147,6 @@ export interface Database {
         pinterest_account_ids?: string[];
         pinterest_board_id?: string | null;
         threespeak_account_ids?: string[];
-        rumble_account_ids?: string[];
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
@@ -1184,7 +1182,6 @@ export interface Database {
         pinterest_account_ids?: string[];
         pinterest_board_id?: string | null;
         threespeak_account_ids?: string[];
-        rumble_account_ids?: string[];
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
@@ -1201,7 +1198,7 @@ export interface Database {
         Row: {
         id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
         provider_account_id: string;
         account_name: string | null;
         account_metadata: Json;
@@ -1211,12 +1208,11 @@ export interface Database {
         updated_at: string;
         last_used_at: string | null;
         needs_reconnect: boolean;
-        encrypted_rumble_live_connection: string | null;
         };
         Insert: {
         id?: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
         provider_account_id: string;
         account_name?: string | null;
         account_metadata: Json;
@@ -1226,12 +1222,11 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
-        encrypted_rumble_live_connection?: string | null;
         };
         Update: {
         id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
         provider_account_id?: string;
         account_name?: string | null;
         account_metadata?: Json;
@@ -1241,7 +1236,6 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
-        encrypted_rumble_live_connection?: string | null;
         };
         Relationships: [];
       };
@@ -1294,7 +1288,6 @@ export interface Database {
         created_at: string;
         last_used_at: string | null;
         revoked_at: string | null;
-        persona_ids: string[] | null;
         };
         Insert: {
         id?: string;
@@ -1305,7 +1298,6 @@ export interface Database {
         created_at?: string;
         last_used_at?: string | null;
         revoked_at?: string | null;
-        persona_ids?: string[] | null;
         };
         Update: {
         id?: string;
@@ -1316,7 +1308,6 @@ export interface Database {
         created_at?: string;
         last_used_at?: string | null;
         revoked_at?: string | null;
-        persona_ids?: string[] | null;
         };
         Relationships: [];
       };
@@ -1515,6 +1506,258 @@ export interface Database {
         expires_at?: string;
         created_at?: string;
         consumed_at?: string | null;
+        };
+        Relationships: [];
+      };
+      whop_checkout_links: {
+        Row: {
+        id: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        variant_id: string;
+        post_id: string;
+        checkout_configuration_id: string;
+        url: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        variant_id: string;
+        post_id: string;
+        checkout_configuration_id: string;
+        url: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string;
+        persona_id?: string;
+        business_id?: string;
+        variant_id?: string;
+        post_id?: string;
+        checkout_configuration_id?: string;
+        url?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_connections: {
+        Row: {
+        id: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        business_name: string | null;
+        encrypted_tokens: string | null;
+        status: 'connected' | 'needs_reconnect';
+        picked_variant_id: string | null;
+        picked_product_id: string | null;
+        reconnect_count: number;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        business_name?: string | null;
+        encrypted_tokens?: string | null;
+        status?: 'connected' | 'needs_reconnect';
+        picked_variant_id?: string | null;
+        picked_product_id?: string | null;
+        reconnect_count?: number;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string;
+        persona_id?: string;
+        business_id?: string;
+        business_name?: string | null;
+        encrypted_tokens?: string | null;
+        status?: 'connected' | 'needs_reconnect';
+        picked_variant_id?: string | null;
+        picked_product_id?: string | null;
+        reconnect_count?: number;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_creation_intents: {
+        Row: {
+        id: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        slug: string;
+        idempotency_key: string;
+        product_id: string | null;
+        variant_ids: Json;
+        status: 'started' | 'product_created' | 'completed';
+        title: string;
+        currency: string;
+        billing_shape: Json;
+        created_by_key_id: string | null;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        slug: string;
+        idempotency_key: string;
+        product_id?: string | null;
+        variant_ids?: Json;
+        status?: 'started' | 'product_created' | 'completed';
+        title: string;
+        currency: string;
+        billing_shape: Json;
+        created_by_key_id?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string;
+        persona_id?: string;
+        business_id?: string;
+        slug?: string;
+        idempotency_key?: string;
+        product_id?: string | null;
+        variant_ids?: Json;
+        status?: 'started' | 'product_created' | 'completed';
+        title?: string;
+        currency?: string;
+        billing_shape?: Json;
+        created_by_key_id?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_ledger: {
+        Row: {
+        id: string;
+        owner_id: string | null;
+        persona_id: string | null;
+        business_id: string | null;
+        post_id: string | null;
+        payment_id: string | null;
+        membership_id: string | null;
+        checkout_configuration_id: string | null;
+        event_type: string;
+        kind: 'new_sale' | 'renewal' | 'adjustment' | 'trial_started' | 'refund' | 'dispute' | 'dispute_fee' | 'uncredited' | 'pending_payment' | 'failed_payment';
+        billing_reason: string | null;
+        status: string | null;
+        refund_id: string | null;
+        dispute_id: string | null;
+        amount: number;
+        currency: string;
+        credited: boolean;
+        pending_adjustment: boolean;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id?: string | null;
+        persona_id?: string | null;
+        business_id?: string | null;
+        post_id?: string | null;
+        payment_id?: string | null;
+        membership_id?: string | null;
+        checkout_configuration_id?: string | null;
+        event_type: string;
+        kind: 'new_sale' | 'renewal' | 'adjustment' | 'trial_started' | 'refund' | 'dispute' | 'dispute_fee' | 'uncredited' | 'pending_payment' | 'failed_payment';
+        billing_reason?: string | null;
+        status?: string | null;
+        refund_id?: string | null;
+        dispute_id?: string | null;
+        amount?: number;
+        currency?: string;
+        credited?: boolean;
+        pending_adjustment?: boolean;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string | null;
+        persona_id?: string | null;
+        business_id?: string | null;
+        post_id?: string | null;
+        payment_id?: string | null;
+        membership_id?: string | null;
+        checkout_configuration_id?: string | null;
+        event_type?: string;
+        kind?: 'new_sale' | 'renewal' | 'adjustment' | 'trial_started' | 'refund' | 'dispute' | 'dispute_fee' | 'uncredited' | 'pending_payment' | 'failed_payment';
+        billing_reason?: string | null;
+        status?: string | null;
+        refund_id?: string | null;
+        dispute_id?: string | null;
+        amount?: number;
+        currency?: string;
+        credited?: boolean;
+        pending_adjustment?: boolean;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_oauth_states: {
+        Row: {
+        state_hash: string;
+        owner_id: string;
+        persona_id: string;
+        encrypted_code_verifier: string;
+        expires_at: string;
+        created_at: string;
+        };
+        Insert: {
+        state_hash: string;
+        owner_id: string;
+        persona_id: string;
+        encrypted_code_verifier: string;
+        expires_at: string;
+        created_at?: string;
+        };
+        Update: {
+        state_hash?: string;
+        owner_id?: string;
+        persona_id?: string;
+        encrypted_code_verifier?: string;
+        expires_at?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_webhook_events: {
+        Row: {
+        webhook_id: string;
+        event_type: string;
+        business_id: string | null;
+        success: boolean;
+        received_at: string;
+        };
+        Insert: {
+        webhook_id: string;
+        event_type: string;
+        business_id?: string | null;
+        success?: boolean;
+        received_at?: string;
+        };
+        Update: {
+        webhook_id?: string;
+        event_type?: string;
+        business_id?: string | null;
+        success?: boolean;
+        received_at?: string;
         };
         Relationships: [];
       };

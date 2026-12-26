@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId, attachApiErrorProperties } from '@/lib/api-error-reporting';
 import { logger } from '@/lib/logger';
@@ -26,31 +24,6 @@ function errorResponse(
   return apiErrorResponse(status, error, { route, extra, ...options });
 }
 
-async function assertScheduleScope(
-  supabase: SupabaseClient,
-  personaScope: readonly string[] | null | undefined,
-  scheduleId: string,
-  userId: string,
-  method: string,
-): Promise<NextResponse | null> {
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('persona_id')
-    .eq('id', scheduleId)
-    .eq('user_id', userId)
-    .single();
-  if (error && error.code !== 'PGRST116') {
-    return errorResponse(500, 'Failed to fetch schedule.', `${method} /api/schedule`, undefined, {
-      cause: error,
-    });
-  }
-  if (!data) return errorResponse(404, 'Schedule not found.', `${method} /api/schedule`);
-  if (data.persona_id !== null && !isPersonaAllowed(personaScope, data.persona_id)) {
-    return errorResponse(403, 'This API key does not have access to this schedule.', `${method} /api/schedule`);
-  }
-  return null;
-}
-
 async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -63,7 +36,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const { data, error } = await supabase
     .from('schedules')
-    .select('id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, days_of_week, start_hour, end_hour, posts_per_day, timezone, active, created_at, publish_mode')
+    .select('id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, days_of_week, start_hour, end_hour, posts_per_day, timezone, active, created_at, publish_mode')
     .eq('user_id', user.id)
     .order('created_at', { ascending: true });
 
@@ -73,11 +46,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  const schedules = (data ?? []).filter(
-    (schedule) =>
-      schedule.persona_id === null ||
-      isPersonaAllowed(auth.personaIds, schedule.persona_id),
-  );
+  const schedules = data ?? [];
 
   return NextResponse.json({ success: true, schedules });
 }
@@ -87,7 +56,7 @@ function readCancelSlots(slotData: unknown, scheduleId: string, userId: string):
   for (const raw of Array.isArray(slotData) ? slotData : []) {
     const slot = narrowCancelSlot(raw);
     if (!slot) {
-      logger.error('[api/schedule] cancel skipped a slot row that could not be read', { scheduleId, userId });
+      logger.error('[api/schedule] cancel skipped a slot row that could not be read', { schedule_id: scheduleId, user_id: userId });
       continue;
     }
     seen.push(slot);
@@ -121,11 +90,6 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   if (!isUuid(scheduleId)) {
     return errorResponse(404, 'Schedule not found.', 'DELETE /api/schedule');
-  }
-
-  if (auth.isApiKey === true && Array.isArray(auth.personaIds)) {
-    const scopeError = await assertScheduleScope(supabase, auth.personaIds, scheduleId, user.id, 'DELETE');
-    if (scopeError) return scopeError;
   }
 
   const { data: slotData, error: slotsError } = await supabase
@@ -165,8 +129,8 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     .eq('user_id', user.id);
   if (remainingError) {
     logger.error('[api/schedule] cancel could not re-read slots after delete', remainingError, {
-      scheduleId,
-      userId: user.id,
+      schedule_id: scheduleId,
+      user_id: user.id,
     });
     return errorResponse(
       500,
@@ -200,7 +164,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     success: true,
     cancelledSlotIds: removed.map((slot) => slot.id),
   });
-  attachApiErrorProperties(response, scrubSecrets({ scheduleId }));
+  attachApiErrorProperties(response, scrubSecrets({ schedule_id: scheduleId }));
   return response;
 }
 

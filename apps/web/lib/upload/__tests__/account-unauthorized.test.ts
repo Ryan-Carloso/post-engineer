@@ -71,21 +71,18 @@ describe('isUnauthorizedError', () => {
     expect(isUnauthorizedError({ code: 401 })).toBe(true);
   });
 
+  it('is true for a dead Google refresh grant', () => {
+    expect(isUnauthorizedError({ name: 'AuthError', authType: 'dead_grant' })).toBe(true);
+    expect(isUnauthorizedError({ response: { status: 400, data: { error: 'invalid_grant' } } })).toBe(true);
+    expect(isUnauthorizedError({ name: 'AuthError', authType: 'invalid_token' })).toBe(false);
+  });
+
   it('is true for the bare Unauthorized message Google returns', () => {
     expect(isUnauthorizedError(new Error('Unauthorized'))).toBe(true);
   });
 
   it('is true for a dead Bluesky credential (invalid_credentials, no numeric status)', () => {
     expect(isUnauthorizedError({ name: 'BlueskyError', code: 'invalid_credentials' })).toBe(true);
-  });
-
-  it('is true for a dead Rumble token (invalid_token, no numeric status)', () => {
-    expect(isUnauthorizedError({ name: 'RumbleError', code: 'invalid_token' })).toBe(true);
-  });
-
-  it('is false for other Rumble failures', () => {
-    expect(isUnauthorizedError({ name: 'RumbleError', code: 'upload_failed' })).toBe(false);
-    expect(isUnauthorizedError({ name: 'RumbleError', code: 'unknown' })).toBe(false);
   });
 
   it('is false for other Bluesky failures', () => {
@@ -154,12 +151,26 @@ describe('reportAccountUnauthorized', () => {
       account_id: 'ig-1',
       user_id: 'user-1',
       status: 400,
+      provider_code: 190,
     });
     expect(notifyAccountBreak).toHaveBeenCalledWith({
       userId: 'user-1',
       provider: 'instagram',
       accountId: 'ig-1',
       error,
+    });
+  });
+
+  it('records the Meta provider code and subcode so a dead token is diagnosable', () => {
+    const error = new FacebookError('Error validating access token', 400, 190, 463);
+    reportAccountUnauthorized('facebook', '111', 'user-1', error);
+    expect(trackApiEvent).toHaveBeenCalledWith(PUBLISH_ACCOUNT_UNAUTHORIZED_EVENT, {
+      provider: 'facebook',
+      account_id: '111',
+      user_id: 'user-1',
+      status: 400,
+      provider_code: 190,
+      provider_subcode: 463,
     });
   });
 

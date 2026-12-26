@@ -6,7 +6,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { PERSONA_CONTEXT_MEMORY_LIMIT, PERSONA_CONTEXT_POST_LIMIT } from '@/lib/contracts/persona-memory';
-import { checkPersonaScope, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
+import { validatePersonaId, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { renderPersonaPersonalityMarkdown } from '@/lib/contracts/persona-personality-markdown';
 import { loadPersonaBible } from '@/lib/persona-bible-store';
 import { listMemories } from '@/lib/persona-memory-store';
@@ -21,7 +21,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
   const query = parsePersonaIdQuery(request.url);
   if (!query.ok) return personaValidationError(ROUTE, query.error, 'personaId');
-  const personaId = checkPersonaScope(auth.personaIds, query.query.personaId, ROUTE);
+  const personaId = validatePersonaId(query.query.personaId, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
   const supabase = createSupabaseServiceClient();

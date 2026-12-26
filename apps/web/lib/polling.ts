@@ -1,5 +1,8 @@
+import type { SlotRetryState } from './publisher/media-retention';
+
 export const ACTIVE_POLL_INTERVAL_MS = 30_000;
 export const PUBLISHING_POLL_INTERVAL_MS = 15_000;
+export const PARKED_RETRY_POLL_INTERVAL_MS = 5 * 60_000;
 export const MEDIA_URL_REFRESH_INTERVAL_MS = 60 * 60_000;
 export const MEDIA_MIN_REMAINING_MS = MEDIA_URL_REFRESH_INTERVAL_MS + 5 * 60_000;
 export const DUE_SOON_WINDOW_MS = 5 * 60_000;
@@ -78,13 +81,18 @@ export function postDetailPollInterval(
       slotAt?: string;
       media?: { url?: string | null } | null;
       customThumbnailUrl?: string | null;
+      retry?: SlotRetryState;
     };
   } | null | undefined,
   now = Date.now(),
 ): PollInterval {
   const slot = data?.slot;
   if (slot === undefined) return false;
-  if (slot.status === 'publishing') return PUBLISHING_POLL_INTERVAL_MS;
+  if (slot.status === 'publishing') {
+    return slot.retry === 'available' || slot.retry === 'media_expired'
+      ? PARKED_RETRY_POLL_INTERVAL_MS
+      : PUBLISHING_POLL_INTERVAL_MS;
+  }
   let interval: PollInterval = false;
   if (slot.status === 'ready' && typeof slot.slotAt === 'string') {
     interval = readySlotPollInterval({ status: 'ready', slotAt: slot.slotAt }, now);

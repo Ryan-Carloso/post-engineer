@@ -81,7 +81,6 @@ describe('PostEngineerClient', () => {
       facebook: [],
       pinterest: [],
       '3speak': [],
-      rumble: [],
       fanvue: [],
       telegram: [],
       tumblr: [], ghost: [],
@@ -248,7 +247,6 @@ describe('PostEngineerClient', () => {
           pinterest_account_ids: [],
           pinterest_board_id: null,
           threespeak_account_ids: [],
-          rumble_account_ids: [],
           fanvue_account_ids: [],
           telegram_account_ids: [],
           tumblr_account_ids: [], ghost_account_ids: [],
@@ -405,7 +403,6 @@ describe('PostEngineerClient', () => {
         pinterestAccountIds: [],
         pinterestBoardId: null,
         threespeakAccountIds: [],
-        rumbleAccountIds: [],
         fanvueAccountIds: [],
         telegramAccountIds: [],
         tumblrAccountIds: [], ghostAccountIds: [],
@@ -1158,12 +1155,6 @@ describe('publishVideoDirect', () => {
     expect(publishBody()).toEqual({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['pin-1'], title: 'Pin', description: 'cap', caption: 'cap', boardId: 'board-1' });
   });
 
-  it('sends title and description for rumble', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, videoPath, accountIds: ['chan-1'], title: 'T', description: 'D' });
-    expect(publishBody()).toEqual({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'rumble', accountIds: ['chan-1'], title: 'T', description: 'D' });
-  });
-
   it('stops before completing when storage refuses the PUT, without echoing the signed URL', async () => {
     putStatus = 403;
     const videoPath = await writeTempVideo('clip.mp4');
@@ -1184,17 +1175,14 @@ describe('publishVideoDirect', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('fails fast when the rumble or fanvue title or description is missing, without fetching', async () => {
+  it('fails fast when the fanvue title or description is missing, without fetching', async () => {
     const videoPath = await writeTempVideo('clip.mp4');
-    await expect(
-      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, videoPath, accountIds: ['chan-1'], description: 'A description' }),
-    ).rejects.toThrow(/title is required for rumble/);
-    await expect(
-      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, videoPath, accountIds: ['chan-1'], title: 'My video' }),
-    ).rejects.toThrow(/description is required for rumble/);
     await expect(
       client.publishVideoDirect({ provider: 'fanvue', personaId: PERSONA_ID, videoPath, accountIds: ['f-1'], description: 'D' }),
     ).rejects.toThrow(/title is required for fanvue/);
+    await expect(
+      client.publishVideoDirect({ provider: 'fanvue', personaId: PERSONA_ID, videoPath, accountIds: ['f-1'], title: 'My video' }),
+    ).rejects.toThrow(/description is required for fanvue/);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 

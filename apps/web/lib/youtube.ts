@@ -1,6 +1,5 @@
 import 'server-only';
 
-import { google } from 'googleapis';
 import { withCallSignal } from '@/lib/call-signal';
 import type { OAuth2Client } from 'google-auth-library';
 import { Readable } from 'stream';
@@ -41,8 +40,9 @@ export interface YouTubeUploadOptions {
   aiLabel?: boolean;
 }
 
-export function getYouTubeClient(authClient: OAuth2Client) {
-  return google.youtube({
+export async function getYouTubeClient(authClient: OAuth2Client) {
+  const { youtube } = await import('googleapis/build/src/apis/youtube/index.js');
+  return youtube({
     version: 'v3',
     auth: authClient
   } as never);
@@ -97,6 +97,42 @@ export async function createGoogleOAuth2Client(redirectUriOverride?: string): Pr
   });
 
   return oauth2Client;
+}
+
+export async function refreshYoutubeTokenFromPayload(
+  tokens: { access_token?: unknown; refresh_token?: unknown },
+): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> {
+  const refreshToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
+  if (refreshToken === '') {
+    throw new AuthError('YouTube refresh token is missing. Reconnect the channel.', 'dead_grant');
+  }
+  const oauth2Client = await createGoogleOAuth2Client();
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
+  let credentials;
+  try {
+    credentials = (await oauth2Client.refreshAccessToken()).credentials;
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null && 'response' in error
+      ? (error as { response?: { data?: { error?: unknown } } }).response?.data?.error
+      : undefined;
+    if (code === 'invalid_grant') {
+      throw new AuthError('YouTube refresh token was rejected. Reconnect the channel.', 'dead_grant');
+    }
+    throw error;
+  }
+  if (typeof credentials.access_token !== 'string' || credentials.access_token === '') {
+    throw new AuthError('YouTube token refresh returned no access token.', 'dead_grant');
+  }
+  const expiresInSeconds = typeof credentials.expiry_date === 'number'
+    ? Math.floor((credentials.expiry_date - Date.now()) / 1000)
+    : 3600;
+  return {
+    accessToken: credentials.access_token,
+    ...(typeof credentials.refresh_token === 'string' && credentials.refresh_token !== ''
+      ? { refreshToken: credentials.refresh_token }
+      : {}),
+    expiresInSeconds,
+  };
 }
 
 export const GOOGLE_OAUTH_SCOPES = [
@@ -197,7 +233,7 @@ export async function setYouTubeThumbnail(
   thumbnail: { buffer: Buffer; contentType: string },
   callSignal?: AbortSignal,
 ): Promise<void> {
-  const youtube = getYouTubeClient(authClient);
+  const youtube = await getYouTubeClient(authClient);
   await youtube.thumbnails.set(
     {
       videoId,
@@ -211,7 +247,7 @@ export async function getYouTubeVideoInfo(
   authClient: OAuth2Client,
   videoId: string
 ): Promise<unknown> {
-  const youtube = getYouTubeClient(authClient);
+  const youtube = await getYouTubeClient(authClient);
 
   const response = await youtube.videos.list(
     {

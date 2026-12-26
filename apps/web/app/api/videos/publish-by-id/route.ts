@@ -10,7 +10,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
-import { gateFailureExtra, resolveDirectPublishGate, resolvePublishScopeGate, validateDirectPersonaBinding } from '@/lib/persona-publish-scope';
+import { gateFailureExtra, resolvePublishGate, validateDirectPersonaBinding } from '@/lib/persona-publish-gate';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { parsePublishBody } from '@/lib/videos/publish-uploaded';
@@ -50,15 +50,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   try {
     const input = parsePublishBody(body);
     const supabase = createSupabaseServiceClient();
-    const personaGate = resolvePublishScopeGate(auth, input.personaId);
-    if (!personaGate.ok) {
-      return apiErrorResponse(personaGate.failure.status, personaGate.failure.error, {
-        route: ROUTE,
-        code: personaGate.failure.code,
-        extra: gateFailureExtra(personaGate.failure),
-      });
-    }
-    const gate = await resolveDirectPublishGate(supabase, auth, input.provider, input.accountIds);
+    const gate = resolvePublishGate(auth);
     if (!gate.ok) {
       return apiErrorResponse(gate.failure.status, gate.failure.error, {
         route: ROUTE,

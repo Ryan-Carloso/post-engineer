@@ -33,7 +33,6 @@ import {
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 const STORED_AT = '2026-12-01T10:00:00.000Z';
 const BIBLE: PersonaBible = {
   version: 1,
@@ -50,7 +49,7 @@ interface Setup {
   readError?: { code: string; message: string } | null;
   saved?: unknown;
   saveError?: { code: string; message: string } | null;
-  auth?: { isApiKey?: boolean; isOAuth?: boolean; personaIds?: string[] };
+  auth?: { isApiKey?: boolean; isOAuth?: boolean };
 }
 
 function setup(options: Setup = {}) {
@@ -154,11 +153,10 @@ describe('GET /api/persona/bible', () => {
     expect(await json(res)).toMatchObject({ field: 'personaId' });
   });
 
-  it('answers 403 for a persona outside the API key scope', async () => {
-    setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
+  it('answers an API key for any persona of its owner', async () => {
+    setup({ auth: { isApiKey: true } });
     const res = await GET(getRequest());
-    expect(res.status).toBe(403);
-    expect(await json(res)).toMatchObject({ code: 'PERSONA_SCOPE_DENIED', field: 'personaId' });
+    expect(res.status).toBe(200);
   });
 
   it('answers 404 for a persona of another account', async () => {
@@ -267,10 +265,10 @@ describe('PUT /api/persona/bible', () => {
     expect((await PUT(putRequest(huge))).status).toBe(400);
   });
 
-  it('answers 403 for a persona outside the API key scope and writes nothing', async () => {
-    const { saves } = setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
-    expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }))).status).toBe(403);
-    expect(saves).toEqual([]);
+  it('lets an API key write the bible of any persona of its owner', async () => {
+    const { saves } = setup({ auth: { isApiKey: true } });
+    expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }))).status).toBe(200);
+    expect(saves).toHaveLength(1);
   });
 
   it('answers 404 when the persona is not the caller\'s', async () => {

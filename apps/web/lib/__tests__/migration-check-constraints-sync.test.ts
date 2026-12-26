@@ -35,6 +35,7 @@ import {
 } from '@/lib/contracts/experiment-tests';
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
 import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
+import { WHOP_CONNECTION_STATUSES, WHOP_CREATION_INTENT_STATUSES, WHOP_LEDGER_KINDS } from '@/lib/whop/whop-core';
 
 interface SnapshotTable {
   constraints: Record<string, string>;
@@ -127,6 +128,9 @@ const EXPECTED: Record<string, readonly string[]> = {
   live_destinations_provider_check: LIVE_PROVIDERS,
   user_prompts_kind_check: ['script', 'video', 'image', 'general'],
   prompt_versions_kind_check: ['script', 'video', 'image', 'general'],
+  whop_connections_status_check: WHOP_CONNECTION_STATUSES,
+  whop_creation_intents_status_check: WHOP_CREATION_INTENT_STATUSES,
+  whop_ledger_kind_check: WHOP_LEDGER_KINDS,
 };
 
 describe('database enum checks match the code', () => {

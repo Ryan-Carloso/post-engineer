@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
+import { Badge } from '@/components/ui/badge';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ApiKeyConnectDialog, KeyConnectDialog, WordpressConnectDialog } from '@/components/ui/social-accounts-section';
 import { MastodonConnectDialog } from '@/components/ui/mastodon-connect-dialog';
@@ -21,7 +22,7 @@ import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } fro
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';
@@ -222,21 +223,6 @@ export function BlueskyAccountsSection(): ReactNode {
   );
 }
 
-export function RumbleAccountsSection(): ReactNode {
-  return (
-    <KeyConnectAccountsSection
-      provider="rumble"
-      icon={<ProviderIcon provider="rumble" />}
-      prefix="rumble"
-      query={useRumbleAccountsQuery()}
-      fields={(channelId, accessToken) => ({ channelId, accessToken })}
-      handleLabelKey="accounts.rumbleChannelLabel"
-      passwordLabelKey="accounts.rumbleTokenLabel"
-      renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="rumble" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
-    />
-  );
-}
-
 export function ThreespeakAccountsSection(): ReactNode {
   const { t } = useI18n();
   return (
@@ -251,7 +237,14 @@ export function ThreespeakAccountsSection(): ReactNode {
       rejectedMessage={(code) => code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED
         ? t('accounts.threespeakCredentialRejected')
         : t('accounts.threespeakConnectError')}
-      renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+      renderAccount={(account, onDisconnect, show) => (
+        <div key={account.recordId} className="flex flex-col items-start gap-2">
+          <AccountCard type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />
+          {account.pausedReason === 'rc_quota' ? (
+            <Badge variant="warning" data-testid="threespeak-rc-quota-badge">{t('accounts.threespeakRcQuotaPaused')}</Badge>
+          ) : null}
+        </div>
+      )}
     />
   );
 }

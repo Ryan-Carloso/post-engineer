@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData, DevtoAccountData, HashnodeAccountData } from '@/lib/providers/registry';
+import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData, DevtoAccountData, HashnodeAccountData } from '@/lib/providers/registry';
 import type { AccountResponse, AccountData, InstagramAccountResponse, InstagramAccountData } from '@/lib/types';
 import { logger } from '@/lib/logger';
 import { TIMEOUT_CONFIG } from '@/lib/timeout';
@@ -16,7 +16,6 @@ interface ServerAccountPayload {
 }
 
 const SOCIAL_ACCOUNTS_QUERY_KEY = ['social-accounts'];
-const PROFILE_VERIFICATION_REFETCH_MS = 15_000;
 
 function selectProviderAccounts<T extends PublicAccountItem>(
   provider: T['provider'],
@@ -73,9 +72,6 @@ export function useSocialAccountsQuery<TData>(
     queryFn: fetchServerAccounts,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
-    refetchInterval: (query) =>
-      query.state.data?.refreshPending === true ? PROFILE_VERIFICATION_REFETCH_MS : false,
-    refetchIntervalInBackground: false,
     select,
   });
 }
@@ -88,9 +84,6 @@ export function useSocialAccountsQueryWhenEnabled(
     queryFn: fetchServerAccounts,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
-    refetchInterval: (query) =>
-      query.state.data?.refreshPending === true ? PROFILE_VERIFICATION_REFETCH_MS : false,
-    refetchIntervalInBackground: false,
     enabled,
   });
 }
@@ -102,7 +95,6 @@ const selectLinkedinAccounts = selectProviderAccounts<LinkedinAccountData>('link
 const selectThreadsAccounts = selectProviderAccounts<ThreadsAccountData>('threads');
 const selectFacebookAccounts = selectProviderAccounts<FacebookAccountData>('facebook');
 const selectThreespeakAccounts = selectProviderAccounts<ThreespeakAccountData>('3speak');
-const selectRumbleAccounts = selectProviderAccounts<RumbleAccountData>('rumble');
 const selectTelegramAccounts = selectProviderAccounts<TelegramAccountData>('telegram');
 const selectTumblrAccounts = selectProviderAccounts<TumblrAccountData>('tumblr');
 const selectGhostAccounts = selectProviderAccounts<GhostAccountData>('ghost');
@@ -141,9 +133,6 @@ export function useThreespeakAccountsQuery(): UseQueryResult<ProviderAccountsRes
   return useSocialAccountsQuery(selectThreespeakAccounts);
 }
 
-export function useRumbleAccountsQuery(): UseQueryResult<ProviderAccountsResponse<RumbleAccountData>, Error> {
-  return useSocialAccountsQuery(selectRumbleAccounts);
-}
 
 export function useTelegramAccountsQuery(): UseQueryResult<ProviderAccountsResponse<TelegramAccountData>, Error> {
   return useSocialAccountsQuery(selectTelegramAccounts);

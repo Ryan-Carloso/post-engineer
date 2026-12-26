@@ -11,9 +11,7 @@ const { mockList, mockGenerateAuthUrl, mockYoutube } = vi.hoisted(() => {
   return { mockList, mockGenerateAuthUrl, mockYoutube };
 });
 
-vi.mock('googleapis', () => ({
-  google: { youtube: mockYoutube },
-}));
+vi.mock('googleapis/build/src/apis/youtube/index.js', () => ({ youtube: mockYoutube }));
 
 vi.mock('@/lib/logger', () => ({
   logger: {
@@ -131,8 +129,8 @@ describe('youtube getYouTubeVideoInfo', () => {
 });
 
 describe('youtube getYouTubeClient', () => {
-  it('forwards auth to google.youtube', () => {
-    const client = getYouTubeClient(fakeAuth);
+  it('forwards auth to google.youtube', async () => {
+    const client = await getYouTubeClient(fakeAuth);
     expect(client).toBeDefined();
     expect(mockYoutube).toHaveBeenCalledWith(
       expect.objectContaining({ version: 'v3', auth: fakeAuth }),

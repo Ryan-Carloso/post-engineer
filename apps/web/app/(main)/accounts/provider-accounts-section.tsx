@@ -5,7 +5,7 @@ import SocialAccountsSection from '@/components/ui/social-accounts-section';
 import type { AccountProvider } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { connectedLabel, errorLabel, useDisconnectFlow } from './accounts-section-helpers';
+import { errorLabel, useDisconnectFlow } from './accounts-section-helpers';
 
 export interface AccountListQuery<Account> {
   data?: { accounts: Account[] };
@@ -64,7 +64,6 @@ export function ProviderAccountsSection<Account extends { status?: string }>({
       icon={icon}
       label={t(labelKey)}
       description={t(descriptionKey)}
-      connectedLabel={connectedLabel(t, accounts.length)}
       errorLabel={errorCount > 0 ? errorLabel(t, errorCount) : null}
       count={accounts.length}
       accounts={accounts.map((account) => renderAccount(account, flow.onDisconnect))}

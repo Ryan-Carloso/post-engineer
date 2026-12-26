@@ -642,6 +642,24 @@ describe('publishThreespeakUploadedVideo', () => {
     expect(metadata.tags).toEqual(['hive-181335', 'under-score']);
   });
 
+  it('classifies insufficient Hive RC mana as rc_quota and keeps the scrubbed detail', async () => {
+    const detail = 'payer has not enough RC mana for transaction:has_mana: Account: projeto-europa has 695741169 RC, needs 1447665818 RC. Please wait to transact or power up HIVE.';
+    const { fetchFn } = publishFetch({ broadcastError: { code: -32000, message: detail } });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'rc_quota',
+      detail: expect.stringContaining('projeto-europa has 695741169 RC, needs 1447665818 RC'),
+    });
+  });
+
+  it('keeps a Hive authority rejection as invalid_credentials', async () => {
+    const { fetchFn } = publishFetch({
+      broadcastError: { code: -32000, message: 'missing required posting authority' },
+    });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'invalid_credentials',
+    });
+  });
+
   it('fails visibly when linking the Hive post to the embed asset fails', async () => {
     const { fetchFn, broadcast } = publishFetch({ linkStatus: 500 });
     await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({

@@ -41,9 +41,8 @@ function post(overrides: Partial<FailurePostInput> = {}): FailurePostInput {
 function compute(
   posts: FailurePostInput[],
   overrides: Partial<PublishFailuresQuery> = {},
-  scope: ReadonlyArray<string> | null = null,
 ): ReturnType<typeof computePublishFailurePareto> {
-  return computePublishFailurePareto({ posts, query: query(overrides), now: NOW, personaIds: scope });
+  return computePublishFailurePareto({ posts, query: query(overrides), now: NOW });
 }
 
 describe('failureCategoryOf', () => {
@@ -262,7 +261,7 @@ describe('computePublishFailurePareto', () => {
     expect(result.bars.every((bar) => bar.category === 'auth')).toBe(true);
   });
 
-  it('enforces the persona filter and the scoped api-key persona list', () => {
+  it('enforces the requested persona filter and includes every persona without one', () => {
     const posts = [
       post({ id: 'own', personaId: PERSONA }),
       post({ id: 'other', personaId: OTHER_PERSONA }),
@@ -270,8 +269,6 @@ describe('computePublishFailurePareto', () => {
     ];
     expect(compute(posts, { personaId: PERSONA }).total).toBe(1);
     expect(compute(posts, { personaId: '^@none' }).total).toBe(1);
-    expect(compute(posts, {}, [PERSONA]).total).toBe(1);
-    expect(compute(posts, {}, []).total).toBe(0);
     expect(compute(posts).total).toBe(3);
   });
 
@@ -347,18 +344,18 @@ describe('fetchPublishFailures', () => {
     expect(result.bars[0]).toEqual({ provider: 'youtube', category: 'auth', count: 1, cumulativePct: 100 });
   });
 
-  it('scopes a persona-scoped key in SQL before the posts cap', async () => {
+  it('applies a requested persona filter in SQL before the posts cap', async () => {
     const { client, calls } = fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
       schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
     });
-    const result = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
-    expect(calls).toContainEqual({ table: 'schedules', method: 'in', args: ['persona_id', [PERSONA]] });
+    const result = await fetchPublishFailures(client, 'user-1', query({ personaId: PERSONA }), NOW);
+    expect(calls).toContainEqual({ table: 'schedules', method: 'eq', args: ['persona_id', PERSONA] });
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'in', args: ['schedule_id', ['sched-1']] });
-    const scopeIndex = calls.findIndex((call) => call.method === 'in' && call.args[0] === 'schedule_id');
+    const filterIndex = calls.findIndex((call) => call.method === 'in' && call.args[0] === 'schedule_id');
     const limitIndex = calls.findIndex((call) => call.table === 'scheduled_posts' && call.method === 'limit');
-    expect(scopeIndex).toBeGreaterThanOrEqual(0);
-    expect(limitIndex).toBeGreaterThan(scopeIndex);
+    expect(filterIndex).toBeGreaterThanOrEqual(0);
+    expect(limitIndex).toBeGreaterThan(filterIndex);
     expect(result.total).toBe(1);
   });
 
@@ -373,38 +370,31 @@ describe('fetchPublishFailures', () => {
     expect(result.total).toBe(5000);
   });
 
-  it('marks truncated when a schedules scope hits the lookup cap', async () => {
+  it('marks truncated when a persona-filter schedules lookup hits the cap', async () => {
     const manySchedules = Array.from({ length: 5001 }, (_, index) => ({ id: `sched-${index}`, persona_id: PERSONA }));
-    const scenarios: Array<{ query: PublishFailuresQuery; personaIds?: ReadonlyArray<string> | null }> = [
-      { query: query({ personaId: PERSONA }) },
-      { query: query({ personaId: '^@none' }) },
-      { query: query(), personaIds: [PERSONA] },
-    ];
-    for (const scenario of scenarios) {
+    for (const personaId of [PERSONA, '^@none']) {
       const { client, calls } = fakeClient({
         scheduled_posts: { data: [postRecord()], error: null },
         schedules: { data: manySchedules, error: null },
       });
-      const result = await fetchPublishFailures(client, 'user-1', scenario.query, NOW, { personaIds: scenario.personaIds ?? null });
+      const result = await fetchPublishFailures(client, 'user-1', query({ personaId }), NOW);
       expect(result.truncated).toBe(true);
-      const scopeLimits = calls.filter((call) => call.table === 'schedules' && call.method === 'limit' && call.args[0] === 5001);
-      expect(scopeLimits.length).toBeGreaterThanOrEqual(1);
-      const postScope = calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in' && call.args[0] === 'schedule_id');
-      if (postScope !== undefined) {
-        expect(postScope.args[1] as string[]).toHaveLength(5000);
+      const scheduleLimits = calls.filter((call) => call.table === 'schedules' && call.method === 'limit' && call.args[0] === 5001);
+      expect(scheduleLimits.length).toBeGreaterThanOrEqual(1);
+      const postFilter = calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in' && call.args[0] === 'schedule_id');
+      if (postFilter !== undefined) {
+        expect(postFilter.args[1] as string[]).toHaveLength(5000);
       }
     }
   });
 
-  it('hides other personas failures from a persona-scoped key', async () => {
+  it('includes failures from every persona when no persona filter is requested', async () => {
     const { client } = fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
       schedules: { data: [{ id: 'sched-1', persona_id: OTHER_PERSONA }], error: null },
     });
-    const scoped = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
-    expect(scoped.total).toBe(0);
-    const emptyScope = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [] });
-    expect(emptyScope.total).toBe(0);
+    const result = await fetchPublishFailures(client, 'user-1', query(), NOW);
+    expect(result.total).toBe(1);
   });
 
   it('throws when the posts lookup fails', async () => {
@@ -412,5 +402,63 @@ describe('fetchPublishFailures', () => {
       scheduled_posts: { data: null, error: { message: 'boom' } },
     });
     await expect(fetchPublishFailures(client, 'user-1', query(), NOW)).rejects.toThrow('boom');
+  });
+
+  function deferredClient() {
+    const deferred = () => {
+      let resolve: (value: { data: unknown; error: unknown }) => void = () => undefined;
+      const promise = new Promise<{ data: unknown; error: unknown }>((settle) => { resolve = settle; });
+      return { promise, resolve };
+    };
+    const pending = { failed: deferred(), published: deferred() };
+    const started: string[] = [];
+    const scheduleLookups: unknown[] = [];
+    const from = vi.fn((table: string) => {
+      let status: 'failed' | 'published' = 'failed';
+      const builder: Record<string, unknown> = {};
+      for (const method of ['select', 'gte', 'order']) builder[method] = () => builder;
+      builder.eq = (column: string, value: string) => {
+        if (column === 'status') status = value === 'published' ? 'published' : 'failed';
+        return builder;
+      };
+      builder.in = (_column: string, ids: unknown) => { scheduleLookups.push(ids); return builder; };
+      builder.limit = () => {
+        if (table === 'schedules') return Promise.resolve({ data: [], error: null });
+        started.push(status);
+        return pending[status].promise;
+      };
+      return builder;
+    });
+    return { client: { from } as unknown as SupabaseClient, pending, started, scheduleLookups };
+  }
+
+  it('overlaps the failed and published queries and merges failed first', async () => {
+    const { client, pending, started, scheduleLookups } = deferredClient();
+    const pareto = fetchPublishFailures(client, 'user-1', query(), NOW);
+    await vi.waitFor(() => expect(started).toEqual(['failed', 'published']));
+    pending.published.resolve({
+      data: [
+        postRecord({ id: 'shared', schedule_id: 'sched-published', status: 'published', publish_outcomes: [] }),
+        postRecord({ id: 'post-2', schedule_id: 'sched-2', status: 'published' }),
+      ],
+      error: null,
+    });
+    await pending.published.promise;
+    pending.failed.resolve({ data: [postRecord({ id: 'shared' })], error: null });
+    const result = await pareto;
+    expect(scheduleLookups).toEqual([['sched-1', 'sched-2']]);
+    expect(result.total).toBe(2);
+  });
+
+  it('surfaces the failed-status error even when the published query fails sooner', async () => {
+    const { client, pending, started } = deferredClient();
+    const rejection = expect(fetchPublishFailures(client, 'user-1', query(), NOW)).rejects.toThrow(
+      'publish failures lookup failed: failed boom',
+    );
+    await vi.waitFor(() => expect(started).toEqual(['failed', 'published']));
+    pending.published.resolve({ data: null, error: { message: 'published boom' } });
+    await pending.published.promise;
+    pending.failed.resolve({ data: null, error: { message: 'failed boom' } });
+    await rejection;
   });
 });

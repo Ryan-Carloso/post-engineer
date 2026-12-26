@@ -65,7 +65,7 @@ describe('attemptFirstComment', () => {
     expect(message).toContain('the post stays published');
     expect(metadata).toMatchObject({
       provider: 'instagram',
-      accountId: 'page-1',
+      account_id: 'page-1',
       code: 'FIRST_COMMENT_FAILED',
       status: 500,
       reason: undefined,
@@ -92,7 +92,7 @@ describe('attemptFirstComment', () => {
     const [, metadata] = vi.mocked(logger.warn).mock.calls[0];
     expect(metadata).toMatchObject({
       provider: 'youtube',
-      accountId: 'a',
+      account_id: 'a',
       code: 'FIRST_COMMENT_RECONNECT_REQUIRED',
       status: 403,
       reason: 'forbidden',

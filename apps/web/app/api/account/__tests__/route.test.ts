@@ -34,10 +34,6 @@ vi.mock('@/lib/native/sync-actions', () => ({
   cancelNativeOnAccountDisconnect: vi.fn(async () => undefined),
 }));
 
-vi.mock('@/lib/persona-publishing-accounts', () => ({
-  listAccountBoundPersonaIds: vi.fn(),
-}));
-
 import { recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { finishProfileSync, startProfileSync } from '@/lib/profile-sync-guard';
 import { GET, DELETE } from '@/app/api/account/route';
@@ -50,7 +46,6 @@ import { DisconnectAccountResponseSchema, ListSocialAccountsResponseSchema } fro
 import { TimeoutError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
-import { listAccountBoundPersonaIds } from '@/lib/persona-publishing-accounts';
 
 function mockSession(userId = 'u1') {
   vi.mocked(createSupabaseServerClient).mockResolvedValue({
@@ -79,6 +74,78 @@ describe('GET /api/account', () => {
     expect(res.status).toBe(401);
     const body = (await res.json()) as { authenticated: boolean };
     expect(body.authenticated).toBe(false);
+  });
+
+  function mockThreespeakSession(parked: { data: unknown; error: { message: string } | null }) {
+    const filter = vi.fn(async () => parked);
+    const eqStatus = vi.fn(() => ({ filter }));
+    const eqUser = vi.fn(() => ({ eq: eqStatus }));
+    const select = vi.fn(() => ({ eq: eqUser }));
+    const from = vi.fn(() => ({ select }));
+    vi.mocked(createSupabaseServerClient).mockResolvedValue({
+      auth: {
+        getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: 'u1' } }, error: null }),
+        getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'sb-token' } }, error: null }),
+      },
+      from,
+    } as never);
+    vi.mocked(listSocialAccounts).mockResolvedValue([
+      {
+        id: 'rec-1',
+        provider: '3speak',
+        providerAccountId: 'projeto-europa',
+        accountName: 'Projeto Europa',
+        createdAt: '2024-01-01T00:00:00.000Z',
+        lastUsedAt: '2024-02-01T00:00:00.000Z',
+        accountMetadata: {},
+      },
+      {
+        id: 'rec-2',
+        provider: '3speak',
+        providerAccountId: 'alice',
+        accountName: 'Alice',
+        createdAt: '2024-01-01T00:00:00.000Z',
+        lastUsedAt: '2024-02-01T00:00:00.000Z',
+        accountMetadata: {},
+      },
+    ] as never);
+    return { from, select, eqUser, eqStatus, filter };
+  }
+
+  it('marks a 3Speak account paused when a publishing slot is parked on RC quota', async () => {
+    const query = mockThreespeakSession({
+      data: [{
+        publish_outcomes: [
+          { provider: '3speak', accountId: 'projeto-europa', code: 'rc_quota', status: 'retrying' },
+          { provider: '3speak', accountId: 'alice', code: 'rc_quota', status: 'failed' },
+        ],
+      }],
+      error: null,
+    });
+    const res = await GET(new Request('http://localhost/api/account'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { accounts: Array<{ providerAccountId: string; pausedReason?: string }> };
+    expect(ListSocialAccountsResponseSchema.safeParse(body).success).toBe(true);
+    expect(body.accounts[0]).toMatchObject({ providerAccountId: 'projeto-europa', pausedReason: 'rc_quota' });
+    expect(body.accounts[1]).not.toHaveProperty('pausedReason');
+    expect(query.from).toHaveBeenCalledWith('scheduled_posts');
+    expect(query.eqUser).toHaveBeenCalledWith('user_id', 'u1');
+    expect(query.eqStatus).toHaveBeenCalledWith('status', 'publishing');
+    expect(query.filter).toHaveBeenCalledWith('publish_outcomes', 'cs', '[{"code":"rc_quota","status":"retrying"}]');
+  });
+
+  it('lists 3Speak accounts without the badge when the parked lookup fails', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => '');
+    mockThreespeakSession({ data: null, error: { message: 'db down' } });
+    const res = await GET(new Request('http://localhost/api/account'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { accounts: Array<Record<string, unknown>> };
+    expect(body.accounts).toHaveLength(2);
+    expect(body.accounts[0]).not.toHaveProperty('pausedReason');
+    expect(warn).toHaveBeenCalledWith(
+      '[ACCOUNT] RC quota paused lookup failed, listing accounts without the badge',
+      expect.objectContaining({ reason: 'db down' }),
+    );
   });
 
   it('maps youtube accounts with statistics', async () => {
@@ -401,7 +468,6 @@ describe('GET /api/account', () => {
     vi.mocked(resolveApiKey).mockResolvedValue({
       userId: 'u1',
       keyId: 'key-1',
-      personaIds: null,
     });
     vi.mocked(listSocialAccounts).mockResolvedValue([
       {
@@ -628,7 +694,6 @@ describe('DELETE /api/account', () => {
   beforeEach(() => {
     vi.mocked(createSupabaseServerClient).mockReset();
     vi.mocked(deleteSocialAccount).mockReset();
-    vi.mocked(listAccountBoundPersonaIds).mockReset();
     vi.mocked(resolveApiKey).mockReset();
   });
 
@@ -710,9 +775,9 @@ describe('DELETE /api/account', () => {
     expect(cancelNativeOnAccountDisconnect).not.toHaveBeenCalled();
   });
 
-  function mockApiKey(personaIds: string[] | null, userId = 'u1'): void {
+  function mockApiKey(userId = 'u1'): void {
     vi.mocked(createSupabaseServiceClient).mockReturnValue({} as never);
-    vi.mocked(resolveApiKey).mockResolvedValue({ userId, keyId: 'key-1', personaIds });
+    vi.mocked(resolveApiKey).mockResolvedValue({ userId, keyId: 'key-1' });
   }
 
   function apiKeyDeleteRequest(params: string): Request {
@@ -722,46 +787,12 @@ describe('DELETE /api/account', () => {
     });
   }
 
-  it('denies a persona-scoped key disconnecting an account bound only to another persona', async () => {
-    mockApiKey(['persona-a'], 'u-scoped-deny-b');
-    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue(['persona-b']);
-    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
-
-    const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
-    expect(res.status).toBe(403);
-    const body = (await res.json()) as { success: boolean; error: string };
-    expect(body.error).toBe('PERSONA_SCOPE_DENIED');
-    expect(deleteSocialAccount).not.toHaveBeenCalled();
-  });
-
-  it('denies an empty-scope key disconnecting an unbound account', async () => {
-    mockApiKey([], 'u-scoped-empty');
-    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue([]);
-    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
-
-    const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
-    expect(res.status).toBe(403);
-    expect(deleteSocialAccount).not.toHaveBeenCalled();
-  });
-
-  it('allows a persona-scoped key to disconnect an account bound only to its persona', async () => {
-    mockApiKey(['persona-a'], 'u-scoped-allow');
-    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue(['persona-a']);
+  it('allows an API key to disconnect any account of its owner', async () => {
+    mockApiKey('u-api-key');
     vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
 
     const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
     expect(res.status).toBe(200);
-    expect(deleteSocialAccount).toHaveBeenCalledTimes(1);
-  });
-
-  it('allows an unscoped key to disconnect any account without a binding lookup', async () => {
-    mockApiKey(null, 'u-unscoped-key');
-    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue(['persona-b']);
-    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
-
-    const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
-    expect(res.status).toBe(200);
-    expect(listAccountBoundPersonaIds).not.toHaveBeenCalled();
     expect(deleteSocialAccount).toHaveBeenCalledTimes(1);
   });
 

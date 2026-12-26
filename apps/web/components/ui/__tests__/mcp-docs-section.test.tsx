@@ -15,7 +15,6 @@ vi.mock('@/lib/i18n/provider', () => {
     'apiKeys.promptKeyNote': 'The prompt never carries your key.',
     'apiKeys.docsCopied': 'Copied!',
     'apiKeys.toolsTitle': 'Available tools',
-    'apiKeys.toolsSubtitle': 'Tools your agent gets.',
     'apiKeys.agentSetupLabel': 'Where will you use the MCP?',
     'apiKeys.agentSetupGptRemoteMcp': 'GPT (remote MCP)',
     'apiKeys.agentSetupClaudeCode': 'Claude Code',
@@ -66,7 +65,6 @@ describe('McpDocsSection', () => {
 
     expect(screen.getByText('Install prompt')).toBeInTheDocument();
     expect(screen.getByText('Available tools')).toBeInTheDocument();
-    expect(screen.getByText('Tools your agent gets.')).toBeInTheDocument();
     expect(screen.getByTestId('copy-mcp-prompt-btn')).toHaveTextContent('Copy prompt');
     const help = screen.getByRole('link', { name: 'Need help?' });
     expect(help).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
@@ -83,7 +81,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 23 tools and the actions of each', () => {
+  it('renders the tools grid with the 25 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -112,6 +110,8 @@ describe('McpDocsSection', () => {
       'experiments_write',
       'live',
       'live_write',
+      'commerce',
+      'commerce_write',
       'skills',
     ]);
     const ACTIONS: Record<string, string> = {
@@ -137,6 +137,8 @@ describe('McpDocsSection', () => {
       experiments_write: 'queue, next_variant, stop',
       live: 'get',
       live_write: 'create, end, pairing_code',
+      commerce: 'status, products, sales',
+      commerce_write: 'create_product, checkout_link',
       skills: 'list, get',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {

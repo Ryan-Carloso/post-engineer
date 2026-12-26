@@ -1,6 +1,6 @@
 export const mcpToolDescPt = {
   toolDescPersonas: 'Liste personas e leia uma com suas contas',
-  toolDescPersonasWrite: 'Crie, altere e apague uma persona',
+  toolDescPersonasWrite: 'Crie, altere e apague uma persona (os vídeos e imagens guardados vão junto)',
   toolDescPersonaPersonality: 'Quem a persona é, em markdown: resumo, história, público, tom de voz, bordões, o que evitar e pilares de conteúdo',
   toolDescPersonaPersonalityWrite: 'Escreva o markdown da personalidade da persona ou proponha uma mudança apoiada num teste',
   toolDescPersonaMemory: 'Memória compartilhada da persona: o pacote de contexto e os aprendizados que todo agente lê',
@@ -12,7 +12,7 @@ export const mcpToolDescPt = {
   toolDescToolConfig: 'Configuração salva de pesquisa e stock — chaves criptografadas, nunca exibidas',
   toolDescToolConfigWrite: 'Salve a configuração de pesquisa e stock',
   toolDescLive: 'Sua live multistream: status dos destinos, links e erros — as chaves nunca são exibidas',
-  toolDescLiveWrite: 'Crie ou termine uma live no YouTube, Facebook, Rumble e Kick; o runner recebe as conexões pelo código',
+  toolDescLiveWrite: 'Crie ou termine uma live no YouTube, Facebook e Kick; o runner recebe as conexões pelo código',
   toolDescSchedules: 'Seus agendamentos: as regras recorrentes e um post em detalhe',
   toolDescSchedulesWrite: 'Altere um post: cancele um agendamento (com prévia), renomeie, repita, troque a mídia, ressincronize e marque a thumbnail do YouTube',
   toolDescPosts: 'Seus posts futuros e publicados',
@@ -22,5 +22,7 @@ export const mcpToolDescPt = {
   toolDescExperiments: 'Compara seus prompts em cada conta e lê os testes A/B de uma persona',
   toolDescExperimentsWrite: 'Coloque na fila, atribua e pare os testes A/B de uma persona',
   toolDescPublishVideo: 'Envie um vídeo ou imagem pronto, ou escreva texto para o Blogger, e publique agora ou agende; Ghost aceita apenas imagens',
+  toolDescCommerce: 'Comércio Whop: estado da conexão, produtos, receita por post e persona',
+  toolDescCommerceWrite: 'Crie e publique um produto Whop com preços; crie links de checkout rastreados para posts',
   toolDescSkills: 'Lê as skills oficiais do Post Engineer com seus promptRefs',
 } as const;

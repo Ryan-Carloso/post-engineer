@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 
+import { runAfterResponse } from '@/lib/after-response';
 import { apiErrorResponse } from '@/lib/api-error';
-import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { withApiErrorReporting, resolveReportingUserId, attachApiErrorProperties } from '@/lib/api-error-reporting';
+import { scrubSecrets } from '@/lib/scrub';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
+import { sweepExpiredSlotMedia } from '@/lib/publisher/slot-media-sweep';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
   VideoUploadError,
   createSupabaseVideoUploadStore,
@@ -48,6 +52,8 @@ function parseMintUploadBody(body: unknown): { contentType: string; sizeBytes: n
 }
 
 const ROUTE = 'POST /api/videos/upload-url';
+const SLOT_MEDIA_SWEEP_LIMIT = 5;
+const SLOT_MEDIA_ALARM_GRACE_MS = 60 * 60 * 1000;
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -74,14 +80,22 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   try {
     const input = parseMintBody(validatedBody);
+    const now = new Date();
     const minted = await mintVideoUpload(
       createSupabaseVideoUploadStore(),
       createVideoUploadStorage(),
       auth.userId,
       input,
-      new Date(),
+      now,
     );
-    return NextResponse.json({
+    await runAfterResponse('expired slot media sweep', () =>
+      sweepExpiredSlotMedia(
+        createSupabaseServiceClient(),
+        new Date(now.getTime() - SLOT_MEDIA_ALARM_GRACE_MS),
+        SLOT_MEDIA_SWEEP_LIMIT,
+      ),
+    );
+    const response = NextResponse.json({
       success: true,
       uploadId: minted.uploadId,
       signedUrl: minted.signedUrl,
@@ -90,6 +104,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       expiresAt: minted.expiresAt,
       maxBytes: minted.maxBytes,
     });
+    attachApiErrorProperties(response, scrubSecrets({ upload_id: minted.uploadId }));
+    return response;
   } catch (error) {
     if (error instanceof VideoUploadError) {
       return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code });

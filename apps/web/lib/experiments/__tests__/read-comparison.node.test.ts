@@ -82,13 +82,13 @@ describe('readPromptComparison', () => {
     expect(db.calls.find((call) => call.table === 'prompt_versions' && call.method === 'in')?.args).toEqual(['id', [A]]);
   });
 
-  it('limits a persona-scoped key to its personas', async () => {
+  it('limits the comparison to the requested personas', async () => {
     const db = fakeDb({ post_metrics: { data: [], error: null } });
     await readPromptComparison(db.client, { userId: 'user-1', window: '7d', personaIds: ['p-1'] });
     expect(db.calls.find((call) => call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
   });
 
-  it('answers an empty comparison for a scoped key with no persona, without any query', async () => {
+  it('answers an empty comparison for an empty persona filter, without any query', async () => {
     const db = fakeDb({});
     const outcome = await readPromptComparison(db.client, { userId: 'user-1', window: '7d', personaIds: [] });
     expect(outcome).toEqual({ ok: true, value: { window: '7d', accounts: [], truncated: false } });
@@ -119,7 +119,7 @@ describe('readPromptComparison', () => {
     expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]).toMatchObject({ versionId: `legacy:${A}`, title: null });
   });
 
-  it('counts publish failures of the same period and leaves another persona out of a scoped key', async () => {
+  it('counts publish failures of the same period and leaves another persona out of the requested filter', async () => {
     const posts = [
       publish(),
       publish({ schedule_id: 's-2', status: 'published', publish_outcomes: [{ status: 'published' }, { status: 'failed' }] }),
@@ -130,26 +130,26 @@ describe('readPromptComparison', () => {
       { id: 's-2', persona_id: 'p-2' },
     ];
     const versions = [{ id: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user' }];
-    const scoped = fakeDb({
+    const filtered = fakeDb({
       post_metrics: { data: [row(100, A), row(40, A)], error: null },
       prompt_versions: { data: versions, error: null },
       schedules: { data: schedules, error: null },
       scheduled_posts: { data: posts, error: null },
     });
     const period = comparisonPeriod([COLLECTED_AT], '7d');
-    const scopedOutcome = await readPromptComparison(scoped.client, { userId: 'user-1', window: '7d', personaIds: ['p-1'] });
-    expect(scopedOutcome.ok && scopedOutcome.value.accounts[0]?.prompts[0]).toMatchObject({
+    const filteredOutcome = await readPromptComparison(filtered.client, { userId: 'user-1', window: '7d', personaIds: ['p-1'] });
+    expect(filteredOutcome.ok && filteredOutcome.value.accounts[0]?.prompts[0]).toMatchObject({
       views: [100, 40],
       publishFailures: { failed: 1, attempted: 1 },
     });
-    expect(scoped.calls.find((call) => call.table === 'schedules' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
-    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'gte')?.args).toEqual(['slot_at', period?.start]);
-    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'lte')?.args).toEqual(['slot_at', period?.end]);
-    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in')?.args).toEqual(['schedule_id', ['s-1']]);
-    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'or')?.args).toEqual([
+    expect(filtered.calls.find((call) => call.table === 'schedules' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
+    expect(filtered.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'gte')?.args).toEqual(['slot_at', period?.start]);
+    expect(filtered.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'lte')?.args).toEqual(['slot_at', period?.end]);
+    expect(filtered.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in')?.args).toEqual(['schedule_id', ['s-1']]);
+    expect(filtered.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'or')?.args).toEqual([
       'prompt_ref.not.is.null,prompt_version_id.not.is.null',
     ]);
-    expect(scoped.calls.find((call) => call.table === 'post_metrics' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
+    expect(filtered.calls.find((call) => call.table === 'post_metrics' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
 
     const open = fakeDb({
       post_metrics: { data: [row(100, A), row(40, A)], error: null },
@@ -161,7 +161,7 @@ describe('readPromptComparison', () => {
     expect(open.calls.some((call) => call.table === 'schedules')).toBe(false);
   });
 
-  it('skips the publish read when a scoped key has no schedule in its personas', async () => {
+  it('skips the publish read when the requested persona has no schedule', async () => {
     const db = fakeDb({
       post_metrics: { data: [row(10, A)], error: null },
       prompt_versions: { data: [], error: null },

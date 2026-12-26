@@ -101,16 +101,6 @@ function telegramEmbed(postUrl: string): string | null {
   return `https://t.me${path}?embed=1&discussion=0`;
 }
 
-const RUMBLE_HOSTS = ['rumble.com', 'www.rumble.com'];
-const RUMBLE_PATH = /^\/v([0-9a-z]+)-/;
-
-function rumbleEmbed(postUrl: string): string | null {
-  const url = httpsUrl(postUrl);
-  if (url === null || !hostIn(url, RUMBLE_HOSTS)) return null;
-  const match = RUMBLE_PATH.exec(url.pathname);
-  return match === null ? null : `https://rumble.com/embed/v${match[1]}/`;
-}
-
 const THREESPEAK_HOSTS = ['3speak.tv', 'www.3speak.tv'];
 const THREESPEAK_VIDEO = /^[A-Za-z0-9-]+\/[A-Za-z0-9-]+$/;
 
@@ -147,7 +137,6 @@ const EMBED_RESOLVERS: Record<EmbedProvider, EmbedResolver> = {
   facebook: facebookEmbed,
   threads: threadsEmbed,
   telegram: telegramEmbed,
-  rumble: rumbleEmbed,
   '3speak': threespeakEmbed,
   pinterest: pinterestEmbed,
   linkedin: linkedinEmbed,

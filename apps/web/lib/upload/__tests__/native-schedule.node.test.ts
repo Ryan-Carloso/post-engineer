@@ -57,7 +57,7 @@ function fanvueForm(publishAt: string | null): FormData {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'page-tok' } } as never);
+  vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'page-tok' }, account: { id: 'row-1', tokenExpiresAt: null } } as never);
   vi.mocked(publishFacebookMedia).mockResolvedValue({
     postId: 'vid-1',
     permalink: 'https://www.facebook.com/111/videos/vid-1/',

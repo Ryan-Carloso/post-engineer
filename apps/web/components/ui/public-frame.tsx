@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import SiteFooter from '@/components/site-footer';
+import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';
 
 export function PublicFrame({
   header,
@@ -16,6 +17,7 @@ export function PublicFrame({
       {header}
       <main className={mainClassName}>{children}</main>
       <SiteFooter />
+      <WhatsAppFloatingButton />
     </div>
   );
 }

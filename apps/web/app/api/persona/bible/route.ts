@@ -6,7 +6,7 @@ import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS, profileForCaller } fro
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import {
-  checkPersonaScope,
+  validatePersonaId,
   isMachineCaller,
   personaRouteSession,
   personaValidationError,
@@ -30,7 +30,6 @@ const BODY_MAX_BYTES = PERSONA_BIBLE_MAX_BYTES + 1024;
 interface Caller {
   userId: string;
   supabase: SupabaseClient;
-  personaIds: string[] | null;
   author: PersonaBibleAuthor;
 }
 
@@ -44,11 +43,7 @@ async function authenticate(request: Request, route: string, write: boolean): Pr
   if (limited) return limited;
   const machine = isMachineCaller(auth);
   const supabase = machine ? createSupabaseServiceClient() : await createSupabaseServerClient();
-  return { userId: auth.userId, supabase, personaIds: auth.personaIds ?? null, author: machine ? 'agent' : 'owner' };
-}
-
-function checkPersonaId(caller: Caller, personaId: unknown, route: string): string | NextResponse {
-  return checkPersonaScope(caller.personaIds, personaId, route);
+  return { userId: auth.userId, supabase, author: machine ? 'agent' : 'owner' };
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -56,7 +51,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (caller instanceof NextResponse) return caller;
   const query = parsePersonaIdQuery(request.url);
   if (!query.ok) return validationError(GET_ROUTE, query.error, 'personaId');
-  const personaId = checkPersonaId(caller, query.query.personaId, GET_ROUTE);
+  const personaId = validatePersonaId(query.query.personaId, GET_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
   const loaded = await loadPersonaBible(caller.supabase, caller.userId, personaId, GET_ROUTE);
@@ -110,7 +105,7 @@ async function putHandler(request: Request): Promise<NextResponse> {
   if (caller instanceof NextResponse) return caller;
   const body = await parsePutBody(request);
   if (body instanceof NextResponse) return body;
-  const personaId = checkPersonaId(caller, body.personaId, PUT_ROUTE);
+  const personaId = validatePersonaId(body.personaId, PUT_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
   const saved = await savePersonaBibleVersion(

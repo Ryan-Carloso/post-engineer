@@ -122,11 +122,10 @@ describe('useSocialAccountsQueryWhenEnabled', () => {
     expect(mockFetch.mock.calls[0]?.[0]).toBe('/api/account');
   });
 
-  it('refetches while profile verification is pending once enabled', async () => {
+  it('fetches once while profile verification is pending once enabled', async () => {
     vi.useFakeTimers();
     try {
-      mockFetch.mockResolvedValueOnce(refreshPendingResponse(true));
-      mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
+      mockFetch.mockResolvedValue(refreshPendingResponse(true));
 
       const { result } = renderHook(() => useSocialAccountsQueryWhenEnabled(true), {
         wrapper: wrapper(),
@@ -134,8 +133,8 @@ describe('useSocialAccountsQueryWhenEnabled', () => {
       await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
@@ -154,19 +153,15 @@ describe('useSocialAccountsQuery refreshPending', () => {
     vi.unstubAllGlobals();
   });
 
-  it('refetches once the pending profile verification lands', async () => {
-    mockFetch.mockResolvedValueOnce(refreshPendingResponse(true));
-    mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
+  it('fetches once while profile verification is pending', async () => {
+    mockFetch.mockResolvedValue(refreshPendingResponse(true));
 
     const { result } = renderHook(() => useSocialAccountsQuery(), { wrapper: wrapper() });
     await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(mockFetch).toHaveBeenCalledTimes(2);
-
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
   it('does not refetch when nothing is pending', async () => {

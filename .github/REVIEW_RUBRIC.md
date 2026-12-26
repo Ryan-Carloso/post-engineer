@@ -106,7 +106,7 @@ Verification: a test that a planted secret in the message is absent from the cap
 Trigger: `apps/web/app/api/**/route.ts` or `apps/mcp/**`.
 
 - Pass: a new or changed route is reached by an existing intent tool's action, mapped in `parity-endpoint-tools.json`, with sample arguments. An endpoint that is only a step inside an intent is mapped to that action, not given a new tool. The grader did not add or relabel an exclusion, and did not edit the parity test to make it pass.
-- Fail: a tool or action exists only because a route exists, or a persona-scoped response field leaks another persona's ids.
+- Fail: a tool or action exists only because a route exists, or a persona-filtered response field leaks another persona's ids.
 
 Verification: name the tool, the action, and the test that invokes it.
 

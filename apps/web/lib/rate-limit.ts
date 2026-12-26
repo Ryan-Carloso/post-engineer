@@ -22,7 +22,6 @@ export const RATE_LIMITS = {
   apiKeyManage: { name: 'api-key-manage', limit: 20, windowMs: 60_000 },
   blueskyConnect: { name: 'bluesky-connect', limit: 10, windowMs: 60_000 },
   threespeakConnect: { name: 'threespeak-connect', limit: 10, windowMs: 60_000 },
-  rumbleConnect: { name: 'rumble-connect', limit: 10, windowMs: 60_000 },
   telegramConnect: { name: 'telegram-connect', limit: 10, windowMs: 60_000 },
   ghostConnect: { name: 'ghost-connect', limit: 10, windowMs: 60_000 },
   wordpressConnect: { name: 'wordpress-connect', limit: 10, windowMs: 60_000 },
@@ -64,7 +63,6 @@ export const RATE_LIMITS = {
   liveEnd: { name: 'live-end', limit: 30, windowMs: 60_000 },
   livePairingMint: { name: 'live-pairing-mint', limit: 10, windowMs: 60_000 },
   livePairingExchange: { name: 'live-pairing-exchange', limit: 10, windowMs: 60_000 },
-  liveRumbleKey: { name: 'live-rumble-key', limit: 10, windowMs: 60_000 },
   kickOAuthStart: { name: 'kick-oauth-start', limit: 30, windowMs: 60_000 },
   tumblrOAuthStart: { name: 'tumblr-oauth-start', limit: 30, windowMs: 60_000 },
   tumblrBlogs: { name: 'tumblr-blogs', limit: 60, windowMs: 60_000 },
@@ -74,6 +72,16 @@ export const RATE_LIMITS = {
   bloggerSelect: { name: 'blogger-select', limit: 10, windowMs: 60_000 },
   mastodonCallback: { name: 'mastodon-callback', limit: 30, windowMs: 60_000 },
   mastodonConnect: { name: 'mastodon-connect', limit: 10, windowMs: 60_000 },
+  whopConnect: { name: 'whop-connect', limit: 10, windowMs: 60_000 },
+  whopCallback: { name: 'whop-callback', limit: 30, windowMs: 60_000 },
+  whopDisconnect: { name: 'whop-disconnect', limit: 10, windowMs: 60_000 },
+  whopStatus: { name: 'whop-status', limit: 60, windowMs: 60_000 },
+  whopPickVariant: { name: 'whop-pick-variant', limit: 20, windowMs: 60_000 },
+  whopProductRead: { name: 'whop-product-read', limit: 60, windowMs: 60_000 },
+  whopProductCreate: { name: 'whop-product-create', limit: 10, windowMs: 60_000 },
+  whopCheckoutCreate: { name: 'whop-checkout-create', limit: 30, windowMs: 60_000 },
+  whopSalesRead: { name: 'whop-sales-read', limit: 60, windowMs: 60_000 },
+  whopWebhook: { name: 'whop-webhook', limit: 300, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitProfile>;
 
 export interface CallerRateLimitProfiles {

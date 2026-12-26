@@ -53,18 +53,11 @@ describe('app/layout — RootLayout', () => {
     expect(body?.className).toContain('min-h-dvh');
   });
 
-  it('renders the WhatsApp support button with the built-in number', () => {
+  it('leaves the WhatsApp button to the public pages', () => {
     render(<RootLayout>content</RootLayout>);
-    const link = screen.getByRole('link', { name: 'WhatsApp' });
-    expect(link).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
-    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).toBeNull();
   });
 
-  it('opens WhatsApp with the localized help message prefilled', () => {
-    render(<RootLayout>content</RootLayout>);
-    const link = screen.getByRole('link', { name: 'WhatsApp' });
-    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/351962248268\?text=.+/);
-  });
 });
 
 describe('root layout metadata icons', () => {
@@ -83,6 +76,19 @@ describe('root layout metadata icons', () => {
       expect(href.startsWith('/'), `${href} must be a public/ path`).toBe(true);
       expect(existsSync(join(publicDir, href.slice(1))), `${href} does not exist under public/`).toBe(true);
     }
+  });
+
+  it('ships brand assets at their declared pixel sizes', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const publicDir = join(findRepoRoot(import.meta.url), 'apps', 'web', 'public');
+    const dimensions = (file: string): [number, number] => {
+      const png = readFileSync(join(publicDir, file));
+      return [png.readUInt32BE(16), png.readUInt32BE(20)];
+    };
+    expect(dimensions('logo.png')).toEqual([512, 512]);
+    expect(dimensions('icon-128.png')).toEqual([128, 128]);
+    expect(dimensions('apple-icon.png')).toEqual([180, 180]);
   });
 });
 

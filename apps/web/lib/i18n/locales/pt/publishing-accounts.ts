@@ -1,11 +1,10 @@
 export const publishingAccountsStrings = {
   persona: {
     publishingAccountsLabel: 'Contas de publicação',
-    publishingAccountsHint:
-      'Esta persona publica apenas nestas contas — pelo menos uma é obrigatória. Quando um post é publicado sem escolher contas, ele vai para estas contas.',
+    publishingAccountsHint: 'Escolha pelo menos uma conta. Posts criados sem conta escolhida vão para todas elas.',
     publishingAccountsLoadError: 'Não foi possível carregar as contas de publicação.',
     publishingAccountsSaveError: 'Não foi possível salvar as contas de publicação.',
-    publishingAccountsNoAccounts: 'Nenhuma conta de {provider} conectada.',
+    publishingAccountsMissing: 'Redes sem conta conectada',
     connectAccounts: 'Conectar contas',
   },
 } as const;

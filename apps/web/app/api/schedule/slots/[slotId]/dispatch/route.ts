@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { RATE_LIMITS } from '@/lib/rate-limit';
-import { personaScopeOf } from '@/lib/post-detail';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
@@ -31,7 +30,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     });
   }
 
-  const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
+  const owned = await loadOwnedSlot(supabase, slotId, auth.userId);
   if ('error' in owned) return owned.error;
   if (!ALARMED_STATUSES.includes(owned.slot.status)) return noWakeup(owned.slot.status);
 

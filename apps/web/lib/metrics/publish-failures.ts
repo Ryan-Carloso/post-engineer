@@ -5,7 +5,6 @@ import { logger } from '@/lib/logger';
 import { META_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { classifyProviderError } from '@/lib/upload/provider-error-class';
 import { METRICS_NONE, isFailureCategory, type FailureCategory, type PublishFailureBar, type PublishFailuresQuery } from './metrics-query';
-import { postInPersonaScope } from './post-scope';
 
 export const PARETO_TOP_LIMIT = 8;
 const PARETO_OTHER_CATEGORY: FailureCategory = 'other';
@@ -124,7 +123,6 @@ function periodCutoff(period: PublishFailuresQuery['period'], now: Date): number
 function postInScope(
   post: FailurePostInput,
   query: PublishFailuresQuery,
-  scope: ReadonlyArray<string> | null,
   cutoff: number,
 ): boolean {
   if (post.status !== 'failed' && post.status !== 'published') return false;
@@ -135,7 +133,7 @@ function postInScope(
   } else if (query.personaId !== null && post.personaId !== query.personaId) {
     return false;
   }
-  return postInPersonaScope(post.personaId, scope);
+  return true;
 }
 
 function countOutcome(
@@ -160,15 +158,13 @@ export function computePublishFailurePareto(input: {
   posts: FailurePostInput[];
   query: PublishFailuresQuery;
   now: Date;
-  personaIds?: ReadonlyArray<string> | null;
   truncated?: boolean;
 }): PublishFailurePareto {
   const { query, now } = input;
-  const scope = input.personaIds ?? null;
   const cutoff = periodCutoff(query.period, now);
   const counts = new Map<string, FailureCount>();
   for (const post of input.posts) {
-    if (!postInScope(post, query, scope, cutoff)) continue;
+    if (!postInScope(post, query, cutoff)) continue;
     for (const entry of post.outcomes) countOutcome(counts, entry, query);
   }
   const total = [...counts.values()].reduce((sum, bar) => sum + bar.count, 0);
@@ -257,12 +253,6 @@ function cappedScheduleIds(data: unknown): { ids: string[]; truncated: boolean }
   return { ids: ids.slice(0, SCHEDULES_LOOKUP_LIMIT), truncated: ids.length > SCHEDULES_LOOKUP_LIMIT };
 }
 
-function scopeContradictsFilter(query: PublishFailuresQuery, scope: ReadonlyArray<string> | null): boolean {
-  if (scope === null) return false;
-  if (query.personaId === METRICS_NONE) return true;
-  return query.personaId !== null && query.personaId !== METRICS_NONE && !scope.includes(query.personaId);
-}
-
 async function loadPersonaScheduleScope(
   supabase: SupabaseClient,
   userId: string,
@@ -294,35 +284,15 @@ async function loadNonePersonaScheduleScope(
   return { kind: 'none-persona', ids, truncated };
 }
 
-async function loadScopedScheduleScope(
-  supabase: SupabaseClient,
-  userId: string,
-  scope: ReadonlyArray<string>,
-): Promise<ScheduleScope> {
-  if (scope.length === 0) return { kind: 'empty' };
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('id')
-    .eq('user_id', userId)
-    .in('persona_id', [...scope])
-    .limit(SCHEDULES_LOOKUP_LIMIT + 1);
-  if (error) throw new Error(`publish failures schedules lookup failed: ${error.message}`);
-  const { ids, truncated } = cappedScheduleIds(data);
-  return ids.length === 0 ? { kind: 'empty' } : { kind: 'ids', ids, truncated };
-}
-
 async function loadScheduleScope(
   supabase: SupabaseClient,
   userId: string,
   query: PublishFailuresQuery,
-  scope: ReadonlyArray<string> | null,
 ): Promise<ScheduleScope> {
-  if (scopeContradictsFilter(query, scope)) return { kind: 'empty' };
   if (query.personaId !== null && query.personaId !== METRICS_NONE) {
     return loadPersonaScheduleScope(supabase, userId, query.personaId);
   }
   if (query.personaId === METRICS_NONE) return loadNonePersonaScheduleScope(supabase, userId);
-  if (scope !== null) return loadScopedScheduleScope(supabase, userId, scope);
   return { kind: 'all' };
 }
 
@@ -375,18 +345,19 @@ export async function fetchPublishFailures(
   userId: string,
   query: PublishFailuresQuery,
   now: Date,
-  options?: { personaIds?: ReadonlyArray<string> | null },
 ): Promise<PublishFailurePareto> {
-  const scope = options?.personaIds ?? null;
-  const scheduleScope = await loadScheduleScope(supabase, userId, query, scope);
+  const scheduleScope = await loadScheduleScope(supabase, userId, query);
   if (scheduleScope.kind === 'empty') return emptyPareto(query.period);
   const cutoff = new Date(periodCutoff(query.period, now));
   const batches: Array<Array<Record<string, unknown>>> = [];
   let truncated = scheduleScope.kind === 'ids' || scheduleScope.kind === 'none-persona' ? scheduleScope.truncated : false;
-  for (const status of ['failed', 'published'] as const) {
-    const batch = await fetchPostsForStatus(supabase, userId, status, cutoff, scheduleScope);
-    batches.push(batch.records);
-    truncated = truncated || batch.truncated;
+  const settled = await Promise.allSettled(
+    (['failed', 'published'] as const).map((status) => fetchPostsForStatus(supabase, userId, status, cutoff, scheduleScope)),
+  );
+  for (const result of settled) {
+    if (result.status === 'rejected') throw result.reason;
+    batches.push(result.value.records);
+    truncated = truncated || result.value.truncated;
   }
   const slice = mergePostRecords(batches);
   if (slice.length === 0) return { ...emptyPareto(query.period), truncated };
@@ -399,7 +370,6 @@ export async function fetchPublishFailures(
     posts,
     query,
     now,
-    personaIds: scope,
     truncated,
   });
 }

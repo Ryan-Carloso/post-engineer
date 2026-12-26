@@ -13,7 +13,6 @@ vi.mock('@/lib/threespeak', () => ({
   fetchThreespeakProfile: vi.fn(),
   loginToThreespeak: vi.fn(),
 }));
-vi.mock('@/lib/rumble', () => ({ isValidRumbleAccessToken: vi.fn() }));
 vi.mock('@/lib/telegram', () => ({
   assertBotCanPost: vi.fn(),
   getTelegramBot: vi.fn(),
@@ -42,7 +41,6 @@ vi.mock('@/lib/token-crypto', () => ({ encryptTokens: vi.fn(), decryptTokens: vi
 
 import { POST as blueskyConnect } from '@/app/api/bluesky-connect/route';
 import { POST as threespeakConnect } from '@/app/api/threespeak-connect/route';
-import { POST as rumbleConnect } from '@/app/api/rumble-connect/route';
 import { POST as telegramConnect } from '@/app/api/telegram-connect/route';
 import { POST as ghostConnect } from '@/app/api/ghost-connect/route';
 import { POST as wordpressConnect } from '@/app/api/wordpress-connect/route';
@@ -50,7 +48,6 @@ import { POST as devtoConnect } from '@/app/api/devto-connect/route';
 import { POST as hashnodeConnect } from '@/app/api/hashnode-connect/route';
 import { loginToBluesky } from '@/lib/bluesky';
 import { loginToThreespeak } from '@/lib/threespeak';
-import { isValidRumbleAccessToken } from '@/lib/rumble';
 import { getTelegramBot } from '@/lib/telegram';
 import { fetchGhostSite } from '@/lib/ghost';
 import { testWordpressConnection } from '@/lib/wordpress';
@@ -66,7 +63,6 @@ import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 const ENDPOINTS = [
   ['bluesky', '/api/bluesky-connect', blueskyConnect],
   ['3speak', '/api/threespeak-connect', threespeakConnect],
-  ['rumble', '/api/rumble-connect', rumbleConnect],
   ['telegram', '/api/telegram-connect', telegramConnect],
   ['ghost', '/api/ghost-connect', ghostConnect],
   ['wordpress', '/api/wordpress-connect', wordpressConnect],
@@ -76,12 +72,8 @@ const ENDPOINTS = [
 
 const MACHINE_AUTH = [
   [
-    'scoped API key',
+    'API key',
     { authorization: 'Bearer pe_live_11111111111111111111111111111111' },
-  ],
-  [
-    'unscoped API key',
-    { authorization: 'Bearer pe_live_22222222222222222222222222222222' },
   ],
   [
     'OAuth JWT',
@@ -132,7 +124,6 @@ describe('direct-connect POST routes reject machine credentials without processi
       expect(createSupabaseServiceClient).not.toHaveBeenCalled();
       expect(loginToBluesky).not.toHaveBeenCalled();
       expect(loginToThreespeak).not.toHaveBeenCalled();
-      expect(isValidRumbleAccessToken).not.toHaveBeenCalled();
       expect(getTelegramBot).not.toHaveBeenCalled();
       expect(fetchGhostSite).not.toHaveBeenCalled();
       expect(testWordpressConnection).not.toHaveBeenCalled();

@@ -25,14 +25,6 @@
     {
       "args": {
         "action": "connect",
-        "provider": "rumble",
-        "channelId": "c1",
-        "accessToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      }
-    },
-    {
-      "args": {
-        "action": "connect",
         "provider": "telegram",
         "botToken": "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         "chatId": "-1001234567890",
@@ -961,6 +953,96 @@
           "sessionId": "22222222-2222-4222-8222-222222222222",
           "pairingCode": "pe-live-sample-code",
           "pairingExpiresAt": "2026-12-16T12:15:00.000Z"
+        }
+      }
+    }
+  ],
+  "commerce.status": [
+    {
+      "args": {
+        "action": "status",
+        "personaId": "11111111-1111-4111-8111-111111111111"
+      },
+      "responses": {
+        "GET /api/whop/status": {
+          "success": true,
+          "connected": true,
+          "businessId": "biz_1",
+          "status": "connected"
+        }
+      }
+    }
+  ],
+  "commerce.products": [
+    {
+      "args": {
+        "action": "products",
+        "personaId": "11111111-1111-4111-8111-111111111111"
+      },
+      "responses": {
+        "GET /api/whop/products": {
+          "success": true,
+          "businessId": "biz_1",
+          "products": []
+        }
+      }
+    }
+  ],
+  "commerce.sales": [
+    {
+      "args": {
+        "action": "sales",
+        "personaId": "11111111-1111-4111-8111-111111111111"
+      },
+      "responses": {
+        "GET /api/whop/sales": {
+          "success": true,
+          "label": "gross before Whop fees and taxes",
+          "byCurrency": []
+        }
+      }
+    }
+  ],
+  "commerce_write.create_product": [
+    {
+      "args": {
+        "action": "create_product",
+        "personaId": "11111111-1111-4111-8111-111111111111",
+        "title": "Alerts",
+        "variants": [
+          {
+            "currency": "usd",
+            "initialPrice": "9.00",
+            "renewalPrice": "9.00",
+            "billingPeriodDays": 30
+          }
+        ]
+      },
+      "responses": {
+        "POST /api/whop/products": {
+          "success": true,
+          "productId": "prod_1",
+          "variantIds": [
+            "plan_1"
+          ]
+        }
+      }
+    }
+  ],
+  "commerce_write.checkout_link": [
+    {
+      "args": {
+        "action": "checkout_link",
+        "personaId": "11111111-1111-4111-8111-111111111111",
+        "postId": "22222222-2222-4222-8222-222222222222",
+        "variantId": "plan_1"
+      },
+      "responses": {
+        "POST /api/whop/checkout-links": {
+          "success": true,
+          "checkoutConfigurationId": "ch_1",
+          "url": "https://whop.com/checkout/ch_1",
+          "variantId": "plan_1"
         }
       }
     }

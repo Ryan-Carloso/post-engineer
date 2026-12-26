@@ -26,7 +26,7 @@ function body(overrides: Record<string, unknown> = {}): Record<string, unknown> 
     title: 'Title',
     description: 'Description',
     personaId: PERSONA_ID,
-    publishing: { mode: 'scheduled', providers: ['rumble'], schedule: SCHEDULE },
+    publishing: { mode: 'scheduled', providers: ['fanvue'], schedule: SCHEDULE },
     ...overrides,
   };
 }
@@ -36,7 +36,7 @@ function input(overrides: Partial<Input> = {}): Input {
 }
 
 function publishing(overrides: Partial<Input['publishing']> = {}): Input['publishing'] {
-  return { mode: 'scheduled', providers: ['rumble'], schedule: SCHEDULE, ...overrides };
+  return { mode: 'scheduled', providers: ['fanvue'], schedule: SCHEDULE, ...overrides };
 }
 
 function issuesOf(value: Input) {
@@ -107,7 +107,7 @@ describe('checkPublishExistingSemantics issues', () => {
         personaId: PERSONA_ID,
         publishing: {
           mode: 'scheduled',
-          providers: ['rumble'],
+          providers: ['fanvue'],
           accounts: undefined,
           schedule: { ...SCHEDULE, scheduleMode: 'site' },
           pinterestBoardId: null,
@@ -192,7 +192,7 @@ describe('checkPublishExistingSemantics issues', () => {
     expect(videoOnly).toEqual(
       issue(`Images can be published to ${IMAGE_PROVIDERS.join(', ')} only; youtube takes video.`, 'publishing.providers'),
     );
-    expect(imageProvidersIssue(['youtube', 'rumble'])?.message).toContain('youtube, rumble take video.');
+    expect(imageProvidersIssue(['youtube', 'fanvue'])?.message).toContain('youtube, fanvue take video.');
     expect(imageProvidersIssue([...IMAGE_PROVIDERS])).toBeNull();
     expect(issuesOf(input({ media: image, publishing: publishing({ providers: ['youtube'] }) }))).toContainEqual(videoOnly);
   });
@@ -272,7 +272,7 @@ describe('text-only media', () => {
     );
     expect(issuesOf(input({ media: TEXT }))).toEqual([
       issue(
-        'Text-only posts are not accepted by rumble: use media.kind upload with a video or image.',
+        'Text-only posts are not accepted by fanvue: use media.kind upload with a video or image.',
         'publishing.providers',
       ),
     ]);

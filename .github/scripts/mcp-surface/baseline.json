@@ -1,10 +1,12 @@
 {
   "purpose": "Bytes each tool costs in tools/list. Only ever goes down: raising an entry is a deliberate change reviewed with the reason in the pull request.",
-  "toolCount": 23,
-  "totalBytes": 58719,
+  "toolCount": 25,
+  "totalBytes": 62419,
   "tools": {
     "accounts": 1341,
     "accounts_write": 2032,
+    "commerce": 1351,
+    "commerce_write": 2365,
     "experiments": 2195,
     "experiments_write": 2361,
     "insights": 4270,

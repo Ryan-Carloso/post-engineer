@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { buildAgentSetupPrompt, buildInstallPrompt, REMOTE_MCP_URL, type AgentSetupPromptId } from '@/lib/mcp-install-prompt';
 import { useCopyText } from '@/lib/use-copy-text';
 import { whatsappUrl } from '@/lib/public-links';
+import { CopyIcon } from '@/components/motion/copy-icon';
 import { Button } from '@/components/ui/button';
 import { AgentIcon, type AgentId } from '@/components/ui/agent-logos';
 import { Card } from '@/components/ui/card';
@@ -53,6 +54,8 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'experiments_write', actions: ['queue', 'next_variant', 'stop'], descKey: 'apiKeys.toolDescExperimentsWrite', Icon: ComposeIcon },
   { id: 'live', actions: ['get'], descKey: 'apiKeys.toolDescLive', Icon: GlobeIcon },
   { id: 'live_write', actions: ['create', 'end', 'pairing_code'], descKey: 'apiKeys.toolDescLiveWrite', Icon: GlobeIcon },
+  { id: 'commerce', actions: ['status', 'products', 'sales'], descKey: 'apiKeys.toolDescCommerce', Icon: GlobeIcon },
+  { id: 'commerce_write', actions: ['create_product', 'checkout_link'], descKey: 'apiKeys.toolDescCommerceWrite', Icon: GlobeIcon },
   { id: 'skills', actions: ['list', 'get'], descKey: 'apiKeys.toolDescSkills', Icon: ComposeIcon },
 ];
 
@@ -125,6 +128,7 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
                 onClick={() => copyUrl(REMOTE_MCP_URL)}
                 className="h-auto rounded-lg px-4 py-2 text-sm font-bold"
               >
+                <CopyIcon copied={urlCopied} />
                 {urlCopied ? t('apiKeys.docsCopied') : t('apiKeys.agentSetupCopyUrl')}
               </Button>
             </div>
@@ -142,51 +146,35 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
                 {t(setup.hintKey)}
               </p>
             )}
-            <div className="overflow-hidden rounded-xl bg-code shadow-[0_8px_24px_rgba(16,23,40,0.25)]">
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-                <span className="text-xs font-semibold text-code-text">{t(promptTitleKey)}</span>
-                <Button
-                  type="button"
-                  data-testid="copy-mcp-prompt-btn"
-                  onClick={() => copy(promptText)}
-                  className="h-auto rounded-lg bg-card px-5 py-2.5 text-sm font-bold text-ink shadow-md transition-colors hover:bg-surface"
-                >
-                  {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
-                </Button>
-              </div>
-              <pre
-                data-testid="mcp-install-prompt"
-                className="max-h-80 overflow-auto p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
-              >
-                {promptText}
-              </pre>
-            </div>
+            <Button type="button" size="lg" data-testid="copy-mcp-prompt-btn" onClick={() => copy(promptText)} className="self-start">
+              <CopyIcon copied={copied} />
+              {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
+            </Button>
             <p data-testid="mcp-prompt-key-note" className="flex items-start gap-2 text-xs leading-5 text-muted-text [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0">
               <KeyIcon />
               {t('apiKeys.promptKeyNote')}
             </p>
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-muted-text hover:text-ink">{t(promptTitleKey)}</summary>
+              <pre
+                data-testid="mcp-install-prompt"
+                className="mt-3 max-h-80 overflow-auto rounded-xl bg-code p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
+              >
+                {promptText}
+              </pre>
+            </details>
           </div>
         )}
 
         <details data-testid="mcp-tools" className="group border-t border-line pt-4">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink [&>svg]:size-5">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-5" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-                </svg>
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-ink">{t('apiKeys.toolsTitle')}</h3>
-                <p className="text-sm text-muted-text">{t('apiKeys.toolsSubtitle')}</p>
-              </div>
-            </div>
+            <h3 className="text-sm font-semibold text-ink">{t('apiKeys.toolsTitle')}</h3>
             <span aria-hidden="true" className="shrink-0 text-muted-text transition-transform group-open:rotate-180">
               ▾
             </span>
           </summary>
 
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="mcp-tools-grid">
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2" data-testid="mcp-tools-grid">
             {MCP_TOOL_CARDS.map((tool) => (
               <div
                 key={tool.id}

@@ -39,11 +39,11 @@ describe('posts calendar shots', () => {
       personas: [{ id: 'p1', name: 'Viva Leve', createdAt: '2026-01-01T00:00:00.000Z' }],
     }).as('personasWithOne');
     cy.viewport(1440, 900);
-    cy.visit('/posts', { timeout: 120000 });
+    cy.visit('/posts?view=calendar', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
 
-    cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
-    cy.get('[role="combobox"]').eq(0).click();
+    cy.get('[role="combobox"]').eq(1).should('not.be.disabled');
+    cy.get('[role="combobox"]').eq(1).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
@@ -57,7 +57,7 @@ describe('posts calendar shots', () => {
     cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
-    cy.get('[role="combobox"]').eq(1).click();
+    cy.get('[role="combobox"]').eq(0).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
     cy.get('[role="listbox"]:visible').then(($content) => {
@@ -74,11 +74,11 @@ describe('posts calendar shots', () => {
       personas: [{ id: 'p1', name: 'Viva Leve', createdAt: '2026-01-01T00:00:00.000Z' }],
     }).as('personasWithOne');
     cy.viewport(390, 844);
-    cy.visit('/posts', { timeout: 120000 });
+    cy.visit('/posts?view=calendar', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
 
-    cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
-    cy.get('[role="combobox"]').eq(0).click();
+    cy.get('[role="combobox"]').eq(1).should('not.be.disabled');
+    cy.get('[role="combobox"]').eq(1).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
@@ -92,7 +92,7 @@ describe('posts calendar shots', () => {
     cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
-    cy.get('[role="combobox"]').eq(1).click();
+    cy.get('[role="combobox"]').eq(0).click();
     cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
     cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
     cy.get('[role="listbox"]:visible').then(($content) => {
@@ -102,7 +102,7 @@ describe('posts calendar shots', () => {
 
   it('shows one calendar with the day list hidden on desktop and below it on mobile', () => {
     cy.viewport(1440, 900);
-    cy.visit('/posts');
+    cy.visit('/posts?view=calendar');
     cy.get('[data-calendar-card]', { timeout: 30000 }).should('be.visible');
     cy.get('[data-slot="mini-calendar"]').should('not.exist');
     cy.get('[data-testid="posts-sidebar"]').should('not.exist');
@@ -133,11 +133,10 @@ describe('posts calendar shots', () => {
       hasAnyPost: true,
     }).as('statusWithSlot');
     cy.viewport(390, 844);
-    cy.visit('/posts', {
+    cy.visit('/posts?view=calendar', {
       timeout: 120000,
       onBeforeLoad(win) {
         freezeWindowDate(win, screenshotFrozenNowMs);
-        win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
       },
     });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');

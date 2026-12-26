@@ -41,7 +41,7 @@ export default function ConfirmDialog({
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
+        <DialogPrimitive.Overlay className="animate-fade-in fixed inset-0 z-50 bg-scrim/60 backdrop-blur-sm" />
         <DialogPrimitive.Content
           data-testid="confirm-dialog"
           aria-label={title}
@@ -49,7 +49,7 @@ export default function ConfirmDialog({
             event.preventDefault();
             cancelRef.current?.focus();
           }}
-          className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-1/2 rounded-2xl bg-card p-6 shadow-xl"
+          className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-1/2 motion-dialog rounded-2xl bg-card p-6 shadow-xl"
         >
           <DialogPrimitive.Title className="text-lg font-bold tracking-tight text-ink">{title}</DialogPrimitive.Title>
           <DialogPrimitive.Description className="mt-2 text-sm leading-5 text-muted-text">{body}</DialogPrimitive.Description>

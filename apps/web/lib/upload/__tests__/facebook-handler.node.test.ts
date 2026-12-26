@@ -40,7 +40,7 @@ function formData(overrides: { caption?: string | null; video?: File | null; ids
 }
 
 function tokens(value: Record<string, unknown>): never {
-  return { tokens: value } as never;
+  return { tokens: value, account: { id: 'row-1', tokenExpiresAt: null } } as never;
 }
 
 beforeEach(() => {
@@ -109,7 +109,7 @@ describe('handleFacebookUpload', () => {
     const { onPermalinkError } = vi.mocked(publishFacebookMedia).mock.calls[0][0];
     onPermalinkError(new Error('FACEBOOK_PERMALINK_FAILED: nope'));
     expect(logger.warn).toHaveBeenCalledWith('upload-content/facebook: permalink read failed', {
-      accountId: '111',
+      account_id: '111',
       error: 'Error: FACEBOOK_PERMALINK_FAILED: nope',
     });
   });
@@ -136,7 +136,7 @@ describe('handleFacebookUpload', () => {
     expect(logger.error).toHaveBeenCalledWith(
       'upload-content/facebook: AI label edit failed; the post is live without the AI disclosure',
       expect.any(Error),
-      { accountId: '111' },
+      { account_id: '111' },
     );
   });
 

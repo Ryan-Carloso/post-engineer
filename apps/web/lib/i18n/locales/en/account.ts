@@ -1,6 +1,8 @@
 export const accountI18nEn = {
   title: 'Profile',
-  subtitle: 'Your info and preferences.',
+  menu: 'Account menu',
+  unnamed: 'Your account',
+  language: 'Language',
   version: 'Version',
   signOutAllDevices: 'Sign out of all devices',
   signOutAllDevicesTitle: 'Sign out of all devices?',

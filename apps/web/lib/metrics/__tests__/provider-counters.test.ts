@@ -210,18 +210,18 @@ describe('fetchProviderCounters (bluesky, linkedin)', () => {
 
 describe('fetchProviderCounters (facebook)', () => {
   it("reads the video insights with the owner's Page token", async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'page-tok' } } as never);
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValueOnce({ tokens: { access_token: 'page-tok' } } as never);
     vi.mocked(getFacebookVideoInsights).mockResolvedValue({ total_video_views: 40, likes: 6, comments: 1 });
 
     const counters = await fetchProviderCounters('user-1', { provider: 'facebook', accountId: '111', externalId: 'vid-1' }, CTX);
 
-    expect(getSocialAccountTokens).toHaveBeenCalledWith({}, 'user-1', 'facebook', '111');
+    expect(getFreshSocialAccountTokens).toHaveBeenCalledWith({}, 'user-1', 'facebook', '111');
     expect(getFacebookVideoInsights).toHaveBeenCalledWith('page-tok', 'vid-1');
     expect(counters).toEqual({ views: 40, likes: 6, comments: 1, saves: null });
   });
 
   it('throws when the Page has no stored token, without calling Facebook', async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: {} } as never);
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValueOnce({ tokens: {} } as never);
     await expect(
       fetchProviderCounters('user-1', { provider: 'facebook', accountId: '111', externalId: 'vid-1' }, CTX),
     ).rejects.toThrow('Facebook');
@@ -238,14 +238,6 @@ describe('fetchProviderCounters (3speak)', () => {
   });
 });
 
-describe('fetchProviderCounters (rumble)', () => {
-  it('returns unknown counters without touching any token or API', async () => {
-    const counters = await fetchProviderCounters('user-1', { provider: 'rumble', accountId: 'chan-1', externalId: 'vid-1' }, CTX);
-    expect(counters).toEqual({ views: null, likes: null, comments: null, saves: null });
-    expect(getSocialAccountTokens).not.toHaveBeenCalled();
-  });
-});
-
 describe('fetchLiveCounters', () => {
   it('reads YouTube statistics only, with no Analytics query', async () => {
     vi.mocked(getAuthenticatedClient).mockResolvedValue('client' as never);
@@ -257,7 +249,7 @@ describe('fetchLiveCounters', () => {
   });
 
   it('reads other networks through their usual counters', async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'tok' } } as never);
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'tok' } } as never);
     getMediaInsights.mockResolvedValue({ views: 5, likes: 1, comments: 0, saved: 0 });
     const counters = await fetchLiveCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' });
     expect(counters).toEqual({ views: 5, likes: 1, comments: 0, saves: 0 });

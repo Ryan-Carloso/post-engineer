@@ -320,7 +320,7 @@ describe('POST /api/account/connect-url', () => {
       expect.stringContaining('issued'),
       expect.objectContaining({
         provider: 'instagram',
-        userId: USER_ID,
+        user_id: USER_ID,
         stateRef: 'ref-state-ab',
       })
     );

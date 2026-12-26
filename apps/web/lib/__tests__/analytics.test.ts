@@ -19,11 +19,11 @@ describe('trackApiEvent', () => {
   it('captures the event with properties via PostHog', () => {
     const capture = vi.fn();
     (getPostHogServer as ReturnType<typeof vi.fn>).mockReturnValue({ capture });
-    trackApiEvent('schedule_created', { scheduleId: 'abc', provider: 'youtube' });
+    trackApiEvent('schedule_created', { schedule_id: 'abc', provider: 'youtube' });
     expect(capture).toHaveBeenCalledTimes(1);
     const [event, props] = (capture as ReturnType<typeof vi.fn>).mock.calls[0] as [string, Record<string, unknown>];
     expect(event).toBe('schedule_created');
-    expect(props).toMatchObject({ scheduleId: 'abc', provider: 'youtube' });
+    expect(props).toMatchObject({ schedule_id: 'abc', provider: 'youtube' });
   });
 
   it('does nothing (never throws) when PostHog is not configured', () => {

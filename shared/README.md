@@ -16,7 +16,7 @@ The web, the MCP and the OpenAPI generator all import it; the generator
 imports the shared file directly (it has no imports, and Node strips the
 types; `contracts/package.json` marks the folder as ES modules). Never type
 the list again anywhere: the `provider-lists` lint
-(`.github/scripts/provider-lists/check.mjs`, CI workflow `provider-lists`)
+(`.github/scripts/provider-lists/check.mjs`, CI workflow `policy-lints`)
 reads the web, MCP, shared and scripts sources and fails on a
 hand-typed provider list (any array, union, tuple or `Literal` of three or
 more networks outside this file), on a per-provider ternary/if/switch chain

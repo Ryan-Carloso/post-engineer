@@ -4,7 +4,7 @@ import { POST, GET, DELETE } from '../route';
 import { clearOAuthKeysCache, getOAuthKeys } from '@/lib/oauth/keys';
 import { getMcpResource, getIssuer } from '@/lib/oauth/config';
 import { mintAccessToken } from '@/lib/oauth/tokens';
-import { RATE_LIMITS } from '@/lib/rate-limit';
+import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 
 vi.mock('@/lib/logger', () => ({
   logger: {
@@ -14,6 +14,11 @@ vi.mock('@/lib/logger', () => ({
     debug: vi.fn(),
   },
 }));
+
+vi.mock('@/lib/rate-limit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
+  return { ...actual, applyRateLimit: vi.fn(actual.applyRateLimit) };
+});
 
 const APP_URL = 'https://post-engineer.test';
 const ENV_KEYS = ['MCP_OAUTH_PRIVATE_KEY_PEM', 'NEXT_PUBLIC_APP_URL'] as const;
@@ -128,6 +133,29 @@ describe('POST /mcp', () => {
     expect(challenge).not.toContain('error="invalid_token"');
   });
 
+  it('answers a missing authorization header with the exact challenge and no limiter call', async () => {
+    vi.mocked(applyRateLimit).mockClear();
+    const response = await POST(postRequest(initializeBody(1), { 'x-forwarded-for': uniqueIp() }));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: 'Authentication required.' });
+    expect(response.headers.get('www-authenticate')).toBe(
+      `Bearer realm="post-engineer-mcp", resource="${getMcpResource()}", resource_metadata="${new URL(getMcpResource()).origin}/.well-known/oauth-protected-resource", error_description="A valid OAuth access token is required."`,
+    );
+    expect(applyRateLimit).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'Bearer', 'Basic dXNlcjpwYXNz', 'Bearer not-a-jwt', 'Bearer a.b.c'])(
+    'keeps the authorization header "%s" behind the pre-auth limiter',
+    async (authorization) => {
+      vi.mocked(applyRateLimit).mockClear();
+      const response = await POST(
+        postRequest(initializeBody(1), { authorization, 'x-forwarded-for': uniqueIp() }),
+      );
+      expect(response.status).toBe(401);
+      expect(applyRateLimit).toHaveBeenCalledExactlyOnceWith(expect.any(Request), RATE_LIMITS.mcpRemotePreAuth);
+    },
+  );
+
   it('rejects a non-JWT bearer with 401 and error=invalid_token', async () => {
     const response = await POST(
       postRequest(initializeBody(1), {
@@ -228,7 +256,7 @@ describe('POST /mcp', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     const listResult = (await readSseJson(list)) as { result?: Record<string, unknown> };
     const names = toolNames(listResult.result ?? {});
-    expect(names).toHaveLength(23);
+    expect(names).toHaveLength(25);
     expect(names).toContain('personas');
     expect(names).not.toContain('prompts');
     expect(names).not.toContain('prompts_write');
@@ -264,7 +292,7 @@ describe('POST /mcp', () => {
 
   it('rate-limits one IP before auth at 300 requests per minute', async () => {
     const ip = uniqueIp();
-    const headers = { 'x-forwarded-for': ip };
+    const headers = { authorization: 'Bearer not-a-jwt', 'x-forwarded-for': ip };
     let lastStatus = 0;
     for (let i = 0; i < RATE_LIMITS.mcpRemotePreAuth.limit + 1; i += 1) {
       const response = await POST(postRequest(initializeBody(i), headers));

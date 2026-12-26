@@ -220,6 +220,37 @@ describe('resolveExistingMedia', () => {
     expect(store.getVideoUpload).not.toHaveBeenCalled();
   });
 
+  it('uses the row the plan already loaded instead of reading it again', async () => {
+    const store = makeStore();
+    const loaded = readyUpload({ storage_path: `${USER_ID}/loaded.mp4` });
+    const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW, false, loaded);
+    expect(resolved?.cleanup).toEqual({ bucket: 'videos', path: `${USER_ID}/loaded.mp4` });
+    expect(store.getVideoUpload).not.toHaveBeenCalled();
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
+  });
+
+  it('treats a loaded null as a missing row, and an absent row as one still to read', async () => {
+    const store = makeStore();
+    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false, null)).toBeNull();
+    expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
+    expect(store.getVideoUpload).not.toHaveBeenCalled();
+
+    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false, undefined)).not.toBeNull();
+    expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the row fresh to recover from a claim error even when the plan loaded it', async () => {
+    const store = makeStore({
+      getVideoUpload: vi.fn(async () => readyUpload({ status: 'consumed', consumed_at: NOW.toISOString() })),
+      claimVideoUpload: vi.fn(async () => {
+        throw new Error('db down');
+      }),
+    });
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false, readyUpload())).rejects.toThrow('db down');
+    expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
+    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+  });
+
   it('fails permanently for a missing row and for a row of another user', async () => {
     expect(await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW, false)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled video upload not found');

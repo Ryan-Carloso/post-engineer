@@ -3,6 +3,7 @@
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { DetailSection } from './detail-section';
+import { CopyIcon } from '@/components/motion/copy-icon';
 import { Button } from '@/components/ui/button';
 
 export const PostIdSection = ({ postId }: { postId: string }) => {
@@ -21,6 +22,7 @@ export const PostIdSection = ({ postId }: { postId: string }) => {
           aria-label={t('posts.copyPostId')}
           className="shrink-0 rounded-xl border border-input bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-background"
         >
+          <CopyIcon copied={copied} />
           {copied ? t('posts.copied') : t('posts.copy')}
         </Button>
       </div>

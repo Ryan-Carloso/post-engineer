@@ -52,17 +52,13 @@ function interceptShellData(): void {
 
 const MOBILE_VIEWPORT: [number, number] = [390, 844];
 
-function visitHomeAsReturningUser(): void {
-  cy.visit('/', {
-    onBeforeLoad(win) {
-      win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
-    },
-  });
+function visitHome(): void {
+  cy.visit('/');
 }
 
 const TALL_DESKTOP_VIEWPORT: [number, number] = [1280, 1100];
 
-describe('Account area — mobile header (390px)', () => {
+describe('Account area — phone (390px)', () => {
   beforeEach(() => {
     cy.viewport(...MOBILE_VIEWPORT);
     cy.loginE2EUser();
@@ -70,46 +66,22 @@ describe('Account area — mobile header (390px)', () => {
     interceptShellData();
   });
 
-  it('shows the version badge and the avatar button in the mobile header', () => {
-    visitHomeAsReturningUser();
-
-    cy.get('[data-testid=mobile-header]').should('be.visible');
-    cy.get('[data-testid=mobile-header] [data-testid=version-badge]')
-      .should('be.visible')
-      .and('contain', 'BETA');
-    cy.get('[data-testid=mobile-profile-link]')
-      .should('be.visible')
-      .and('have.attr', 'href', '/account');
-    cy.get('[data-testid=mobile-profile-link]').should('contain', 'C');
-  });
-
-  it('navigates to /account when the avatar button is clicked', () => {
-    visitHomeAsReturningUser();
-
-    cy.get('[data-testid=mobile-profile-link]').click();
+  it('opens the account from the avatar in the top bar', () => {
+    visitHome();
+    cy.get('[data-testid=top-bar] [data-testid=account-menu-trigger]').should('be.visible').and('contain', 'C').click();
+    cy.get('[data-testid=profile-user-link]').click();
     cy.url().should('include', '/account');
     cy.contains('h1', 'Perfil').should('be.visible');
   });
 
-  it('opens Personas from the bottom tab bar', () => {
-    visitHomeAsReturningUser();
+  it('has three places and one new post button on the dock', () => {
+    visitHome();
     cy.intercept('GET', '/api/persona/list', { statusCode: 200, body: { authenticated: true, personas: [] } });
-
-    cy.get('nav.fixed.bottom-0').contains('a', 'Personas').click();
+    cy.get('[data-testid=mobile-dock] a').should('have.length', 3).first().should('have.attr', 'href', '/posts');
+    cy.get('a[aria-label="Novo post"]').should('be.visible').and('have.attr', 'href', '/posts/new');
+    cy.get('[data-testid=mobile-dock]').contains('a', 'Canais').click();
     cy.url().should('include', '/personas');
-    cy.contains('h1', 'Personas').should('be.visible');
-  });
-
-  it('has five bottom tab links starting at /posts', () => {
-    visitHomeAsReturningUser();
-
-    cy.get('nav.fixed.bottom-0').as('bottomNav');
-    cy.get('@bottomNav')
-      .find('a')
-      .should('have.length', 5)
-      .first()
-      .should('have.attr', 'href', '/posts');
-    cy.get('@bottomNav').contains('a', 'API Keys').should('not.exist');
+    cy.contains('h1', 'Canais').should('be.visible');
   });
 });
 
@@ -121,12 +93,11 @@ describe('Account area — /account page', () => {
     interceptShellData();
   });
 
-  it('navigates to the setup page from the profile API Keys row', () => {
+  it('navigates to the setup page from the account page through the mobile dock', () => {
     cy.visit('/account');
 
-    cy.get('[data-testid=account-page]')
-      .find('[data-testid=profile-api-keys-link]')
-      .click();
+    cy.get('[data-testid=account-page]').should('be.visible');
+    cy.get('[data-testid=mobile-dock] a[href="/recipes"]').click();
     cy.location('pathname').should('eq', '/recipes');
   });
 
@@ -140,7 +111,7 @@ describe('Account area — /account page', () => {
   });
 });
 
-describe('Account area — desktop sidebar footer', () => {
+describe('Account area — desktop account menu', () => {
   beforeEach(() => {
     cy.viewport(...TALL_DESKTOP_VIEWPORT);
     cy.loginE2EUser();
@@ -148,27 +119,12 @@ describe('Account area — desktop sidebar footer', () => {
     interceptShellData();
   });
 
-  it('sidebar has five tabs starting at /posts and has no API Keys tab', () => {
-    visitHomeAsReturningUser();
+  it('account menu links to /account', () => {
+    visitHome();
 
-    cy.get('aside nav')
-      .first()
-      .find('a')
-      .should('have.length', 5)
-      .first()
-      .should('have.attr', 'href', '/posts');
-    cy.get('aside nav').first().find('a[href="/metrics"]').should('not.exist');
-    cy.get('aside nav').first().contains('a', 'API Keys').should('not.exist');
-  });
-
-  it('user block links to /account', () => {
-    visitHomeAsReturningUser();
-
-    cy.get('[data-testid=profile-user-link]', { timeout: 10_000 })
-      .scrollIntoView()
-      .should('be.visible')
-      .and('have.attr', 'href', '/account')
-      .and('contain', 'Cypress');
+    cy.get('[data-testid=account-menu-trigger]', { timeout: 10_000 }).click();
+    cy.get('[data-testid=account-menu]').should('contain', 'Cypress');
+    cy.get('[data-testid=profile-user-link]').should('be.visible').and('have.attr', 'href', '/account');
 
     cy.get('[data-testid=profile-user-link]').click();
     cy.url().should('include', '/account');
