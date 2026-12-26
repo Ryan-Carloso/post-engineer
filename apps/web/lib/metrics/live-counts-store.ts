@@ -261,13 +261,13 @@ export async function liveCountsForPosts(
 export async function liveCountsFor(
   supabase: SupabaseClient,
   userId: string,
-  filter: LivePostFilter,
+  postFilter: LivePostFilter,
   filter: LiveFilter,
   options: LiveCountsOptions = {},
 ): Promise<LiveCountView[]> {
   let posts: LivePost[];
   try {
-    posts = await loadLivePosts(supabase, userId, filter);
+    posts = await loadLivePosts(supabase, userId, postFilter);
   } catch (error) {
     logger.warn('[metrics-live] live posts unavailable', {
       error: error instanceof Error ? error.message : String(error),

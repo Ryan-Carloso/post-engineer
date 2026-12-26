@@ -200,11 +200,11 @@ describe('POST /api/schedule/slots/[slotId]/retry', () => {
     expect(client.rpc).not.toHaveBeenCalled();
   });
 
-  it('returns 404 for a slot outside the API key persona scope', async () => {
-    mockAuth({ isApiKey: true, personaIds: ['other-persona'] });
+  it('retries a slot of any persona of the owner with an API key', async () => {
+    mockAuth({ isApiKey: true, keyId: 'key-1' });
 
-    expect((await retry()).status).toBe(404);
-    expect(client.rpc).not.toHaveBeenCalled();
+    expect((await retry()).status).toBe(200);
+    expect(client.rpc).toHaveBeenCalled();
   });
 
   it('returns the access block for an owner without access', async () => {

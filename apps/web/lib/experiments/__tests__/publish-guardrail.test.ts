@@ -3,7 +3,7 @@ import { COMPARISON_ROW_LIMIT } from '../comparison-limits';
 import { comparePrompts, type PromptVersionFacts } from '../prompt-comparison';
 import {
   comparisonPeriod,
-  scopedFailureSources,
+  filteredFailureSources,
   tallyPublishFailures,
   withPublishGuardrails,
   type FailureSource,
@@ -50,7 +50,7 @@ describe('comparisonPeriod', () => {
   });
 });
 
-describe('scopedFailureSources', () => {
+describe('filteredFailureSources', () => {
   it('keeps one persona, the period, and the comparison cap', () => {
     const rows = [
       source(),
@@ -60,9 +60,9 @@ describe('scopedFailureSources', () => {
       source({ promptVersionId: null }),
       source({ slotAt: 'not-a-date' }),
     ];
-    expect(scopedFailureSources(rows, PERIOD, ['p-1']).map((row) => row.scheduleId)).toEqual(['s-1']);
-    expect(scopedFailureSources(rows, PERIOD, null)).toHaveLength(3);
-    const capped = scopedFailureSources(
+    expect(filteredFailureSources(rows, PERIOD, ['p-1']).map((row) => row.scheduleId)).toEqual(['s-1']);
+    expect(filteredFailureSources(rows, PERIOD, null)).toHaveLength(3);
+    const capped = filteredFailureSources(
       Array.from({ length: COMPARISON_ROW_LIMIT + 1 }, () => source()),
       PERIOD,
       null,

@@ -83,7 +83,7 @@ function baseTables(): Record<string, Row[]> {
 
 function authed() {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, isApiKey: true, personaIds: null },
+    auth: { userId: USER_ID, isApiKey: true },
     error: null,
   } as never);
 }
@@ -169,19 +169,19 @@ describe('GET /api/persona/publishing-accounts', () => {
     expect(res.status).toBe(400);
   });
 
-  it('403s when the API key scope denies the persona', async () => {
+  it('returns the accounts to an API key for any persona of its owner', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: USER_ID, isApiKey: true, personaIds: ['other-persona'] },
+      auth: { userId: USER_ID, isApiKey: true, keyId: 'key-1' },
       error: null,
     } as never);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(makeSupabase(baseTables()) as never);
     const res = await GET(req('GET'));
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   it.each([
-    { name: 'unscoped API key', auth: { userId: USER_ID, isApiKey: true, personaIds: null } },
-    { name: 'OAuth token', auth: { userId: USER_ID, isOAuth: true, personaIds: null } },
+    { name: 'API key', auth: { userId: USER_ID, isApiKey: true } },
+    { name: 'OAuth token', auth: { userId: USER_ID, isOAuth: true } },
   ])('404s a foreign persona for a $name and does not return its accounts', async ({ auth }) => {
     const foreignId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
     const tables = baseTables();

@@ -168,7 +168,7 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
 function setup(
   tables?: Record<string, Row[]>,
   deleteErrorOn?: string,
-  personaIds: string[] | null = null,
+  isApiKey = false,
   removeError: unknown = null,
 ) {
   const t = tables ?? baseTables();
@@ -176,7 +176,7 @@ function setup(
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, personaIds, accessToken: 'cookie-token' },
+    auth: { userId: USER_ID, accessToken: 'cookie-token', isApiKey, keyId: isApiKey ? 'key-1' : undefined },
     error: null,
   } as never);
   return { tables: t, deletes, removed, client };
@@ -219,7 +219,7 @@ describe('DELETE /api/persona cascade', () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue(session.client as never);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(service.client as never);
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: USER_ID, personaIds: null, accessToken: 'cookie-token', isApiKey: false },
+      auth: { userId: USER_ID, accessToken: 'cookie-token', isApiKey: false },
       error: null,
     } as never);
 
@@ -280,7 +280,7 @@ describe('DELETE /api/persona cascade', () => {
   });
 
   it('logs storage cleanup failures on the after() path without failing the delete', async () => {
-    setup(undefined, undefined, null, { message: 'storage down' });
+    setup(undefined, undefined, false, { message: 'storage down' });
     const res = await del(PERSONA_ID);
     expect(res.status).toBe(200);
     await flushAfterCallbacks();
@@ -382,13 +382,11 @@ describe('DELETE /api/persona cascade', () => {
     expect(tables.personas).toHaveLength(2);
   });
 
-  it('returns 403 PERSONA_SCOPE_DENIED for an API key outside persona scope', async () => {
-    const { deletes } = setup(baseTables(), undefined, ['other-persona']);
+  it('lets an API key delete any persona of its owner', async () => {
+    const { deletes } = setup(baseTables(), undefined, true);
     const res = await del(PERSONA_ID);
-    const body = (await res.json()) as { code: string };
-    expect(res.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(deletes).toEqual([]);
+    expect(res.status).toBe(200);
+    expect(deletes).toContain('personas');
   });
 
   it('returns 429 when the rate limiter rejects the request', async () => {

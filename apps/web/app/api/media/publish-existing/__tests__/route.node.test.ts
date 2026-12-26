@@ -332,9 +332,9 @@ function fakeSupabase(config: FakeConfig = {}) {
   return client;
 }
 
-function authAs(personaIds?: string[] | null, isApiKey = false): void {
+function authAs(isApiKey = false): void {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, accessToken: 'token', personaIds, isApiKey, keyId: 'key-1' },
+    auth: { userId: USER_ID, accessToken: 'token', isApiKey, keyId: 'key-1' },
     error: null,
   } as never);
 }
@@ -981,14 +981,14 @@ describe('POST /api/media/publish-existing', () => {
     expect(form.get('firstComment')).toBe('Link in bio');
   });
 
-  it('denies a persona outside the key scope before staging media', async () => {
+  it('schedules for any persona of the owner with an API key', async () => {
     const publishAt = futurePublishAt(48);
     const client = fakeSupabase({
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(['99999999-9999-4999-8999-999999999999'], true);
+    authAs(true);
 
     const response = await POST(
       jsonRequest({
@@ -1008,47 +1008,12 @@ describe('POST /api/media/publish-existing', () => {
       }),
     );
     const body = await response.json();
-    expect(response.status).toBe(403);
-    expect(body.success).toBe(false);
-    expect(body.error).toContain('This API key cannot access the selected persona.');
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(client.__insertedSlots).toHaveLength(0);
+    expect(response.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(client.__insertedSlots.length).toBeGreaterThan(0);
   });
 
-  it('denies a scoped key omitting personaId for an account bound outside its scope', async () => {
-    const publishAt = futurePublishAt(48);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-      personaRows: [{ id: PERSONA_ID }],
-      boundRows: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    mockUploadStore({ uploadRow: uploadRow() });
-    authAs(['99999999-9999-4999-8999-999999999999'], true);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Held video',
-        description: 'Edited outside.',
-        publishing: {
-          mode: 'scheduled',
-          providers: ['youtube'],
-          accounts: { youtube: ['UC1'] },
-          schedule: { publishAt, timezone: 'UTC' },
-        },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'key-persona-omitted',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(client.__insertedSlots).toHaveLength(0);
-  });
-
-  it('denies an allowed personaId with an account bound to a different persona', async () => {
+  it('schedules a named personaId with an explicit account bound to a different persona of the owner', async () => {
     const publishAt = futurePublishAt(48);
     const client = fakeSupabase({
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
@@ -1057,7 +1022,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs([PERSONA_ID], true);
+    authAs(true);
 
     const response = await POST(
       jsonRequest({
@@ -1077,41 +1042,9 @@ describe('POST /api/media/publish-existing', () => {
       }),
     );
     const body = await response.json();
-    expect(response.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(body.personaId).toBe('99999999-9999-4999-8999-999999999999');
-    expect(client.__insertedSlots).toHaveLength(0);
-  });
-
-  it('denies a key scoped to no persona', async () => {
-    const publishAt = futurePublishAt(48);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    mockUploadStore({ uploadRow: uploadRow() });
-    authAs([], true);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Held video',
-        description: 'Edited outside.',
-        publishing: {
-          mode: 'scheduled',
-          providers: ['youtube'],
-          accounts: { youtube: ['UC1'] },
-          schedule: { publishAt, timezone: 'UTC' },
-        },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'key-empty-scope',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(403);
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
-    expect(client.__insertedSlots).toHaveLength(0);
+    expect(response.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(client.__insertedSlots.length).toBeGreaterThan(0);
   });
 
   it('queues an ASAP upload as a ready slot due now in wakeup mode instead of publishing inline', async () => {
@@ -1323,27 +1256,6 @@ describe('POST /api/media/publish-existing', () => {
     expect(response.status).toBe(404);
     const body = await response.json();
     expect(body.code).toBe('VIDEO_UPLOAD_NOT_FOUND');
-  });
-
-  it('answers 403 when a scoped key names a persona outside its scope', async () => {
-    authAs(['other-persona'], true);
-    const client = fakeSupabase();
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Porto walk',
-        description: 'Walking the riverside.',
-        personaId: PERSONA_ID,
-        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-        tags: ['porto'],
-        privacyStatus: 'public',
-      }),
-    );
-    expect(response.status).toBe(403);
-    const body = await response.json();
-    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
   });
 
   const boundRequest = () =>

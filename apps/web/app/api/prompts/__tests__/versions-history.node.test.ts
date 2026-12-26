@@ -44,8 +44,8 @@ function authenticatedAs(userId: string, extra: Record<string, unknown> = {}): v
   requireSupabaseSession.mockResolvedValue({ auth: { userId, accessToken: 't', ...extra }, error: null });
 }
 
-function scopedKeyOf(userId: string): void {
-  authenticatedAs(userId, { isApiKey: true, personaIds: [] });
+function apiKeyOf(userId: string): void {
+  authenticatedAs(userId, { isApiKey: true, keyId: 'key-1' });
 }
 
 function signedOut(): void {
@@ -215,13 +215,11 @@ describe('GET /api/prompts/[slug]/versions', () => {
     expect(db.queries).toEqual([]);
   });
 
-  it('returns 403 to a persona-scoped key before touching the database', async () => {
-    const db = seedDb([ALICE_PROMPT]);
-    scopedKeyOf(ALICE);
+  it('serves the history to an API key like any signed-in caller', async () => {
+    seedDb([ALICE_PROMPT]);
+    apiKeyOf(ALICE);
     const response = await listCall('mine');
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ code: 'PERSONA_SCOPE_DENIED' });
-    expect(db.queries).toEqual([]);
+    expect(response.status).toBe(200);
   });
 
   it('returns 404 for a slug that is not a valid slug without touching the database', async () => {
@@ -298,8 +296,8 @@ describe('GET /api/prompts/[slug]/versions/[version]', () => {
     expect(await response.json()).toMatchObject({ code: 'PROMPT_NOT_FOUND' });
   });
 
-  it('returns 404 for an official prompt, 401 anonymous and 403 scoped', async () => {
-    const db = seedDb([
+  it('returns 404 for an official prompt, 401 anonymous and 200 for an API key', async () => {
+    seedDb([
       { owner_id: SYSTEM, slug: 'daily-news', title: 'Daily', body: 'official', visibility: 'public', verified: true },
       ALICE_PROMPT,
     ]);
@@ -307,10 +305,8 @@ describe('GET /api/prompts/[slug]/versions/[version]', () => {
     expect((await getCall('daily-news', '1')).status).toBe(404);
     signedOut();
     expect((await getVersion(request('/api/prompts/mine/versions/1', { credentials: false }), versionContext('mine', '1'))).status).toBe(401);
-    scopedKeyOf(ALICE);
-    db.queries.length = 0;
-    expect((await getCall('mine', '1')).status).toBe(403);
-    expect(db.queries).toEqual([]);
+    apiKeyOf(ALICE);
+    expect((await getCall('mine', '1')).status).toBe(200);
   });
 });
 
@@ -442,16 +438,18 @@ describe('POST /api/prompts/[slug]/versions/[version]/restore', () => {
     expect(db.queries.some((query) => query.startsWith('update'))).toBe(false);
   });
 
-  it('returns 401 anonymous, 403 scoped and 404 for an official prompt', async () => {
+  it('returns 401 anonymous, restores for an API key and 404 for an official prompt', async () => {
     const db = seedDb([
       ALICE_PROMPT,
       { owner_id: SYSTEM, slug: 'daily-news', title: 'Daily', body: 'official', visibility: 'public', verified: true },
     ]);
     signedOut();
     expect((await restoreCall('mine', '1', { expectedCurrentVersion: 1 }, false)).status).toBe(401);
-    scopedKeyOf(ALICE);
-    expect((await restoreCall('mine', '1', { expectedCurrentVersion: 1 })).status).toBe(403);
     expect(db.queries).toEqual([]);
+    authenticatedAs(ALICE);
+    await writeVersions('mine', ['v2 text']);
+    apiKeyOf(ALICE);
+    expect((await restoreCall('mine', '1', { expectedCurrentVersion: 2 })).status).toBe(200);
     authenticatedAs(ALICE);
     expect((await restoreCall('daily-news', '1', { expectedCurrentVersion: 1 })).status).toBe(404);
   });
