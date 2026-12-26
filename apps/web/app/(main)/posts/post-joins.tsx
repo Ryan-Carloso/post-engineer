@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FilterX } from 'lucide-react';
-import { useSchedulesQuery, usePersonaListQuery, type ScheduleConfig, type ScheduledSlot } from '@/lib/api';
+import { usePersonaListQuery, type ScheduledSlot } from '@/lib/api';
 import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useI18n } from '@/lib/i18n/provider';
@@ -25,7 +25,6 @@ type ProviderFilter = 'all' | SocialProvider;
 export const POSTS_NO_PERSONA = '^@none';
 
 export interface PostJoins {
-  scheduleById: Map<string, ScheduleConfig>;
   personaNameById: Map<string, string>;
   personaPhotoById: Map<string, PersonaPhoto>;
   isLoading: boolean;
@@ -34,13 +33,8 @@ export interface PostJoins {
 }
 
 export function usePostJoins(): PostJoins {
-  const schedulesQuery = useSchedulesQuery();
   const personasQuery = usePersonaListQuery();
 
-  const scheduleById = useMemo(
-    () => new Map((schedulesQuery.data ?? []).map((schedule) => [schedule.id, schedule])),
-    [schedulesQuery.data],
-  );
   const personaNameById = useMemo(
     () => new Map((personasQuery.data ?? []).map((persona) => [persona.id, persona.name])),
     [personasQuery.data],
@@ -55,29 +49,32 @@ export function usePostJoins(): PostJoins {
       ),
     [personasQuery.data],
   );
-  const { refetch: refetchSchedules } = schedulesQuery;
   const { refetch: refetchPersonas } = personasQuery;
   const refetch = useCallback(() => {
-    void refetchSchedules();
     void refetchPersonas();
-  }, [refetchSchedules, refetchPersonas]);
+  }, [refetchPersonas]);
 
   return {
-    scheduleById,
     personaNameById,
     personaPhotoById,
-    isLoading: schedulesQuery.isLoading || personasQuery.isLoading,
-    isError: schedulesQuery.isError || personasQuery.isError,
+    isLoading: personasQuery.isLoading,
+    isError: personasQuery.isError,
     refetch,
   };
 }
 
 export function useJoinsCoverSlots(slots: ScheduledSlot[] | undefined, joins: PostJoins): void {
-  const { scheduleById, isLoading, isError, refetch } = joins;
+  const { personaNameById, isLoading, isError, refetch } = joins;
+  const askedPersonaIds = useRef(new Set<string>());
   useEffect(() => {
     if (slots === undefined || isLoading || isError) return;
-    if (slots.some((slot) => !scheduleById.has(slot.scheduleId))) refetch();
-  }, [slots, scheduleById, isLoading, isError, refetch]);
+    const unknownIds = slots
+      .map((slot) => slot.schedule?.personaId)
+      .filter((id): id is string => typeof id === 'string' && !personaNameById.has(id) && !askedPersonaIds.current.has(id));
+    if (unknownIds.length === 0) return;
+    for (const id of unknownIds) askedPersonaIds.current.add(id);
+    refetch();
+  }, [slots, personaNameById, isLoading, isError, refetch]);
 }
 
 export interface PostFilters {
@@ -92,8 +89,7 @@ export interface PostFilters {
   passes: (slot: ScheduledSlot) => boolean;
 }
 
-export function usePostFilters(joins: PostJoins): PostFilters {
-  const { scheduleById } = joins;
+export function usePostFilters(): PostFilters {
   const url = useUrlState();
   const providerParam = url.get('provider');
   const provider: ProviderFilter = providerParam !== null && isSocialProvider(providerParam) ? providerParam : 'all';
@@ -111,7 +107,7 @@ export function usePostFilters(joins: PostJoins): PostFilters {
   }, [url]);
   const passes = useCallback(
     (slot: ScheduledSlot): boolean => {
-      const schedule = scheduleById.get(slot.scheduleId);
+      const { schedule } = slot;
       if (!schedule) return false;
       if (status !== 'all' && calendarGroupOf(slot.status) !== status) return false;
       if (provider !== 'all' && !schedule.providers.includes(provider)) return false;
@@ -119,7 +115,7 @@ export function usePostFilters(joins: PostJoins): PostFilters {
       if (persona !== 'all' && schedule.personaId !== persona) return false;
       return true;
     },
-    [scheduleById, provider, persona, status],
+    [provider, persona, status],
   );
   const clear = useCallback((): void => {
     url.setParams({ provider: null, persona: null, status: null });
@@ -134,10 +130,9 @@ const SELECT_DISABLED_CLASS = 'border-line bg-sunken/90 text-muted-foreground sa
 const SELECT_CHEVRON_HIDDEN_CLASS = '[&>svg]:hidden';
 const SELECT_ACTIVE_CLASS = 'border-primary bg-info-soft ring-1 ring-primary';
 
-export function PersonaChips({ joins, selected, onSelect }: { joins: PostJoins; selected: string; onSelect: (id: string) => void }) {
+export function PersonaChips({ joins, hasNoPersona, selected, onSelect }: { joins: PostJoins; hasNoPersona: boolean; selected: string; onSelect: (id: string) => void }) {
   const { t } = useI18n();
   const personaIds = [...joins.personaPhotoById.keys()];
-  const hasNoPersona = [...joins.scheduleById.values()].some((schedule) => schedule.personaId === null);
   if (personaIds.length + (hasNoPersona ? 1 : 0) < 2) return null;
   const chipClass = (active: boolean): string => cn(
     'h-11 shrink-0 gap-3 rounded-full border px-4 text-sm font-medium',

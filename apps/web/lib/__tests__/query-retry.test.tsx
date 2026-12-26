@@ -16,7 +16,6 @@ import {
   usePostDetailQuery,
   useApiKeysQuery,
   useScheduleStatusQuery,
-  useSchedulesQuery,
   useSocialAccountsQuery,
 } from '../api';
 
@@ -79,7 +78,6 @@ describe('dashboard queries with the default retry policy', () => {
   const hooks: Array<[string, () => UseQueryResult<unknown, Error>]> = [
     ['useSocialAccountsQuery', () => useSocialAccountsQuery()],
     ['usePersonaListQuery', () => usePersonaListQuery()],
-    ['useSchedulesQuery', () => useSchedulesQuery()],
     ['useScheduleStatusQuery', () => useScheduleStatusQuery()],
     ['useApiKeysQuery', () => useApiKeysQuery()],
     ['usePostDetailQuery', () => usePostDetailQuery('slot-1')],
@@ -93,7 +91,6 @@ describe('dashboard queries with the default retry policy', () => {
   });
 
   it.each<[string, () => UseQueryResult<unknown, Error>]>([
-    ['useSchedulesQuery', () => useSchedulesQuery()],
     ['useScheduleStatusQuery', () => useScheduleStatusQuery()],
   ])('%s fails on a 200 with success:false and retries it once', async (_name, useHook) => {
     vi.stubGlobal('fetch', vi.fn(async () => response(200, { success: false })));
@@ -112,7 +109,6 @@ describe('dashboard queries with the default retry policy', () => {
   });
 
   it.each<[string, () => UseQueryResult<unknown, Error>]>([
-    ['useSchedulesQuery', () => useSchedulesQuery()],
     ['useScheduleStatusQuery', () => useScheduleStatusQuery()],
   ])('%s keeps the 401 status when the error body is not JSON', async (_name, useHook) => {
     vi.stubGlobal(

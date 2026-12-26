@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/polling';
 import { useUploadStore } from '@/lib/store';
-import { mapSchedule, type ScheduleAccountSelection, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
+import type { ScheduleAccountSelection } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
 import type { CreatePersonaResult } from '@/lib/types';
 import { isSocialProvider, type AccountProvider } from '@/lib/contracts/providers';
@@ -287,23 +287,6 @@ export function useSessionQuery() {
     queryFn: fetchSession,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
-  });
-}
-
-export type { ScheduleConfig };
-
-async function fetchSchedules(): Promise<ScheduleConfig[]> {
-  const response = await fetch('/api/schedule');
-  const data: { success: boolean; schedules?: ScheduleRow[] } | null = await response.json().catch(() => null);
-  if (!response.ok || !data?.success) throw new HttpStatusError('Failed to fetch schedules', response.status);
-  return (data.schedules ?? []).map(mapSchedule);
-}
-
-export function useSchedulesQuery() {
-  return useQuery<ScheduleConfig[]>({
-    queryKey: ['schedules'],
-    queryFn: fetchSchedules,
-    staleTime: 30_000,
   });
 }
 

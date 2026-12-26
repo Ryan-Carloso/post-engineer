@@ -243,6 +243,8 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   hashnode: 'hashnode_account_ids',
 } as const satisfies Record<SocialProvider, string>;
 
+export const NULLABLE_ACCOUNT_ID_PROVIDERS = ['tumblr', 'wordpress', 'blogger', 'mastodon', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
+
 export const MEDIA_KINDS = ['image', 'video'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 

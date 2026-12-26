@@ -36,7 +36,7 @@ import {
 } from './calendar-days';
 import { attentionSlots, homeRange } from './home-days';
 import { MonthGrid } from './month-grid';
-import { PersonaChips, PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins, type PostFilters, type PostJoins } from './post-joins';
+import { POSTS_NO_PERSONA, PersonaChips, PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins, type PostFilters, type PostJoins } from './post-joins';
 import { StartSteps, type StartProgress } from './start-steps';
 import { useMonthPrefetch } from './use-month-prefetch';
 import { WeekColumns, WeekDayPicker } from './week-view';
@@ -148,10 +148,14 @@ function usePeriodSlots(period: CalendarPeriod, joins: PostJoins, filters: PostF
   const { passes } = filters;
   const ready = slots !== undefined && !joins.isLoading;
   const slotsByDay = useMemo(() => bucketByDay(ready ? slots.filter(passes) : NO_SLOTS), [ready, slots, passes]);
+  const hasNoPersona = useMemo(
+    () => filters.persona === POSTS_NO_PERSONA || (slots ?? NO_SLOTS).some((slot) => slot.schedule?.personaId === null),
+    [slots, filters.persona],
+  );
   const count = mode === 'week'
     ? [...slotsByDay.values()].reduce((total, day) => total + day.length, 0)
     : countMonthPosts(slotsByDay, year, month);
-  return { weeks, query, ready, slotsByDay, count };
+  return { weeks, query, ready, slotsByDay, count, hasNoPersona };
 }
 
 function LoadError({ onRetry, title }: { onRetry: () => void; title: string }) {
@@ -207,8 +211,8 @@ export function CalendarView() {
   const period = useCalendarPeriod(url);
   const isCompact = useIsCompact();
   const joins = usePostJoins();
-  const filters = usePostFilters(joins);
-  const { weeks, query, ready, slotsByDay, count } = usePeriodSlots(period, joins, filters);
+  const filters = usePostFilters();
+  const { weeks, query, ready, slotsByDay, count, hasNoPersona } = usePeriodSlots(period, joins, filters);
   const { refetch } = query;
   useRefetchOnAccessLoss(useAccessQuery().data?.active, refetch);
 
@@ -255,7 +259,7 @@ export function CalendarView() {
       <PageHeader title={t('home.viewCalendar')} actions={<PeriodTabs period={period} />} className="[&>div:last-child]:w-full sm:[&>div:last-child]:w-auto" />
       {!failed && <AttentionSection slots={attention} joins={joins} />}
       <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PersonaChips joins={joins} selected={filters.persona} onSelect={filters.setPersona} />
+        <PersonaChips joins={joins} hasNoPersona={hasNoPersona} selected={filters.persona} onSelect={filters.setPersona} />
         <PostFiltersBar filters={filters} disabled={loading} unavailable={failed} />
       </div>
       <Card padding="none" data-calendar-card className="mt-4 min-w-0 rounded-2xl p-3 sm:p-4">

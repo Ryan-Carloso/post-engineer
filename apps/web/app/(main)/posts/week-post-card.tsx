@@ -53,8 +53,8 @@ function SlotProgress({ slot }: { slot: ScheduledSlot }) {
 export function WeekPostCard({ slot, joins }: { slot: ScheduledSlot; joins: PostJoins }) {
   const { t, locale } = useI18n();
   const persona = slotPersona(slot, joins, { none: t('posts.noPersona'), removed: t('posts.personaFallback') });
-  const schedule = joins.scheduleById.get(slot.scheduleId);
-  const providers = schedule === undefined ? [] : schedule.providers.filter(isSocialProvider);
+  const schedule = slot.schedule;
+  const providers = schedule === undefined || schedule === null ? [] : schedule.providers.filter(isSocialProvider);
   const failed = calendarGroupOf(slot.status) === 'failed';
   const title = slot.title ?? t('posts.unknownTitle');
   return (

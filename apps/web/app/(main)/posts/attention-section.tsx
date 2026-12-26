@@ -97,8 +97,8 @@ function AttentionRow({ slot, facts, retrying, retryFailed, onRetry }: Attention
 }
 
 function rowFacts(slot: ScheduledSlot, joins: PostJoins, removedLabel: string): RowFacts {
-  const schedule = joins.scheduleById.get(slot.scheduleId);
-  if (schedule === undefined) return { personaName: null, providers: [] };
+  const schedule = slot.schedule;
+  if (schedule === undefined || schedule === null) return { personaName: null, providers: [] };
   const personaName = schedule.personaId === null ? null : joins.personaNameById.get(schedule.personaId) ?? removedLabel;
   return { personaName, providers: schedule.providers.filter(isSocialProvider) };
 }

@@ -237,6 +237,14 @@ const StatusSlotSchema = z.object({
   error: z.string().nullable(),
   published_at: z.string().nullable(),
   schedule_id: z.string(),
+  schedule: z
+    .object({
+      personaId: z.string().nullable(),
+      providers: z.array(z.string()),
+      accountIds: z.array(z.string()),
+    })
+    .nullable()
+    .optional(),
   postUrl: z.string().nullable(),
   media: SlotMediaSchema.nullable().optional(),
   userNotices: z.array(PublishUserNoticeSchema).optional(),

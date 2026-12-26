@@ -7,9 +7,16 @@ export const SCHEDULED_POST_STATUSES = SLOT_STATUSES;
 
 type ScheduledPostStatus = SlotStatus;
 
+export interface SlotSchedule {
+  personaId: string | null;
+  providers: string[];
+  accountIds: string[];
+}
+
 export interface ScheduledSlot {
   id: string;
   scheduleId: string;
+  schedule?: SlotSchedule | null;
   slotAt: string;
   status: ScheduledPostStatus;
   title: string | null;
@@ -24,6 +31,7 @@ export interface ScheduledSlot {
 export interface SlotRow {
   id: string;
   schedule_id: string;
+  schedule?: SlotSchedule | null;
   slot_at: string;
   status: ScheduledPostStatus;
   title: string | null;
@@ -47,6 +55,7 @@ export function mapSlot(row: SlotRow): ScheduledSlot {
   return {
     id: row.id,
     scheduleId: row.schedule_id,
+    schedule: row.schedule,
     slotAt: row.slot_at,
     status: row.status,
     title: row.title,
