@@ -47,8 +47,7 @@
     "sonarjs/super-linear-regex": 2
   },
   "apps/web/app/(main)/accounts/__tests__/page.test.tsx": {
-    "sonarjs/no-extra-arguments": 1,
-    "sonarjs/no-nested-conditional": 11
+    "sonarjs/no-nested-conditional": 10
   },
   "apps/web/app/(main)/metrics/__tests__/metrics-breakdown-bars.test.tsx": {
     "sonarjs/no-invariant-returns": 1
