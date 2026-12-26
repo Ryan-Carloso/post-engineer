@@ -269,12 +269,22 @@ async function replacePersonaBindingRows(
   for (const row of removals) {
     const deleteError = await deleteBindingRow(supabase, row);
     if (deleteError !== null) {
-      for (const added of additions) {
-        await deleteBindingRow(supabase, added);
-      }
-      throw new Error(`Failed to replace persona default accounts: ${deleteError}`);
+      const rollbackErrors = await rollbackAddedRows(supabase, additions);
+      const rollbackSuffix = rollbackErrors.length > 0
+        ? `; rollback failed: ${rollbackErrors.join('; ')}`
+        : '';
+      throw new Error(`Failed to replace persona default accounts: ${deleteError}${rollbackSuffix}`);
     }
   }
+}
+
+async function rollbackAddedRows(supabase: SupabaseClient, additions: PersonaBindingRow[]): Promise<string[]> {
+  const errors: string[] = [];
+  for (const added of additions) {
+    const rollbackError = await deleteBindingRow(supabase, added);
+    if (rollbackError !== null) errors.push(rollbackError);
+  }
+  return errors;
 }
 
 export interface SetPersonaDefaultAccountsParams {
