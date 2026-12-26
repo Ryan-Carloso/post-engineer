@@ -3,7 +3,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { OAuthConnectProvider } from '@/lib/contracts/providers';
 
-export interface OAuthProviderConfigEntry {
+interface OAuthProviderConfigEntry {
   configured: boolean;
   missingEnvVars: string[];
 }
@@ -44,6 +44,3 @@ export function useOAuthProviderConfig(provider: OAuthConnectProvider): {
   return { configured, selfHosted, missingEnvVars };
 }
 
-export function useOAuthProviderConfigured(provider: OAuthConnectProvider): boolean {
-  return useOAuthProviderConfig(provider).configured;
-}

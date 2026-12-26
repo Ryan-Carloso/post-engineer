@@ -6,7 +6,7 @@ import {
   type OAuthConnectProvider,
 } from '@/lib/contracts/providers';
 
-export interface OAuthProviderConfig {
+interface OAuthProviderConfig {
   configured: boolean;
   missingEnvVars: string[];
 }

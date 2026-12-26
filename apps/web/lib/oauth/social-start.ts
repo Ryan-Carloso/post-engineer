@@ -18,7 +18,7 @@ export interface SocialOAuthApp {
   provider: OAuthConnectProvider;
 }
 
-export const PROVIDER_NOT_CONFIGURED_CODE = 'provider_not_configured';
+const PROVIDER_NOT_CONFIGURED_CODE = 'provider_not_configured';
 
 function notConfiguredResponse(
   request: NextRequest,
