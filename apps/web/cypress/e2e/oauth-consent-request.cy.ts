@@ -39,7 +39,7 @@ describe('OAuth consent — signed request', () => {
     cy.get('[data-testid="oauth-persona-notice"]')
       .should('be.visible')
       .and('contain', 'todas as suas personas')
-      .and('contain', 'API key');
+      .and('contain', 'inclusive as que você criar depois');
 
     cy.contains('code', 'mcp:tools').should('be.visible');
     cy.contains('code', 'offline_access').should('be.visible');
