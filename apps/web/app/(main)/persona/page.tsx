@@ -3,10 +3,8 @@
 import React, { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { FormProvider } from 'react-hook-form';
-import { PersonaIdentityCardSection, PersonaMemorySection } from './persona-sections';
-import { PersonaPreferencesSection } from './persona-preferences-section';
+import { PersonaAiLabelField } from './persona-ai-label-field';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
-import { PersonaWhopSection } from './persona-whop-section';
 import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaFormSync } from './persona-form-sync';
 import { PersonaSubmit, resolveEditingPersonaId } from './persona-submit';
@@ -58,17 +56,9 @@ const PersonaPageContent = () => {
           <Card as="section" className="space-y-6">
             <PersonaNameField />
             <PersonaAvatarSection />
+            <PersonaAiLabelField />
           </Card>
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
-          <details>
-            <summary className="cursor-pointer rounded-lg py-2 text-sm font-semibold text-ink">{t('persona.moreOptions')}</summary>
-            <div className="mt-3 space-y-5">
-              <PersonaIdentityCardSection personaId={editingPersonaId} />
-              <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
-              <PersonaPreferencesSection />
-              <PersonaWhopSection key={editingPersonaId ?? "none"} personaId={editingPersonaId ?? undefined} />
-            </div>
-          </details>
           <PersonaSubmit editId={editId} />
           <PersonaFeedback />
         </div>

@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronsUpDown } from 'lucide-react';
 import { useState } from 'react';
+import { BetaUsage } from '@/components/beta-usage';
 import ThemeSwitcher from '@/components/theme-switcher';
 import { AvatarCircle, SignOutButton, getUserDisplay } from '@/components/ui/account-panel';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { useMounted } from '@/hooks/use-mounted';
 import { useSessionQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 
-export function AccountMenu() {
+export function AccountMenu({ selfHosted = false }: { selfHosted?: boolean }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const mounted = useMounted();
@@ -31,15 +31,15 @@ export function AccountMenu() {
           aria-label={t('account.menu')}
           data-testid="account-menu-trigger"
           data-ui-diff-mask=""
-          className="h-12 w-full justify-start gap-3 rounded-xl px-2 hover:bg-sunken"
+          className="size-10 shrink-0 rounded-full p-0 hover:bg-sunken"
         >
-          <AvatarCircle avatarUrl={avatarUrl} userName={userName} className="size-8 text-sm" />
-          <p className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-ink">{userName ?? t('account.unnamed')}</p>
-          <ChevronsUpDown aria-hidden className="text-faint" />
+          <AvatarCircle avatarUrl={avatarUrl} userName={userName} className="size-9 text-sm" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" sideOffset={8} className="w-72 space-y-3 rounded-2xl p-3" data-testid="account-menu">
-        <div className="flex items-center justify-between gap-2">
+      <PopoverContent side="bottom" align="end" sideOffset={8} className="w-72 space-y-3 rounded-2xl p-3" data-testid="account-menu">
+        <p className="truncate px-3 pt-1 text-sm font-semibold text-ink">{userName ?? t('account.unnamed')}</p>
+        {selfHosted ? null : <BetaUsage />}
+        <div className="flex items-center justify-between gap-2 border-t border-hairline pt-3">
           <LocaleSwitcher />
           <ThemeSwitcher />
         </div>

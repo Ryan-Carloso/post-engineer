@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/provider';
-import type { TranslationKey } from '@/lib/i18n';
 import {
   PersonaBibleSaveError,
   usePersonaBibleQuery,
@@ -16,34 +15,13 @@ import {
   parsePersonaPersonalityMarkdown,
   renderPersonaPersonalityMarkdown,
 } from '@/lib/contracts/persona-personality-markdown';
-import {
-  PERSONA_MEMORY_CONTENT_MAX_LENGTH,
-  PERSONA_MEMORY_KINDS,
-  PERSONA_MEMORY_MAX_PER_PERSONA,
-  type PersonaMemory,
-  type PersonaMemoryKind,
-} from '@/lib/contracts/persona-memory';
-import {
-  PersonaMemoryError,
-  useAddPersonaMemoryMutation,
-  useChangePersonaMemoryMutation,
-  usePersonaMemoriesQuery,
-  type PersonaMemoryList,
-} from '@/lib/persona-memory-api';
-import { usePersonaStore } from '@/lib/store';
-import { usePersonaIdentityCardQuery } from '@/lib/persona-identity-card-api';
-import { cardToText } from '@/lib/persona-identity-card-form';
-import { IDENTITY_CARD_MAX_BYTES } from '@/lib/contracts/persona-identity-card';
-import { FieldHint, FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { SelectField } from '@/components/ui/select';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Card } from '@/components/ui/card';
-import { MEMORY_KIND_LABELS, PersonaMemoryItem } from './persona-memory-item';
 import { PersonaBibleHistory } from './persona-bible-history';
 import { PersonaBibleProposals } from './persona-bible-proposals';
 import { Button } from '@/components/ui/button';
 import { ProgressCheck } from '@/components/motion/progress-check';
-import { useDeleteCollapse } from '@/hooks/use-delete-collapse';
 
 interface PersonaSectionProps {
   testId: string;
@@ -221,200 +199,5 @@ function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatu
         ) : null}
       </div>
     </>
-  );
-}
-
-export function PersonaMemorySection({ personaId }: { personaId: string | null }) {
-  const { t } = useI18n();
-  const query = usePersonaMemoriesQuery(personaId);
-  const notice = saveFirstNotice(personaId, t('personaMemory.saveFirst'), 'persona-memory-save-first', t('personaMemory.loading'), query.isPending);
-  return (
-    <PersonaSection
-      testId="persona-memory"
-      errorField="persona-memory"
-      label={t('personaMemory.sectionLabel')}
-      title={t('personaMemory.title')}
-      description={t('personaMemory.note')}
-      notice={notice}
-      loadError={query.isError ? t('personaMemory.loadError') : null}
-      onRetry={() => void query.refetch()}
-      retrying={query.isFetching}
-    >
-      {personaId !== null && query.isSuccess ? <PersonaMemoryBody personaId={personaId} list={query.data} /> : null}
-    </PersonaSection>
-  );
-}
-
-function memoryErrorMessage(error: Error, fallback: TranslationKey, t: ReturnType<typeof useI18n>['t']): string {
-  if (error instanceof PersonaMemoryError) {
-    if (error.code === 'PERSONA_MEMORY_LIMIT_REACHED') return t('personaMemory.errLimit', { max: PERSONA_MEMORY_MAX_PER_PERSONA });
-    if (error.status === 400 && error.detail !== null) return t('personaMemory.errInvalid', { detail: error.detail });
-  }
-  return t(fallback);
-}
-
-function memoryId(memory: PersonaMemory): string {
-  return memory.id;
-}
-
-function PersonaMemoryBody({ personaId, list }: { personaId: string; list: PersonaMemoryList }) {
-  const { t } = useI18n();
-  const add = useAddPersonaMemoryMutation(personaId);
-  const change = useChangePersonaMemoryMutation(personaId);
-  const [kind, setKind] = useState<PersonaMemoryKind>('learning');
-  const [content, setContent] = useState('');
-  const [pinned, setPinned] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const trimmed = content.trim();
-
-  const handleAdd = () => {
-    if (trimmed.length === 0) return;
-    setError(null);
-    add.mutate(
-      { kind, content: trimmed, pinned },
-      {
-        onSuccess: () => {
-          setContent('');
-          setPinned(false);
-        },
-        onError: (failure) => setError(memoryErrorMessage(failure, 'personaMemory.errAdd', t)),
-      },
-    );
-  };
-
-  const handleChange = (memory: PersonaMemory, type: 'pin' | 'delete') => {
-    setError(null);
-    change.mutate(type === 'delete' ? { type, id: memory.id } : { type, id: memory.id, pinned: !memory.pinned }, {
-      onError: (failure) => setError(memoryErrorMessage(failure, 'personaMemory.errChange', t)),
-    });
-  };
-
-  const { rows, listRef } = useDeleteCollapse<PersonaMemory, HTMLUListElement>(list.memories, memoryId);
-
-  return (
-    <>
-      <div className="space-y-3 rounded-xl border border-line p-4">
-        <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
-          <div className="block text-sm font-medium text-ink-soft">
-            <span>{t('personaMemory.kindLabel')}</span>
-            <SelectField
-              className="mt-1"
-              value={kind}
-              disabled={add.isPending}
-              aria-label={t('personaMemory.kindLabel')}
-              data-testid="persona-memory-kind"
-              options={PERSONA_MEMORY_KINDS.map((option) => ({ value: option, label: t(MEMORY_KIND_LABELS[option]) }))}
-              onValueChange={(value) => setKind(value as PersonaMemoryKind)}
-            />
-          </div>
-          <FieldLabel>
-            {t('personaMemory.contentLabel')}
-            <textarea
-              className={cn(INPUT_CLASS, 'min-h-20 resize-y text-sm leading-5')}
-              maxLength={PERSONA_MEMORY_CONTENT_MAX_LENGTH}
-              value={content}
-              disabled={add.isPending}
-              placeholder={t('personaMemory.contentPlaceholder')}
-              data-testid="persona-memory-content"
-              onChange={(event) => setContent(event.target.value)}
-            />
-          </FieldLabel>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-sm text-ink-soft">
-            <input
-              type="checkbox"
-              checked={pinned}
-              disabled={add.isPending}
-              data-testid="persona-memory-pinned"
-              onChange={(event) => setPinned(event.target.checked)}
-            />
-            {t('personaMemory.pinLabel')}
-          </label>
-          <SectionAction
-            pending={add.isPending}
-            disabled={add.isPending || trimmed.length === 0}
-            testId="persona-memory-add"
-            label={t(add.isPending ? 'personaMemory.adding' : 'personaMemory.add')}
-            onClick={handleAdd}
-          />
-          <span className="text-xs text-muted-text" data-testid="persona-memory-count">
-            {t('personaMemory.count', { count: list.total, max: PERSONA_MEMORY_MAX_PER_PERSONA })}
-          </span>
-        </div>
-      </div>
-      {error !== null ? <InlineFieldError message={error} /> : null}
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-text" data-testid="persona-memory-empty">{t('personaMemory.empty')}</p>
-      ) : (
-        <ul ref={listRef} className="space-y-2" data-testid="persona-memory-list">
-          {rows.map(({ item: memory, leaving }) => (
-            <PersonaMemoryItem
-              key={memory.id}
-              memory={memory}
-              busy={change.isPending}
-              leaving={leaving}
-              onPin={() => handleChange(memory, 'pin')}
-              onDelete={() => handleChange(memory, 'delete')}
-            />
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
-export function PersonaIdentityCardSection({ personaId }: { personaId: string | null }) {
-  const { t } = useI18n();
-  const query = usePersonaIdentityCardQuery(personaId);
-  const text = usePersonaStore((s) => s.identityCardDraft);
-  const isSubmitting = usePersonaStore((s) => s.isSubmitting);
-  const storedText = query.isSuccess ? cardToText(query.data) : null;
-
-  useEffect(() => {
-    usePersonaStore.getState().resetIdentityCard();
-  }, [personaId]);
-
-  useEffect(() => {
-    if (!query.isSuccess) return;
-    usePersonaStore.getState().applyServerIdentityCard(cardToText(query.data));
-  }, [personaId, query.isSuccess, query.dataUpdatedAt, query.data]);
-
-  const disabled = isSubmitting || (personaId !== null && storedText === null && !query.isError) || query.isError;
-  const notice = personaId !== null && storedText === null && !query.isError ? { text: t('identityCard.loading') } : null;
-  return (
-    <PersonaSection
-      testId="persona-identity-card"
-      errorField="identity-card"
-      label={t('identityCard.sectionLabel')}
-      title={t('identityCard.title')}
-      description={t('identityCard.note')}
-      header={(
-        <>
-          <p className="mt-2 text-xs leading-5 text-muted-text" data-testid="identity-card-consent">
-            {t('identityCard.consent')}
-          </p>
-          <p className="mt-2 text-xs leading-5 text-muted-text">{t('identityCard.limitHint')}</p>
-        </>
-      )}
-      notice={notice}
-      loadError={query.isError ? t('identityCard.loadError') : null}
-      onRetry={() => void query.refetch()}
-      retrying={query.isFetching}
-    >
-      <FieldLabel>
-        {t('identityCard.descriptionLabel')}
-        <textarea
-          className={cn(INPUT_CLASS, 'min-h-44 resize-y font-mono text-xs leading-5')}
-          maxLength={IDENTITY_CARD_MAX_BYTES}
-          value={text}
-          disabled={disabled}
-          placeholder={t('identityCard.descriptionPlaceholder')}
-          data-testid="identity-card-text"
-          onChange={(event) => usePersonaStore.getState().setIdentityCardText(event.target.value)}
-        />
-      </FieldLabel>
-      <FieldHint className="mt-0">{t('identityCard.descriptionHint')}</FieldHint>
-    </PersonaSection>
   );
 }

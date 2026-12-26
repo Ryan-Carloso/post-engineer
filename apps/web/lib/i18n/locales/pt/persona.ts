@@ -10,7 +10,6 @@ export const persona = {
   namePlaceholder: 'Ex.: Ana Voyeur',
   submit: 'Criar persona',
   submitting: 'Criando…',
-  moreOptions: 'Identidade, memória e personalidade (opcional)',
   submitHint: 'A persona fica disponível para as suas publicações.',
   result: 'Resultado',
   created: 'Persona criada!',

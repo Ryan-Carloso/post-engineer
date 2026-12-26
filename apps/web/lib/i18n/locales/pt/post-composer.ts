@@ -1,7 +1,7 @@
 export const postComposerStrings = {
   composer: {
     title: 'Novo post',
-    back: 'Voltar ao calendário',
+    back: 'Voltar',
     mediaLabel: 'Mídia',
     fieldsLabel: 'Texto do post',
     mediaHint: 'Vídeo MP4/MOV até 200 MB, ou imagem JPEG/PNG até 8 MB.',
@@ -28,7 +28,7 @@ export const postComposerStrings = {
     accountsBoundEmptyDescription: 'Ligue contas na persona para publicar com ela.',
     accountsDisconnectedEmptyTitle: 'Contas ligadas desconectadas',
     accountsDisconnectedEmptyDescription:
-      'As contas ligadas a esta persona não estão conectadas. Reconecte-as em Contas para publicar com ela.',
+      'As contas ligadas a esta persona não estão conectadas. Reconecte-as em Canais para publicar com ela.',
     personaLabel: 'Persona',
     personaNone: 'Escolha uma persona',
     personaLoadError: 'Não foi possível carregar suas personas.',

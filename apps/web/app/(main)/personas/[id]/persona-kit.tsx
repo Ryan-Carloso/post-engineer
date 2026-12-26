@@ -1,23 +1,24 @@
 'use client';
 
-import React, { ViewTransition, useEffect, useRef, type ReactNode } from 'react';
+import { ViewTransition, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
-import { useSelectedLayoutSegment } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { FormProvider, useFormContext } from 'react-hook-form';
+import type { PersonaRecord } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
-import type { TranslationKey } from '@/lib/i18n';
 import { usePersonaStore } from '@/lib/store';
-import { PERSONA_KIT_HOME, isPersonaKitStep, personaKitHref, type PersonaKitStep } from '@/lib/persona-kit';
 import { personaTransitionName } from '@/lib/persona-transition';
-import { cn } from '@/lib/utils';
-import { SlidingHighlight } from '@/components/motion/sliding-highlight';
+import { samePublishingAccounts } from '@/lib/persona-publishing-accounts';
 import PersonaAvatar from '@/components/persona-avatar';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { PersonaFormSync } from '../../persona/persona-form-sync';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { RouteLoading } from '@/components/ui/route-loading';
-import { PersonaBibleSection, PersonaIdentityCardSection, PersonaMemorySection } from '../../persona/persona-sections';
-import { PersonaPreferencesSection } from '../../persona/persona-preferences-section';
+import { PersonaAiLabelField } from '../../persona/persona-ai-label-field';
+import { PersonaFormSync } from '../../persona/persona-form-sync';
+import { PersonaBibleSection } from '../../persona/persona-sections';
 import { PersonaPublishingAccountsSection } from '../../persona/persona-publishing-accounts-section';
 import { PersonaWhopSection } from '../../persona/persona-whop-section';
 import { PersonaSubmit } from '../../persona/persona-submit';
@@ -28,25 +29,13 @@ import {
   PersonaPageError,
   usePersonaEditForm,
 } from '../../persona/persona-form-parts';
-import { MetricsDashboard } from '../../metrics/metrics-dashboard';
-import { ScriptsList } from '../../posts/scripts/scripts-list';
-import PersonaPromptsSection from './persona-prompts-section';
+import { DeletePersonaModal } from '../delete-persona-modal';
+import { PersonaResults } from './persona-results';
 
-const KIT_TABS: readonly { step: PersonaKitStep; titleKey: TranslationKey }[] = [
-  { step: 'resultados', titleKey: 'personaKit.stepResultados' },
-  { step: 'prompts', titleKey: 'personaKit.stepPrompts' },
-  { step: 'roteiros', titleKey: 'personaKit.stepRoteiros' },
-  { step: 'contas', titleKey: 'personaKit.stepContas' },
-  { step: 'identidade', titleKey: 'personaKit.stepIdentidade' },
-  { step: 'personalidade', titleKey: 'personaKit.stepPersonalidade' },
-];
-
-export function PersonaKit({ personaId, children }: { personaId: string; children?: ReactNode }) {
-  const segment = useSelectedLayoutSegment();
+export function PersonaKit({ personaId }: { personaId: string }) {
   const { methods, personasQuery, editingPersona } = usePersonaEditForm(personaId);
   const { t } = useI18n();
 
-  if (segment !== null && !isPersonaKitStep(segment)) return <>{children}</>;
   if (personasQuery.isError) {
     return <PersonaPageError onRetry={async () => { await personasQuery.refetch(); }} isRetrying={personasQuery.isFetching} />;
   }
@@ -54,169 +43,136 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
   if (!editingPersona) {
     return (
       <div className="py-16 text-center">
-        <p role="alert" data-testid="persona-kit-not-found" className="text-sm text-muted-text">
-          {t('personaKit.notFound')}
-        </p>
-        <Link
-          href="/personas"
-          className="mt-4 inline-flex rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent"
-        >
-          {t('personaKit.back')}
-        </Link>
+        <p role="alert" data-testid="persona-kit-not-found" className="text-base text-muted-text">{t('personaKit.notFound')}</p>
+        <Button asChild variant="outline" className="mt-4"><Link href="/personas">{t('personaKit.back')}</Link></Button>
       </div>
     );
   }
-
-  const step = isPersonaKitStep(segment) ? segment : PERSONA_KIT_HOME;
 
   return (
     <FormProvider {...methods}>
       <PersonaFormSync />
       <ViewTransition name={personaTransitionName(personaId)} share="persona-expand" default="none">
-        <div className="space-y-5" data-testid="persona-kit">
-          <header className="flex items-center gap-3">
-            <Link
-              href="/personas"
-              aria-label={t('personaKit.back')}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-text hover:bg-sunken hover:text-ink"
-            >
-              <ArrowLeft aria-hidden className="size-5" />
-            </Link>
-            <PersonaAvatar name={editingPersona.name} avatarUrl={editingPersona.avatarUrl} photoUrl={editingPersona.photoUrl} size={40} />
-            <h1 className="min-w-0 truncate text-2xl leading-tight font-semibold tracking-tight text-ink" data-testid="persona-kit-name">
-              {editingPersona.name}
-            </h1>
-          </header>
-          <PersonaKitTabs personaId={personaId} step={step} />
-          <PersonaKitArea personaId={personaId} step={step} />
-          {children}
+        <div className="mx-auto max-w-3xl" data-testid="persona-kit">
+          <PersonaHeader persona={editingPersona} />
+          <div className="mt-8 space-y-8">
+            <PersonaResults key={personaId} personaId={personaId} />
+            <PersonaPublishingAccountsSection personaId={personaId} />
+            <div className="space-y-3">
+              <PersonaProfile />
+              <Disclosure title={t('personaKit.voice')} testId="persona-voice">
+                <PersonaBibleSection key={personaId} personaId={personaId} />
+              </Disclosure>
+              <Disclosure title={t('personaKit.whop')} testId="persona-whop">
+                <PersonaWhopSection key={personaId} personaId={personaId} />
+              </Disclosure>
+            </div>
+            <PersonaDelete persona={editingPersona} />
+          </div>
+          <PersonaSaveBar persona={editingPersona} />
         </div>
       </ViewTransition>
     </FormProvider>
   );
 }
 
-function PersonaKitTabs({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
+function PersonaHeader({ persona }: { persona: PersonaRecord }) {
   const { t } = useI18n();
-  const navRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const nav = navRef.current;
-    const active = nav?.querySelector<HTMLElement>("[aria-current='page']");
-    if (!nav || !active) return;
-    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
-  }, [step]);
-
   return (
-    <nav
-      ref={navRef}
-      aria-label={t('personaKit.tabsLabel')}
-      className="relative flex scrollbar-none gap-1 overflow-x-auto border-b border-line"
-    >
-      <SlidingHighlight activeSelector="[aria-current='page']" className="border-b-2 border-brand" />
-      {KIT_TABS.map((tab) => (
-        <Link
-          key={tab.step}
-          href={personaKitHref(personaId, tab.step)}
-          scroll={false}
-          aria-current={tab.step === step ? 'page' : undefined}
-          data-testid={`persona-kit-tab-${tab.step}`}
-          className={cn(
-            'relative flex min-h-11 shrink-0 items-center px-3 text-sm font-medium transition-colors',
-            tab.step === step ? 'text-ink' : 'text-muted-text hover:text-ink',
-          )}
-        >
-          {t(tab.titleKey)}
-        </Link>
-      ))}
-    </nav>
+    <header>
+      <Link href="/personas" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-text hover:text-ink">
+        <ArrowLeft aria-hidden className="size-4" />
+        {t('personaKit.back')}
+      </Link>
+      <div className="mt-2 flex items-center gap-4">
+        <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={72} />
+        <h1 className="min-w-0 text-3xl leading-tight font-semibold tracking-tight wrap-break-word text-ink sm:text-5xl sm:leading-tight" data-testid="persona-kit-name">
+          {persona.name}
+        </h1>
+      </div>
+    </header>
   );
 }
 
-function PersonaKitArea({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
-  const { t } = useI18n();
-  if (step === 'prompts') return <PersonaPromptsSection key={personaId} personaId={personaId} />;
-  if (step === 'personalidade') return <PersonaBibleSection key={personaId} personaId={personaId} />;
-  if (step === 'roteiros') return <ScriptsList key={personaId} personaId={personaId} />;
-  if (step === 'resultados') return <MetricsDashboard key={personaId} personaId={personaId} />;
+function Disclosure({ title, testId, open, children }: { title: string; testId: string; open?: boolean; children: ReactNode }) {
   return (
-    <>
-      <div hidden={step !== 'identidade'} className="max-w-3xl space-y-5">
-        <Card as="section" className="space-y-6">
-          <PersonaNameField />
-          <PersonaAvatarSection />
-        </Card>
-        <PersonaMemorySection key={`memory-${personaId}`} personaId={personaId} />
-        <PersonaPreferencesSection />
-        <details>
-          <summary className="cursor-pointer rounded-lg py-2 text-sm font-semibold text-ink">{t('personaKit.identityCardToggle')}</summary>
-          <div className="mt-3">
-            <PersonaIdentityCardSection personaId={personaId} />
-          </div>
-        </details>
-      </div>
-      <div hidden={step !== 'contas'} className="max-w-3xl space-y-5">
-        <PersonaPublishingAccountsSection personaId={personaId} />
-        <PersonaWhopSection key={personaId} personaId={personaId} />
-      </div>
-      <PersonaKitSave personaId={personaId} step={step} />
-    </>
+    <details data-testid={testId} open={open} className="group/details">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-sunken px-5 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown aria-hidden className="size-5 text-muted-text transition-transform group-open/details:rotate-180" />
+      </summary>
+      <div className="pt-3">{children}</div>
+    </details>
   );
 }
 
-function PersonaKitSave({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
+function PersonaProfile() {
   const { t } = useI18n();
-  const result = usePersonaStore((s) => s.result);
-  const needsAccount = result !== null && !result.success && result.error === t('publishing.mustSelectAccount');
   const { formState: { errors } } = useFormContext();
-  const needsName = Boolean(errors.name) || (result !== null && !result.success && result.error === t('persona.errName'));
-  const accountsFailed = usePersonaStore((s) => s.publishingAccountsFailed);
-
+  const result = usePersonaStore((s) => s.result);
+  const needsName = Boolean(errors.name) || (result?.success === false && result.error === t('persona.errName'));
   return (
-    <div className="max-w-3xl space-y-4">
-      <PersonaSubmit editId={personaId} onSaved={() => undefined} />
-      {result?.success ? (
-        <p role="status" data-testid="persona-kit-saved" className="text-center text-sm font-medium text-success">
-          {t('personaKit.saved')}
-        </p>
-      ) : (
-        <PersonaFeedback />
-      )}
-      {needsAccount && step !== 'contas' ? (
-        <PersonaKitStepAlert
-          testId="persona-kit-needs-account"
-          message={t('personaKit.needsAccount')}
-          href={personaKitHref(personaId, 'contas')}
-          action={t('personaKit.goToContas')}
-        />
-      ) : null}
-      {needsName && step !== 'identidade' ? (
-        <PersonaKitStepAlert
-          testId="persona-kit-needs-name"
-          message={t('persona.errName')}
-          href={personaKitHref(personaId, 'identidade')}
-          action={t('personaKit.goToIdentidade')}
-        />
-      ) : null}
-      {accountsFailed && step !== 'contas' ? (
-        <PersonaKitStepAlert
-          testId="persona-kit-accounts-failed"
-          message={t('persona.publishingAccountsLoadError')}
-          href={personaKitHref(personaId, 'contas')}
-          action={t('personaKit.goToContas')}
-        />
-      ) : null}
+    <Disclosure title={t('personaKit.profile')} testId="persona-profile" open={needsName || undefined}>
+      <Card as="section" className="space-y-6">
+        <PersonaNameField />
+        <PersonaAvatarSection />
+        <PersonaAiLabelField />
+      </Card>
+    </Disclosure>
+  );
+}
+
+function useUnsavedChanges(persona: PersonaRecord): boolean {
+  return usePersonaStore((s) => (
+    s.name !== persona.name
+    || s.photo !== null
+    || s.aiLabel !== (persona.aiLabel === true)
+    || (s.loadedPublishingAccounts !== null && !samePublishingAccounts(s.publishingAccounts, s.loadedPublishingAccounts))
+  ));
+}
+
+function PersonaSaveBar({ persona }: { persona: PersonaRecord }) {
+  const { t } = useI18n();
+  const unsaved = useUnsavedChanges(persona);
+  const submitting = usePersonaStore((s) => s.isSubmitting);
+  const result = usePersonaStore((s) => s.result);
+  if (!unsaved && !submitting) {
+    return result?.success ? (
+      <p role="status" data-testid="persona-kit-saved" className="mt-6 text-center text-sm font-medium text-success">{t('personaKit.saved')}</p>
+    ) : null;
+  }
+  const accountError = result?.success === false && result.error === t('publishing.mustSelectAccount');
+  return (
+    <div data-testid="persona-save-bar" className="sticky bottom-24 z-20 mt-6 md:bottom-6">
+      <Card padding="none" className="flex flex-wrap items-center justify-between gap-3 py-3 pr-3 pl-5 shadow-lg">
+        {accountError
+          ? <InlineFieldError className="mt-0" message={t('publishing.mustSelectAccount')} />
+          : <p className="text-sm font-medium text-ink">{t('personaKit.unsaved')}</p>}
+        <PersonaSubmit editId={persona.id} onSaved={() => undefined} compact />
+      </Card>
+      {result?.success ? null : <PersonaFeedback />}
     </div>
   );
 }
 
-function PersonaKitStepAlert({ testId, message, href, action }: { testId: string; message: string; href: string; action: string }) {
+function PersonaDelete({ persona }: { persona: PersonaRecord }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
   return (
-    <p role="alert" data-testid={testId} className="text-center text-sm text-destructive">
-      {message}{' '}
-      <Link href={href} className="font-semibold underline">
-        {action}
-      </Link>
-    </p>
+    <>
+      <Button type="button" variant="ghost" className="text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => setConfirming(true)}>
+        {t('personas.delete')}
+      </Button>
+      <DeletePersonaModal
+        persona={confirming ? persona : null}
+        onClose={() => setConfirming(false)}
+        onDeleted={() => {
+          void queryClient.invalidateQueries({ queryKey: ['persona-list'] });
+          router.push('/personas');
+        }}
+      />
+    </>
   );
 }

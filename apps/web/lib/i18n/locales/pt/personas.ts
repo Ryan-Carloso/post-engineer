@@ -1,9 +1,7 @@
 export const personas = {
-  title: 'Personas',
   emptyTitle: 'Você ainda não tem personas',
   emptyHint: 'Crie sua primeira persona para agrupar as contas em que ela publica.',
-  createFirst: 'Criar primeira persona',
-  createNew: 'Criar nova persona',
+  createNew: 'Nova persona',
   delete: 'Deletar persona',
   edit: 'Editar persona',
   deleteConfirm: 'Deletar',
@@ -32,6 +30,5 @@ export const personas = {
   saveHint: 'Campos não alterados continuam como estão.',
   updated: 'Persona atualizada!',
   detailsTitle: 'Detalhes da persona',
-  details: 'Ver detalhes',
   createdAt: 'Criada em',
 } as const;

@@ -32,6 +32,8 @@ vi.mock('@/lib/i18n/provider', () => {
   };
 });
 
+vi.mock('../../accounts/accounts-section', () => ({ AccountsSection: () => null }));
+
 import PersonasPage from '../page';
 import { shouldRetryQuery } from '@/lib/query-retry';
 

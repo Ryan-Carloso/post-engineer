@@ -10,8 +10,6 @@ import { useI18n } from '@/lib/i18n/provider';
 import { scrollToErrorField } from '@/lib/scroll-to-error';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { HttpStatusError, surfaceAppErrorMessage } from '@/lib/errors';
-import { localizeIdentityCardResult, validateIdentityCardText } from '@/lib/persona-identity-card-form';
-import { PERSONA_IDENTITY_CARD_QUERY_KEY } from '@/lib/persona-identity-card-api';
 import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts } from '@/lib/persona-publishing-accounts';
 import { ProgressCheck } from '@/components/motion/progress-check';
 import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
@@ -72,10 +70,9 @@ async function submitPersonaEdit(deps: {
 }): Promise<void> {
   const { state, personaId, t, queryClient, updateMutation, loadedAccounts, afterSave } = deps;
   const formData = state.buildPersonaEditFormData();
-  const result = localizeIdentityCardResult(await updateMutation.mutateAsync({ personaId, formData }), t);
+  const result = await updateMutation.mutateAsync({ personaId, formData });
   usePersonaStore.getState().setResult(result);
   if (!result.success) return;
-  await queryClient.invalidateQueries({ queryKey: [PERSONA_IDENTITY_CARD_QUERY_KEY, personaId] });
   if (loadedAccounts === null || !samePublishingAccounts(state.publishingAccounts, loadedAccounts)) {
     try {
       await savePublishingAccounts(personaId, state.publishingAccounts, t('persona.publishingAccountsSaveError'));
@@ -102,7 +99,7 @@ async function submitPersonaCreate(deps: {
 }): Promise<void> {
   const { state, t, queryClient, pushHref } = deps;
   const personasBefore = queryClient.getQueryData<unknown>(['persona-list']);
-  const result = localizeIdentityCardResult(await createPersona(state.buildPersonaFormData()), t);
+  const result = await createPersona(state.buildPersonaFormData());
   const createResult = result.success || result.error ? result : { success: false, error: t('persona.errServer') };
   usePersonaStore.getState().setResult(createResult);
   if (!result.success) return;
@@ -120,17 +117,16 @@ function firstSubmitError(
   if (totalBoundAccounts(state.publishingAccounts) === 0) {
     return { error: t('publishing.mustSelectAccount'), field: 'accounts' };
   }
-  const cardCheck = validateIdentityCardText(state.identityCardDraft);
-  if (!cardCheck.ok) return { error: t(cardCheck.errorKey), field: 'identity-card' };
   return null;
 }
 
 interface PersonaSubmitProps {
   editId: string | null;
   onSaved?: () => void;
+  compact?: boolean;
 }
 
-export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
+export const PersonaSubmit = ({ editId, onSaved, compact = false }: PersonaSubmitProps) => {
   const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
@@ -204,9 +200,11 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
           </>
         )}
       </Button>
-      <p className="mt-3 text-center text-sm leading-5 text-muted-text">
-        {t(isEditing ? 'personas.saveHint' : 'persona.submitHint')}
-      </p>
+      {compact ? null : (
+        <p className="mt-3 text-center text-sm leading-5 text-muted-text">
+          {t(isEditing ? 'personas.saveHint' : 'persona.submitHint')}
+        </p>
+      )}
     </div>
   );
 };

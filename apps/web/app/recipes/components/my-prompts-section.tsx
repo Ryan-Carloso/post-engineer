@@ -7,7 +7,6 @@ import { useUrlState, type UrlState } from '@/hooks/use-url-state';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyPrompt } from '@/lib/use-copy-prompt';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { INPUT_CLASS, SpinnerIcon } from '@/lib/ui';
@@ -73,6 +72,13 @@ function readPromptKind(url: UrlState): PromptKind | undefined {
 function readPromptSearch(url: UrlState): string {
   const searchParam = url.get('q');
   return searchParam === null ? '' : searchParam;
+}
+
+const FILTER_THRESHOLD = 8;
+
+function scrollToHash(section: HTMLElement | null): void {
+  if (section === null || window.location.hash !== '#prompts') return;
+  if (typeof section.scrollIntoView === 'function') section.scrollIntoView({ block: 'start' });
 }
 
 export default function MyPromptsSection(): React.ReactElement {
@@ -180,16 +186,14 @@ export default function MyPromptsSection(): React.ReactElement {
   const errorMessage = shownFailure === null ? null : t(promptFailureKey(shownFailure));
 
   return (
-    <div className="flex flex-col gap-4" data-testid="my-prompts-section">
-      <PageHeader
-        title={t('userPrompts.stepTitle')}
-        actions={(
-          <Button type="button" size="sm" onClick={openNew} disabled={form !== null || busy} data-testid="new-user-prompt-btn">
-            <Plus aria-hidden />
-            {t('userPrompts.newPrompt')}
-          </Button>
-        )}
-      />
+    <section ref={scrollToHash} id="prompts" className="flex scroll-mt-24 flex-col gap-4" data-testid="my-prompts-section">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-semibold tracking-tight text-ink">{t('userPrompts.stepTitle')}</h2>
+        <Button type="button" size="sm" variant="outline" onClick={openNew} disabled={form !== null || busy} data-testid="new-user-prompt-btn">
+          <Plus aria-hidden />
+          {t('userPrompts.newPrompt')}
+        </Button>
+      </div>
 
       {form === null ? null : (
         <UserPromptForm
@@ -207,7 +211,7 @@ export default function MyPromptsSection(): React.ReactElement {
         <InlineFieldError className="mt-0" message={errorMessage} />
       ) : null}
 
-      {listing === null || (displayable.length === 0 && kindFilter === undefined) ? null : (
+      {listing === null || (displayable.length <= FILTER_THRESHOLD && !searching) ? null : (
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             type="search"
@@ -259,6 +263,6 @@ export default function MyPromptsSection(): React.ReactElement {
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

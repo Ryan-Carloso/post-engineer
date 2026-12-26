@@ -9,7 +9,7 @@ export const DescriptionSection = ({ description }: { description: string | null
 
   return (
     <DetailSection label={t('posts.descriptionLabel')}>
-      <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap break-words text-primary">
+      <p className="mt-2 text-sm leading-relaxed wrap-break-word whitespace-pre-wrap text-primary">
         {text ?? t('posts.descriptionNone')}
       </p>
     </DetailSection>

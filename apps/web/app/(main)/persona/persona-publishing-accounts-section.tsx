@@ -66,7 +66,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const setDraftSelection = usePersonaStore((s) => s.setPublishingAccounts);
   const setPublishingAccountsLoaded = usePersonaStore((s) => s.setPublishingAccountsLoaded);
   const setLoadedPublishingAccounts = usePersonaStore((s) => s.setLoadedPublishingAccounts);
-  const setPublishingAccountsFailed = usePersonaStore((s) => s.setPublishingAccountsFailed);
   const submitResult = usePersonaStore((s) => s.result);
   const currentPersonaId = useRef(personaId);
   useEffect(() => {
@@ -87,16 +86,14 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         setLoadedPublishingAccounts(binding);
       }
       setPublishingAccountsLoaded(true);
-      setPublishingAccountsFailed(false);
     } catch (error) {
       if (requested !== currentPersonaId.current) return;
       setLoadError(error instanceof Error ? error.message : t('persona.publishingAccountsLoadError'));
       setPublishingAccountsLoaded(false);
-      setPublishingAccountsFailed(true);
     } finally {
       if (requested === currentPersonaId.current) setLoading(false);
     }
-  }, [personaId, t, setDraftSelection, setLoadedPublishingAccounts, setPublishingAccountsLoaded, setPublishingAccountsFailed]);
+  }, [personaId, t, setDraftSelection, setLoadedPublishingAccounts, setPublishingAccountsLoaded]);
 
   const loadKey = `${personaId ?? ''}:${locale}`;
   const [prevLoadKey, setPrevLoadKey] = useState(loadKey);
@@ -114,9 +111,8 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       return;
     }
     setPublishingAccountsLoaded(false);
-    setPublishingAccountsFailed(false);
     void load();
-  }, [load, isDraft, setPublishingAccountsLoaded, setPublishingAccountsFailed]);
+  }, [load, isDraft, setPublishingAccountsLoaded]);
 
   useEffect(() => {
     if (isDraft || loading || loadError !== null) return;

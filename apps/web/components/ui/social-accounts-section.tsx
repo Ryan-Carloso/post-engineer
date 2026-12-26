@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
-import { Card } from '@/components/ui/card';
 import { ModalShell } from '@/components/ui/modal-shell';
 import { INPUT_CLASS } from '@/lib/ui';
 
@@ -47,8 +46,9 @@ function ConnectButton({ connectLabel, connectDisabled, unavailableMessage, onCo
     <>
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
+        className="text-muted-text hover:bg-sunken hover:text-ink"
         onClick={onConnect}
         disabled={connectDisabled || unavailable}
         aria-label={connectLabel}
@@ -63,6 +63,57 @@ function ConnectButton({ connectLabel, connectDisabled, unavailableMessage, onCo
         </p>
       ) : null}
     </>
+  );
+}
+
+interface ConnectTileProps extends ConnectButtonProps {
+  icon: ReactNode;
+  label: string;
+  description: string;
+  error: string | null;
+  dialog: ReactNode;
+}
+
+function ConnectTile({
+  icon,
+  label,
+  description,
+  connectLabel,
+  connectDisabled,
+  unavailableMessage,
+  onConnect,
+  error,
+  dialog,
+}: ConnectTileProps): ReactNode {
+  const { t } = useI18n();
+  const hintId = useId();
+  const unavailable = unavailableMessage !== null && unavailableMessage !== '';
+  const connecting = connectDisabled && !unavailable;
+  return (
+    <section data-connected={false} className="min-w-0">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onConnect}
+        disabled={connectDisabled || unavailable}
+        aria-label={connectLabel}
+        aria-describedby={hintId}
+        className="group h-auto w-full flex-col items-start justify-start gap-3 rounded-2xl border border-line bg-card p-4 text-left whitespace-normal hover:border-muted-text hover:bg-card"
+      >
+        <span className="flex w-full items-center justify-between">
+          <span className="flex size-8 items-center justify-center">{icon}</span>
+          <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-sunken text-muted-text group-hover:text-ink">
+            {connecting ? <SpinnerIcon /> : <Plus />}
+          </span>
+        </span>
+        <span className="text-base font-semibold text-ink">{label}</span>
+      </Button>
+      <p id={hintId} data-testid={unavailable ? 'provider-not-configured' : undefined} className={unavailable ? 'mt-2 text-sm text-muted-text' : 'sr-only'}>
+        {unavailable ? unavailableMessage : `${t('accounts.connectAction')}. ${description}`}
+      </p>
+      {error !== null && error !== '' ? <InlineFieldError message={error} /> : null}
+      {dialog}
+    </section>
   );
 }
 
@@ -87,11 +138,26 @@ export default function SocialAccountsSection({
   dialog,
 }: SocialAccountsSectionProps): ReactNode {
   const connected = count > 0;
+  if (!connected && !isLoading && loadError === null) {
+    return (
+      <ConnectTile
+        icon={icon}
+        label={label}
+        description={description}
+        connectLabel={connectLabel}
+        connectDisabled={connectDisabled}
+        unavailableMessage={unavailableMessage}
+        onConnect={onConnect}
+        error={connectError ?? disconnectError ?? null}
+        dialog={dialog}
+      />
+    );
+  }
   return (
-    <Card as="section" padding="sm" className="min-w-0" data-connected={connected}>
+    <section className="min-w-0" data-connected={connected}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center">{icon}</span>
+          <span className="flex size-6 shrink-0 items-center justify-center">{icon}</span>
           <SectionHeader title={label} description={connected ? undefined : description} className="min-w-0" />
           {errorLabel ? <Badge variant="danger">{errorLabel}</Badge> : null}
         </div>
@@ -107,12 +173,12 @@ export default function SocialAccountsSection({
       {isLoading ? <DeferredLoading loading label={loadingLabel} className="py-6" /> : null}
       {loadError ? <SocialAccountsLoadError message={loadError} retryLabel={retryLabel} onRetry={onRetry} /> : null}
       {connected && !isLoading && !loadError ? (
-        <div className="mt-4 grid grid-cols-1 gap-3">{accounts}</div>
+        <div className="mt-2 grid grid-cols-1 gap-2">{accounts}</div>
       ) : null}
       {connectError ? <InlineFieldError message={connectError} /> : null}
       {disconnectError ? <InlineFieldError data-testid="disconnect-error" message={disconnectError} /> : null}
       {dialog}
-    </Card>
+    </section>
   );
 }
 

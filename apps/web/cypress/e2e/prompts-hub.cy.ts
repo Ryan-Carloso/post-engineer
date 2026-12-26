@@ -66,7 +66,7 @@ describe('Setup page and prompt detail', () => {
     cy.contains('Version 2').should('be.visible');
     cy.get('[data-testid="full-prompt"]').should('contain', 'Pick one story of the day.');
     cy.contains('button', 'Copy this prompt').should('be.visible');
-    cy.get('a[href="/prompts"]').should('be.visible');
+    cy.get('a[href="/recipes#prompts"]').should('be.visible');
   });
 
   it('shows a not-found line with a back link for an unknown slug', () => {
@@ -74,7 +74,7 @@ describe('Setup page and prompt detail', () => {
     visitEnglish('/recipes/no-such-prompt');
     cy.wait('@missing');
     cy.contains('This prompt does not exist yet.').should('be.visible');
-    cy.get('a[href="/prompts"]').should('be.visible');
+    cy.get('a[href="/recipes#prompts"]').should('be.visible');
   });
 });
 

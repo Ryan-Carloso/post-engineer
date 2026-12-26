@@ -105,7 +105,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
             />
           </DialogContent>
         </Dialog>
-        <details data-testid="manage-keys" className="group mt-6">
+        <details data-testid="manage-keys" open={keys.length > 0 || undefined} className="group mt-6">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl text-sm font-bold text-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none [&::-webkit-details-marker]:hidden">
             <span>
               {t('apiKeys.manageTitle')}

@@ -286,7 +286,7 @@ describe('app/(main)/persona/page — edit', () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
     vi.mocked(useUpdatePersonaMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
     searchParams.value = new URLSearchParams();
-    pathname.value = '/personas/p-1/identidade';
+    pathname.value = '/personas/p-1';
     const onSaved = vi.fn();
     const user = userEvent.setup();
     function KitSubmit() {

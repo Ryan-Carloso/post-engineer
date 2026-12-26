@@ -1,8 +1,6 @@
 export const postsCalendarStrings = {
   posts: {
-    subtitle: 'Calendário das publicações feitas pela web e pelo seu agente no MCP.',
     newPostAction: 'Novo post',
-    subtitleLoadError: 'Calendário indisponível. Os filtros estão desativados.',
     calendarPrevMonth: 'Mês anterior',
     calendarNextMonth: 'Próximo mês',
     calendarToday: 'Hoje',

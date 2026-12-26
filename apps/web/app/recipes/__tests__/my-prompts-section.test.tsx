@@ -212,8 +212,10 @@ describe('MyPromptsSection', () => {
     expect(save).toBeEnabled();
   });
 
+  const manyPrompts = () => Array.from({ length: 9 }, (_, index) => own(`extra-${index}`, 'private', { kind: 'script' }));
+
   it('filters the list by kind through the API query parameter', async () => {
-    stored = [own('scripty', 'private', { kind: 'script' }), own('vid', 'private', { kind: 'video' })];
+    stored = [own('scripty', 'private', { kind: 'script' }), own('vid', 'private', { kind: 'video' }), ...manyPrompts()];
     renderSection();
     expect(await screen.findByTestId('user-prompt-scripty')).toBeInTheDocument();
     const user = userEvent.setup();
@@ -309,7 +311,7 @@ describe('MyPromptsSection', () => {
   });
 
   it('filters the own prompts by what the user types and says when nothing matches', async () => {
-    stored = [own('alpha', 'private'), own('beta', 'public')];
+    stored = [own('alpha', 'private'), own('beta', 'public'), ...manyPrompts()];
     renderSection();
     const box = await screen.findByTestId('user-prompts-search');
     fireEvent.change(box, { target: { value: 'ALPHA' } });
@@ -320,6 +322,14 @@ describe('MyPromptsSection', () => {
     expect(screen.getByText('No prompt matches your search.')).toBeInTheDocument();
     fireEvent.change(box, { target: { value: '' } });
     expect(screen.getByTestId('user-prompt-beta')).toBeInTheDocument();
+  });
+
+  it('shows no filters while the list is short enough to scan', async () => {
+    stored = [own('alpha', 'private'), own('beta', 'public')];
+    renderSection();
+    expect(await screen.findByTestId('user-prompt-alpha')).toBeInTheDocument();
+    expect(screen.queryByTestId('user-prompts-search')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('user-prompts-kind-filter')).not.toBeInTheDocument();
   });
 
   it('leaves community prompts to the public prompts section and hides the search box without own prompts', async () => {

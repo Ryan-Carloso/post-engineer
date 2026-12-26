@@ -8,8 +8,8 @@ export const integrationsGuide: DocPage = {
   description: {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
-  updatedAt: '2026-12-21',
-  contentHash: '269b92effedfe31a88dd99bb830118c62566375191b96c981c8dbd9c8383a13f',
+  updatedAt: '2026-12-25',
+  contentHash: 'b93d03076126ecbaed91bb4ba6fcafbb8763596243bb14af1d7482ecbcd8139c',
   blocks: [
     {
       kind: 'paragraph',
@@ -39,7 +39,7 @@ export const integrationsGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Mastodon connects per instance in the web app: enter your instance host on the Accounts tab and authorize Post Engineer there. Dev.to connects directly with a personal API key. Hashnode connects directly with both a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan; without a publication the account is not connected and cannot publish.',
+        en: 'Mastodon connects per instance in the web app: enter your instance host on Channels and authorize Post Engineer there. Dev.to connects directly with a personal API key. Hashnode connects directly with both a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan; without a publication the account is not connected and cannot publish.',
       },
     },
     { kind: 'providerList', providers: WEB_ONLY_CONNECT_PROVIDERS },

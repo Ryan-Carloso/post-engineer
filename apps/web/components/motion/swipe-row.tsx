@@ -60,7 +60,7 @@ export function SwipeRow({ actionsLabel, actions, children }: SwipeRowProps): Re
       variant="clipped"
       data-grabbed={grabbed}
       className={cn(
-        'relative bg-sunken transition duration-200 ease-out pointer-fine:bg-card',
+        'relative bg-sunken transition duration-200 ease-out pointer-fine:flex pointer-fine:items-center pointer-fine:bg-card',
         grabbed && 'z-10 scale-102 shadow-lg',
       )}
     >
@@ -72,7 +72,7 @@ export function SwipeRow({ actionsLabel, actions, children }: SwipeRowProps): Re
         onPointerCancel={onPointerEnd}
         style={{ transform: offset === 0 ? undefined : `translateX(${offset}px)` }}
         className={cn(
-          'relative z-10 flex touch-pan-y items-start gap-2 bg-card p-3',
+          'relative z-10 flex min-w-0 flex-1 touch-pan-y items-center gap-2 bg-card p-4',
           !grabbed && 'transition-transform duration-200 ease-out',
         )}
       >
@@ -92,7 +92,7 @@ export function SwipeRow({ actionsLabel, actions, children }: SwipeRowProps): Re
         onFocus={() => {
           if (window.matchMedia('(pointer: coarse)').matches) setOffset(-openWidth());
         }}
-        className="flex items-center gap-4 px-3 pb-3 pointer-coarse:absolute pointer-coarse:inset-y-0 pointer-coarse:right-0 pointer-coarse:pb-0"
+        className="flex shrink-0 items-center gap-1 pr-4 pointer-coarse:absolute pointer-coarse:inset-y-0 pointer-coarse:right-0 pointer-coarse:px-3"
       >
         {actions}
       </div>

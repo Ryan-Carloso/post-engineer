@@ -69,7 +69,7 @@ export function PersonaField({
         <DashedNotice className="mt-2">
           <p className="text-xs font-medium text-destructive">{t('composer.personaNoBound')}</p>
           <Link
-            href={value ? personaKitHref(value, 'contas') : '/personas'}
+            href={value ? personaKitHref(value) : '/personas'}
             className="mt-1 inline-block text-xs font-semibold text-accent underline"
           >
             {t('composer.personaNoBoundAction')}

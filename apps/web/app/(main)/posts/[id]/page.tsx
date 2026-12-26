@@ -43,8 +43,6 @@ import { RouteLoading } from '@/components/ui/route-loading';
 import { DescriptionSection } from './description-section';
 import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
-import { ThumbnailTagsSection } from './thumbnail-tags-section';
-import { isThumbnailTaggable } from '@/lib/contracts/thumbnail-tags';
 import { HoldButton } from '@/components/motion/hold-button';
 
 export default function PostDetailPage() {
@@ -129,7 +127,6 @@ export default function PostDetailPage() {
           nativeAccounts={slotDetail.nativeAccounts}
           personaName={personaName}
           personaId={slotDetail.schedule.personaId}
-          detailId={id}
         />
       )}
     </div>
@@ -152,7 +149,6 @@ export const SlotDetail = ({
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaName = '',
   personaId = null,
-  detailId,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -169,7 +165,6 @@ export const SlotDetail = ({
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaName?: string;
   personaId?: string | null;
-  detailId?: string;
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -279,7 +274,6 @@ export const SlotDetail = ({
           {(!editing || slot.status === 'expired') && failureNode}
           {mediaNode}
           {captionNode}
-          {isThumbnailTaggable(providers, publishLinks.map((link) => link.provider)) && <ThumbnailTagsSection postId={slot.id} detailId={detailId ?? slot.id} stored={slot.thumbnailTags ?? null} />}
         </div>
         <aside className="min-w-0 space-y-4" data-testid="detail-rail">
           <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>

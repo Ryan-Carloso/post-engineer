@@ -146,30 +146,23 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
                 {t(setup.hintKey)}
               </p>
             )}
-            <div className="overflow-hidden rounded-xl bg-code shadow-[0_8px_24px_rgba(16,23,40,0.25)]">
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-                <span className="text-xs font-semibold text-code-text">{t(promptTitleKey)}</span>
-                <Button
-                  type="button"
-                  data-testid="copy-mcp-prompt-btn"
-                  onClick={() => copy(promptText)}
-                  className="h-auto rounded-lg bg-card px-5 py-2.5 text-sm font-bold text-ink shadow-md transition-colors hover:bg-surface"
-                >
-                  <CopyIcon copied={copied} />
-                  {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
-                </Button>
-              </div>
-              <pre
-                data-testid="mcp-install-prompt"
-                className="max-h-80 overflow-auto p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
-              >
-                {promptText}
-              </pre>
-            </div>
+            <Button type="button" size="lg" data-testid="copy-mcp-prompt-btn" onClick={() => copy(promptText)} className="self-start">
+              <CopyIcon copied={copied} />
+              {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
+            </Button>
             <p data-testid="mcp-prompt-key-note" className="flex items-start gap-2 text-xs leading-5 text-muted-text [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0">
               <KeyIcon />
               {t('apiKeys.promptKeyNote')}
             </p>
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-muted-text hover:text-ink">{t(promptTitleKey)}</summary>
+              <pre
+                data-testid="mcp-install-prompt"
+                className="mt-3 max-h-80 overflow-auto rounded-xl bg-code p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
+              >
+                {promptText}
+              </pre>
+            </details>
           </div>
         )}
 

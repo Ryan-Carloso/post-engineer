@@ -1,7 +1,7 @@
 export const postComposerStrings = {
   composer: {
     title: 'New post',
-    back: 'Back to calendar',
+    back: 'Back',
     mediaLabel: 'Media',
     fieldsLabel: 'Post text',
     mediaHint: 'MP4/MOV video up to 200 MB, or JPEG/PNG image up to 8 MB.',
@@ -28,7 +28,7 @@ export const postComposerStrings = {
     accountsBoundEmptyDescription: 'Bind accounts on the persona to publish with it.',
     accountsDisconnectedEmptyTitle: 'Bound accounts disconnected',
     accountsDisconnectedEmptyDescription:
-      'The accounts bound to this persona are not connected. Reconnect them in Accounts to publish with it.',
+      'The accounts bound to this persona are not connected. Reconnect them in Channels to publish with it.',
     personaLabel: 'Persona',
     personaNone: 'Select a persona',
     personaLoadError: 'Could not load your personas.',

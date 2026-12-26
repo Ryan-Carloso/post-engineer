@@ -3,7 +3,6 @@
 import ThemeSwitcher from '@/components/theme-switcher';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { ModalShell } from '@/components/ui/modal-shell';
-import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -14,7 +13,6 @@ import { useI18n } from '@/lib/i18n/provider';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import VersionBadge from '@/components/ui/version-badge';
 import { shouldSendTelemetry } from '@/lib/posthog-config';
-import { ProfileIcon } from '@/lib/ui';
 import posthog from 'posthog-js';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -52,14 +50,6 @@ export function getUserDisplay(metadata: unknown): UserDisplay {
   const avatarUrl = typeof m.avatar_url === 'string' ? m.avatar_url : undefined;
   const userName = firstString(m, ['name', 'user_name', 'provider_id']);
   return { avatarUrl, userName };
-}
-
-function MobileProfileContent({ avatarUrl, userName }: { avatarUrl?: string; userName?: string }): React.ReactElement {
-  if (avatarUrl) {
-    return <Image src={avatarUrl} alt={userName || 'User'} width={36} height={36} className="size-full object-cover" />;
-  }
-  if (userName) return <span className="text-sm font-semibold">{userName.charAt(0).toUpperCase()}</span>;
-  return <ProfileIcon />;
 }
 
 export function AvatarCircle({
@@ -211,24 +201,6 @@ function SignOutAllButton() {
         </ModalShell>
       )}
     </>
-  );
-}
-
-export function MobileProfileLink() {
-  const { t } = useI18n();
-  const sessionQuery = useSessionQuery();
-  const { avatarUrl, userName } = getUserDisplay(sessionQuery.data?.user_metadata);
-
-  return (
-    <Link
-      href="/account"
-      data-testid="mobile-profile-link"
-      data-ui-diff-mask=""
-      aria-label={t('nav.profile')}
-      className="ml-auto flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sunken text-muted-text ring-2 ring-card"
-    >
-      <MobileProfileContent avatarUrl={avatarUrl} userName={userName} />
-    </Link>
   );
 }
 

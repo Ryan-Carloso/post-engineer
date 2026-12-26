@@ -1,13 +1,6 @@
 export const nav = {
   brand: 'Post Engineer',
-  accounts: 'Redes',
-  create: 'Criar post',
-  createHint: 'Publicar conteúdo',
-  persona: 'Personas',
-  debug: 'Debug',
-  debugHint: 'Ferramentas de validação',
   signOut: 'Sair',
-  posts: 'Publicações',
   primaryNavigation: 'Navegação principal',
   profile: 'Perfil',
 } as const;

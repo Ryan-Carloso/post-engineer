@@ -727,16 +727,17 @@ describe('PersonaPublishingAccountsSection — draft mode (issue #572)', () => {
   });
 });
 
-describe('PersonaPublishingAccountsSection load failure flag', () => {
-  it('flags the failed load in the store and clears it after a retry', async () => {
+describe('PersonaPublishingAccountsSection load failure', () => {
+  it('blocks saving while the accounts failed to load and unblocks it after a retry', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(JSON.stringify({ success: false }), { status: 500 }),
     ).mockResolvedValue(new Response(JSON.stringify({ success: true, defaults: {} }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     render(<PersonaPublishingAccountsSection personaId="11111111-1111-4111-8111-111111111111" />);
-    await waitFor(() => expect(usePersonaStore.getState().publishingAccountsFailed).toBe(true));
+    await screen.findByTestId('publishing-accounts-retry');
+    expect(usePersonaStore.getState().publishingAccountsLoaded).toBe(false);
     fireEvent.click(screen.getByTestId('publishing-accounts-retry'));
-    await waitFor(() => expect(usePersonaStore.getState().publishingAccountsFailed).toBe(false));
+    await waitFor(() => expect(usePersonaStore.getState().publishingAccountsLoaded).toBe(true));
     vi.unstubAllGlobals();
   });
 });

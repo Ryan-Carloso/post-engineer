@@ -1,8 +1,7 @@
 export const promptsStrings = {
   nav: {
-    prompts: 'Prompts',
-    setup: 'Agente',
-    more: 'Mais',
-    moreTitle: 'Mais opções',
+    home: 'Início',
+    channels: 'Canais',
+    agent: 'Agente',
   },
 } as const;

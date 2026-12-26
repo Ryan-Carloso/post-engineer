@@ -49,13 +49,18 @@ describe('SocialAccountsSection', () => {
 
 
 
-  it('explains the network only while it has no account', () => {
+  it('turns a network without accounts into one connect tile', () => {
     renderSection();
     expect(screen.getByText('Channel Alpha')).toBeInTheDocument();
     expect(screen.queryByText('Publish videos')).not.toBeInTheDocument();
 
-    renderSection({ label: 'Bluesky', description: 'Publish posts', count: 0, accounts: [] });
-    expect(screen.getByText('Publish posts')).toBeInTheDocument();
+    const onConnect = vi.fn();
+    renderSection({ label: 'Bluesky', connectLabel: 'Connect Bluesky', description: 'Publish posts', count: 0, accounts: [], onConnect });
+    const tile = screen.getByRole('button', { name: 'Connect Bluesky' });
+    expect(tile).toHaveTextContent('Bluesky');
+    expect(tile).toHaveAccessibleDescription(/Publish posts/);
+    fireEvent.click(tile);
+    expect(onConnect).toHaveBeenCalledOnce();
   });
 
   it('disables the connect button without a spinner when the network is not configured', () => {

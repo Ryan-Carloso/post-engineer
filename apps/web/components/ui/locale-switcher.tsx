@@ -20,7 +20,7 @@ export function LocaleSwitcher({ className, buttonClassName }: { className?: str
           onClick={() => setLocale(option.value)}
           aria-pressed={option.value === locale}
           className={cn(
-            'rounded-md px-2.5 py-1 text-xs font-semibold transition-colors min-h-0',
+            'min-h-0 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
             BUTTON_STATES[option.value === locale ? 'active' : 'inactive'],
             buttonClassName,
           )}

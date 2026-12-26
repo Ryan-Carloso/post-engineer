@@ -32,7 +32,6 @@ vi.mock('@/lib/ui', () => ({
   CoinsIcon: () => <span data-testid="icon-coins" />,
   ComposeIcon: () => <span data-testid="icon-compose" />,
   ProfileIcon: () => <span data-testid="icon-profile" />,
-  ChartIcon: () => <span data-testid="icon-chart" />,
   CalendarIcon: () => <span data-testid="icon-calendar" />,
   MicIcon: () => <span data-testid="icon-mic" />,
   INPUT_CLASS: '',
@@ -168,16 +167,6 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.getByTestId('nav-brand')).toBeInTheDocument();
   });
 
-  it('renders the sidebar tabs in order: Posts, Personas, Networks, Prompts, Agent', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const sidebar = screen.getByTestId('nav-brand').closest('aside');
-    const nav = within(sidebar as HTMLElement).getByRole('navigation');
-    const labels = within(nav)
-      .getAllByRole('link')
-      .map((link) => link.textContent);
-    expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.prompts', 'nav.setup']);
-  });
-
   it('support link uses the shared support email, not a hardcoded copy', () => {
     signedIn({ name: 'User' });
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -188,47 +177,6 @@ describe('app/(main)/layout — MainLayout', () => {
       expect(link.closest('a')).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
     }
   });
-
-  it('lists Posts as the first navigation tab, linking to /posts', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const sidebar = screen.getByTestId('nav-brand').closest('aside');
-    const firstTab = within(sidebar as HTMLElement).getAllByRole('link')[0];
-    expect(firstTab).toHaveTextContent('nav.posts');
-    expect(firstTab).toHaveAttribute('href', '/posts');
-  });
-
-
-  it('prompts tab links to /prompts and setup tab links to /recipes', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const promptsLink = screen.getAllByText('nav.prompts')[0].closest('a');
-    expect(promptsLink?.getAttribute('href')).toBe('/prompts');
-    const setupLink = screen.getAllByText('nav.setup')[0].closest('a');
-    expect(setupLink?.getAttribute('href')).toBe('/recipes');
-  });
-
-  it('does not render a Billing tab in the sidebar nav', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const sidebar = screen.getByTestId('nav-brand').closest('aside');
-    const nav = within(sidebar as HTMLElement).getByRole('navigation');
-    expect(within(nav).queryByText('nav.billing')).toBeNull();
-  });
-
-  it('does not duplicate the API keys row in the sidebar footer when the nav tab already links there', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: {
-        id: 'u1',
-        email: 'test@example.com',
-        user_metadata: { name: 'User' },
-      },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const footer = document.querySelector('[data-sidebar-footer]');
-    expect(footer).not.toBeNull();
-    expect(within(footer as HTMLElement).queryByTestId('profile-api-keys-link')).not.toBeInTheDocument();
-    expect(screen.getAllByText('nav.setup')).toHaveLength(2);
-  });
-
 
   it('renders no token balance badge and no billing link', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -242,39 +190,6 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.queryByText('nav.signedInAs')).toBeNull();
   });
 
-  it('renders user info when session exists', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: {
-        id: 'u1',
-        email: 'test@example.com',
-        user_metadata: { name: 'Test User', avatar_url: '' },
-      },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    expect(screen.getByText('Test User')).toBeTruthy();
-  });
-
-
-  it('renders avatar image when avatar_url is present', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: {
-        id: 'u1',
-        email: 'test@example.com',
-        user_metadata: { avatar_url: 'https://example.com/avatar.png', name: 'A' },
-      },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const sidebarImg = within(screen.getByTestId('account-menu-trigger')).getByRole('img', { name: 'A' });
-    expect(sidebarImg).toHaveAttribute('src', 'https://example.com/avatar.png');
-    const headerImg = within(screen.getByTestId('mobile-profile-link')).getByRole('img', { name: 'A' });
-    expect(headerImg).toHaveAttribute('src', 'https://example.com/avatar.png');
-  });
-
-
-
-
   it('switches locale from the account menu', () => {
     signedIn({ name: 'User' });
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -287,66 +202,6 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(ptBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('user_name fallback when name is absent', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: {
-        id: 'u1',
-        email: 'test@example.com',
-        user_metadata: { user_name: 'ghuser' },
-      },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    expect(screen.getByText('ghuser')).toBeTruthy();
-  });
-
-  it('provider_id fallback when name and user_name absent', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: {
-        id: 'u1',
-        email: 'test@example.com',
-        user_metadata: { provider_id: 'pid123' },
-      },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    expect(screen.getByText('pid123')).toBeTruthy();
-  });
-
-  it('links to no removed metrics or experiments screen', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const targets = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
-    expect(targets.filter((href) => href.startsWith('/metrics') || href.startsWith('/experiments'))).toEqual([]);
-    expect(targets).toContain('/posts');
-    expect(targets).toContain('/personas');
-    expect(targets).toContain('/accounts');
-    expect(targets).toContain('/prompts');
-    expect(targets).toContain('/recipes');
-    expect(screen.queryByText('nav.metrics')).toBeNull();
-  });
-
-  it('keeps Personas current in both navs on a kit step', () => {
-    vi.mocked(usePathname).mockReturnValue('/personas/11111111-1111-4111-8111-111111111111/resultados');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const [sidebarLink, bottomLink] = screen.getAllByText('nav.persona').map((label) => label.closest('a'));
-    expect(sidebarLink).toHaveAttribute('aria-current', 'page');
-    expect(bottomLink).toHaveAttribute('aria-current', 'page');
-    const [sidebarPosts, bottomPosts] = screen.getAllByText('nav.posts').map((label) => label.closest('a'));
-    expect(sidebarPosts).not.toHaveAttribute('aria-current');
-    expect(bottomPosts).not.toHaveAttribute('aria-current');
-    const [sidebarAccounts, bottomAccounts] = screen.getAllByText('nav.accounts').map((label) => label.closest('a'));
-    expect(sidebarAccounts).not.toHaveAttribute('aria-current');
-    expect(bottomAccounts).not.toHaveAttribute('aria-current');
-  });
-
-  it('points both Personas entries at the persona list', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const targets = screen.getAllByText('nav.persona').map((label) => label.closest('a')?.getAttribute('href'));
-    expect(targets).toEqual(['/personas', '/personas']);
-    expect(screen.queryByText('nav.more')).toBeNull();
-  });
-
-
   it('asks for a GitHub star when a prompt is pending after the first persona', async () => {
     window.sessionStorage.setItem(GITHUB_STAR_PENDING_KEY, '1');
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -358,130 +213,78 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.queryByText('githubStar.title')).not.toBeInTheDocument();
   });
 
-  it('opens no dialog or sheet from the navigation', () => {
+  it('shows the photo on the account button when there is one', () => {
+    signedIn({ avatar_url: 'https://example.com/avatar.png', name: 'A' });
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const nav = screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
-    expect(within(nav).queryAllByRole('button')).toEqual([]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const photo = within(screen.getByTestId('account-menu-trigger')).getByRole('img', { name: 'A' });
+    expect(photo).toHaveAttribute('src', 'https://example.com/avatar.png');
   });
 
-  describe('mobile navigation', () => {
-    const getMobileNav = () => screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
+  it('falls back to the initial on the account button', () => {
+    signedIn({ name: 'Header User' });
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    expect(screen.getByTestId('account-menu-trigger')).toHaveTextContent('H');
+  });
 
+  it.each([
+    [{ name: 'Test User' }, 'Test User'],
+    [{ user_name: 'ghuser' }, 'ghuser'],
+    [{ provider_id: 'pid123' }, 'pid123'],
+  ])('names the account in the menu from %j', (metadata, name) => {
+    signedIn(metadata);
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('account-menu-trigger'));
+    expect(within(screen.getByTestId('account-menu')).getByText(name)).toBeInTheDocument();
+    expect(screen.getByTestId('profile-user-link')).toHaveAttribute('href', '/account');
+  });
 
-    it('renders tab links in order: Posts, Personas, Networks, Prompts, Agent', () => {
+  describe('navigation', () => {
+    const navs = () => screen.getAllByRole('navigation', { name: 'nav.primaryNavigation' });
+
+    it('has the same three places on the top bar and on the phone dock', () => {
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      const labels = within(getMobileNav())
-        .getAllByRole('link')
-        .map((link) => link.textContent);
-      expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.prompts', 'nav.setup']);
+      expect(navs()).toHaveLength(2);
+      for (const nav of navs()) {
+        const links = within(nav).getAllByRole('link');
+        expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+          ['nav.home', '/posts'],
+          ['nav.channels', '/personas'],
+          ['nav.agent', '/recipes'],
+        ]);
+        expect(within(nav).queryAllByRole('button')).toEqual([]);
+      }
     });
 
-
-    it('has no central create/+ button', () => {
+    it('starts a new post from any page', () => {
+      vi.mocked(usePathname).mockReturnValue('/recipes');
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      const nav = getMobileNav();
-      expect(within(nav).queryByText('+')).toBeNull();
-      expect(nav.querySelector('a.-mt-7')).toBeNull();
-      expect(nav.querySelector('a.size-14')).toBeNull();
+      const starts = screen.getAllByRole('link', { name: 'posts.newPostAction' });
+      expect(starts.map((link) => link.getAttribute('href'))).toEqual(['/posts/new', '/posts/new']);
     });
 
-
-    it('marks the Posts tab as current when pathname is /posts', () => {
-      vi.mocked(usePathname).mockReturnValue('/posts');
+    it('hides the new post buttons while a post is being written', () => {
+      vi.mocked(usePathname).mockReturnValue('/posts/new');
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      const postsLink = within(getMobileNav()).getByText('nav.posts').closest('a');
-      expect(postsLink).toHaveAttribute('aria-current', 'page');
-    });
-
-    it.each(['/personas', '/persona'])('on %s highlights Personas in both navs, with no Metrics entry', (pathname) => {
-      vi.mocked(usePathname).mockReturnValue(pathname);
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      expect(within(getMobileNav()).getByText('nav.persona').closest('a')).toHaveAttribute('aria-current', 'page');
-      const sidebar = within(screen.getByTestId('nav-brand').closest('aside') as HTMLElement);
-      expect(sidebar.getByText('nav.persona').closest('a')).toHaveAttribute('aria-current', 'page');
-      expect(screen.queryByText('nav.metrics')).toBeNull();
+      expect(screen.queryByRole('link', { name: 'posts.newPostAction' })).not.toBeInTheDocument();
     });
 
     it.each([
-      ['/posts/abc', '/posts'],
-      ['/personas/abc', '/personas'],
-      ['/accounts/abc', '/accounts'],
-      ['/prompts', '/prompts'],
-      ['/recipes/daily-news', '/prompts'],
-      ['/recipes', '/recipes'],
-    ])('on %s marks only the %s tab as current in both navs', (pathname, href) => {
+      ['/posts', ['/posts']],
+      ['/posts/abc', ['/posts']],
+      ['/persona', ['/personas']],
+      ['/personas/abc', ['/personas']],
+      ['/accounts/connect/tumblr', ['/personas']],
+      ['/recipes', ['/recipes']],
+      ['/recipes/daily-news', ['/recipes']],
+      ['/account', []],
+      ['/', []],
+    ])('on %s marks %j as current', (pathname, current) => {
       vi.mocked(usePathname).mockReturnValue(pathname);
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-
-      const mobileLinks = within(getMobileNav()).getAllByRole('link');
-      for (const link of mobileLinks) {
-        const active = link.getAttribute('href') === href;
-        expect(link.getAttribute('aria-current')).toBe(active ? 'page' : null);
-        expect(link.className).toContain('flex-col');
-        expect(link.className).toContain('font-medium');
-        expect(link.className).toContain(active ? 'text-primary' : 'text-muted-text');
-      }
-
-      const sidebar = screen.getByTestId('nav-brand').closest('aside');
-      const sidebarLinks = within(within(sidebar as HTMLElement).getByRole('navigation')).getAllByRole('link');
-      const activeSidebar = sidebarLinks.filter((link) => link.getAttribute('aria-current') === 'page');
-      expect(activeSidebar.map((link) => link.getAttribute('href'))).toEqual([href]);
-      for (const link of sidebarLinks) {
-        const active = activeSidebar.includes(link);
-        const iconSpan = link.querySelector('span');
-        expect(link.className).toContain(active ? 'text-ink' : 'hover:bg-sunken');
-        expect(iconSpan?.className).toContain('shrink-0');
-        expect(iconSpan?.className).toContain(active ? 'text-brand' : 'group-hover:text-ink');
+      for (const nav of navs()) {
+        const active = within(nav).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
+        expect(active.map((link) => link.getAttribute('href'))).toEqual(current);
       }
     });
-
-    it('marks no tab as current on the root path', () => {
-      vi.mocked(usePathname).mockReturnValue('/');
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      const current = within(getMobileNav())
-        .getAllByRole('link')
-        .filter((link) => link.getAttribute('aria-current') === 'page');
-      expect(current).toHaveLength(0);
-    });
-
-    it('mobile header renders no hamburger/menu button', () => {
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      expect(screen.queryByText('☰')).toBeNull();
-      expect(screen.queryByRole('button', { name: /menu/i })).toBeNull();
-      expect(screen.queryByLabelText('Abrir menu')).toBeNull();
-    });
-  });
-});
-
-describe('mobile header profile area', () => {
-  const getMobileHeader = () => screen.getByTestId('mobile-header');
-
-  const mockSessionUser = (user: unknown) => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: user,
-      isLoading: false,
-    } as never);
-  };
-
-
-  it('shows a profile avatar link to /account, falling back to the initial', () => {
-    mockSessionUser({ id: 'user-1', user_metadata: { name: 'Header User' } });
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const link = within(getMobileHeader()).getByTestId('mobile-profile-link');
-    expect(link).toHaveAttribute('href', '/account');
-    expect(link).toHaveAttribute('aria-label', 'nav.profile');
-    expect(within(link).queryByRole('img')).toBeNull();
-    expect(within(link).getByText('H')).toBeInTheDocument();
-  });
-
-  it('sidebar account menu links to /account', () => {
-    mockSessionUser({
-      id: 'user-1',
-      user_metadata: { name: 'Sidebar User' },
-    });
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    fireEvent.click(screen.getByTestId('account-menu-trigger'));
-    expect(screen.getByTestId('profile-user-link')).toHaveAttribute('href', '/account');
   });
 });

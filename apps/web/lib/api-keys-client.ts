@@ -74,10 +74,11 @@ export async function updateApiKey(input: UpdateApiKeyInput): Promise<ApiKeyItem
   return (data as { key: ApiKeyItem }).key;
 }
 
-export function useApiKeysQuery() {
+export function useApiKeysQuery(enabled = true) {
   return useQuery<ApiKeyItem[]>({
     queryKey: ['user-api-keys'],
     queryFn: fetchApiKeys,
+    enabled,
   });
 }
 
