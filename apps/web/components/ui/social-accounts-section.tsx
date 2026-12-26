@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
+import { ACCOUNT_GRID_CLASS } from '@/components/account-tile';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
@@ -173,7 +175,7 @@ export default function SocialAccountsSection({
       {isLoading ? <DeferredLoading loading label={loadingLabel} className="py-6" /> : null}
       {loadError ? <SocialAccountsLoadError message={loadError} retryLabel={retryLabel} onRetry={onRetry} /> : null}
       {connected && !isLoading && !loadError ? (
-        <div className="mt-2 grid grid-cols-1 gap-2">{accounts}</div>
+        <div className={cn('mt-2', ACCOUNT_GRID_CLASS)}>{accounts}</div>
       ) : null}
       {connectError ? <InlineFieldError message={connectError} /> : null}
       {disconnectError ? <InlineFieldError data-testid="disconnect-error" message={disconnectError} /> : null}

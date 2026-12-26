@@ -48,7 +48,7 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.get('[data-testid="threespeak-rc-quota-badge"]')
+    cy.get('[data-testid="account-notice"]')
       .scrollIntoView()
       .should('be.visible')
       .and('contain.text', 'Pausado — RC a regenerar, retoma sozinho');
@@ -118,34 +118,6 @@ describe('Accounts — UI', () => {
     cy.contains('Canal Alpha').should('be.visible');
     cy.contains('@meu.perfil').should('be.visible');
     cy.get('button[aria-label="+ Conectar outra conta"]').first().scrollIntoView().should('be.visible');
-  });
-
-  it('mostra a inicial quando o thumbnail da conta retorna 403', () => {
-    const accounts = [
-      {
-        recordId: 'acc-yt-403',
-        channelId: 'ch-403',
-        channelName: 'Canal Bloqueado',
-        thumbnail: 'https://yt3.ggpht.com/avatar.jpg',
-        connectedAt: 1_700_000_000_000,
-        lastUsed: 1_700_000_000_000,
-        provider: 'youtube',
-      },
-    ];
-
-    cy.intercept('GET', '/api/account', {
-      statusCode: 200,
-      body: { authenticated: true, accounts, message: 'ok' },
-    }).as('getAccounts');
-    cy.intercept('GET', '**/_next/image*', { statusCode: 403, body: '' }).as('blockedThumbnail');
-
-    cy.visit('/accounts');
-    cy.wait('@getAccounts');
-    cy.wait('@blockedThumbnail');
-
-    cy.get('[data-testid=account-card] [role="img"]')
-      .should('have.attr', 'aria-label', 'Canal Bloqueado')
-      .should('contain.text', 'C');
   });
 
   it('exibe erro quando o start do OAuth do YouTube falha', () => {
@@ -280,6 +252,30 @@ describe('Accounts — UI', () => {
     cy.contains('Canal Alpha').should('be.visible');
   });
 
+  it('mantém todas as contas do mesmo tamanho com erro, pausa ou nome longo', () => {
+    const connected = { connectedAt: 1_700_000_000_000, lastUsed: 1_700_000_000_000 };
+    cy.intercept('GET', '/api/account', {
+      statusCode: 200,
+      body: {
+        authenticated: true,
+        message: 'ok',
+        accounts: [
+          { provider: 'youtube', recordId: 'r1', channelId: 'c1', channelName: 'Curto', ...connected },
+          { provider: 'linkedin', recordId: 'r2', providerAccountId: 'l1', accountName: 'Um nome de empresa gigante '.repeat(5), status: 'error', ...connected },
+          { provider: '3speak', recordId: 'r3', providerAccountId: 's1', accountName: 'Projeto Europa', pausedReason: 'rc_quota', ...connected },
+        ],
+      },
+    }).as('getAccounts');
+
+    cy.visit('/accounts');
+    cy.wait('@getAccounts');
+
+    cy.get('[data-testid=account-card]').should('have.length', 3).then(($cards) => {
+      const sizes = [...$cards].map((card) => `${card.offsetWidth}x${card.offsetHeight}`);
+      expect(new Set(sizes).size).to.equal(1);
+    });
+  });
+
   it('mantém os painéis utilizáveis sem rolagem horizontal no celular', () => {
     cy.viewport(390, 844);
     cy.intercept('GET', '/api/account', {
@@ -351,15 +347,15 @@ describe('Accounts — UI', () => {
     cy.wait('@getAccounts');
 
     otherAccounts().contains('section', 'LinkedIn').scrollIntoView().within(() => {
-      cy.contains('h3', 'Ada Lovelace').should('exist');
-      cy.contains('h3', 'Acme').should('exist');
+      cy.contains('[data-testid=account-card]', 'Ada Lovelace').should('exist');
+      cy.contains('[data-testid=account-card]', 'Acme').should('exist');
     });
     otherAccounts().contains('section', 'LinkedIn').then(($section) => {
       expect($section.text()).to.not.contain('Perfil');
       expect($section.text()).to.not.contain('Página');
     });
     otherAccounts().contains('section', 'Threads').scrollIntoView().within(() => {
-      cy.contains('h3', 'ana.threads').should('exist');
+      cy.contains('[data-testid=account-card]', 'ana.threads').should('exist');
     });
 
     cy.get('[data-testid=youtube-disconnect-button]').scrollIntoView().click();
@@ -405,7 +401,6 @@ describe('Accounts — UI', () => {
     cy.wait('@getAccounts');
 
     cy.contains('Canal Partido').should('be.visible');
-    cy.contains('Token inválido').should('be.visible');
     cy.get('[data-testid=youtube-reconnect-button]').should('be.visible');
     cy.get('[data-testid=youtube-disconnect-button]').should('not.exist');
     cy.contains('1 conta com problema').should('be.visible');

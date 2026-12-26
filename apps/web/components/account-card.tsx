@@ -28,6 +28,7 @@ export interface AccountCardProps {
   showDisconnect?: boolean;
   onDisconnect?: () => void;
   error?: boolean;
+  notice?: string;
   onReconnect?: () => void;
   fullName?: boolean;
 }
@@ -100,6 +101,7 @@ export default function AccountCard({
   showDisconnect = false,
   onDisconnect,
   error = false,
+  notice,
   onReconnect,
   fullName = false,
 }: AccountCardProps) {
@@ -144,6 +146,7 @@ export default function AccountCard({
         type={type}
         label={shownLabel}
         error={error}
+        notice={notice}
         removeLabel={tile.removeLabel}
         onRemove={onDisconnect}
         onReconnect={onReconnect}

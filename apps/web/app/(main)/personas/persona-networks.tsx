@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import { ACCOUNT_GRID_CLASS } from '@/components/account-tile';
 import { accountOption, type AccountOption } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { totalBoundAccounts, type PersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
@@ -67,7 +68,7 @@ export function PersonaNetworks({ ownerId, name, accounts, channels, keepOne, on
     <>
       {boundNetworks.length === 0 ? null : (
         <NetworkSlotContext.Provider value={{ ...slot, view: 'accounts' }}>
-          <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="persona-networks">
+          <div className={ACCOUNT_GRID_CLASS} data-testid="persona-networks">
             {boundNetworks.map(({ provider, Section }) => <Section key={provider} />)}
           </div>
         </NetworkSlotContext.Provider>

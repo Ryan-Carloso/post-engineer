@@ -146,7 +146,7 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 vi.mock('@/components/account-card', () => ({
-  default: ({ name, onSelect, onRemove, selected, showDisconnect, onDisconnect, type, storedDisplayName, labelOrigin, error, onReconnect }: {
+  default: ({ name, onSelect, onRemove, selected, showDisconnect, onDisconnect, type, storedDisplayName, labelOrigin, error, notice, onReconnect }: {
     name: string;
     onSelect?: () => void;
     onRemove?: () => void;
@@ -157,6 +157,7 @@ vi.mock('@/components/account-card', () => ({
     storedDisplayName?: string;
     labelOrigin?: string;
     error?: boolean;
+    notice?: string;
     onReconnect?: () => void;
   }) => (
     <div
@@ -166,6 +167,7 @@ vi.mock('@/components/account-card', () => ({
       data-stored-display-name={storedDisplayName ?? ''}
     >
       <span>{name}</span>
+      {notice && <span data-testid="account-notice">{notice}</span>}
       {onSelect && (
         <input
           type="checkbox"
@@ -808,7 +810,7 @@ describe('Facebook Pages accounts section', () => {
     expect(within(cards[1]).getByText('bob')).toBeTruthy();
   });
 
-  it('shows the RC regenerating badge only on a paused 3Speak account', () => {
+  it('shows the RC regenerating notice only on a paused 3Speak account', () => {
     vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue({
       data: {
         authenticated: true,
@@ -820,7 +822,7 @@ describe('Facebook Pages accounts section', () => {
       isLoading: false,
     });
     render(<AccountsSection />, { wrapper: createWrapper() });
-    const badges = screen.getAllByTestId('threespeak-rc-quota-badge');
+    const badges = screen.getAllByTestId('account-notice');
     expect(badges).toHaveLength(1);
     expect(badges[0]).toHaveTextContent('accounts.threespeakRcQuotaPaused');
   });

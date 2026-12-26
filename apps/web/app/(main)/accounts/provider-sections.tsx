@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
-import { Badge } from '@/components/ui/badge';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ApiKeyConnectDialog, KeyConnectDialog, WordpressConnectDialog } from '@/components/ui/social-accounts-section';
 import { MastodonConnectDialog } from '@/components/ui/mastodon-connect-dialog';
@@ -239,12 +238,7 @@ export function ThreespeakAccountsSection(): ReactNode {
         ? t('accounts.threespeakCredentialRejected')
         : t('accounts.threespeakConnectError')}
       renderAccount={(account, onDisconnect, show) => (
-        <div key={account.recordId} className="flex flex-col items-start gap-2">
-          <AccountCard type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />
-          {account.pausedReason === 'rc_quota' ? (
-            <Badge variant="warning" data-testid="threespeak-rc-quota-badge">{t('accounts.threespeakRcQuotaPaused')}</Badge>
-          ) : null}
-        </div>
+        <AccountCard key={account.recordId} type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} notice={account.pausedReason === 'rc_quota' ? t('accounts.threespeakRcQuotaPaused') : undefined} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />
       )}
     />
   );

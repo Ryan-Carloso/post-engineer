@@ -183,8 +183,9 @@ describe('Channels page — one block per persona', () => {
   it('offers reconnect on a broken account', async () => {
     server.accounts = [youtube('UC1', 'Canal Ana', { status: 'error' }), bluesky('did:1', 'ana.bsky.social')];
     renderPage();
-    fireEvent.click(await screen.findByTestId('youtube-reconnect-button'));
-    expect(screen.getByText('Token inválido — volta a ligar.')).toBeInTheDocument();
+    const reconnect = await screen.findByTestId('youtube-reconnect-button');
+    expect(reconnect).toHaveAttribute('title', 'Token inválido — volta a ligar.');
+    fireEvent.click(reconnect);
     expect(vi.mocked(useYouTubeOAuth).mock.results.some(({ value }) => value.startOAuth.mock.calls.length > 0)).toBe(true);
   });
 });
