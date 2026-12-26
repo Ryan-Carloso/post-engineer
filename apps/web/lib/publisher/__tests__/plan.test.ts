@@ -105,8 +105,7 @@ describe('buildProviderPlan', () => {
     expect(field(plan, 'description')).toHaveLength(800);
   });
 
-  it('rumble and fanvue use the agent description and cap the title', () => {
-    expect(field(buildProviderPlan('rumble', 'r'.repeat(150), scheduleFor('rumble'), 'copy'), 'title')).toHaveLength(100);
+  it('fanvue uses the agent description and caps the title', () => {
     const fanvue = buildProviderPlan('fanvue', 'f', scheduleFor('fanvue'), 'q'.repeat(900));
     expect(field(fanvue, 'description')).toHaveLength(800);
   });
@@ -232,12 +231,9 @@ describe('buildProviderPlan', () => {
     ).toThrow('hashnode publish image media exceeds the 8 MB product limit');
   });
 
-  it('rejects pinterest without a board, rumble and fanvue without a title', () => {
+  it('rejects pinterest without a board and fanvue without a title', () => {
     expect(() => buildProviderPlan('pinterest', 'Porto', scheduleFor('pinterest', { pinterestBoardId: null }), 'copy')).toThrow(
       'pinterest publish requires a board id',
-    );
-    expect(() => buildProviderPlan('rumble', ' ', scheduleFor('rumble'), 'copy')).toThrow(
-      'rumble publish requires a non-empty title',
     );
     expect(() => buildProviderPlan('fanvue', ' ', scheduleFor('fanvue'), 'copy')).toThrow(
       'fanvue publish requires a non-empty title',

@@ -19,12 +19,11 @@ import { GET } from '../route';
 
 const USER_ID = '99999999-9999-4999-8999-999999999999';
 const PERSONA_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const PERSONA_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 const EMPTY_COLUMNS = {
   providers: [], youtube_account_ids: [], instagram_account_ids: [], linkedin_account_ids: [], bluesky_account_ids: [],
   threads_account_ids: [], facebook_account_ids: [], pinterest_account_ids: [], pinterest_board_id: null,
-  threespeak_account_ids: [], rumble_account_ids: [], fanvue_account_ids: [], telegram_account_ids: [],
+  threespeak_account_ids: [], fanvue_account_ids: [], telegram_account_ids: [],
   tumblr_account_ids: [], ghost_account_ids: [], wordpress_account_ids: [], blogger_account_ids: [],
   mastodon_account_ids: [], devto_account_ids: [], hashnode_account_ids: [], days_of_week: null, start_hour: null,
   end_hour: null, posts_per_day: 1, timezone: 'UTC', active: true, publish_mode: 'scheduled',
@@ -71,9 +70,9 @@ function fakeTable(answers: { page?: unknown[] | null; count?: number | null; pa
   return queries;
 }
 
-function asKey(personaIds: string[] | null) {
+function asKey() {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, accessToken: 'key', isApiKey: true, personaIds },
+    auth: { userId: USER_ID, accessToken: 'key', isApiKey: true },
     error: null,
   });
 }
@@ -89,7 +88,7 @@ function filtersOf(calls: Call[]): Call[] {
 describe('GET /api/schedule paging', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    asKey(null);
+    asKey();
   });
 
   it('without paging parameters keeps the full oldest-first answer, with no extra fields', async () => {
@@ -138,31 +137,40 @@ describe('GET /api/schedule paging', () => {
     expect(filtersOf(queries[1] ?? [])).toEqual([['eq', 'user_id', USER_ID]]);
   });
 
-  it.each([
-    { name: 'a scoped key', scope: [PERSONA_A, PERSONA_B], query: '', filter: ['or', `persona_id.is.null,persona_id.in.(${PERSONA_A},${PERSONA_B})`] },
-    { name: 'a key with an empty scope', scope: [], query: '', filter: ['or', 'persona_id.is.null'] },
-    { name: 'a persona filter', scope: null, query: `&personaId=${PERSONA_A}`, filter: ['or', `persona_id.eq.${PERSONA_A}`] },
-  ])('filters the rows and the total in SQL for $name', async ({ scope, query, filter }) => {
-    asKey(scope);
+  it('filters the rows and the total in SQL for a persona filter', async () => {
     const queries = fakeTable({ page: [], count: 0 });
-    expect((await get(`?limit=20${query}`)).status).toBe(200);
+    expect((await get(`?limit=20&personaId=${PERSONA_A}`)).status).toBe(200);
     expect(queries.map(filtersOf)).toEqual([
-      [['eq', 'user_id', USER_ID], filter],
-      [['eq', 'user_id', USER_ID], filter],
+      [['eq', 'user_id', USER_ID], ['eq', 'persona_id', PERSONA_A]],
+      [['eq', 'user_id', USER_ID], ['eq', 'persona_id', PERSONA_A]],
     ]);
   });
 
-  it('intersects the persona filter with the key scope, so a persona outside it matches nothing', async () => {
-    asKey([PERSONA_A]);
-    const queries = fakeTable({ page: [], count: 0 });
-    await get(`?limit=20&personaId=${PERSONA_B}`);
-    for (const calls of queries) {
-      expect(filtersOf(calls)).toEqual([
-        ['eq', 'user_id', USER_ID],
-        ['or', `persona_id.is.null,persona_id.in.(${PERSONA_A})`],
-        ['or', `persona_id.eq.${PERSONA_B}`],
-      ]);
-    }
+  it('breaks a created_at tie by id, so same-instant rows are neither skipped nor repeated', async () => {
+    const sameInstant = '2026-10-01T00:00:00.000000+00:00';
+    const tied = (index: number) => ({ ...row(index), created_at: sameInstant });
+    const queries = fakeTable({ page: [tied(2), tied(1)], count: 3 });
+    const cursor = `${sameInstant}_${idOf(3)}`;
+    const body = await (await get(`?limit=2&before=${encodeURIComponent(cursor)}`)).json();
+    expect(body).toMatchObject({ total: 3, nextBefore: null });
+    expect(body.schedules.map((schedule: { id: string }) => schedule.id)).toEqual([idOf(2), idOf(1)]);
+    expect(filtersOf(queries[0] ?? [])).toEqual([
+      ['eq', 'user_id', USER_ID],
+      ['lte', 'created_at', sameInstant],
+      ['or', `created_at.lt."${sameInstant}",id.lt.${idOf(3)}`],
+    ]);
+    expect(queries[0]?.slice(-3)).toEqual([
+      ['order', 'created_at', { ascending: false }],
+      ['order', 'id', { ascending: false }],
+      ['limit', 3],
+    ]);
+  });
+
+  it('answers an empty page with the real total and nextBefore null after the last cursor', async () => {
+    fakeTable({ page: [], count: 5 });
+    const cursor = `2026-10-01T00:00:00.000001+00:00_${idOf(1)}`;
+    const body = await (await get(`?limit=2&before=${encodeURIComponent(cursor)}`)).json();
+    expect(body).toEqual({ success: true, schedules: [], total: 5, nextBefore: null });
   });
 
   it.each([

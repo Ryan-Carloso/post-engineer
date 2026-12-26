@@ -2,7 +2,6 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { LiveService, type LiveCaller, type LiveOutcome } from '@/lib/live-service';
@@ -22,9 +21,7 @@ export function liveService(): LiveService {
 }
 
 export function liveCaller(auth: PersonaRouteAuth): LiveCaller {
-  const userId = auth.userId;
-  const scopedPersonaIds = isScopedApiKey(auth) ? auth.personaIds : null;
-  return { userId, scopedPersonaIds };
+  return { userId: auth.userId };
 }
 
 export function liveOutcomeResponse<T>(route: string, outcome: LiveOutcome<T>, status = 200): NextResponse {

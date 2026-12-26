@@ -47,7 +47,6 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   pinterest_account_ids: [],
   pinterest_board_id: null,
   threespeak_account_ids: [],
-  rumble_account_ids: [],
   fanvue_account_ids: [],
   telegram_account_ids: [],
   tumblr_account_ids: [], ghost_account_ids: [],
@@ -113,7 +112,6 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     pinterestAccountIds: [],
     pinterestBoardId: null,
     threespeakAccountIds: [],
-    rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
     tumblrAccountIds: [], ghostAccountIds: [],
@@ -222,7 +220,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -238,7 +236,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {
@@ -461,7 +459,7 @@ describe('MCP Tool Handlers', () => {
     expect(textOf(response)).toMatch(/Failed to get OAuth connect URL/);
   });
 
-  it.each(['bluesky', '3speak', 'rumble', 'telegram'] as const)(
+  it.each(['bluesky', '3speak', 'telegram'] as const)(
     'handleConnectAccount sends %s to the accounts page instead of taking a credential',
     async (provider) => {
       const response = await handleConnectAccount(mockClient, { provider });

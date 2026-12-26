@@ -101,7 +101,7 @@ export class WhopService {
         await revokeWhopToken(decryptWhopTokens(connection.encrypted_tokens).refreshToken);
       } catch {
         logger.warn('[whop] revoke failed during disconnect; local tokens deleted anyway', {
-          personaId,
+          persona_id: personaId,
         });
       }
     }
@@ -479,7 +479,7 @@ export class WhopService {
         }
       } catch (error) {
         logger.error('[whop] reconciliation failed for a connection', error, {
-          personaId: connection.persona_id,
+          persona_id: connection.persona_id,
         });
       }
     }

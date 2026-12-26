@@ -4,7 +4,7 @@ import { requireDirectPublishFields } from '../direct-publish-form.js';
 const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 
 describe('requireDirectPublishFields', () => {
-  it('requires title + description for youtube and rumble, tags + privacyStatus only for youtube', () => {
+  it('requires title + description for youtube and wordpress, tags + privacyStatus only for youtube', () => {
     expect(
       requireDirectPublishFields({
         provider: 'youtube',
@@ -20,7 +20,7 @@ describe('requireDirectPublishFields', () => {
     ).toEqual({ title: 'T', description: 'D', tags: ['tech'], privacyStatus: 'public', caption: '', boardId: '', firstComment: 'First!' });
     expect(
       requireDirectPublishFields({
-        provider: 'rumble',
+        provider: 'wordpress',
         personaId: PERSONA_ID,
         videoPath: 'clip.mp4',
         accountIds: ['chan-1'],
@@ -33,13 +33,13 @@ describe('requireDirectPublishFields', () => {
     ).toThrow(/tags is required for youtube/);
   });
 
-  it('fails fast when the rumble title or description is missing or blank', () => {
-    const base = { provider: 'rumble' as const, personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['chan-1'] };
-    expect(() => requireDirectPublishFields({ ...base, description: 'D' })).toThrow(/title is required for rumble/);
-    expect(() => requireDirectPublishFields({ ...base, title: '   ', description: 'D' })).toThrow(/title is required for rumble/);
-    expect(() => requireDirectPublishFields({ ...base, title: 'T' })).toThrow(/description is required for rumble/);
+  it('fails fast when the wordpress title or description is missing or blank', () => {
+    const base = { provider: 'wordpress' as const, personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['chan-1'] };
+    expect(() => requireDirectPublishFields({ ...base, description: 'D' })).toThrow(/title is required for wordpress/);
+    expect(() => requireDirectPublishFields({ ...base, title: '   ', description: 'D' })).toThrow(/title is required for wordpress/);
+    expect(() => requireDirectPublishFields({ ...base, title: 'T' })).toThrow(/description is required for wordpress/);
     expect(() => requireDirectPublishFields({ ...base, title: 'T', description: '   ' })).toThrow(
-      /description is required for rumble/,
+      /description is required for wordpress/,
     );
   });
 

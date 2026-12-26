@@ -25,7 +25,6 @@ import { fakeSupabase, hasOp, opArgs, type FakeCall, type FakeResult } from '../
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 const MEMORY_ID = '33333333-3333-4333-8333-333333333333';
 const ROW = {
   id: MEMORY_ID,
@@ -41,7 +40,7 @@ const ROW = {
 interface Setup {
   lookup?: FakeResult;
   write?: FakeResult;
-  auth?: { isApiKey?: boolean; personaIds?: string[] };
+  auth?: { isApiKey?: boolean };
 }
 
 function setup(options: Setup = {}) {
@@ -123,10 +122,10 @@ describe('PATCH /api/persona/memory/[id]', () => {
     expect((await PATCH(patchRequest({ pinned: true }), context())).status).toBe(404);
   });
 
-  it('answers 403 when a scoped key does not include the persona of the memory', async () => {
-    const { calls } = setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
-    expect((await PATCH(patchRequest({ pinned: true }), context())).status).toBe(403);
-    expect(calls.some((call) => hasOp(call, 'update'))).toBe(false);
+  it('lets an API key update a memory of any persona of its owner', async () => {
+    const { calls } = setup({ auth: { isApiKey: true } });
+    expect((await PATCH(patchRequest({ pinned: true }), context())).status).toBe(200);
+    expect(calls.some((call) => hasOp(call, 'update'))).toBe(true);
   });
 
   it('answers 500 when the lookup or the write fails', async () => {
@@ -163,9 +162,9 @@ describe('DELETE /api/persona/memory/[id]', () => {
     expect((await DELETE(deleteRequest(), context())).status).toBe(500);
   });
 
-  it('answers 403 for a scoped key without the persona', async () => {
-    const { calls } = setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
-    expect((await DELETE(deleteRequest(), context())).status).toBe(403);
-    expect(calls.some((call) => hasOp(call, 'delete'))).toBe(false);
+  it('lets an API key delete a memory of any persona of its owner', async () => {
+    const { calls } = setup({ auth: { isApiKey: true } });
+    expect((await DELETE(deleteRequest(), context())).status).toBe(200);
+    expect(calls.some((call) => hasOp(call, 'delete'))).toBe(true);
   });
 });

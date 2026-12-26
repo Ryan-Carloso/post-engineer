@@ -72,7 +72,7 @@ export async function rememberTestResult(
   result: ExperimentResult,
   logger: TestMemoryLogger,
 ): Promise<TestMemoryOutcome> {
-  const metadata = { userId, personaId: test.personaId, experimentId: test.id };
+  const metadata = { user_id: userId, persona_id: test.personaId, experimentId: test.id };
   try {
     const skipped = await recordedOrFull(supabase, userId, test);
     if (skipped === 'memory_full') {

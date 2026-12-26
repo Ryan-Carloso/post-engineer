@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -34,7 +33,7 @@ function validationError(route: string, message: string, field: string): NextRes
   return apiErrorResponse(400, message, { route, code: ERROR_CODES.VALIDATION_FAILED, field });
 }
 
-async function authenticate(request: Request, route: string): Promise<{ caller: Caller; personaIds: string[] | null } | NextResponse> {
+async function authenticate(request: Request, route: string): Promise<{ caller: Caller } | NextResponse> {
   const session = await requireSupabaseSession(request);
   if (session.error || !session.auth) {
     return session.error ?? apiErrorResponse(401, 'Authentication required.', { route });
@@ -46,15 +45,7 @@ async function authenticate(request: Request, route: string): Promise<{ caller: 
     auth.isApiKey === true || auth.isOAuth === true
       ? createSupabaseServiceClient()
       : await createSupabaseServerClient();
-  return { caller: { userId: auth.userId, supabase }, personaIds: auth.personaIds ?? null };
-}
-
-function denyScope(route: string): NextResponse {
-  return apiErrorResponse(403, 'This API key cannot access this persona.', {
-    route,
-    code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-    field: 'personaId',
-  });
+  return { caller: { userId: auth.userId, supabase } };
 }
 
 async function loadStoredCard(
@@ -72,7 +63,7 @@ async function loadStoredCard(
     if (error.code === 'PGRST116') {
       return apiErrorResponse(404, 'Persona not found.', { route, code: ERROR_CODES.PERSONA_NOT_FOUND, field: 'personaId' });
     }
-    logger.error('[api/persona/identity-card] persona lookup failed', { personaId, code: error.code });
+    logger.error('[api/persona/identity-card] persona lookup failed', { persona_id: personaId, code: error.code });
     return apiErrorResponse(500, 'Failed to load persona.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   if (data === null) {
@@ -82,7 +73,7 @@ async function loadStoredCard(
   if (stored === null || stored === undefined) return { card: null };
   const parsed = parseIdentityCardValue(stored, 'identity_card');
   if (!parsed.ok) {
-    logger.error('[api/persona/identity-card] stored card failed validation', { personaId, problem: parsed.error });
+    logger.error('[api/persona/identity-card] stored card failed validation', { persona_id: personaId, problem: parsed.error });
     return apiErrorResponse(500, 'The stored identity card is invalid.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   return { card: parsed.value };
@@ -97,7 +88,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (!isUuid(personaId)) {
     return validationError(GET_ROUTE, 'personaId must be a UUID.', 'personaId');
   }
-  if (!isPersonaAllowed(authenticated.personaIds, personaId)) return denyScope(GET_ROUTE);
 
   const loaded = await loadStoredCard(authenticated.caller, personaId, GET_ROUTE);
   if (loaded instanceof NextResponse) return loaded;
@@ -129,7 +119,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!isUuid(personaId)) {
     return validationError(POST_ROUTE, 'personaId must be a UUID.', 'personaId');
   }
-  if (!isPersonaAllowed(authenticated.personaIds, personaId)) return denyScope(POST_ROUTE);
   if (Object.keys(fields).some((key) => key !== 'personaId' && key !== 'scene')) {
     return validationError(POST_ROUTE, 'body: unknown field', 'body');
   }

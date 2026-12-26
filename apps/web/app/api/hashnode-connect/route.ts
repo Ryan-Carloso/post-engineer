@@ -111,7 +111,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (isSelectionFailure(resolved)) {
       return routeErrorResponse(422, resolved.message, ROUTE, {
         code: resolved.code,
-        metadata: { userId: auth.userId },
+        metadata: { user_id: auth.userId },
       });
     }
     const { publication } = resolved;

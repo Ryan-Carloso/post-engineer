@@ -25,17 +25,6 @@ const STALE_PHRASES: ReadonlyArray<{ file: string; phrases: readonly string[] }>
     phrases: ['No modo de aprovação, o que o agente prepara', 'um humano aprova antes de agendar'],
   },
   {
-    file: 'apps/web/lib/i18n/locales/en/onboarding.ts',
-    phrases: [
-      'With approval on for the key',
-      'nothing publishes until you approve',
-    ],
-  },
-  {
-    file: 'apps/web/lib/i18n/locales/pt/onboarding.ts',
-    phrases: ['Com aprovação ligada na chave'],
-  },
-  {
     file: 'apps/web/lib/i18n/locales/en/api-keys.ts',
     phrases: ['whether publishing needs your approval', 'personas and approval mode'],
   },

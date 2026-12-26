@@ -27,7 +27,7 @@ export async function loadPersonaBible(
     .eq('user_id', userId)
     .maybeSingle();
   if (error) {
-    logger.error('[persona-bible] persona lookup failed', { personaId, code: error.code });
+    logger.error('[persona-bible] persona lookup failed', { persona_id: personaId, code: error.code });
     return apiErrorResponse(500, 'Failed to load persona.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   if (data === null) return personaNotFound(route);
@@ -37,7 +37,7 @@ export async function loadPersonaBible(
   if (stored === null || stored === undefined) return { name, bible: null, bibleUpdatedAt };
   const parsed = parsePersonaBibleValue(stored, 'bible');
   if (!parsed.ok) {
-    logger.error('[persona-bible] stored bible failed validation', { personaId, problem: parsed.error });
+    logger.error('[persona-bible] stored bible failed validation', { persona_id: personaId, problem: parsed.error });
     return apiErrorResponse(500, 'The stored persona bible is invalid.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   return { name, bible: parsed.value, bibleUpdatedAt };

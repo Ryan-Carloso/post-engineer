@@ -63,8 +63,6 @@ export const PromptComparisonResponseSchema = z.object({
   truncated: z.boolean(),
 });
 
-export type PromptComparisonResponse = z.infer<typeof PromptComparisonResponseSchema>;
-
 export const getPromptComparison = defineEndpoint({
   method: 'GET',
   path: '/api/experiments',

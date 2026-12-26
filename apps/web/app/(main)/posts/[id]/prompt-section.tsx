@@ -14,7 +14,7 @@ export const PromptSection = ({ prompt }: { prompt: PostPromptFacts | null }) =>
   const { t } = useI18n();
   if (prompt === null) return null;
   return (
-    <DetailSection label={t('postPrompt.label')}>
+    <DetailSection label={t('posts.promptLabel')}>
       <p className="mt-1 text-sm font-semibold text-primary" data-testid="post-prompt">
         {promptLabel(prompt)}
       </p>

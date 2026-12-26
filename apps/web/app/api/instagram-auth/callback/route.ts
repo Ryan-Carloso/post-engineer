@@ -92,7 +92,7 @@ async function getHandler(request: NextRequest) {
     logId,
     stateRef,
     viaMcp: callbackAuth.viaMcp,
-    userId,
+    user_id: userId,
   });
 
 
@@ -200,7 +200,7 @@ async function getHandler(request: NextRequest) {
       logId,
       stateRef,
       viaMcp: callbackAuth.viaMcp,
-      userId,
+      user_id: userId,
       igUserId: profile.userdId,
       username: profile.username,
     });
@@ -209,7 +209,7 @@ async function getHandler(request: NextRequest) {
     logger.error('[instagram-callback] database save failed', err, {
       logId,
       stateRef,
-      userId,
+      user_id: userId,
       igUserId: profile.userdId,
       username: profile.username,
     });

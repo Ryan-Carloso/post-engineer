@@ -27,7 +27,7 @@ function stubPrompts() {
 describe('Setup page and prompt detail', () => {
   it('shows the API key and MCP setup steps to a visitor', () => {
     visitEnglish('/recipes');
-    cy.contains('h1', 'API and MCP setup').should('be.visible');
+    cy.contains('h1', 'Connect your agent').should('be.visible');
     cy.contains('h2', 'Create your API key').should('be.visible');
     cy.contains('h2', 'Send the setup prompt to your agent').should('be.visible');
     cy.get('[data-testid="public-prompts-section"]').should('not.exist');
@@ -36,7 +36,7 @@ describe('Setup page and prompt detail', () => {
 
   it('shows a Portuguese visitor the setup steps', () => {
     cy.visit('/recipes');
-    cy.contains('h1', 'Setup da API e MCP').should('be.visible');
+    cy.contains('h1', 'Conecte seu agente').should('be.visible');
     cy.contains('h2', 'Crie sua API key').should('be.visible');
     cy.contains('h2', 'Mande o prompt de setup ao seu agente').should('be.visible');
   });
@@ -66,7 +66,7 @@ describe('Setup page and prompt detail', () => {
     cy.contains('Version 2').should('be.visible');
     cy.get('[data-testid="full-prompt"]').should('contain', 'Pick one story of the day.');
     cy.contains('button', 'Copy this prompt').should('be.visible');
-    cy.get('a[href="/prompts"]').should('be.visible');
+    cy.get('a[href="/recipes#prompts"]').should('be.visible');
   });
 
   it('shows a not-found line with a back link for an unknown slug', () => {
@@ -74,7 +74,7 @@ describe('Setup page and prompt detail', () => {
     visitEnglish('/recipes/no-such-prompt');
     cy.wait('@missing');
     cy.contains('This prompt does not exist yet.').should('be.visible');
-    cy.get('a[href="/prompts"]').should('be.visible');
+    cy.get('a[href="/recipes#prompts"]').should('be.visible');
   });
 });
 

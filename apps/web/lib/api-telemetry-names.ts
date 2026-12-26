@@ -90,7 +90,6 @@ table['POST /api/prompts/[slug]/versions/[version]/restore'] = 'prompt_version_r
 table['POST /api/api-keys'] = 'api_key_created';
 table['POST /api/bluesky-connect'] = 'bluesky_connected';
 table['POST /api/threespeak-connect'] = 'threespeak_connected';
-table['POST /api/rumble-connect'] = 'rumble_connected';
 table['POST /api/telegram-connect'] = 'telegram_connected';
 table['POST /api/ghost-connect'] = 'ghost_connected';
 table['POST /api/wordpress-connect'] = 'wordpress_connected';
@@ -122,7 +121,6 @@ table['GET /api/live/[id]'] = 'live_session_fetched';
 table['POST /api/live/[id]/end'] = 'live_session_ended';
 table['POST /api/live/[id]/pairing'] = 'live_pairing_code_minted';
 table['POST /api/live/pairing/exchange'] = 'live_pairing_exchanged';
-table['PUT /api/live/rumble-key'] = 'live_rumble_key_saved';
 
 export const API_TELEMETRY_NAMES: Record<string, string> = table;
 

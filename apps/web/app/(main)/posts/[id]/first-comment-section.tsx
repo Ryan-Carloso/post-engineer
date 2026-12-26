@@ -48,7 +48,7 @@ export const FirstCommentSection = ({
 
   return (
     <DetailSection label={t('posts.firstCommentLabel')}>
-      <p className="mt-2 rounded-2xl bg-card px-4 py-4 text-sm leading-relaxed text-primary">
+      <p className="mt-2 rounded-2xl bg-card p-4 text-sm leading-relaxed text-primary">
         {firstComment ?? t('posts.firstCommentNone')}
       </p>
       <FirstCommentWarnings warnings={warnings} />

@@ -12,9 +12,7 @@ const { mockThumbSet, mockYoutube } = vi.hoisted(() => {
   return { mockThumbSet, mockYoutube };
 });
 
-vi.mock('googleapis', () => ({
-  google: { youtube: mockYoutube },
-}));
+vi.mock('googleapis/build/src/apis/youtube/index.js', () => ({ youtube: mockYoutube }));
 
 vi.mock('@/lib/logger', () => ({
   logger: {
@@ -36,9 +34,9 @@ import {
 import { logger } from '@/lib/logger';
 
 describe('getYouTubeClient', () => {
-  it('calls google.youtube with version v3 and the provided auth', () => {
+  it('calls google.youtube with version v3 and the provided auth', async () => {
     const fakeAuth = { setCredentials: vi.fn() } as never;
-    const client = getYouTubeClient(fakeAuth);
+    const client = await getYouTubeClient(fakeAuth);
 
     expect(mockYoutube).toHaveBeenCalledWith(
       expect.objectContaining({ version: 'v3', auth: fakeAuth }),
@@ -46,9 +44,9 @@ describe('getYouTubeClient', () => {
     expect(client).toBeDefined();
   });
 
-  it('returns an object with videos and thumbnails', () => {
+  it('returns an object with videos and thumbnails', async () => {
     const fakeAuth = {} as never;
-    const client = getYouTubeClient(fakeAuth);
+    const client = await getYouTubeClient(fakeAuth);
     expect(client.videos).toBeDefined();
     expect(client.thumbnails).toBeDefined();
   });

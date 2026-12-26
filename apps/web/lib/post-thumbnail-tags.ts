@@ -2,7 +2,6 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { loadOutcomes } from '@/lib/publisher/types';
 import {
   isThumbnailTaggable,
@@ -47,7 +46,6 @@ export async function loadTaggablePost(
   supabase: SupabaseClient,
   userId: string,
   postId: string,
-  personaScope: readonly string[] | null,
 ): Promise<TaggablePost> {
   const post = await supabase
     .from('scheduled_posts')
@@ -69,8 +67,7 @@ export async function loadTaggablePost(
   if (schedule.data === null) return 'not_found';
   const scheduleRow = TaggableScheduleRowSchema.safeParse(schedule.data);
   if (!scheduleRow.success) throw new Error(`thumbnail tag schedule returned an unexpected shape: ${z.prettifyError(scheduleRow.error)}`);
-  const { persona_id: personaId, providers } = scheduleRow.data;
-  if (personaScope !== null && (personaId === null || !isPersonaAllowed(personaScope, personaId))) return 'not_found';
+  const { providers } = scheduleRow.data;
   const outcomeProviders = loadOutcomes(postRow.data.publish_outcomes).map((outcome) => outcome.provider);
   const targetProviders = providers === null ? [] : providers;
   return isThumbnailTaggable(targetProviders, outcomeProviders) ? 'ok' : 'not_youtube';

@@ -43,7 +43,6 @@ function mockAuth(
   overrides: {
     user?: { id: string } | null;
     isApiKey?: boolean;
-    personaIds?: string[] | null;
   } = {},
 ) {
   vi.mocked(requireSupabaseSession).mockResolvedValue(
@@ -59,7 +58,6 @@ function mockAuth(
           userId: USER_ID,
           accessToken: 'token',
           isApiKey: overrides.isApiKey,
-          personaIds: overrides.personaIds,
         },
         error: null,
       },
@@ -81,7 +79,6 @@ const EMPTY_BINDING = {
   facebook: [],
   pinterest: [],
   '3speak': [],
-  rumble: [],
   fanvue: [],
   telegram: [],
   tumblr: [], ghost: [],
@@ -103,7 +100,6 @@ function mockSupabase(
     signEmptyUrlPaths?: string[];
     signNullDataPaths?: string[];
     isApiKey?: boolean;
-    personaIds?: string[] | null;
     personas?: Array<{
       id: string;
       name: string;
@@ -289,17 +285,16 @@ describe('GET /api/persona/list', () => {
     );
   });
 
-  it('does not let a scoped key see another persona binding', async () => {
+  it('shows an API key every persona and binding of its owner', async () => {
     const { bindingFilters } = mockSupabase({
       isApiKey: true,
-      personaIds: ['p-1'],
     });
 
     const res = await GET(new Request('http://localhost:3434/api/persona/list'));
     const body = (await res.json()) as { personas: Array<{ id: string; boundAccounts?: Record<string, string[]> }> };
 
-    expect(body.personas.map((p) => p.id)).toEqual(['p-1']);
-    expect(bindingFilters.personaIds).toEqual(['p-1']);
+    expect(body.personas.map((p) => p.id)).toEqual(['p-1', 'p-2']);
+    expect(bindingFilters.personaIds).toEqual(['p-1', 'p-2']);
     expect(body.personas[0].boundAccounts).toEqual({
       ...EMPTY_BINDING,
       youtube: ['yt-1'],

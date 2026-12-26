@@ -79,18 +79,18 @@ describe('fetchLast24h', () => {
     expect(result.asOf).not.toBeNull();
   });
 
-  it('asks the series store for the posts it loaded, scoped to the account', async () => {
+  it('asks the series store for the posts it loaded, for the requested account', async () => {
     await fetchLast24h(supabase, USER, query({ accountId: ACCOUNT }));
 
     expect(youtubeSeriesForMock).toHaveBeenCalledWith(supabase, USER, POSTS, ACCOUNT, { refresh: 'background' });
   });
 
-  it('passes the persona filter through, and the cross-persona option when given', async () => {
+  it('passes the requested persona filter through', async () => {
     await fetchLast24h(supabase, USER, query({ personaId: PERSONA }));
-    expect(loadLivePostsMock).toHaveBeenLastCalledWith(supabase, USER, { personaId: PERSONA, personaIds: null });
+    expect(loadLivePostsMock).toHaveBeenLastCalledWith(supabase, USER, { personaId: PERSONA });
 
-    await fetchLast24h(supabase, USER, query({ personaId: PERSONA }), { personaIds: [PERSONA] });
-    expect(loadLivePostsMock).toHaveBeenLastCalledWith(supabase, USER, { personaId: PERSONA, personaIds: [PERSONA] });
+    await fetchLast24h(supabase, USER, query());
+    expect(loadLivePostsMock).toHaveBeenLastCalledWith(supabase, USER, { personaId: null });
   });
 
   it('returns an empty day when the user has no live posts', async () => {

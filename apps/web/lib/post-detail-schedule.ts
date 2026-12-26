@@ -11,7 +11,6 @@ export interface ScheduleDetailRow {
     pinterest_account_ids: string[] | null;
     pinterest_board_id: string | null;
     threespeak_account_ids: string[] | null;
-    rumble_account_ids: string[] | null;
     fanvue_account_ids: string[] | null;
     telegram_account_ids: string[] | null;
     tumblr_account_ids: string[] | null;
@@ -38,7 +37,6 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
   const pinterestAccountIdsOut = scheduleRow.pinterest_account_ids ?? [];
   const pinterestBoardIdOut = scheduleRow.pinterest_board_id ?? null;
   const threespeakAccountIdsOut = scheduleRow.threespeak_account_ids ?? [];
-  const rumbleAccountIdsOut = scheduleRow.rumble_account_ids ?? [];
   const fanvueAccountIdsOut = scheduleRow.fanvue_account_ids ?? [];
   const telegramAccountIdsOut = scheduleRow.telegram_account_ids ?? [];
   const tumblrAccountIdsOut = scheduleRow.tumblr_account_ids === null || scheduleRow.tumblr_account_ids === undefined ? [] : scheduleRow.tumblr_account_ids;
@@ -66,7 +64,6 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
     pinterestAccountIds: pinterestAccountIdsOut,
     pinterestBoardId: pinterestBoardIdOut,
     threespeakAccountIds: threespeakAccountIdsOut,
-    rumbleAccountIds: rumbleAccountIdsOut,
     fanvueAccountIds: fanvueAccountIdsOut,
     telegramAccountIds: telegramAccountIdsOut,
     tumblrAccountIds: tumblrAccountIdsOut,

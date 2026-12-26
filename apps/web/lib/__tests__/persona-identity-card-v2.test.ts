@@ -8,7 +8,6 @@ import {
   parseIdentityCardJson,
   parseIdentityCardValue,
 } from '@/lib/contracts/persona-identity-card';
-import { identityCardErrorKey } from '@/lib/persona-identity-card-form';
 import { FIXTURE_CARD, FIXTURE_CARD_V2, FIXTURE_CARD_V3 } from '@/test/identity-card-fixtures';
 
 function clone<T>(value: T): T {
@@ -93,7 +92,7 @@ describe('identity card v2', () => {
     const card = { ...clone(FIXTURE_CARD_V2), defaults: { style: 'casual', outfit: { one_piece: 'dress', top: 'shirt' } } };
     const result = parseIdentityCardValue(card);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(identityCardErrorKey(result.error)).toBe('identityCard.errOnePiece');
+    if (!result.ok) expect(result.error).toContain('one_piece');
   });
 
   it('keeps v1 cards from carrying v2 leaves or a style', () => {
@@ -131,13 +130,13 @@ describe('identity card byte budget', () => {
       ok: false,
       error: `identityCard: too large to store (at most ${IDENTITY_CARD_MAX_BYTES} bytes; accented or non-Latin text uses more bytes)`,
     });
-    if (!result.ok) expect(identityCardErrorKey(result.error)).toBe('identityCard.errTooLarge');
+    if (!result.ok) expect(result.error).toContain('too large to store');
   });
 
   it('rejects the same accented card sent as JSON text', () => {
     const result = parseIdentityCardJson(JSON.stringify(fullCard('é'.repeat(80))));
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(identityCardErrorKey(result.error)).toBe('identityCard.errTooLarge');
+    if (!result.ok) expect(result.error).toContain(`at most ${IDENTITY_CARD_MAX_BYTES} bytes`);
   });
 
   it('rejects an over-byte card that is not a valid shape with the shape error first', () => {

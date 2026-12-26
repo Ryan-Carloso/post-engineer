@@ -9,8 +9,8 @@ export const ListSchedulesShape = {
     .min(1)
     .optional()
     .describe('One persona, by name or id.'),
-  limit: z.number().int().min(1).max(SCHEDULE_LIST_MAX_LIMIT).default(20).describe('Default 20.'),
-  before: z.string().optional().describe('Previous nextBefore.'),
+  limit: z.number().int().min(1).max(SCHEDULE_LIST_MAX_LIMIT).default(20).describe(`Default 20, max ${SCHEDULE_LIST_MAX_LIMIT}.`),
+  before: z.string().optional().describe('Previous nextBefore, until null.'),
 };
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;

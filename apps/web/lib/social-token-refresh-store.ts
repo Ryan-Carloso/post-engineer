@@ -45,7 +45,7 @@ function toCandidate(row: CandidateRow): TokenRefreshCandidate | null {
   } catch (decryptError) {
     logger.error('[token-refresh] stored token could not be decrypted', decryptError, {
       provider: row.provider,
-      accountId: row.provider_account_id,
+      account_id: row.provider_account_id,
     });
     return null;
   }

@@ -20,7 +20,7 @@ function row(index: number) {
     created_at: `2026-10-01T00:00:00.${String(index).padStart(6, '0')}+00:00`,
     providers: ['youtube'], youtube_account_ids: ['yt-1'], instagram_account_ids: [], linkedin_account_ids: [],
     bluesky_account_ids: [], threads_account_ids: [], facebook_account_ids: [], pinterest_account_ids: [],
-    pinterest_board_id: null, threespeak_account_ids: [], rumble_account_ids: [], fanvue_account_ids: [],
+    pinterest_board_id: null, threespeak_account_ids: [], fanvue_account_ids: [],
     telegram_account_ids: [], tumblr_account_ids: [], ghost_account_ids: [], wordpress_account_ids: [],
     blogger_account_ids: [], mastodon_account_ids: [], devto_account_ids: [], hashnode_account_ids: [],
     days_of_week: null, start_hour: null, end_hour: null, posts_per_day: 1, timezone: 'UTC', active: true,

@@ -12,7 +12,7 @@ import {
 } from '../contracts/accounts.js';
 import { GetPersonaPublishingAccountsSchema } from '../tools-publishing-accounts.js';
 
-const ALL_PROVIDERS = ['youtube', 'instagram', 'linkedin', 'bluesky', 'threads', 'facebook', 'pinterest', 'fanvue', '3speak', 'rumble', 'telegram', 'tumblr', 'wordpress'] as const;
+const ALL_PROVIDERS = ['youtube', 'instagram', 'linkedin', 'bluesky', 'threads', 'facebook', 'pinterest', 'fanvue', '3speak', 'telegram', 'tumblr', 'wordpress'] as const;
 
 describe('accounts tool-contract equivalence', () => {
   it('disconnect accepts every provider on both sides', () => {
@@ -49,7 +49,6 @@ describe('accounts tool-contract equivalence', () => {
     const direct: Array<{ provider: string; extra: Record<string, string> }> = [
       { provider: 'bluesky', extra: { handle: 'user.bsky.social', appPassword: 'secret' } },
       { provider: '3speak', extra: { username: 'alice', postingKey: '5Kkey' } },
-      { provider: 'rumble', extra: { channelId: 'chan-1', accessToken: 'a'.repeat(40) } },
       { provider: 'telegram', extra: { botToken: '123:abc', chatId: '-1001', chatType: 'channel' } },
       { provider: 'wordpress', extra: { siteUrl: 'https://example.com', username: 'alice', applicationPassword: 'abcd efgh' } },
     ];

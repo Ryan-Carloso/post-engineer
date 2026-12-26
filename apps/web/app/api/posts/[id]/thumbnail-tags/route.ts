@@ -5,7 +5,6 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isUuid } from '@/lib/schedule-slot-id';
-import { personaScopeOf } from '@/lib/post-detail';
 import { personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { firstIssue } from '@/lib/contracts/persona-memory';
@@ -49,7 +48,7 @@ async function putHandler(request: Request, context: { params: Promise<{ id: str
   const supabase = createSupabaseServiceClient();
   let saved: TagOutcome;
   try {
-    const taggable = await loadTaggablePost(supabase, auth.userId, id, personaScopeOf(auth));
+    const taggable = await loadTaggablePost(supabase, auth.userId, id);
     saved = taggable === 'ok'
       ? await savePostThumbnailTags(supabase, auth.userId, id, parsed.data.tags, thumbnailTagSourceFor(auth))
       : { kind: taggable };

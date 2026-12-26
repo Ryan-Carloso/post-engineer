@@ -85,7 +85,7 @@ export function ModalShell({
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onBackdropClose?.();
       }}
@@ -98,7 +98,7 @@ export function ModalShell({
         aria-describedby={ariaDescribedBy}
         data-testid={dataTestId}
         tabIndex={-1}
-        className={cn('w-full rounded-2xl bg-card p-6 shadow-xl outline-none', className)}
+        className={cn('w-full motion-dialog rounded-2xl bg-card p-6 shadow-xl outline-none', className)}
       >
         {children}
       </div>

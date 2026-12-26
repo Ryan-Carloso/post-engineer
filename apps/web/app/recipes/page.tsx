@@ -6,7 +6,7 @@ import ApiKeysSection from '@/components/ui/api-keys-section';
 import McpDocsSection from '@/components/ui/mcp-docs-section';
 import { useSignedIn } from '@/components/session-gate';
 import { PageHeader } from '@/components/ui/page-header';
-import { ComposeIcon } from '@/lib/ui';
+import MyPromptsSection from './components/my-prompts-section';
 import HubStep from './components/hub-step';
 import SignInCta from './components/sign-in-cta';
 
@@ -41,26 +41,25 @@ export default function RecipesPage() {
   }, [keyCreations]);
 
   return (
-    <div className="mx-auto flex w-full max-w-375 flex-col gap-8 lg:gap-10">
-      <PageHeader variant="dark" icon={<ComposeIcon />} title={t('recipes.title')} description={t('recipes.subtitle')} />
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 lg:gap-10">
-        <HubStep number={1} title={t('recipes.stepKeyTitle')} hint={t('recipes.stepKeyHint')}>
-          {signedIn ? (
-            <ApiKeysSection onKeyCreated={onKeyCreated} />
-          ) : (
-            <SignInCta label={t('recipes.signInCta')} hint={t('recipes.signInHint')} />
-          )}
-        </HubStep>
-        <HubStep
-          number={2}
-          title={t('recipes.stepSetupTitle')}
-          hint={t('recipes.stepSetupHint')}
-          sectionRef={setupRef}
-          highlighted={highlightSetup}
-        >
-          <McpDocsSection />
-        </HubStep>
-      </div>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-12">
+      <PageHeader title={t('recipes.title')} />
+      <HubStep number={1} title={t('recipes.stepKeyTitle')} hint={t('recipes.stepKeyHint')}>
+        {signedIn ? (
+          <ApiKeysSection onKeyCreated={onKeyCreated} />
+        ) : (
+          <SignInCta label={t('recipes.signInCta')} hint={t('recipes.signInHint')} />
+        )}
+      </HubStep>
+      <HubStep
+        number={2}
+        title={t('recipes.stepSetupTitle')}
+        hint={t('recipes.stepSetupHint')}
+        sectionRef={setupRef}
+        highlighted={highlightSetup}
+      >
+        <McpDocsSection />
+      </HubStep>
+      {signedIn && <MyPromptsSection />}
     </div>
   );
 }

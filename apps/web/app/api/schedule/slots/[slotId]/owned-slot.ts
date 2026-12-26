@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
@@ -47,7 +46,6 @@ export async function loadOwnedSlot(
   supabase: ReturnType<typeof createSupabaseServiceClient>,
   slotId: string,
   userId: string,
-  personaScope: readonly string[] | null,
 ): Promise<OwnedSlot | { error: NextResponse }> {
   const { data: slot, error } = await supabase
     .from('scheduled_posts')
@@ -86,11 +84,7 @@ export async function loadOwnedSlot(
     };
   }
   const scheduleRow = schedule as ScheduleRow | null;
-  if (
-    !scheduleRow ||
-    scheduleRow.user_id !== userId ||
-    (personaScope !== null && scheduleRow.persona_id !== null && scheduleRow.persona_id !== undefined && !isPersonaAllowed(personaScope, scheduleRow.persona_id))
-  ) {
+  if (!scheduleRow || scheduleRow.user_id !== userId) {
     return { error: apiErrorResponse(404, 'Slot not found.', { route: 'SLOT_OPS /api/schedule/slots' }) };
   }
   const publishMode = scheduleRow.publish_mode === 'asap' ? 'asap' : 'scheduled';

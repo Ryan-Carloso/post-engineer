@@ -8,6 +8,7 @@ import { FIRST_WEEKDAY, buildMonthGrid, gridRange, monthKey } from './calendar-d
 
 const PREFETCH_IDLE_TIMEOUT_MS = 2500;
 const PREFETCH_FALLBACK_DELAY_MS = 800;
+const PREFETCH_STALE_TIME_MS = 5 * 60_000;
 
 export function useMonthPrefetch(year: number, month: number, locale: Locale, enabled: boolean): void {
   const queryClient = useQueryClient();
@@ -16,9 +17,10 @@ export function useMonthPrefetch(year: number, month: number, locale: Locale, en
   const prefetchMonth = useCallback(
     (targetYear: number, targetMonth: number) => {
       const range = gridRange(buildMonthGrid(targetYear, targetMonth, firstWeekday));
-      void queryClient.prefetchQuery(
-        scheduleRangeQueryOptions(monthKey(targetYear, targetMonth), range.from, range.to),
-      );
+      void queryClient.prefetchQuery({
+        ...scheduleRangeQueryOptions(monthKey(targetYear, targetMonth), range.from, range.to),
+        staleTime: PREFETCH_STALE_TIME_MS,
+      });
     },
     [queryClient, firstWeekday],
   );

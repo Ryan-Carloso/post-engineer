@@ -2,7 +2,7 @@
 
 > Post Engineer lets AI agents schedule and auto-publish videos and images
 > they made elsewhere to YouTube, Instagram, LinkedIn, Threads, Facebook Pages,
-> Bluesky, Rumble and more. Personas group the publishing accounts of one
+> Bluesky and more. Personas group the publishing accounts of one
 > brand or character. Post Engineer does not generate media: bring the file
 > from your own tool. Publishing is free during the closed beta; request access in the WhatsApp group.
 > Post Engineer is open source under the Apache-2.0 license
@@ -89,7 +89,7 @@
   creates products and pricing, tracked checkout links attribute revenue to posts, gross before Whop
   fees and taxes.
 - Live: `live` (`get`), `live_write` (`create`, `end`, `pairing_code`). Go live on YouTube, Facebook
-  and Rumble at once; create returns a session id and a pairing code for the local runner, never stream keys.
+  and Kick at once; create returns a session id and a pairing code for the local runner, never stream keys.
 - Prompts: prompt recipes live in local skill files; official skills are read with the skills tool
   or as MCP resources at `skill://official/<slug>` and managed with
   `post-engineer-mcp skills install|list|export`.

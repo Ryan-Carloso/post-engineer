@@ -43,7 +43,7 @@ export function thumbnailTagsOperationSchemas({ success, object, str }) {
       }),
       extraResponses: {
         400: `Invalid input, or ${THUMBNAIL_TAGS_YOUTUBE_ONLY}.`,
-        404: 'No such post, or a persona-scoped API key whose scope does not hold the post persona.',
+        404: 'No such post.',
         409: 'An agent wrote over tags the owner set.',
       },
     },

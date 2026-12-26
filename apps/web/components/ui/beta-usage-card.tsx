@@ -3,21 +3,14 @@
 import { useI18n } from '@/lib/i18n/provider';
 import { betaMonthlyPostLimitLabel } from '@/lib/beta-limits';
 import { LANGUAGE_TAGS } from '@/lib/relative-time';
+import { RollingNumber } from '@/components/motion/rolling-number';
 import { cn } from '@/lib/utils';
-import { CommunityLinks } from '@/components/ui/community-links';
+import { WHATSAPP_GROUP_URL } from '@/lib/public-links';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
 
 export type BetaUsageState =
   | { kind: 'admitted'; published: number; limit: number | null; resetsAt: Date }
   | { kind: 'waiting' };
-
-export interface BetaUsageCardProps {
-  state: BetaUsageState;
-  whatsappUrl: string;
-  whatsappGroupUrl: string;
-  githubUrl: string;
-}
 
 const NEAR_LIMIT_RATIO = 0.9;
 
@@ -37,15 +30,12 @@ function AdmittedUsage({ published, limit, resetsAt }: { published: number; limi
   const date = new Intl.DateTimeFormat(LANGUAGE_TAGS[locale], { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(resetsAt);
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <Badge variant="brand" className="gap-1.5">
-          <span className="size-1.5 rounded-full bg-brand" aria-hidden />
-          {t('access.usageBadge')}
-        </Badge>
-        <span data-testid="beta-usage-count" className="text-xs font-bold text-ink tabular-nums">
-          {shown}/{label}
+      <p className="flex items-baseline justify-between gap-2 text-xs text-muted-text">
+        <span>{t('access.usageBadge')}</span>
+        <span data-testid="beta-usage-count" className="font-semibold text-ink tabular-nums">
+          <RollingNumber value={String(shown)} amount={shown} />/{label}
         </span>
-      </div>
+      </p>
       {limit !== null && (
         <div
           role="progressbar"
@@ -53,7 +43,7 @@ function AdmittedUsage({ published, limit, resetsAt }: { published: number; limi
           aria-valuemin={0}
           aria-valuemax={limit}
           aria-valuenow={shown}
-          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-sunken"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken"
         >
           <div
             data-testid="beta-usage-bar"
@@ -62,14 +52,11 @@ function AdmittedUsage({ published, limit, resetsAt }: { published: number; limi
           />
         </div>
       )}
-      {reached ? (
-        <p className="mt-2 text-xs leading-snug font-semibold text-destructive">{t('access.usageLimitReached', { date })}</p>
-      ) : (
-        <>
-          <p className="mt-2 text-xs leading-snug text-ink">{t('access.usageCount', { published: shown, limit: label })}</p>
-          <p className="text-xs leading-snug text-faint">{t('access.usageResets', { date })}</p>
-        </>
-      )}
+      {reached || near ? (
+        <p className={cn('mt-2 text-xs leading-snug font-medium', reached ? 'text-destructive' : 'text-muted-text')}>
+          {t(reached ? 'access.usageLimitReached' : 'access.usageResets', { date })}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -83,21 +70,24 @@ function WaitingNotice() {
         {t('access.betaFullBadge')}
       </Badge>
       <p className="mt-2 text-xs leading-snug text-muted-text">{t('access.betaFullText')}</p>
+      <a
+        href={WHATSAPP_GROUP_URL}
+        target="_blank"
+        rel="noreferrer"
+        data-testid="beta-waiting-group"
+        className="mt-2 inline-flex text-xs font-semibold text-ink underline underline-offset-4"
+      >
+        {t('access.communityWhatsappGroup')}
+      </a>
     </>
   );
 }
 
-export function BetaUsageCard({ state, whatsappUrl, whatsappGroupUrl, githubUrl }: BetaUsageCardProps) {
+export function BetaUsageCard({ state }: { state: BetaUsageState }) {
   return (
-    <Card as="section" data-testid="beta-usage-card" padding="sm">
+    <section data-testid="beta-usage-card" className="px-2">
       {state.kind === 'admitted' && <AdmittedUsage published={state.published} limit={state.limit} resetsAt={state.resetsAt} />}
       {state.kind === 'waiting' && <WaitingNotice />}
-      <CommunityLinks
-        whatsappUrl={whatsappUrl}
-        whatsappGroupUrl={whatsappGroupUrl}
-        githubUrl={githubUrl}
-        className="mt-3 border-t border-hairline pt-3"
-      />
-    </Card>
+    </section>
   );
 }

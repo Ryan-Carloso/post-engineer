@@ -74,6 +74,7 @@ vi.mock('@/lib/oauth-utils', async (importOriginal) => {
 });
 
 import { BloggerError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
 import { GET as startGET } from '@/app/api/blogger-connect/start/route';
 import { GET as callbackGET } from '@/app/api/blogger-connect/callback/route';
 import { GET as blogsGET } from '@/app/api/blogger-connect/blogs/route';
@@ -259,6 +260,31 @@ describe('GET /api/blogger-connect/callback', () => {
       data: { code: 'BLOGGER_CONNECT_FAILED' },
     });
     expect(h.reportProfileFetchFailed).toHaveBeenCalledTimes(3);
+  });
+
+  it('warns with the permission to tick when consent omits the Blogger scope', async () => {
+    const failure = new BloggerError(
+      'insufficient_permissions',
+      'Google did not grant the Blogger permission. Connect again and tick the Blogger permission box.',
+      403,
+      { detail: 'granted_scopes=https://www.googleapis.com/auth/userinfo.email' },
+    );
+    h.exchangeBloggerCode.mockRejectedValueOnce(failure);
+    const res = await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`));
+    await expect(res.json()).resolves.toMatchObject({
+      type: 'blogger-oauth-error',
+      data: {
+        code: 'BLOGGER_SCOPE_NOT_GRANTED',
+        error: expect.stringContaining('tick the Blogger permission'),
+      },
+    });
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[blogger-connect/callback] Blogger permission not granted', {
+      user_id: 'user-1',
+      grantedScopes: ['https://www.googleapis.com/auth/userinfo.email'],
+    });
+    expect(h.reportProfileFetchFailed).toHaveBeenCalledWith('blogger', 'connect', failure, 'user-1');
+    expect(h.storeBloggerPendingSelection).not.toHaveBeenCalled();
   });
 
   it('fails before storing pending state when the flow has no redirect uri', async () => {
