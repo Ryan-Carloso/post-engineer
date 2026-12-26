@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
@@ -74,7 +73,7 @@ function libErrorToResponse(route: string, error: unknown): NextResponse {
 }
 
 interface RouteContext {
-  auth: { userId: string; personaIds?: string[] | null | undefined; isApiKey?: boolean; isOAuth?: boolean };
+  auth: { userId: string; isApiKey?: boolean; isOAuth?: boolean };
   supabase: SupabaseClient;
   personaId: string;
 }
@@ -101,13 +100,6 @@ async function resolveContext(request: Request, route: string): Promise<RouteCon
     });
   }
   const personaId = parsed.personaId;
-  if (!isPersonaAllowed(auth.personaIds, personaId)) {
-    return apiErrorResponse(403, 'This API key cannot access this persona.', {
-      route,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-      field: 'personaId',
-    });
-  }
   return { auth, supabase, personaId };
 }
 

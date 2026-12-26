@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -47,7 +47,8 @@ vi.mock('@/lib/ui', () => ({
   INPUT_CLASS: '',
   ProfileIcon: () => <span data-testid="icon-profile" />,
   KeyIcon: () => <span data-testid="icon-key" />,
-  CoinsIcon: () => <span data-testid="icon-coins" />,
+  WhatsAppIcon: () => <span data-testid="icon-whatsapp" />,
+  GitHubIcon: () => <span data-testid="icon-github" />,
 }));
 
 vi.mock('@/lib/i18n/provider', async () => {
@@ -122,19 +123,19 @@ describe('AccountPanel', () => {
     expect(screen.getByText('T')).toBeInTheDocument();
   });
 
-  it('renders the user block as a link to /account', () => {
+  it('shows who is signed in without linking to the page it is on', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
-    const link = screen.getByTestId('profile-user-link');
-    expect(link).toHaveAttribute('href', '/account');
-    expect(link).toHaveTextContent('Test User');
+    const card = screen.getByTestId('profile-user-card');
+    expect(card).toHaveTextContent('Test User');
+    expect(card.closest('a')).toBeNull();
   });
 
 
-  it('renders the build version without requesting it when showVersionBadge is set', () => {
+  it('renders the build version without requesting it', () => {
     vi.stubEnv('VERSION', '1.8.0');
     vi.stubEnv('PR_NUMBER', '');
     vi.stubEnv('BUILD', '502');
-    render(<AccountPanel showVersionBadge />, { wrapper: createWrapper() });
+    render(<AccountPanel />, { wrapper: createWrapper() });
     expect(screen.getByTestId('version-badge')).toHaveTextContent('BETA - 1.8.0 (502)');
     expect(mockFetch).not.toHaveBeenCalledWith('/api/version', expect.anything());
   });
@@ -142,12 +143,13 @@ describe('AccountPanel', () => {
 
 
 
-  it('renders the API key row linking to the setup page, named like the nav tab', () => {
+  it('names an account without a display name instead of a provider brand', () => {
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: { ...SESSION_USER, user_metadata: {} },
+      isLoading: false,
+    } as never);
     render(<AccountPanel />, { wrapper: createWrapper() });
-    const link = screen.getByTestId('profile-api-keys-link');
-    expect(link).toHaveAttribute('href', '/recipes');
-    expect(link).toHaveTextContent('nav.setup');
-    expect(within(link).getByTestId('icon-key')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-user-card')).toHaveTextContent('account.unnamed');
   });
 
   it('renders no token balance and no billing row', () => {
@@ -367,7 +369,7 @@ describe('AccountPanel', () => {
       isLoading: false,
     } as never);
     render(<AccountPanel />, { wrapper: createWrapper() });
-    expect(screen.queryByTestId('profile-user-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('profile-user-card')).not.toBeInTheDocument();
     expect(screen.queryByTitle('nav.signOut')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'PT' })).toBeInTheDocument();
   });
@@ -403,7 +405,7 @@ describe('AccountPanel', () => {
         ),
       );
       expect(recoverableErrors).toEqual([]);
-      expect(container.querySelector('[data-testid="profile-user-link"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="profile-user-card"]')).not.toBeNull();
     } finally {
       const mounted = root;
       if (mounted !== undefined) act(() => mounted.unmount());

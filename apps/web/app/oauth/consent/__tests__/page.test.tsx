@@ -22,15 +22,15 @@ vi.mock('@/lib/oauth/resolve-client', () => ({
 }));
 
 import OAuthConsentPage from '../page';
-import { OAUTH_PERSONA_SCOPE_NOTICE } from '@/lib/oauth/persona-scope-notice';
+import { OAUTH_PERSONA_NOTICE } from '@/lib/oauth/oauth-persona-notice';
 
 describe('/oauth/consent', () => {
   it('tells the user, before approval, that the grant reaches every persona', async () => {
     render(await OAuthConsentPage({ searchParams: Promise.resolve({ request: 'consent-token' }) }));
-    const notice = screen.getByTestId('oauth-persona-scope-notice');
-    expect(notice).toHaveTextContent(OAUTH_PERSONA_SCOPE_NOTICE);
-    expect(OAUTH_PERSONA_SCOPE_NOTICE).toContain('todas as suas personas');
-    expect(OAUTH_PERSONA_SCOPE_NOTICE).toContain('inclusive as que você criar depois');
+    const notice = screen.getByTestId('oauth-persona-notice');
+    expect(notice).toHaveTextContent(OAUTH_PERSONA_NOTICE);
+    expect(OAUTH_PERSONA_NOTICE).toContain('todas as suas personas');
+    expect(OAUTH_PERSONA_NOTICE).toContain('inclusive as que você criar depois');
     const approve = screen.getByRole('button', { name: 'Autorizar acesso' });
     expect(notice.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

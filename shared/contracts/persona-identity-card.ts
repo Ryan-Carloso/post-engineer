@@ -217,7 +217,7 @@ export const SceneSchema = z.strictObject({
 });
 export type Scene = z.infer<typeof SceneSchema>;
 
-export type ParsedCardInput<T> = { ok: true; value: T } | { ok: false; error: string };
+type ParsedCardInput<T> = { ok: true; value: T } | { ok: false; error: string };
 
 function pathLabel(root: string, path: ReadonlyArray<PropertyKey>): string {
   return path.reduce<string>(

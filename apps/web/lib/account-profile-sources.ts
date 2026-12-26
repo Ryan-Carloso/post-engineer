@@ -191,14 +191,6 @@ const threespeak: ProfileSource = {
   },
 };
 
-const rumble: ProfileSource = {
-  pictureKey: 'profilePictureUrl',
-  applies: () => false,
-  async fetch() {
-    throw new Error('RUMBLE_PROFILE_UNAVAILABLE: Rumble has no profile API');
-  },
-};
-
 const fanvue: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: always,
@@ -390,7 +382,6 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   facebook,
   pinterest,
   '3speak': threespeak,
-  rumble,
   fanvue,
   telegram,
   tumblr,

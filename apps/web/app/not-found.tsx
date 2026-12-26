@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { NotFoundView } from '@/components/not-found-view';
-import { SessionGate } from '@/components/session-gate';
+import { RootNotFound } from '@/components/root-not-found';
 import { isSelfHosted } from '@/lib/self-hosted';
 
 export const metadata: Metadata = {
@@ -9,13 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function NotFound() {
-  return (
-    <SessionGate
-      selfHosted={isSelfHosted()}
-      scope="[not-found]"
-      signedOutFrame={<main className="flex min-h-screen items-center justify-center bg-surface" />}
-    >
-      <NotFoundView />
-    </SessionGate>
-  );
+  return <RootNotFound selfHosted={isSelfHosted()} />;
 }

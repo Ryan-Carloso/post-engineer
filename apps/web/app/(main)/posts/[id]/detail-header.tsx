@@ -26,10 +26,9 @@ export const DetailHeader = ({
   const handleEdit = (): void => {
     document.dispatchEvent(new CustomEvent('post:edit-request'));
   };
-  const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         <Link
           href="/posts"
           aria-label={t('posts.back')}
@@ -37,11 +36,8 @@ export const DetailHeader = ({
         >
           <ArrowLeft className="size-4" />
         </Link>
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-violet-600 text-sm font-bold text-white">
-          {initials}
-        </span>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-primary">{title}</h1>
+        <div className="min-w-0">
+          <h1 className="text-xl leading-tight font-semibold tracking-tight text-ink sm:text-2xl">{title}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span className="relative inline-flex">
               <Badge variant="outline" className={`border-transparent font-bold ${statusStyle}`}>
@@ -54,7 +50,7 @@ export const DetailHeader = ({
         </div>
       </div>
       {canEdit && (
-        <Button type="button" size="sm" variant="secondary" className="rounded-full bg-white/10 px-5 text-primary hover:bg-white/15" data-testid="detail-header-edit" onClick={handleEdit}>
+        <Button type="button" size="sm" variant="outline" data-testid="detail-header-edit" onClick={handleEdit}>
           {t('posts.editShort')}
         </Button>
       )}

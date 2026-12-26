@@ -6,7 +6,6 @@ import type { ApiKeyItem } from '@/lib/api-keys-client';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import type { PermissionPersona } from '@/components/ui/api-key-permissions-form';
 
 const MAX_VISIBLE_KEYS = 4;
 
@@ -55,13 +54,11 @@ function KeyActions({
 
 export default function ApiKeysTable({
   keys,
-  personas,
   busy,
   onEdit,
   onRevoke,
 }: {
   keys: ApiKeyItem[];
-  personas: PermissionPersona[];
   busy: boolean;
   onEdit: (id: string) => void;
   onRevoke: (id: string) => void;
@@ -69,14 +66,6 @@ export default function ApiKeysTable({
   const { t } = useI18n();
   const [showAll, setShowAll] = useState(false);
   const visibleKeys = showAll ? keys : keys.slice(0, MAX_VISIBLE_KEYS);
-  const personaNames = new Map(personas.map((persona) => [persona.id, persona.name]));
-
-  const scopeLabel = (key: ApiKeyItem): string => {
-    if (key.personaIds === null || key.personaIds === undefined) return t('apiKeys.scopeAll');
-    if (key.personaIds.length === 0) return t('apiKeys.scopeNone');
-    const names = key.personaIds.flatMap((id) => personaNames.get(id) ?? []);
-    return t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') });
-  };
   const lastUsedLabel = (key: ApiKeyItem): string =>
     key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString() : t('apiKeys.neverUsed');
 
@@ -101,8 +90,8 @@ export default function ApiKeysTable({
                   <span className="block font-semibold text-ink">{key.name}</span>
                   <code className="mt-0.5 block font-mono text-xs text-faint">{key.keyPrefix}</code>
                 </td>
-                <td className="px-4 py-3.5 text-muted-text" data-testid={`api-key-scope-${key.id}`}>
-                  {scopeLabel(key)}
+                <td className="px-4 py-3.5 text-muted-text" data-testid={`api-key-personas-${key.id}`}>
+                  {t('apiKeys.allPersonas')}
                 </td>
                 <td className="px-4 py-3.5 text-muted-text">{lastUsedLabel(key)}</td>
                 <td className="px-4 py-3.5">
@@ -133,7 +122,7 @@ export default function ApiKeysTable({
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-text">
                   <code className="font-mono">{key.keyPrefix}</code>
-                  <span>{scopeLabel(key)}</span>
+                  <span>{t('apiKeys.allPersonas')}</span>
                   <span>
                     {key.lastUsedAt
                       ? t('apiKeys.lastUsed', { date: new Date(key.lastUsedAt).toLocaleDateString() })

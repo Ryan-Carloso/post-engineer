@@ -151,7 +151,7 @@ describe('runActivityHookWith', () => {
     const h = harness({ claim: vi.fn(async () => { throw new Error('db down'); }) });
     await expect(runActivityHookWith(h.deps, USER)).resolves.toMatchObject({ claimed: false });
     expect(h.warn).toHaveBeenCalledTimes(1);
-    expect(h.warn.mock.calls[0]?.[1]).toMatchObject({ userId: USER, error: 'db down' });
+    expect(h.warn.mock.calls[0]?.[1]).toMatchObject({ user_id: USER, error: 'db down' });
   });
 
   it('logs a failed repair once, keeps what was done, still runs the other repairs and never throws', async () => {
@@ -160,7 +160,7 @@ describe('runActivityHookWith', () => {
     expect(report).toMatchObject({ claimed: true, slots: 2, tokens: 0, metrics: true, budgetSpent: false });
     expect(h.deps.syncMetrics).toHaveBeenCalledWith(USER);
     expect(h.warn).toHaveBeenCalledTimes(1);
-    expect(h.warn.mock.calls[0]?.[1]).toMatchObject({ userId: USER, error: 'tokens: read failed' });
+    expect(h.warn.mock.calls[0]?.[1]).toMatchObject({ user_id: USER, error: 'tokens: read failed' });
   });
 
   it('logs every failed repair in one line', async () => {

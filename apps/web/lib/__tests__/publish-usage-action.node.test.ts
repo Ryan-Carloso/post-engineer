@@ -79,6 +79,6 @@ describe('readPublishUsage', () => {
     const cause = new Error('monthly post count failed: down');
     readMonthlyPublishedPosts.mockRejectedValue(cause);
     await expect(readPublishUsage()).resolves.toEqual({ success: false, error: 'publish usage unavailable' });
-    expect(logger.error).toHaveBeenCalledWith('[access] could not read the publish usage', cause, { userId: 'user-1' });
+    expect(logger.error).toHaveBeenCalledWith('[access] could not read the publish usage', cause, { user_id: 'user-1' });
   });
 });

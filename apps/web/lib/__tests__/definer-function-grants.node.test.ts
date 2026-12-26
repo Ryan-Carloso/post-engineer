@@ -150,7 +150,6 @@ describe('definer-function-grants', () => {
         'find_user_captions_due',
         'find_user_post_metrics_due',
         'get_metrics_coverage',
-        'grant_created_persona_to_api_key',
         'hit_rate_limit',
         'list_owner_alert_suppressed',
         'mark_publish_unknown',

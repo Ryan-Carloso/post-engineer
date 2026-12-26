@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { UUID, parseLast24hQuery } from '@/lib/metrics/metrics-query';
+import { parseLast24hQuery } from '@/lib/metrics/metrics-query';
 import { fetchLast24h } from '@/lib/metrics/last-24h-fetch';
 
 const ROUTE = 'GET /api/metrics/last-24h';
@@ -28,9 +27,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const result = await fetchLast24h(createSupabaseServiceClient(), auth.userId, parsed.query, {
-      personaIds: isScopedApiKey(auth) ? (auth.personaIds ?? []).filter((id) => UUID.test(id)) : null,
-    });
+    const result = await fetchLast24h(createSupabaseServiceClient(), auth.userId, parsed.query);
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     logger.error('[api/metrics/last-24h] query failed', error);

@@ -297,7 +297,7 @@ describe('queueDirectPublish', () => {
     const { deps } = setup({ db });
     await expect(queueDirectPublish(deps, USER, instagram, 'log-1')).rejects.toThrow(/slot insert failed: slot write failed/);
     expect(db.deletes).toHaveLength(1);
-    expect(logger.error).toHaveBeenCalledWith('[publish-by-id] schedule cleanup failed', { message: 'cleanup failed' }, { scheduleId: SCHEDULE_ID, userId: USER });
+    expect(logger.error).toHaveBeenCalledWith('[publish-by-id] schedule cleanup failed', { message: 'cleanup failed' }, { schedule_id: SCHEDULE_ID, user_id: USER });
   });
 
   it('uses the caption as the Mastodon slot description and stores mastodon_account_ids', async () => {

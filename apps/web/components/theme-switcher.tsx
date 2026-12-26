@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { ThemeToggle, type ThemeChoice } from '@/components/ui/theme-toggle';
+import { wipeFrom } from '@/lib/motion';
 import { useI18n } from '@/lib/i18n/provider';
 
 const subscribe = (): (() => void) => () => undefined;
@@ -20,7 +21,7 @@ export default function ThemeSwitcher({ className }: { className?: string }) {
     <ThemeToggle
       className={className}
       value={value}
-      onChange={setTheme}
+      onChange={(next, origin) => wipeFrom(origin, () => setTheme(next))}
       disabled={!mounted}
       labels={{ group: t('theme.label'), light: t('theme.light'), dark: t('theme.dark'), system: t('theme.system') }}
     />

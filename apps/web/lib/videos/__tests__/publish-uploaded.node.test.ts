@@ -9,7 +9,6 @@ vi.mock('@/lib/upload/facebook-handler', () => ({ handleFacebookUpload: vi.fn() 
 vi.mock('@/lib/upload/fanvue-handler', () => ({ handleFanvueUpload: vi.fn() }));
 vi.mock('@/lib/upload/linkedin-handler', () => ({ handleLinkedinUpload: vi.fn() }));
 vi.mock('@/lib/upload/pinterest-handler', () => ({ handlePinterestUpload: vi.fn() }));
-vi.mock('@/lib/upload/rumble-handler', () => ({ handleRumbleUpload: vi.fn() }));
 vi.mock('@/lib/upload/threads-handler', () => ({ handleThreadsUpload: vi.fn() }));
 vi.mock('@/lib/upload/threespeak-handler', () => ({ handleThreespeakUpload: vi.fn() }));
 vi.mock('@/lib/upload/telegram-handler', () => ({ handleTelegramUpload: vi.fn() }));
@@ -28,7 +27,6 @@ import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
 import { handleFanvueUpload } from '@/lib/upload/fanvue-handler';
 import { handleLinkedinUpload } from '@/lib/upload/linkedin-handler';
 import { handlePinterestUpload } from '@/lib/upload/pinterest-handler';
-import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
 import { handleTumblrUpload } from '@/lib/upload/tumblr-handler';
 import { handleGhostUpload } from '@/lib/upload/ghost-handler';
@@ -56,7 +54,6 @@ const HANDLER_BY_PROVIDER = {
   pinterest: handlePinterestUpload,
   fanvue: handleFanvueUpload,
   '3speak': handleThreespeakUpload,
-  rumble: handleRumbleUpload,
   telegram: handleTelegramUpload,
   tumblr: handleTumblrUpload,
   ghost: handleGhostUpload,
@@ -253,9 +250,6 @@ describe('parsePublishBody', () => {
         caption: '   ',
       }),
     ).toThrow(/description or caption/);
-    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'rumble', accountIds: ['x'], description: 'D' })).toThrow(
-      /title/,
-    );
     expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'fanvue', accountIds: ['x'], title: 'T' })).toThrow(
       /description/,
     );
@@ -280,9 +274,6 @@ describe('parsePublishBody', () => {
         description: 'D',
       }).accountIds,
     ).toEqual(['x']);
-    expect(
-      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'rumble', accountIds: ['x'], title: 'T', description: 'D' }).provider,
-    ).toBe('rumble');
     expect(
       parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'fanvue', accountIds: ['x'], title: 'T', description: 'D' }).provider,
     ).toBe('fanvue');

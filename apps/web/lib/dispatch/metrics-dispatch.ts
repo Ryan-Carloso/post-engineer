@@ -43,7 +43,7 @@ export async function syncMetricsAlarmWith(
     return 'scheduled';
   } catch (error) {
     deps.logger.warn('[dispatch] metrics alarm not set; it is set again on the next publish or activity', {
-      userId,
+      user_id: userId,
       error: error instanceof Error ? error.message : 'unknown error',
     });
     return 'failed';

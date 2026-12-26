@@ -1,7 +1,6 @@
 import { mcpToolDescEn } from './mcp-tools';
 
 const apiKeysBaseEn = {
-  title: 'API Keys',
   createSuccess: 'Key generated successfully!',
   copied: 'Copied!',
   copyKey: 'Copy key',
@@ -47,29 +46,16 @@ const apiKeysBaseEn = {
   agentSetupHintOpencode: 'Paste into an OpenCode session. It sets up opencode.json.',
   agentSetupHintOtherLocal: 'Paste into any agent that supports local MCP servers.',
   toolsTitle: 'Available tools',
-  toolsSubtitle: 'Here are the tools your AI agent gets access to after connecting.',
   
   
 } as const;
 
 const apiKeysI18nEn = {
-  subtitle: 'Create and manage keys for your agents.',
   nameOptionalLabel: 'Key name (optional)',
   defaultKeyName: 'My agent',
-  personasLabel: 'Personas this key can use',
-  personasAll: 'All personas',
-  personasAllHint: 'The key reaches every persona, including the ones you create later.',
-  personasSelected: 'Only the personas I choose',
-  personasSelectedHint: 'Choose at least one persona.',
-  personasSearch: 'Search personas',
-  personasSearchEmpty: 'No persona matches this search.',
-  personasNone: 'You have no persona yet. Your agent creates it after the setup, so turn on all personas for this key to reach it.',
-  personasLoading: 'Loading your personas…',
-  personasLoadError: 'Could not load your personas. Try again before saving this key.',
+  allPersonasHint: 'The key reaches every persona, including the ones you create later.',
   colPersonas: 'Personas',
-  scopeAll: 'All personas',
-  scopeNone: 'No personas',
-  scopeSome: '{count} persona(s): {names}',
+  allPersonas: 'All personas',
   keyCreatedTitle: 'Key created',
   keyCreatedSubtitle: '“{name}” is ready. Copy it and save it somewhere safe.',
   yourKey: 'Your API key',
@@ -89,15 +75,11 @@ const apiKeysI18nEn = {
   openCreate: 'New API key',
   createTitle: 'New API key',
   editTitle: 'Edit API key',
-  createSubtitle: 'Choose a name and the personas this key can act on.',
-  editSubtitle: 'Edit this key’s personas.',
+  createSubtitle: 'Choose a name. The key can act on all of your personas.',
+  editSubtitle: 'Edit this key’s name.',
   nameLabel: 'Name',
   namePlaceholder: 'E.g. CheckTheFilings integration',
-  personasHelp:
-    'The key can do everything in the personas you tick, or turn on all personas to reach every persona, including the ones you create later.',
   createSubmit: 'Create key →',
-  personaAi: 'Marks videos as AI-generated.',
-  personaStandard: 'Publishes without an AI label.',
 } as const;
 
 export const apiKeys = { ...apiKeysBaseEn, ...mcpToolDescEn, ...apiKeysI18nEn } as const;

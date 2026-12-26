@@ -73,6 +73,7 @@ function mockSlotsClient(options: {
   updateConflict?: boolean;
   promptVersion?: unknown;
   promptVersionError?: unknown;
+  boundAccounts?: unknown[];
 }) {
   const calls: ChainCall[] = [];
   const makeChain = (table: string) => {
@@ -122,7 +123,11 @@ function mockSlotsClient(options: {
     data: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 1024 },
     error: null,
   }));
+  const boundAccountsChain = {
+    select: () => ({ eq: async () => ({ data: options.boundAccounts ?? [], error: null }) }),
+  };
   const chains: Record<string, unknown> = {
+    persona_default_accounts: boundAccountsChain,
     post_thumbnail_tags: thumbnailTagsChain,
     prompt_versions: promptVersionsChain,
     scheduled_posts: postsChain,
@@ -137,9 +142,9 @@ function mockSlotsClient(options: {
   return { from, rpc, postsChain, schedulesChain, personasChain, calls };
 }
 
-function mockAuth(personaIds?: string[] | null) {
+function mockAuth() {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true, ...(personaIds === undefined ? {} : { personaIds }) },
+    auth: { userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true, keyId: 'key-1' },
     error: null,
   } as never);
 }
@@ -316,18 +321,18 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
     expect(client.calls.some((c) => c.op === 'delete')).toBe(false);
   });
 
-  it('returns 404 and does not delete a slot outside the API key persona scope', async () => {
+  it('deletes a slot of any persona of the owner with an API key', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T' },
       schedule: { id: 's1', user_id: USER_ID, persona_id: 'p-other' },
     });
-    mockAuth(['p-allowed']);
+    mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
 
     const response = await deleteSlot(SLOT_ID);
 
-    expect(response.status).toBe(404);
-    expect(client.rpc).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(client.rpc).toHaveBeenCalled();
   });
 
   it('returns 500 (not 404) and logs when the slot lookup hits a DB error', async () => {
@@ -957,18 +962,20 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 
-  it('returns 404 and does not update a slot outside the API key persona scope', async () => {
+  it('updates a slot of any persona of the owner with an API key', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
-      schedule: { id: 's1', user_id: USER_ID, persona_id: 'p-other' },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: 'p-other', providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+      persona: { id: 'p-other', name: 'Other' },
+      boundAccounts: [{ provider: 'youtube', provider_account_id: 'UC1' }],
     });
-    mockAuth(['p-allowed']);
+    mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
 
     const response = await patchSlot(SLOT_ID, { title: 'New' });
 
-    expect(response.status).toBe(404);
-    expect(client.calls.some((call) => call.op === 'update')).toBe(false);
+    expect(response.status).toBe(200);
+    expect(client.calls.some((call) => call.op === 'update')).toBe(true);
   });
 
   const planValidFailedSlot = {
@@ -1237,20 +1244,19 @@ describe('GET /api/schedule/slots/[slotId]', () => {
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
 
-  it('returns 404 and never reads prompt_versions for a slot outside the API key persona scope', async () => {
+  it('returns the slot to an API key for any persona of its owner', async () => {
     const client = mockSlotsClient({
       slot: { ...SLOT_DETAIL_ROW, prompt_version_id: PROMPT_VERSION_ID },
       schedule: SCHEDULE_ROW,
       persona: { id: 'p1', name: 'Viva Leve' },
       promptVersion: { slug: 'community-hook', title: 'Community hook', version: 2, source: 'user' },
     });
-    mockAuth(['p-allowed']);
+    mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
 
     const response = await getSlot();
 
-    expect(response.status).toBe(404);
-    expect(client.from).not.toHaveBeenCalledWith('prompt_versions');
+    expect(response.status).toBe(200);
   });
 
   it('logs at error level and returns the slot with a null prompt when the service read fails', async () => {

@@ -23,7 +23,7 @@ export const TOOL_DESCRIPTIONS = [
   ['commerce', 'Whop commerce for a persona, read-only: connection status, products, and revenue per post and persona, gross before Whop fees and taxes. Connecting and variant picking happen in the Post Engineer UI only.'],
   ['commerce_write', 'Create and publish a Whop product with pricing variants directly, and create the tracked checkout link for a post with the variant the user picked in the UI.'],
   ['live', 'Your live multistream session, read-only: destination status, links and errors. Stream keys are never returned.'],
-  ['live_write', 'Go live on YouTube, Facebook, Rumble and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result.'],
+  ['live_write', 'Go live on YouTube, Facebook and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result.'],
 ];
 
 export const MORE_SECTION = [

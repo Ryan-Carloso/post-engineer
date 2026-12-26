@@ -14,7 +14,6 @@ type RouteContext = { params: Promise<{ slug: string }> };
 
 const GET_ROUTE = 'GET /api/prompts/[slug]/personas';
 const PUT_ROUTE = 'PUT /api/prompts/[slug]/personas';
-const PERSONA_SCOPE_DENIAL = 'A persona-scoped API key cannot manage a prompt with personas.';
 
 function personaPromptFailure(route: string, error: unknown): NextResponse {
   if (error instanceof PersonaPromptStoreError) {
@@ -30,7 +29,7 @@ function personaPromptFailure(route: string, error: unknown): NextResponse {
 }
 
 async function getHandler(request: Request, context: RouteContext): Promise<NextResponse> {
-  const target = await resolvePromptManagerSlug(request, context.params, GET_ROUTE, RATE_LIMITS.promptsRead, PERSONA_SCOPE_DENIAL);
+  const target = await resolvePromptManagerSlug(request, context.params, GET_ROUTE, RATE_LIMITS.promptsRead);
   if (target instanceof NextResponse) return target;
   try {
     const db = createSupabaseServiceClient();
@@ -44,7 +43,7 @@ async function getHandler(request: Request, context: RouteContext): Promise<Next
 }
 
 async function putHandler(request: Request, context: RouteContext): Promise<NextResponse> {
-  const target = await resolvePromptManagerSlug(request, context.params, PUT_ROUTE, RATE_LIMITS.promptsWrite, PERSONA_SCOPE_DENIAL);
+  const target = await resolvePromptManagerSlug(request, context.params, PUT_ROUTE, RATE_LIMITS.promptsWrite);
   if (target instanceof NextResponse) return target;
   const parsed = await readJsonBody(request, SetPromptPersonasBodySchema, PUT_ROUTE);
   if (!parsed.ok) return parsed.response;

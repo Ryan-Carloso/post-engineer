@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@ui-sdk/react/drawer';
 import { X } from 'lucide-react';
+import { useRubberBand } from '@/hooks/use-rubber-band';
 
 export interface SidePanelProps {
   open: boolean;
@@ -14,6 +15,7 @@ export interface SidePanelProps {
 }
 
 export function SidePanel({ open, onClose, title, description, closeLabel, children }: SidePanelProps): ReactNode {
+  const rubberBandRef = useRubberBand();
   return (
     <Drawer
       side="right"
@@ -22,7 +24,7 @@ export function SidePanel({ open, onClose, title, description, closeLabel, child
         if (!next) onClose();
       }}
     >
-      <DrawerBackdrop className="fixed inset-0 z-50 bg-scrim/60" />
+      <DrawerBackdrop className="fixed inset-0 z-50 bg-scrim/60 backdrop-blur-sm" />
       <DrawerContent
         initialFocus="content"
         className="z-50 flex h-full w-[min(30rem,100vw)] flex-col border-l border-line bg-card shadow-xl outline-none"
@@ -41,8 +43,8 @@ export function SidePanel({ open, onClose, title, description, closeLabel, child
             <X className="size-5" aria-hidden />
           </DrawerClose>
         </div>
-        <div data-side-panel-body className="min-h-0 flex-1 overflow-y-auto p-4">
-          {children}
+        <div ref={rubberBandRef} data-side-panel-body className="min-h-0 flex-1 overflow-y-auto overscroll-none p-4">
+          <div>{children}</div>
         </div>
       </DrawerContent>
     </Drawer>

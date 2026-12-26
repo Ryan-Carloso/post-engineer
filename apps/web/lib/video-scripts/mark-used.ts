@@ -16,6 +16,6 @@ export async function markVideoScriptUsed(
     .eq('user_id', userId)
     .eq('status', VIDEO_SCRIPT_IN_PRODUCTION);
   if (error) {
-    logger.error(`[${logSource}] script could not be marked used`, error, { userId, scriptId });
+    logger.error(`[${logSource}] script could not be marked used`, error, { user_id: userId, scriptId });
   }
 }

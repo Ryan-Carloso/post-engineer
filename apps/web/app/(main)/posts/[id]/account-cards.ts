@@ -9,7 +9,6 @@ import {
   useBlueskyAccountsQuery,
   useFacebookAccountsQuery,
 } from '@/lib/api';
-import { useRumbleAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
@@ -31,7 +30,6 @@ export function usePostAccountCards(): AccountCardData[] {
   const threadsQuery = useThreadsAccountsQuery();
   const facebookQuery = useFacebookAccountsQuery();
   const pinterestQuery = usePinterestAccountsQuery();
-  const rumbleQuery = useRumbleAccountsQuery();
   const fanvueQuery = useFanvueAccountsQuery();
 
   return useMemo(
@@ -78,11 +76,6 @@ export function usePostAccountCards(): AccountCardData[] {
         name: account.accountName ?? account.providerAccountId,
         thumbnail: account.profilePictureUrl,
       })),
-      ...(rumbleQuery.data?.accounts ?? []).map((account) => ({
-        id: account.providerAccountId,
-        type: 'rumble' as const,
-        name: account.accountName ?? account.providerAccountId,
-      })),
       ...(fanvueQuery.data?.accounts ?? []).map((account) => ({
         id: account.providerAccountId,
         type: 'fanvue' as const,
@@ -90,6 +83,6 @@ export function usePostAccountCards(): AccountCardData[] {
         thumbnail: account.profilePictureUrl,
       })),
     ],
-    [youtubeQuery.data, instagramQuery.data, linkedinQuery.data, blueskyQuery.data, threadsQuery.data, facebookQuery.data, pinterestQuery.data, rumbleQuery.data, fanvueQuery.data],
+    [youtubeQuery.data, instagramQuery.data, linkedinQuery.data, blueskyQuery.data, threadsQuery.data, facebookQuery.data, pinterestQuery.data, fanvueQuery.data],
   );
 }

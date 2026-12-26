@@ -58,12 +58,12 @@ export async function savePersonaBibleVersion(save: PersonaBibleSave, route: str
   });
   if (error?.code === 'PT404') return personaNotFound(route);
   if (error) {
-    logger.error('[persona-bible] save failed', { personaId: save.personaId, code: error.code });
+    logger.error('[persona-bible] save failed', { persona_id: save.personaId, code: error.code });
     return apiErrorResponse(500, 'Failed to save the persona bible.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   const rows = SavedRowsSchema.safeParse(data);
   if (!rows.success) {
-    logger.error('[persona-bible] save returned an unexpected shape', { personaId: save.personaId });
+    logger.error('[persona-bible] save returned an unexpected shape', { persona_id: save.personaId });
     return apiErrorResponse(500, 'Failed to save the persona bible.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   const [row] = rows.data;
@@ -74,7 +74,7 @@ function toVersion(raw: unknown, personaId: string, route: string): PersonaBible
   const row = VersionRowSchema.safeParse(raw);
   const bible = row.success ? parsePersonaBibleValue(row.data.bible, 'bible') : null;
   if (!row.success || bible === null || !bible.ok) {
-    logger.error('[persona-bible] stored version failed validation', { personaId });
+    logger.error('[persona-bible] stored version failed validation', { persona_id: personaId });
     return apiErrorResponse(500, 'A stored persona bible version is invalid.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   return {
@@ -108,7 +108,7 @@ async function personaExists(supabase: SupabaseClient, query: VersionPageQuery, 
     .eq('user_id', query.userId)
     .maybeSingle();
   if (error) {
-    logger.error('[persona-bible] persona lookup failed', { personaId: query.personaId, code: error.code });
+    logger.error('[persona-bible] persona lookup failed', { persona_id: query.personaId, code: error.code });
     return apiErrorResponse(500, 'Failed to load persona.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   return data !== null;
@@ -127,7 +127,7 @@ export async function listPersonaBibleVersions(
   if (query.before !== null) request = request.lt('version', query.before);
   const { data, error } = await request.order('version', { ascending: false }).limit(query.limit + 1);
   if (error) {
-    logger.error('[persona-bible] version list failed', { personaId: query.personaId, code: error.code });
+    logger.error('[persona-bible] version list failed', { persona_id: query.personaId, code: error.code });
     return apiErrorResponse(500, 'Failed to load the persona bible history.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   if (data.length === 0) {
@@ -160,7 +160,7 @@ export async function loadPersonaBibleVersion(
     .eq('version', version)
     .maybeSingle();
   if (error) {
-    logger.error('[persona-bible] version lookup failed', { personaId, code: error.code });
+    logger.error('[persona-bible] version lookup failed', { persona_id: personaId, code: error.code });
     return apiErrorResponse(500, 'Failed to load the persona bible version.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   if (data === null) {

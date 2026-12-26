@@ -78,7 +78,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       await reportProfileFetchFailed('devto', 'connect', upsertError ?? new Error('Could not save the Dev.to account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Dev.to account.', ROUTE, {
         cause: upsertError,
-        metadata: { userId: auth.userId },
+        metadata: { user_id: auth.userId },
       });
     }
 
@@ -99,26 +99,26 @@ function devtoConnectErrorResponse(error: unknown, userId: string): NextResponse
     return routeErrorResponse(422, errorMessage(ERROR_CODES.DEVTO_CREDENTIAL_REJECTED), ROUTE, {
       cause: error,
       code: ERROR_CODES.DEVTO_CREDENTIAL_REJECTED,
-      metadata: { userId },
+      metadata: { user_id: userId },
     });
   }
   if (error instanceof DevtoError && error.code === 'rate_limited') {
     return routeErrorResponse(429, errorMessage(ERROR_CODES.DEVTO_RATE_LIMITED), ROUTE, {
       cause: error,
       code: ERROR_CODES.DEVTO_RATE_LIMITED,
-      metadata: { userId },
+      metadata: { user_id: userId },
     });
   }
   if (error instanceof DevtoError && (error.code === 'transient' || error.code === 'invalid_response')) {
     return routeErrorResponse(502, 'Could not connect the Dev.to account.', ROUTE, {
       cause: error,
-      metadata: { userId },
+      metadata: { user_id: userId },
       logMessage: 'Dev.to connection failed.',
     });
   }
   return routeErrorResponse(500, 'Could not connect the Dev.to account.', ROUTE, {
     cause: error,
-    metadata: { userId },
+    metadata: { user_id: userId },
     logMessage: 'Dev.to connection failed.',
   });
 }

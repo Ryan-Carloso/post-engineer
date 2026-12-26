@@ -66,7 +66,7 @@ export async function storeOAuthState(
   }
   logger.info('[oauth-connect] state stored', {
     provider: input.provider,
-    userId: input.userId,
+    user_id: input.userId,
     stateRef: oauthStateRef(input.state),
     ttlSeconds: ttl,
   });
@@ -100,7 +100,7 @@ export async function consumeOAuthState(
     const row = data[0];
     logger.info('[oauth-connect] state consumed', {
       provider: row.provider,
-      userId: row.user_id,
+      user_id: row.user_id,
       stateRef,
     });
     return {
@@ -404,7 +404,7 @@ export async function resolveOAuthCallbackAuth(
   }
   logger.info('[oauth-connect] MCP flow auth ok', {
     provider: expectedProvider,
-    userId: sessionUserId,
+    user_id: sessionUserId,
     stateRef,
   });
   return {

@@ -45,12 +45,11 @@ const ACCOUNT_FIELDS: Record<string, string> = {
   youtube: 'accountIds',
   linkedin: 'linkedinAccountIds',
   bluesky: 'did',
-  rumble: 'rumbleAccountIds',
   mastodon: 'mastodonAccountIds',
   telegram: 'telegramAccountIds',
   tumblr: 'tumblrAccountIds',
 };
-const VIDEO_PROVIDERS: SocialProvider[] = ['youtube', 'linkedin', 'bluesky', 'rumble', 'mastodon', 'telegram', 'tumblr'];
+const VIDEO_PROVIDERS: SocialProvider[] = ['youtube', 'linkedin', 'bluesky', 'mastodon', 'telegram', 'tumblr'];
 
 let sent: Buffer[] = [];
 let wholeReads: number[] = [];
@@ -79,10 +78,9 @@ function youtubeOrLinkedin(url: string, headers: Headers): Response | null {
 
 function otherNetworks(url: string): Response {
   if (url.includes('getServiceAuth')) return json({ token: 't' });
-  if (url.includes('uploadVideo')) return url.includes('rumble') ? json({ video_id: 'v' }) : json({ jobId: 'j' });
+  if (url.includes('uploadVideo')) return json({ jobId: 'j' });
   if (url.includes('getJobStatus')) return json({ jobStatus: { state: 'JOB_STATE_COMPLETED', blob: { ref: 'b' } } });
   if (url.includes('createRecord')) return json({ uri: 'at://x/y/z', cid: 'c' });
-  if (new URL(url).hostname === 'rumble.com') return json({ success: true, video_id: 'v' });
   if (new URL(url).hostname === 'api.telegram.org') return json({ ok: true, result: { message_id: 1, chat: { id: 1 } } });
   if (new URL(url).hostname === 'api.tumblr.com') return json({ meta: { status: 201 }, response: { id: '7', id_string: '7' } }, 201);
   if (url.includes('/api/v2/instance')) {

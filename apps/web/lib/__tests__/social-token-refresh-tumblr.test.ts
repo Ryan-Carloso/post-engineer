@@ -348,7 +348,7 @@ describe('token refresh single-flight lease', () => {
     expect(delays).toEqual([100, 200, 400, 800, 1600, ...Array.from({ length: 10 }, () => 2000)]);
     expect(logger.info).toHaveBeenCalledWith('[token-refresh] account is being refreshed by another run', {
       provider: 'tumblr',
-      accountId: 'blog-uuid-1',
+      account_id: 'blog-uuid-1',
     });
   });
 });

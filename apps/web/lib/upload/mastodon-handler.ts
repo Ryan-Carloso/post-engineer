@@ -217,7 +217,7 @@ async function publishMastodonAccount(input: {
     reportAccountUnauthorized('mastodon', accountId, ownerUserId, error);
     if (!(error instanceof MastodonError)) {
       logger.warn('[upload-content/mastodon] account publish failed', {
-        accountId,
+        account_id: accountId,
         error: error instanceof Error ? error.name : 'Error',
       });
     }

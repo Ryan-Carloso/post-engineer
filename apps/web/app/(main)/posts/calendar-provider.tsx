@@ -29,7 +29,7 @@ export interface PostsCalendarProps {
   locale: Locale;
   loading: boolean;
   muted?: boolean;
-  todayPressed: boolean;
+  showGoToToday: boolean;
   onDateChange: (date: Date) => void;
   onSelectDay: (key: string) => void;
   onMonthNavigate: (year: number, month: number) => void;
@@ -48,7 +48,7 @@ export function PostsCalendar({
   locale,
   loading,
   muted = false,
-  todayPressed,
+  showGoToToday,
   onDateChange,
   onSelectDay,
   onMonthNavigate,
@@ -165,23 +165,15 @@ export function PostsCalendar({
             <div className="truncate text-base font-bold text-primary sm:text-base">{captionLabel}</div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onGoToToday}
-            disabled={muted}
-            aria-pressed={todayPressed}
-            className={cn(
-              'hidden h-10 rounded-md px-3 text-sm font-semibold sm:inline-flex',
-              todayPressed ? 'bg-brand text-white hover:bg-brand-hover' : 'border border-input bg-card text-primary hover:bg-sunken',
-            )}
-          >
-            {t('posts.calendarGoToToday')}
-          </Button>
+        <div className="flex shrink-0 items-center gap-3">
+          {showGoToToday ? (
+            <Button type="button" variant="outline" size="sm" onClick={onGoToToday} disabled={muted}>
+              {t('posts.calendarGoToToday')}
+            </Button>
+          ) : null}
+          <CalendarLegend />
         </div>
       </div>
-      <CalendarLegend />
       <CalendarProvider
         events={events}
         view="month"

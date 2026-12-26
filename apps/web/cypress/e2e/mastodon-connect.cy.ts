@@ -12,7 +12,7 @@ describe('Mastodon — conectar conta na página de contas', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
     cy.contains('section', 'Mastodon').within(() => {
-      cy.contains('button', 'Conectar uma conta').click();
+      cy.get('button[aria-label="Conectar uma conta"]').click();
     });
     cy.get('[role="dialog"]').should('be.visible');
   }
