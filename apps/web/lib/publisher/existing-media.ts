@@ -73,10 +73,9 @@ export async function resolveExistingMedia(
   failPermanently: FailPermanently,
   slot: PublishSlot,
   now: Date,
-  resumed: boolean,
   loadedUpload?: LoadedUpload,
 ): Promise<ResolvedMedia | null> {
-  if (slot.mediaKind === 'upload') return resolveUpload(store, failPermanently, slot, now, resumed, loadedUpload);
+  if (slot.mediaKind === 'upload') return resolveUpload(store, failPermanently, slot, now, loadedUpload);
   if (slot.mediaKind === 'image') return resolveImage(store, failPermanently, slot);
   if (slot.mediaKind === 'text') return resolveText();
   return null;
@@ -168,7 +167,6 @@ async function resolveUpload(
   failPermanently: FailPermanently,
   slot: PublishSlot,
   now: Date,
-  resumed: boolean,
   loadedUpload: LoadedUpload,
 ): Promise<ResolvedMedia | null> {
   const mediaRef = slot.mediaRef;
@@ -185,9 +183,9 @@ async function resolveUpload(
     await failPermanently('scheduled video upload not found');
     return null;
   }
-  const alreadyClaimed = row.status === 'consumed' && resumed && slotOwnsUploadClaim(slot, row);
+  const alreadyClaimed = row.status === 'consumed' && slotOwnsUploadClaim(slot, row);
   if (!alreadyClaimed && row.status !== 'ready') {
-    await failPermanently('scheduled video upload is no longer ready');
+    await failPermanently(`scheduled video upload is no longer ready (upload status: ${row.status})`);
     return null;
   }
   if (row.storage_path === null || row.storage_path === '') {
