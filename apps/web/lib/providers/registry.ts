@@ -1,6 +1,7 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import type { AccountBreakClass } from '@/lib/account-break';
 import { asOptionalNumber, asOptionalString, asStatistics, createdAtTimestamp, lastUsedTimestamp } from './provider-def';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
@@ -29,7 +30,7 @@ export interface DevtoAccountData {
 export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
 import type { PublicAccountItem as RegistryPublicAccountItem } from '@/lib/providers/registry-account-data';
 
-export type PublicAccountItem = RegistryPublicAccountItem | DevtoAccountData;
+export type PublicAccountItem = (RegistryPublicAccountItem | DevtoAccountData) & { statusReason?: AccountBreakClass };
 
 interface ProviderDef<OAuth extends boolean = boolean, Item extends PublicAccountItem = PublicAccountItem> {
   supportsOAuthCallback: OAuth;
