@@ -34,7 +34,6 @@ vi.mock('@/lib/api', () => ({
   createPersona: vi.fn(),
   useUpdatePersonaMutation: vi.fn(),
   usePersonaListQuery: vi.fn(),
-  useSchedulesQuery: vi.fn(),
   useYouTubeAccountsQuery: vi.fn(),
   useInstagramAccountsQuery: vi.fn(),
   useBlueskyAccountsQuery: vi.fn(),
@@ -95,7 +94,7 @@ vi.mock('@/lib/i18n/provider', () => {
 import PersonaPage from '../page';
 import { PersonaSubmit } from '../persona-submit';
 import { FormProvider, useForm } from 'react-hook-form';
-import { createPersona, useUpdatePersonaMutation, usePersonaListQuery, useSchedulesQuery, useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery } from '@/lib/api';
+import { createPersona, useUpdatePersonaMutation, usePersonaListQuery, useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery } from '@/lib/api';
 import type { AccountData } from '@/lib/types';
 import { I18nProvider, useI18n } from '@/lib/i18n/provider';
 import { usePersonaStore } from '@/lib/store';
@@ -150,7 +149,6 @@ beforeEach(() => {
   searchParams.value = new URLSearchParams();
   pathname.value = '/persona';
   vi.mocked(createPersona).mockResolvedValue({ success: true, personaId: 'p-1' } as never);
-  vi.mocked(useSchedulesQuery).mockReturnValue({ data: [], isLoading: false } as never);
   vi.mocked(useUpdatePersonaMutation).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
   vi.mocked(usePersonaListQuery).mockReturnValue({ data: [], isLoading: false, isPending: false, isError: false } as never);
   mockAccounts(YOUTUBE_ACCOUNTS);

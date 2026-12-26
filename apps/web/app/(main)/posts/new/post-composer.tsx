@@ -322,7 +322,6 @@ export function PostComposer() {
       await queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
       await queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
       await queryClient.invalidateQueries({ queryKey: ['schedule-has-any-post'] });
-      await queryClient.invalidateQueries({ queryKey: ['schedules'] });
     } catch (error) {
       const requestError = error instanceof ComposerRequestError ? error : null;
       const expiredUpload =

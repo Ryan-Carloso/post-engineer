@@ -26,50 +26,26 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import { POSTS_NO_PERSONA, PostFiltersBar, usePostFilters, type PostFilters, type PostJoins } from '../post-joins';
-import type { ScheduleConfig, ScheduledSlot } from '@/lib/api';
+import type { ScheduledSlot } from '@/lib/api';
+import type { SlotSchedule } from '@/lib/schedule-status';
 
 const personas = [
   { id: 'p1', name: 'Viva Leve' },
   { id: 'p2', name: 'Other Persona' },
 ];
 
-function makeSchedule(overrides: Partial<ScheduleConfig> = {}): ScheduleConfig {
-  return {
-    id: 's1',
-    personaId: 'p1',
-    providers: ['youtube', 'instagram'],
-    youtubeAccountIds: ['ch1'],
-    instagramAccountIds: ['ig1'],
-    linkedinAccountIds: [],
-    blueskyAccountIds: [],
-    threadsAccountIds: [],
-    facebookAccountIds: [],
-    pinterestAccountIds: [],
-    pinterestBoardId: null,
-    threespeakAccountIds: [],
-    rumbleAccountIds: [],
-    fanvueAccountIds: [],
-    telegramAccountIds: [],
-    tumblrAccountIds: [], ghostAccountIds: [],
-    wordpressAccountIds: [],
-    bloggerAccountIds: [], devtoAccountIds: [],
-    mastodonAccountIds: [],
-    hashnodeAccountIds: [],
-    daysOfWeek: [1, 2, 3],
-    startHour: 9,
-    endHour: 17,
-    postsPerDay: 1,
-    timezone: 'UTC',
-    active: true,
-    publishMode: 'scheduled',
-    ...overrides,
-  };
-}
+const SCHEDULES: Record<string, SlotSchedule> = {
+  s1: { personaId: 'p1', providers: ['youtube', 'instagram'], accountIds: ['ch1', 'ig1'] },
+  s2: { personaId: 'p2', providers: ['youtube'], accountIds: [] },
+  s3: { personaId: null, providers: ['youtube'], accountIds: [] },
+};
 
 function makeSlot(overrides: Partial<ScheduledSlot> = {}): ScheduledSlot {
+  const scheduleId = overrides.scheduleId ?? 's1';
   return {
     id: 'u1',
-    scheduleId: 's1',
+    scheduleId,
+    schedule: SCHEDULES[scheduleId] ?? null,
     slotAt: '2030-06-01T10:00:00.000Z',
     status: 'ready',
     title: 'Upcoming topic',
@@ -79,15 +55,9 @@ function makeSlot(overrides: Partial<ScheduledSlot> = {}): ScheduledSlot {
   };
 }
 
-function makeJoins(overrides: { schedules?: ScheduleConfig[]; personas?: { id: string; name: string }[] } = {}): PostJoins {
-  const schedules = overrides.schedules ?? [
-    makeSchedule(),
-    makeSchedule({ id: 's2', personaId: 'p2', providers: ['youtube'] }),
-    makeSchedule({ id: 's3', personaId: null, providers: ['youtube'] }),
-  ];
+function makeJoins(overrides: { personas?: { id: string; name: string }[] } = {}): PostJoins {
   const names = overrides.personas ?? personas;
   return {
-    scheduleById: new Map(schedules.map((schedule) => [schedule.id, schedule])),
     personaNameById: new Map(names.map((persona) => [persona.id, persona.name])),
     personaPhotoById: new Map(
       names.map((persona) => [

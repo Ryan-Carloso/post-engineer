@@ -259,7 +259,7 @@ describe('PostComposer', () => {
     );
   });
 
-  it('invalidates the schedules query after a successful schedule', async () => {
+  it('invalidates the calendar queries after a successful schedule', async () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'scheduled',
       replayed: false, similarPost: null,
@@ -275,7 +275,8 @@ describe('PostComposer', () => {
     fireEvent.click(screen.getByTestId('composer-submit'));
 
     await waitFor(() => expect(screen.getByText('composer.successScheduledTitle')).toBeInTheDocument());
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedules'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-has-any-post'] });
   });
 
   it('preselects the accounts bound to the chosen persona', async () => {

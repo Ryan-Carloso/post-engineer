@@ -1,9 +1,9 @@
 'use client';
 
-import type { ScheduleConfig } from '@/lib/api';
+import type { SlotSchedule } from '@/lib/schedule-status';
 import { Badge } from '@/components/ui/badge';
 import type { Locale } from '@/lib/i18n';
-import { scheduleAccountIds, type AccountOption } from '@/lib/account-options';
+import type { AccountOption } from '@/lib/account-options';
 import { cn } from '@/lib/utils';
 import { CALENDAR_GROUP_ICON, calendarGroupOf, type CalendarGroup } from './status';
 
@@ -15,9 +15,9 @@ export function formatTime(value: string, locale: Locale): string {
   return new Date(value).toLocaleTimeString(locale === 'pt' ? 'pt-BR' : 'en-US', { timeStyle: 'short' });
 }
 
-export function resolveSlotAccounts(schedule: ScheduleConfig | undefined, accounts: AccountOption[]): AccountOption[] {
+export function resolveSlotAccounts(schedule: SlotSchedule | null | undefined, accounts: AccountOption[]): AccountOption[] {
   if (!schedule) return [];
-  const ids = new Set(scheduleAccountIds(schedule));
+  const ids = new Set(schedule.accountIds);
   return accounts.filter((account) => ids.has(account.id));
 }
 

@@ -4,26 +4,6 @@ describe('posts calendar shots', () => {
   beforeEach(() => {
     cy.loginE2EUser();
     cy.intercept('GET', '/api/persona/list', { authenticated: true, personas: [] }).as('personas');
-    cy.intercept('GET', '/api/schedule', {
-      success: true,
-      schedules: [
-        {
-          id: 'schedule-e2e-1',
-          persona_id: 'p1',
-          providers: ['youtube'],
-          youtube_account_ids: [],
-          instagram_account_ids: [],
-          linkedin_account_ids: [],
-          bluesky_account_ids: [],
-          days_of_week: [],
-          start_hour: null,
-          end_hour: null,
-          posts_per_day: 1,
-          timezone: 'Europe/Lisbon',
-          active: true,
-        },
-      ],
-    }).as('schedules');
     cy.intercept('GET', '/api/schedule/status*', {
       success: true,
       upcoming: [],
@@ -121,6 +101,7 @@ describe('posts calendar shots', () => {
     const slot = {
       id: 'slot-mobile-week',
       schedule_id: 'schedule-e2e-1',
+      schedule: { personaId: 'p1', providers: ['youtube'], accountIds: [] },
       slot_at: slotAt.toISOString(),
       status: 'published',
       title: 'Mobile week post',

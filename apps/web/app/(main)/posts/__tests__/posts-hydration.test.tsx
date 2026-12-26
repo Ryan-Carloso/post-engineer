@@ -17,7 +17,6 @@ vi.mock('@/lib/video-scripts-client', () => ({
   useReadyScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
 }));
 vi.mock('@/lib/api', () => ({
-  useSchedulesQuery: vi.fn(),
   usePersonaListQuery: vi.fn(),
   useSessionQuery: vi.fn(),
 }));
@@ -57,14 +56,13 @@ vi.mock('next/navigation', () => ({
 import Providers from '@/app/providers';
 import { AppShell } from '@/components/ui/app-shell';
 import PostsPage from '@/app/(main)/posts/page';
-import { useSchedulesQuery, usePersonaListQuery, useSessionQuery } from '@/lib/api';
+import { usePersonaListQuery, useSessionQuery } from '@/lib/api';
 import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useAccessQuery } from '@/lib/access-query';
 import { useScheduleRangeQuery, useHasAnyPostQuery } from '@/lib/schedule-range';
 
 function loadingMocks(): void {
   vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
-  vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useSessionQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useAccessQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false } as never);

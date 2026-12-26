@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
-import type { ScheduledSlot } from '@/lib/api';
 import { useAccessQuery } from '@/lib/access-query';
 import { cn } from '@/lib/utils';
 import { slotToCalendarEvent } from './calendar-adapter';
@@ -70,14 +69,12 @@ function monthEmptyNoteKey(state: {
 function shouldAskHasAnyPost(state: {
   joinsReady: boolean;
   showingPreviousMonth: boolean;
-  scheduleCount: number;
   showsTodayMonth: boolean;
   rangeSlotCount: number | undefined;
 }): boolean {
   return (
     state.joinsReady &&
     !state.showingPreviousMonth &&
-    state.scheduleCount > 0 &&
     state.showsTodayMonth &&
     state.rangeSlotCount === 0
   );
@@ -85,21 +82,6 @@ function shouldAskHasAnyPost(state: {
 
 function monthIsEmptyFor(joinsLoading: boolean, monthPostCount: number): boolean {
   return !joinsLoading && monthPostCount === 0;
-}
-
-function filterNeedsJoinsToEvaluate(joinsLoading: boolean, hasActiveFilter: boolean): boolean {
-  return joinsLoading && hasActiveFilter;
-}
-
-function visibleSlotsByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(
-  slots: T[],
-  joinsLoading: boolean,
-  hasActiveFilter: boolean,
-  passes: (slot: T) => boolean,
-) {
-  if (filterNeedsJoinsToEvaluate(joinsLoading, hasActiveFilter)) return bucketByDay<T>([]);
-  if (joinsLoading) return bucketByDay(slots);
-  return bucketByDay(slots.filter(passes));
 }
 
 function emptyReasonFor(hasActiveFilter: boolean, monthIsEmpty: boolean): 'filter' | 'day' | 'month' {
@@ -159,14 +141,8 @@ export default function PostsPage() {
   const hasActiveFilter = filters.hasActiveFilter;
   const rangeIsPlaceholder = rangeQuery.isPlaceholderData === true;
   const slotsByDay = useMemo(
-    () =>
-      visibleSlotsByDay(
-        rangeIsPlaceholder ? [] : (rangeQuery.data?.slots ?? []),
-        joins.isLoading,
-        hasActiveFilter,
-        passes,
-      ),
-    [rangeQuery.data, rangeIsPlaceholder, passes, joins.isLoading, hasActiveFilter],
+    () => bucketByDay(rangeIsPlaceholder ? [] : (rangeQuery.data?.slots ?? []).filter(passes)),
+    [rangeQuery.data, rangeIsPlaceholder, passes],
   );
   const monthPostCount = countMonthPosts(slotsByDay, cursor.year, cursor.month);
   const monthIsEmpty = monthIsEmptyFor(joins.isLoading, monthPostCount);
@@ -183,12 +159,11 @@ export default function PostsPage() {
   const askHasAnyPost = shouldAskHasAnyPost({
     joinsReady,
     showingPreviousMonth,
-    scheduleCount: joins.scheduleById.size,
     showsTodayMonth,
     rangeSlotCount: rangeQuery.data?.slots.length,
   });
   const hasAnyPostQuery = useHasAnyPostQuery(askHasAnyPost);
-  const neverPosted = askHasAnyPost && hasAnyPostQuery.data === false;
+  const neverPosted = rangeQuery.data?.slots.length === 0 && hasAnyPostQuery.data === false;
 
   const isLoading = rangeQuery.isLoading || joins.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
   const isError = rangeQuery.isError || joins.isError;
@@ -202,7 +177,7 @@ export default function PostsPage() {
     selectedSlotCount: selectedSlots.length,
   });
   useMonthPrefetch(cursor.year, cursor.month, locale, !pageLoading && !isError);
-  const isAccountEmpty = joinsReady && !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
+  const isAccountEmpty = joinsReady && !isLoading && !isError && neverPosted;
   const loadErrorKey: TranslationKey = rangeQuery.isError ? 'posts.loadErrorCalendar' : 'posts.loadErrorSupporting';
   const handleSelect = useCallback((key: string) => {
     setPickedKey(key);

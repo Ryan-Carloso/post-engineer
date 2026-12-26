@@ -12,7 +12,6 @@ import type { PostJoins } from '../post-joins';
 import type { ScheduledSlot } from '@/lib/api';
 
 const joins: PostJoins = {
-  scheduleById: new Map(),
   personaNameById: new Map(),
   personaPhotoById: new Map(),
   accountOptions: [],

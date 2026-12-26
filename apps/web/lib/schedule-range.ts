@@ -1,9 +1,10 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { HttpStatusError } from '@/lib/errors';
 import { fetchScheduleStatus, mapSlot, type ScheduledSlot, type SlotRow } from '@/lib/api';
 import { scheduleRangePollInterval } from '@/lib/polling';
 
 export const RANGE_MAX_SLOTS = 1000;
+const HAS_ANY_POST_KEY = ['schedule-has-any-post'] as const;
 
 export interface ScheduleRange {
   slots: ScheduledSlot[];
@@ -29,7 +30,11 @@ export async function fetchScheduleRange(from: string, to: string): Promise<Sche
 export function scheduleRangeQueryOptions(monthKey: string, from: string, to: string) {
   return {
     queryKey: ['schedule-range', monthKey, from, to] as const,
-    queryFn: () => fetchScheduleRange(from, to),
+    queryFn: async ({ client }: { client: QueryClient }) => {
+      const range = await fetchScheduleRange(from, to);
+      if (range.slots.length > 0) client.setQueryData(HAS_ANY_POST_KEY, true);
+      return range;
+    },
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     refetchInterval: (query: { state: { data: ScheduleRange | undefined } }) =>
@@ -47,7 +52,7 @@ export function useScheduleRangeQuery(monthKey: string, from: string, to: string
 
 export function useHasAnyPostQuery(enabled: boolean) {
   return useQuery<boolean>({
-    queryKey: ['schedule-has-any-post'],
+    queryKey: HAS_ANY_POST_KEY,
     queryFn: async () => {
       const { hasAnyPost } = await fetchScheduleStatus(1);
       return hasAnyPost;

@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FilterX } from 'lucide-react';
-import { useSchedulesQuery, usePersonaListQuery, type ScheduleConfig, type ScheduledSlot } from '@/lib/api';
+import { usePersonaListQuery, type ScheduledSlot } from '@/lib/api';
 import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
@@ -27,7 +27,6 @@ type ProviderFilter = 'all' | SocialProvider;
 export const POSTS_NO_PERSONA = '^@none';
 
 export interface PostJoins {
-  scheduleById: Map<string, ScheduleConfig>;
   personaNameById: Map<string, string>;
   personaPhotoById: Map<string, PersonaPhoto>;
   accountOptions: AccountOption[];
@@ -39,14 +38,9 @@ export interface PostJoins {
 }
 
 export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean } = {}): PostJoins {
-  const schedulesQuery = useSchedulesQuery();
   const personasQuery = usePersonaListQuery();
   const accountsQuery = useSocialAccountsQueryWhenEnabled(withAccounts);
 
-  const scheduleById = useMemo(
-    () => new Map((schedulesQuery.data ?? []).map((schedule) => [schedule.id, schedule])),
-    [schedulesQuery.data],
-  );
   const personaNameById = useMemo(
     () => new Map((personasQuery.data ?? []).map((persona) => [persona.id, persona.name])),
     [personasQuery.data],
@@ -65,22 +59,19 @@ export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean }
     () => (accountsQuery.data?.accounts ?? []).map(accountOption),
     [accountsQuery.data],
   );
-  const { refetch: refetchSchedules } = schedulesQuery;
   const { refetch: refetchPersonas } = personasQuery;
   const { refetch: refetchAccounts } = accountsQuery;
   const refetch = useCallback(() => {
-    void refetchSchedules();
     void refetchPersonas();
     void refetchAccounts();
-  }, [refetchSchedules, refetchPersonas, refetchAccounts]);
+  }, [refetchPersonas, refetchAccounts]);
 
   return {
-    scheduleById,
     personaNameById,
     personaPhotoById,
     accountOptions,
-    isLoading: schedulesQuery.isLoading || personasQuery.isLoading,
-    isError: schedulesQuery.isError || personasQuery.isError,
+    isLoading: personasQuery.isLoading,
+    isError: personasQuery.isError,
     accountsLoading: accountsQuery.isLoading,
     accountsError: accountsQuery.isError,
     refetch,
@@ -88,11 +79,17 @@ export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean }
 }
 
 export function useJoinsCoverSlots(slots: ScheduledSlot[] | undefined, joins: PostJoins): void {
-  const { scheduleById, isLoading, isError, refetch } = joins;
+  const { personaNameById, isLoading, isError, refetch } = joins;
+  const askedPersonaIds = useRef(new Set<string>());
   useEffect(() => {
     if (slots === undefined || isLoading || isError) return;
-    if (slots.some((slot) => !scheduleById.has(slot.scheduleId))) refetch();
-  }, [slots, scheduleById, isLoading, isError, refetch]);
+    const unknownIds = slots
+      .map((slot) => slot.schedule?.personaId)
+      .filter((id): id is string => typeof id === 'string' && !personaNameById.has(id) && !askedPersonaIds.current.has(id));
+    if (unknownIds.length === 0) return;
+    for (const id of unknownIds) askedPersonaIds.current.add(id);
+    refetch();
+  }, [slots, personaNameById, isLoading, isError, refetch]);
 }
 
 export interface PostFilters {
@@ -109,7 +106,7 @@ export interface PostFilters {
 }
 
 export function usePostFilters(joins: PostJoins): PostFilters {
-  const { scheduleById, personaNameById } = joins;
+  const { personaNameById } = joins;
   const url = useUrlState();
   const providerParam = url.get('provider');
   const provider: ProviderFilter = providerParam !== null && isSocialProvider(providerParam) ? providerParam : 'all';
@@ -131,7 +128,7 @@ export function usePostFilters(joins: PostJoins): PostFilters {
   );
   const passes = useCallback(
     (slot: ScheduledSlot): boolean => {
-      const schedule = scheduleById.get(slot.scheduleId);
+      const { schedule } = slot;
       if (!schedule) return false;
       if (status !== 'all' && calendarGroupOf(slot.status) !== status) return false;
       if (provider !== 'all' && !schedule.providers.includes(provider)) return false;
@@ -139,7 +136,7 @@ export function usePostFilters(joins: PostJoins): PostFilters {
       if (persona !== 'all' && schedule.personaId !== persona) return false;
       return true;
     },
-    [scheduleById, provider, persona, status],
+    [provider, persona, status],
   );
   const clear = useCallback((): void => {
     url.setParams({ provider: null, persona: null, status: null });
@@ -253,14 +250,13 @@ export function PostFiltersBar({
 
 export function SlotCard({ slot, joins, timeOnly = false }: { slot: ScheduledSlot; joins: PostJoins; timeOnly?: boolean }) {
   const { t, locale } = useI18n();
-  const schedule = joins.scheduleById.get(slot.scheduleId);
-  const personaId = schedule?.personaId ?? null;
+  const personaId = slot.schedule?.personaId ?? null;
   const personaName = personaId === null ? t('posts.noPersona') : joins.personaNameById.get(personaId) ?? t('posts.personaFallback');
   return (
     <PostRow
       slot={slot}
       personaName={personaName}
-      accounts={resolveSlotAccounts(schedule, joins.accountOptions)}
+      accounts={resolveSlotAccounts(slot.schedule, joins.accountOptions)}
       locale={locale}
       timeOnly={timeOnly}
     />

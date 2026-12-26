@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
-import { keepPreviousData } from '@tanstack/react-query';
+import { QueryClient, keepPreviousData } from '@tanstack/react-query';
 import { fetchScheduleRange, RANGE_MAX_SLOTS, scheduleRangeQueryOptions, type ScheduleRange } from '../schedule-range';
 import { MAX_TIMER_DELAY_MS } from '../polling';
 
@@ -62,6 +62,19 @@ describe('RANGE_MAX_SLOTS sync', () => {
 
 
 describe('scheduleRangeQueryOptions', () => {
+  it.each([
+    ['corrects a remembered "never posted" answer when the month has posts', [{ id: 'a', schedule_id: 's1', slot_at: '2030-06-05T12:00:00Z', status: 'ready', title: 'T' }], true],
+    ['keeps that answer when the month is empty', [], false],
+  ])('%s', async (_name, slots, hasAnyPost) => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { success: true, truncated: false, slots })));
+    const client = new QueryClient();
+    client.setQueryData(['schedule-has-any-post'], false);
+
+    await client.fetchQuery(scheduleRangeQueryOptions('2030-06', 'from-iso', 'to-iso'));
+
+    expect(client.getQueryData(['schedule-has-any-post'])).toBe(hasAnyPost);
+  });
+
   it('keys a month by its range and keeps the previous month visible while the next loads', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2025-01-01T00:00:00.000Z'));

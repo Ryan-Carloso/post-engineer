@@ -14,7 +14,6 @@ vi.mock('@/lib/video-scripts-client', () => ({
   useReadyScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
 }));
 vi.mock('@/lib/api', () => ({
-  useSchedulesQuery: vi.fn(),
   usePersonaListQuery: vi.fn(),
 }));
 
@@ -73,23 +72,24 @@ import PostsPage from '../page';
 import { postsCalendarStrings as postsCalendarStringsEn } from '@/lib/i18n/locales/en/posts-calendar';
 import { postsCalendarStrings as postsCalendarStringsPt } from '@/lib/i18n/locales/pt/posts-calendar';
 import { useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
-import { useSchedulesQuery, usePersonaListQuery } from '@/lib/api';
+import { usePersonaListQuery } from '@/lib/api';
 import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useAccessQuery } from '@/lib/access-query';
+import type { SlotSchedule } from '@/lib/schedule-status';
 
-const SCHEDULE = {
+interface TestSlot extends Record<string, unknown> {
+  scheduleId: string;
+}
+
+interface TestSchedule extends SlotSchedule {
+  id: string;
+}
+
+const SCHEDULE: TestSchedule = {
   id: 's1',
   personaId: 'p1',
   providers: ['youtube', 'instagram'],
-  youtubeAccountIds: ['ch1'],
-  instagramAccountIds: ['ig1'],
-  linkedinAccountIds: [],
-  daysOfWeek: [1, 2, 3],
-  startHour: 9,
-  endHour: 17,
-  postsPerDay: 1,
-  timezone: 'UTC',
-  active: true,
+  accountIds: ['ch1', 'ig1'],
 };
 
 const UPCOMING_SLOT = {
@@ -123,27 +123,28 @@ const FAILED_SLOT = {
   publishedAt: null,
 };
 
+function withSchedule(slot: TestSlot, schedules: TestSchedule[] = [SCHEDULE]) {
+  return { ...slot, schedule: schedules.find((schedule) => schedule.id === slot.scheduleId) ?? null };
+}
+
 function mockQueries(overrides: {
-  range?: unknown[];
+  range?: TestSlot[];
   rangeTruncated?: boolean;
-  upcoming?: unknown[];
-  schedules?: unknown[];
+  upcoming?: TestSlot[];
+  schedules?: TestSchedule[];
   personas?: unknown[];
 } = {}) {
   vi.mocked(useScheduleRangeQuery).mockReturnValue({
-    data: { slots: (overrides.range ?? overrides.upcoming ?? [UPCOMING_SLOT]) as never, truncated: overrides.rangeTruncated ?? false },
+    data: {
+      slots: (overrides.range ?? overrides.upcoming ?? [UPCOMING_SLOT]).map((slot) => withSchedule(slot, overrides.schedules)),
+      truncated: overrides.rangeTruncated ?? false,
+    },
     isLoading: false,
     isFetching: false,
     isError: false,
     refetch: vi.fn(),
   } as never);
   vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: true, isLoading: false, isError: false, refetch: vi.fn() } as never);
-  vi.mocked(useSchedulesQuery).mockReturnValue({
-    data: (overrides.schedules ?? [SCHEDULE]) as never,
-    isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
-  } as never);
   vi.mocked(usePersonaListQuery).mockReturnValue({
     data: (overrides.personas ?? [{ id: 'p1', name: 'Viva Leve', avatarUrl: 'https://example.test/viva.jpg' }]) as never,
     isLoading: false,
@@ -358,8 +359,8 @@ describe('PostsPage', () => {
         { ...UPCOMING_SLOT, id: 'u2', scheduleId: 's2', slotAt: '2030-06-05T10:00:00.000Z', title: 'Second topic' },
       ],
       schedules: [
-        { ...SCHEDULE, id: 's1', providers: ['youtube'], youtubeAccountIds: ['ch1'], instagramAccountIds: [] },
-        { ...SCHEDULE, id: 's2', providers: ['instagram'], youtubeAccountIds: [], instagramAccountIds: ['ig1'] },
+        { ...SCHEDULE, id: 's1', providers: ['youtube'], accountIds: ['ch1'] },
+        { ...SCHEDULE, id: 's2', providers: ['instagram'], accountIds: ['ig1'] },
       ],
     });
     renderPage();
@@ -436,6 +437,7 @@ describe('PostsPage', () => {
 
   it('shows the account empty state, not an empty calendar, when the account has no schedule at all', () => {
     mockQueries({ schedules: [], range: [] });
+    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: false, isLoading: false, isError: false, refetch: vi.fn() } as never);
     renderPage();
 
     expect(screen.getByText('posts.accountEmptyTitle')).toBeInTheDocument();
@@ -447,6 +449,16 @@ describe('PostsPage', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('posts.calendarMonthHeading');
     expect(screen.queryByText(/posts\.group(Published|Failed|Scheduled):/)).not.toBeInTheDocument();
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
+  });
+
+  it('keeps the account empty state when a user without posts moves to another month', async () => {
+    mockQueries({ schedules: [], range: [] });
+    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: false, isLoading: false, isError: false, refetch: vi.fn() } as never);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
+
+    expect(screen.getByText('posts.accountEmptyTitle')).toBeInTheDocument();
   });
 
   it('shows the month empty state with a next step on a phone when the shown month has no posts', () => {
@@ -540,20 +552,20 @@ describe('PostsPage', () => {
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
   });
 
-  it('paints the calendar as soon as the range arrives, without waiting for schedules, personas and accounts', () => {
+  it('paints the calendar as soon as the range arrives, with its posts, without waiting for personas and accounts', () => {
     mockQueries();
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
     vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
 
     renderPage();
 
     expect(calendarCard()).not.toBeNull();
+    expect(document.querySelectorAll('[data-event-id]')).toHaveLength(1);
   });
 
   it('does not claim an empty month while the supporting joins still load', () => {
     mockQueries({ range: [] });
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
 
     renderPage();
 
@@ -587,7 +599,7 @@ describe('PostsPage', () => {
 
   it('shows a loading status in the open day while the supporting joins load', async () => {
     mockQueries();
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
 
     renderPage();
     await openDay('Saturday, June 1');
@@ -613,7 +625,7 @@ describe('PostsPage', () => {
   });
 
   it('shows the calendar while the schedule and account joins are still loading', async () => {
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
 
     renderPage();
     expect(calendarCard()).not.toBeNull();
@@ -623,8 +635,12 @@ describe('PostsPage', () => {
     expect(await within(screen.getByRole('dialog')).findByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
   });
 
-  it('paints no slots at all while a filter is active and the joins are still loading', async () => {
-    mockQueries({ range: [{ ...UPCOMING_SLOT, id: 'filtered-out', slotAt: '2030-06-05T12:00:00.000Z', title: 'Filtered out post' }] });
+  it('keeps an active filter applied while the persona names load again', async () => {
+    const slot = { ...UPCOMING_SLOT, slotAt: '2030-06-05T12:00:00.000Z' };
+    mockQueries({
+      range: [{ ...slot, id: 'own', title: 'Own post' }, { ...slot, id: 'other', title: 'Other post', scheduleId: 's2' }],
+      schedules: [SCHEDULE, { ...SCHEDULE, id: 's2', personaId: 'p2' }],
+    });
     const user = userEvent.setup();
     const { rerenderPage } = renderPage();
 
@@ -632,10 +648,10 @@ describe('PostsPage', () => {
     await user.click(screen.getByRole('option', { name: 'Viva Leve' }));
     expect(document.querySelectorAll('[data-event-id]')).toHaveLength(1);
 
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
     rerenderPage();
 
-    expect(document.querySelectorAll('[data-event-id]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-event-id]')).toHaveLength(1);
     expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
@@ -719,55 +735,46 @@ describe('PostsPage', () => {
     expect(accountsRefetch).toHaveBeenCalledTimes(1);
   });
 
-  it('refetches the schedule joins when the calendar returns a slot of a schedule it does not know yet', () => {
-    const schedulesRefetch = vi.fn();
+  it.each([
+    ['refetches the persona names when the calendar returns a post of a persona it does not know yet', 'p-new', false, 1],
+    ['does not refetch the persona names while every calendar post belongs to a known persona', 'p1', false, 0],
+    ['does not refetch the persona names for a post without a persona', null, false, 0],
+    ['does not refetch the persona names for an unknown persona while they are still loading', 'p-new', true, 0],
+  ])('%s', (_name, personaId, isLoading, refetches) => {
     const personasRefetch = vi.fn();
-    vi.mocked(useScheduleRangeQuery).mockReturnValue({
-      data: { slots: [UPCOMING_SLOT, { ...UPCOMING_SLOT, id: 'u2', scheduleId: 's-new', title: 'New schedule topic' }], truncated: false },
-      isLoading: false,
-      isFetching: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: [SCHEDULE], isLoading: false, isError: false, refetch: schedulesRefetch } as never);
+    mockQueries({
+      range: [UPCOMING_SLOT, { ...UPCOMING_SLOT, id: 'u2', scheduleId: 's2', title: 'Second topic' }],
+      schedules: [SCHEDULE, { ...SCHEDULE, id: 's2', personaId }],
+    });
     vi.mocked(usePersonaListQuery).mockReturnValue({
-      data: [{ id: 'p1', name: 'Viva Leve' }],
-      isLoading: false,
+      data: isLoading ? undefined : [{ id: 'p1', name: 'Viva Leve' }],
+      isLoading,
       isError: false,
       refetch: personasRefetch,
     } as never);
 
     renderPage();
 
-    expect(schedulesRefetch).toHaveBeenCalledTimes(1);
+    expect(personasRefetch).toHaveBeenCalledTimes(refetches);
+  });
+
+  it('asks for the name of a persona that no longer exists only once, even when each answer carries new photo links', () => {
+    const personasRefetch = vi.fn();
+    mockQueries({ schedules: [{ ...SCHEDULE, personaId: 'p-deleted' }] });
+    const answer = (photo: string) =>
+      vi.mocked(usePersonaListQuery).mockReturnValue({
+        data: [{ id: 'p1', name: 'Viva Leve', photoUrl: photo }],
+        isLoading: false,
+        isError: false,
+        refetch: personasRefetch,
+      } as never);
+
+    answer('https://example.test/signed-1');
+    const { rerenderPage } = renderPage();
+    answer('https://example.test/signed-2');
+    rerenderPage();
+
     expect(personasRefetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not refetch the schedule joins while every calendar slot belongs to a known schedule', async () => {
-    const schedulesRefetch = vi.fn();
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: [SCHEDULE], isLoading: false, isError: false, refetch: schedulesRefetch } as never);
-
-    renderPage();
-    await openDay('Saturday, June 1');
-
-    expect(dayPanelCardText('Upcoming topic')).toBeDefined();
-    expect(schedulesRefetch).not.toHaveBeenCalled();
-  });
-
-  it('does not refetch the schedule joins for an unknown schedule while the joins are still loading', () => {
-    const schedulesRefetch = vi.fn();
-    vi.mocked(useScheduleRangeQuery).mockReturnValue({
-      data: { slots: [{ ...UPCOMING_SLOT, scheduleId: 's-new' }], truncated: false },
-      isLoading: false,
-      isFetching: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
-    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: schedulesRefetch } as never);
-
-    renderPage();
-
-    expect(schedulesRefetch).not.toHaveBeenCalled();
   });
 
   it('moves "today" past midnight without a reload', async () => {
@@ -947,18 +954,12 @@ describe('PostsPage fallbacks', () => {
   });
 
   it('draws at most three network glyphs per row, whatever the schedule targets', async () => {
-    mockQueries();
     const accounts = ['Alpha One', 'Beta Two', 'Gamma Three', 'Delta Four', 'Epsilon Five'].map(
       (name, i) => ({ provider: 'youtube', channelId: `ch${i}`, channelName: name }),
     );
+    mockQueries({ schedules: [{ ...SCHEDULE, accountIds: ['ig1', ...accounts.map((account) => account.channelId)] }] });
     vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({
       data: { authenticated: true, accounts: [...accounts, { provider: 'instagram', igUserId: 'ig1', username: 'vivalave' }] },
-    } as never);
-    vi.mocked(useSchedulesQuery).mockReturnValue({
-      data: [{ ...SCHEDULE, youtubeAccountIds: accounts.map((a) => a.channelId) }] as never,
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
     } as never);
     renderPage();
     await openDay('Saturday, June 1');
@@ -1330,6 +1331,7 @@ describe('PostsPage on a phone', () => {
 
   it('shows the account empty state on a narrow screen without a tap, so an empty account is never a dead end', async () => {
     mockQueries({ schedules: [], range: [] });
+    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: false, isLoading: false, isError: false, refetch: vi.fn() } as never);
     vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
     renderPage();
 
@@ -1395,7 +1397,7 @@ describe('PostsPage access pause', () => {
   it('does nothing while the access window is still loading', async () => {
     const refetch = vi.fn();
     vi.mocked(useScheduleRangeQuery).mockReturnValue({
-      data: { slots: [UPCOMING_SLOT], truncated: false },
+      data: { slots: [withSchedule(UPCOMING_SLOT)], truncated: false },
       isLoading: false,
       isFetching: false,
       isError: false,
