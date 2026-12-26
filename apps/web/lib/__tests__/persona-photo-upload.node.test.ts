@@ -77,9 +77,19 @@ describe('takePersonaPhotoUpload', () => {
   it('copies a completed photo to the persona and consumes the upload', async () => {
     const d = deps([photoRow({ status: 'ready', detected_content_type: 'image/png' })]);
     const taken = await takePersonaPhotoUpload(d, USER, 'persona-1', 'up-1', NOW);
-    expect(taken).toEqual({ photoPath: `${USER}/persona-1/photo.png`, sourcePath: `${USER}/persona-photos/up-1.png` });
-    expect(d.putPhoto).toHaveBeenCalledWith(`${USER}/persona-1/photo.png`, new Uint8Array(PNG), 'image/png');
+    expect(taken).toEqual({ photoPath: `${USER}/persona-1/photo-up-1.png`, sourcePath: `${USER}/persona-photos/up-1.png` });
+    expect(d.putPhoto).toHaveBeenCalledWith(`${USER}/persona-1/photo-up-1.png`, new Uint8Array(PNG), 'image/png');
     expect(d.store.rows.get('up-1')?.status).toBe('consumed');
+  });
+
+  it('never writes a new photo over the previous one, so a cached copy of the old photo cannot answer for it', async () => {
+    const d = deps([
+      photoRow({ status: 'ready' }),
+      photoRow({ id: 'up-2', status: 'ready', storage_path: `${USER}/persona-photos/up-2.png` }),
+    ]);
+    const first = await takePersonaPhotoUpload(d, USER, 'persona-1', 'up-1', NOW);
+    const second = await takePersonaPhotoUpload(d, USER, 'persona-1', 'up-2', NOW);
+    expect(second.photoPath).not.toBe(first.photoPath);
   });
 
   it('refuses an upload owned by another user', async () => {

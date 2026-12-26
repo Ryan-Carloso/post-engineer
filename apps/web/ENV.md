@@ -17,7 +17,7 @@ descriptions live here, not in `.env.example`.
 | `NEXT_PUBLIC_SUPABASE_URL` | Required. Supabase API URL. pnpm dev:setup writes http://127.0.0.1:54321. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Required. Supabase anon key. It is public in the browser. Local setup writes the local stack key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required. Supabase service role key. Server only. Never expose it to the browser. |
-| `R2_ACCOUNT_ID` | Required for uploads to Cloudflare R2. The host is https://`<account>`.r2.cloudflarestorage.com unless R2_ENDPOINT is set. pnpm dev:setup writes local. |
+| `R2_ACCOUNT_ID` | Required for uploads to Cloudflare R2. The host is https://`<account>`.r2.cloudflarestorage.com unless R2_ENDPOINT is set. Also read at build time, so that the image optimizer may resize persona photos. pnpm dev:setup writes local. |
 | `R2_ACCESS_KEY_ID` | Required for media uploads. R2 or local S3 access key. Local setup writes the dev storage user. |
 | `R2_SECRET_ACCESS_KEY` | Required for media uploads. R2 or local S3 secret key. Local setup writes the dev storage password. |
 | `R2_ENDPOINT` | Optional. Replaces the Cloudflare R2 host. The bucket URL is this endpoint plus the bucket name. Local storage (SeaweedFS) is http://127.0.0.1:9000. |

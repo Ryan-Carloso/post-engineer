@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { hasRemoteMatch } from 'next/dist/shared/lib/match-remote-pattern';
 import nextConfig, { emptyServerOnlyPackages } from '../next.config';
 import { EMBED_FRAME_ORIGINS } from '@/lib/embed-frame-origins';
 import { findRepoRoot } from '../test/repo-root';
@@ -173,6 +174,34 @@ describe('next.config images', () => {
     ]) {
       expect(hosts).toContain(host);
     }
+  });
+});
+
+describe('next.config image optimizer sources for stored photos', () => {
+  const optimizerAccepts = async (env: Record<string, string>, url: string): Promise<boolean> => {
+    vi.resetModules();
+    for (const name of ['R2_ENDPOINT', 'R2_ACCOUNT_ID', 'NEXT_PUBLIC_SUPABASE_URL']) vi.stubEnv(name, env[name] ?? '');
+    try {
+      const { default: config } = await import('../next.config');
+      return hasRemoteMatch([], config.images?.remotePatterns ?? [], new URL(url));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  };
+  const R2 = 'https://acct123.r2.cloudflarestorage.com';
+  const LEGACY = 'https://proj.supabase.co/storage/v1/object';
+
+  it.each([
+    ['a signed persona photo of the configured R2 account', { R2_ACCOUNT_ID: 'acct123' }, `${R2}/videos/personas/u/p/photo.png?X-Amz-Signature=ab`, true],
+    ['a signed photo on a custom https endpoint', { R2_ENDPOINT: 'https://s3.example.test' }, 'https://s3.example.test/videos/personas/u/p/photo.png?X-Amz-Signature=ab', true],
+    ['a signed photo still in the legacy bucket', { NEXT_PUBLIC_SUPABASE_URL: 'https://proj.supabase.co' }, `${LEGACY}/sign/personas/u/photo.png?token=ab`, true],
+    ['another R2 account', { R2_ACCOUNT_ID: 'acct123' }, 'https://other.r2.cloudflarestorage.com/videos/personas/u/p/photo.png', false],
+    ['the rest of the media bucket', { R2_ACCOUNT_ID: 'acct123' }, `${R2}/videos/uploads/scheduled-media/u/a.png`, false],
+    ['the account host when a custom endpoint replaces it', { R2_ACCOUNT_ID: 'acct123', R2_ENDPOINT: 'https://s3.example.test' }, `${R2}/videos/personas/u/p/photo.png`, false],
+    ['another legacy bucket', { NEXT_PUBLIC_SUPABASE_URL: 'https://proj.supabase.co' }, `${LEGACY}/sign/uploads/u/a.png?token=ab`, false],
+    ['any storage when none is configured', {}, `${R2}/videos/personas/u/p/photo.png`, false],
+  ])('%s: allowed only when it should be', async (_label, env, url, allowed) => {
+    await expect(optimizerAccepts(env, url)).resolves.toBe(allowed);
   });
 });
 

@@ -29,7 +29,7 @@ describe('takeUploadedPhoto', () => {
     const storage = fakeUploadStorage(PNG);
     const putPhoto = vi.fn(async () => undefined);
     const taken = await takeUploadedPhoto('POST /api/persona', 'user-1', 'persona-1', 'up-1', { store: fakeUploadStore([readyRow()]), storage, putPhoto });
-    expect(taken).toEqual({ ok: true, photoPath: 'user-1/persona-1/photo.png' });
+    expect(taken).toEqual({ ok: true, photoPath: 'user-1/persona-1/photo-up-1.png' });
     expect(storage.removed).toEqual([['user-1/persona-photos/up-1.png']]);
   });
 

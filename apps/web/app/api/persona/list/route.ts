@@ -14,7 +14,8 @@ import {
 } from '@/lib/persona-publishing-accounts';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
-const SIGNED_URL_EXPIRES_SECONDS = 60 * 60;
+const PHOTO_URL_STABLE_SECONDS = 30 * 60;
+const PHOTO_URL_EXPIRES_SECONDS = PHOTO_URL_STABLE_SECONDS + 60 * 60;
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -97,7 +98,9 @@ async function signedPhotoUrl(
 ): Promise<string | undefined> {
   if (path === null || path === '') return undefined;
   try {
-    return await signMediaReadUrl('personas', path, SIGNED_URL_EXPIRES_SECONDS, supabase);
+    return await signMediaReadUrl('personas', path, PHOTO_URL_EXPIRES_SECONDS, supabase, {
+      stableForSeconds: PHOTO_URL_STABLE_SECONDS,
+    });
   } catch (error) {
     logger.error('[api/persona/list] photo sign failed', error);
     return undefined;
