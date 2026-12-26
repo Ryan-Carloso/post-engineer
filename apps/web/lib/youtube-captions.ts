@@ -78,7 +78,7 @@ function toTrack(item: CaptionItem, videoId: string): CaptionTrack {
 
 export async function listCaptionTracks(client: OAuth2Client, videoId: string): Promise<CaptionTrack[]> {
   assertVideoId(videoId);
-  const response = await getYouTubeClient(client).captions.list(
+  const response = await (await getYouTubeClient(client)).captions.list(
     { part: ['snippet'], videoId },
     { timeout: CAPTIONS_LIST_TIMEOUT_MS, retry: false },
   );
@@ -100,7 +100,7 @@ export async function downloadCaptionTrack(
   format: CaptionFormat,
 ): Promise<string> {
   if (trackId === '') throw new Error('A caption track id is required');
-  const response = await getYouTubeClient(client).captions.download(
+  const response = await (await getYouTubeClient(client)).captions.download(
     { id: trackId, tfmt: format },
     { responseType: 'text', timeout: CAPTIONS_DOWNLOAD_TIMEOUT_MS, retry: false },
   );
