@@ -27,6 +27,7 @@ export { MAX_PERSONA_PHOTO_BYTES, MAX_VIDEO_UPLOAD_BYTES, type UploadContentType
 
 const VIDEO_UPLOAD_TTL_MS = 15 * 60 * 1000;
 export const PERSONA_PHOTO_UPLOAD_TTL_MS = 5 * 60 * 1000;
+const UPLOAD_ROW_GRACE_MS = 60 * 60 * 1000;
 export type SignedUploadKind = 'media' | 'persona_photo';
 type SignedContentType = UploadContentType | PersonaPhotoContentType;
 
@@ -186,7 +187,7 @@ export async function mintVideoUpload(
   const id = randomUUID();
   const storagePath = `${userId}/${KIND_DIRECTORIES[kind]}/${id}.${EXTENSIONS[input.contentType]}`;
   const ttlMs = kind === 'persona_photo' ? PERSONA_PHOTO_UPLOAD_TTL_MS : VIDEO_UPLOAD_TTL_MS;
-  const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
+  const urlExpiresAtMs = now.getTime() + ttlMs;
   await store.insertUpload({
     id,
     user_id: userId,
@@ -195,7 +196,7 @@ export async function mintVideoUpload(
     detected_content_type: null,
     size_bytes: input.sizeBytes,
     status: 'pending',
-    expires_at: expiresAt,
+    expires_at: new Date(urlExpiresAtMs + UPLOAD_ROW_GRACE_MS).toISOString(),
     created_at: now.toISOString(),
     consumed_at: null,
   });
@@ -212,7 +213,7 @@ export async function mintVideoUpload(
     signedUrl: data.signedUrl,
     token: data.token,
     storagePath,
-    expiresAt,
+    expiresAt: new Date(urlExpiresAtMs).toISOString(),
     maxBytes: kind === 'persona_photo' ? MAX_PERSONA_PHOTO_BYTES : maxUploadBytes(input.contentType as UploadContentType),
   };
 }
