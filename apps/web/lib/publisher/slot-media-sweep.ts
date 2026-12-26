@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { imageCleanup } from '@/lib/publisher/existing-media';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { LIVE_UPLOAD_SLOT_STATUSES } from '@/lib/videos/scheduled-upload-slots';
 import { removeMedia } from '@/lib/storage/media-store';
 import { isUuid } from '@/lib/schedule-slot-id';
 
@@ -19,7 +20,14 @@ interface ExpiringRow {
 
 export type SlotMediaExpiryResult = 'removed' | 'failed';
 
-async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<boolean> {
+async function removeImageObject(
+  supabase: SupabaseClient,
+  refs: SlotMediaRefs,
+  path: string,
+  now: Date,
+): Promise<boolean> {
+  const used = await usedByAnotherSlot(supabase, refs, path, now);
+  if (used !== false) return used === true;
   let lastError: { message: string } | null = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const { error } = await removeMedia('uploads', [path], supabase);
@@ -30,7 +38,35 @@ async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<
   return false;
 }
 
-async function removeUploadObject(supabase: SupabaseClient, uploadId: string, userId: string | null): Promise<boolean> {
+async function usedByAnotherSlot(
+  supabase: SupabaseClient,
+  refs: SlotMediaRefs,
+  ref: string,
+  now: Date,
+): Promise<boolean | 'unknown'> {
+  const others = supabase
+    .from('scheduled_posts')
+    .select('id')
+    .eq('user_id', refs.userId)
+    .neq('id', refs.slotId)
+    .or(`status.in.(${LIVE_UPLOAD_SLOT_STATUSES.join(',')}),media_expires_at.gt.${now.toISOString()}`);
+  const { data, error } = await (isUuid(ref)
+    ? others.or(`media_ref.eq.${ref},thumbnail_upload_id.eq.${ref}`)
+    : others.eq('media_ref', ref)
+  ).limit(1);
+  if (error === null) return data.length > 0;
+  logger.error('[scheduler/slot-media-sweep] shared media check failed; stored file kept', error, {
+    slotId: refs.slotId,
+  });
+  return 'unknown';
+}
+
+async function removeUploadObject(
+  supabase: SupabaseClient,
+  refs: SlotMediaRefs,
+  uploadId: string,
+  now: Date,
+): Promise<boolean> {
   if (!isUuid(uploadId)) {
     logger.warn('[scheduler/slot-media-sweep] upload ref is not an upload id; stored object not removed', { uploadId });
     return true;
@@ -48,7 +84,9 @@ async function removeUploadObject(supabase: SupabaseClient, uploadId: string, us
   const row: Record<string, unknown> = { ...data };
   const path = safeStoragePath(row);
   if (path === null) return true;
-  if (userId === null || row.user_id !== userId) return true;
+  if (refs.userId === null || row.user_id !== refs.userId) return true;
+  const used = await usedByAnotherSlot(supabase, refs, uploadId, now);
+  if (used !== false) return used === true;
   const { error: removeError } = await createVideoUploadStorage(supabase).remove([path]);
   if (removeError === null) return true;
   logger.error('[scheduler/slot-media-sweep] stored upload could not be removed', removeError, { uploadId });
@@ -70,15 +108,15 @@ export interface SlotMediaRefs {
   thumbnailUploadId: string | null;
 }
 
-export async function purgeSlotMedia(supabase: SupabaseClient, refs: SlotMediaRefs): Promise<boolean> {
+export async function purgeSlotMedia(supabase: SupabaseClient, refs: SlotMediaRefs, now: Date): Promise<boolean> {
   let ok = true;
   const image = imageCleanup({ mediaKind: refs.mediaKind, mediaRef: refs.mediaRef, userId: refs.userId });
-  if (image !== null && !(await removeWithRetry(supabase, image.path))) ok = false;
+  if (image !== null && !(await removeImageObject(supabase, refs, image.path, now))) ok = false;
   if (refs.mediaKind === 'upload' && refs.mediaRef !== null) {
-    if (!(await removeUploadObject(supabase, refs.mediaRef, refs.userId))) ok = false;
+    if (!(await removeUploadObject(supabase, refs, refs.mediaRef, now))) ok = false;
   }
   if (refs.thumbnailUploadId !== null) {
-    if (!(await removeUploadObject(supabase, refs.thumbnailUploadId, refs.userId))) ok = false;
+    if (!(await removeUploadObject(supabase, refs, refs.thumbnailUploadId, now))) ok = false;
   }
   return ok;
 }
@@ -106,7 +144,7 @@ async function expireListedSlot(
   row: ExpiringRow,
   nowIso: string,
 ): Promise<SlotMediaExpiryResult> {
-  if (!(await purgeSlotMedia(supabase, refsOf(row)))) return 'failed';
+  if (!(await purgeSlotMedia(supabase, refsOf(row), new Date(nowIso)))) return 'failed';
   const { error } = await supabase
     .from('scheduled_posts')
     .update({

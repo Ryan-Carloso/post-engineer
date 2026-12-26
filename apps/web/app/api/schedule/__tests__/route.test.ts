@@ -192,6 +192,14 @@ function mockSupabase(handlers: {
             };
           }),
           select: vi.fn((cols: string) => {
+            if (cols === 'id') {
+              return {
+                eq: vi.fn().mockReturnThis(),
+                neq: vi.fn().mockReturnThis(),
+                or: vi.fn().mockReturnThis(),
+                limit: vi.fn(async () => ({ data: [], error: null })),
+              };
+            }
             slotSelectArgs.push(String(cols));
             return {
               eq: vi.fn(() => ({
