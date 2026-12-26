@@ -430,7 +430,6 @@
     "app/api/persona/cloned-voices/__tests__/route.test.ts": 44.843017578125,
     "app/api/persona/faces/__tests__/route.test.ts": 14.92236328125,
     "app/api/persona/voices/__tests__/route.test.ts": 28.485107421875,
-    "app/api/posts/[id]/__tests__/route-persona-scope.test.ts": 13.654052734375,
     "app/api/posts/[id]/__tests__/route-slot-id.test.ts": 11.5087890625,
     "app/api/posts/[id]/__tests__/route.test.ts": 20.413818359375,
     "app/api/schedule/status/__tests__/range.test.ts": 5.39453125,

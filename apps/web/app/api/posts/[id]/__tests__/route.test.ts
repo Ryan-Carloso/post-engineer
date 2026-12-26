@@ -143,7 +143,7 @@ describe('GET /api/posts/[id]', () => {
       'Europa Na Estrada',
     );
     expect(GetPostResponseSchema.safeParse(body).success).toBe(true);
-    expect(getSlotPost).toHaveBeenCalledWith(expect.anything(), SLOT_ID, USER_ID, null);
+    expect(getSlotPost).toHaveBeenCalledWith(expect.anything(), SLOT_ID, USER_ID);
   });
 
   it('keeps a signed custom thumbnail url in the validated response', async () => {
@@ -243,7 +243,7 @@ describe('GET /api/posts/[id]', () => {
     const body = (await response.json()) as { success: boolean; error: string };
     expect(body.success).toBe(false);
     expect(body.error).toBe('Post not found.');
-    expect(getSlotPost).toHaveBeenCalledWith(expect.anything(), SLOT_ID, USER_ID, null);
+    expect(getSlotPost).toHaveBeenCalledWith(expect.anything(), SLOT_ID, USER_ID);
   });
 
   it('returns 500 and logs when a lookup throws', async () => {
@@ -301,7 +301,7 @@ describe('GET /api/posts/[id]', () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue(server as never);
     vi.mocked(getSlotPost).mockResolvedValue(null);
     await get(SLOT_ID);
-    expect(getSlotPost).toHaveBeenCalledWith(server, SLOT_ID, USER_ID, null);
+    expect(getSlotPost).toHaveBeenCalledWith(server, SLOT_ID, USER_ID);
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
 
@@ -314,7 +314,7 @@ describe('GET /api/posts/[id]', () => {
     } as never);
     vi.mocked(getSlotPost).mockResolvedValue(null);
     await get(SLOT_ID);
-    expect(getSlotPost).toHaveBeenCalledWith(service, SLOT_ID, USER_ID, null);
+    expect(getSlotPost).toHaveBeenCalledWith(service, SLOT_ID, USER_ID);
     expect(createSupabaseServerClient).not.toHaveBeenCalled();
   });
 
@@ -327,7 +327,7 @@ describe('GET /api/posts/[id]', () => {
     } as never);
     vi.mocked(getSlotPost).mockResolvedValue(null);
     await get(SLOT_ID);
-    expect(getSlotPost).toHaveBeenCalledWith(service, SLOT_ID, USER_ID, null);
+    expect(getSlotPost).toHaveBeenCalledWith(service, SLOT_ID, USER_ID);
     expect(createSupabaseServerClient).not.toHaveBeenCalled();
   });
 });

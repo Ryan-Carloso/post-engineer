@@ -116,6 +116,12 @@ function fakeClient(rows: Row[], options: Options = {}) {
       return { data: match ?? null, error: options.uploadError ?? null };
     },
   };
+  const sharedChain = {
+    eq: () => sharedChain,
+    neq: () => sharedChain,
+    or: () => sharedChain,
+    limit: async () => ({ data: [], error: null }),
+  };
   const updates: Array<Record<string, unknown>> = [];
   const updateChain = (patch: Record<string, unknown>) => {
     const chain = {
@@ -130,7 +136,10 @@ function fakeClient(rows: Row[], options: Options = {}) {
   };
   const client = {
     from: vi.fn((table: string) => ({
-      select: vi.fn(() => (table === 'video_uploads' ? uploadChain : selectChain)),
+      select: vi.fn((columns: string) => {
+        if (table === 'video_uploads') return uploadChain;
+        return columns === 'id' ? sharedChain : selectChain;
+      }),
       update: vi.fn(updateChain),
     })),
   };

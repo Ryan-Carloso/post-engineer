@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 
 import { CalendarProvider } from '@/components/calendar-provider';
 import { MonthView } from '@/components/month-view';
-import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
+import ApiKeyForm from '@/components/ui/api-key-form';
 import ApiKeysSection from '@/components/ui/api-keys-section';
 import ApiKeysTable from '@/components/ui/api-keys-table';
 import { AccountPanel } from '@/components/ui/account-panel';
@@ -20,26 +20,21 @@ const meta = {
 
 export default meta;
 
-const PERSONAS = [
-  { id: 'persona-ana', name: 'Ana Criadora' },
-  { id: 'persona-bea', name: 'Bea Nova' },
-];
-
 const KEYS: ApiKeyItem[] = [
   {
-    id: 'key-1', name: 'Deploy', keyPrefix: 'pe_live_ab12', personaIds: ['persona-ana'],
+    id: 'key-1', name: 'Deploy', keyPrefix: 'pe_live_ab12',
     createdAt: '2026-12-01T12:00:00.000Z', lastUsedAt: '2026-12-10T12:00:00.000Z', revokedAt: null,
   },
   {
-    id: 'key-2', name: 'Todas as personas', keyPrefix: 'pe_live_cd34', personaIds: null,
+    id: 'key-2', name: 'Todas as personas', keyPrefix: 'pe_live_cd34',
     createdAt: '2026-12-02T12:00:00.000Z', lastUsedAt: null, revokedAt: null,
   },
   {
-    id: 'key-3', name: 'Nenhuma persona', keyPrefix: 'pe_live_ef56', personaIds: [],
+    id: 'key-3', name: 'Agente', keyPrefix: 'pe_live_ef56',
     createdAt: '2026-12-03T12:00:00.000Z', lastUsedAt: null, revokedAt: null,
   },
   {
-    id: 'key-4', name: 'Revogada', keyPrefix: 'pe_live_gh78', personaIds: ['persona-bea'],
+    id: 'key-4', name: 'Revogada', keyPrefix: 'pe_live_gh78',
     createdAt: '2026-11-01T12:00:00.000Z', lastUsedAt: null, revokedAt: '2026-12-05T12:00:00.000Z',
   },
 ];
@@ -57,14 +52,14 @@ export const ApiKeysTableStory: StoryObj = {
   name: 'ApiKeysTable',
   render: () => (
     <div style={{ maxWidth: 720 }}>
-      <ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() => undefined} onRevoke={() => undefined} />
+      <ApiKeysTable keys={KEYS} busy={false} onEdit={() => undefined} onRevoke={() => undefined} />
     </div>
   ),
 };
 
 type FormArgs = { mode: 'create' | 'edit'; pending: boolean; failed: boolean };
-export const PermissionsForm: StoryObj<FormArgs> = {
-  name: 'ApiKeyPermissionsForm',
+export const ApiKeyFormStory: StoryObj<FormArgs> = {
+  name: 'ApiKeyForm',
   args: { mode: 'create', pending: false, failed: false },
   argTypes: {
     mode: { control: 'select', options: ['create', 'edit'] },
@@ -73,13 +68,9 @@ export const PermissionsForm: StoryObj<FormArgs> = {
   },
   render: ({ mode, pending, failed }) => (
     <div style={{ maxWidth: 640 }}>
-      <ApiKeyPermissionsForm
+      <ApiKeyForm
         mode={mode}
-        personas={PERSONAS}
-        personasLoading={false}
-        personasLoadFailed={false}
         initialName={mode === 'edit' ? 'Deploy' : ''}
-        initialPersonaIds={mode === 'edit' ? ['persona-ana'] : []}
         pending={pending}
         failed={failed}
         onSubmit={() => undefined}

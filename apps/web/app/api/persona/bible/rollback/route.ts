@@ -4,7 +4,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { checkPersonaScope, personaValidationError } from '@/lib/persona-route-auth';
+import { validatePersonaId, personaValidationError } from '@/lib/persona-route-auth';
 import { RollbackPersonaBibleBodySchema } from '@/lib/contracts/persona-bible';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { loadPersonaBibleVersion, savePersonaBibleVersion } from '@/lib/persona-bible-versions-store';
@@ -37,7 +37,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const field = typeof issue?.path[0] === 'string' ? issue.path[0] : 'body';
     return personaValidationError(ROUTE, `${field}: ${issue?.message ?? 'invalid'}`, field);
   }
-  const personaId = checkPersonaScope(auth.personaIds, body.data.personaId, ROUTE);
+  const personaId = validatePersonaId(body.data.personaId, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
   const target = await loadPersonaBibleVersion(auth.userId, personaId, body.data.version, ROUTE);

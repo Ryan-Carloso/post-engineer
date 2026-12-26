@@ -327,20 +327,4 @@ describe('createLiveStore accounts and personas', () => {
     );
   });
 
-  it('checks an account is bound to the persona', async () => {
-    const { store, calls } = makeStore([ok({ persona_id: 'persona-1' })]);
-    await expect(store.accountBoundToPersona('persona-1', 'facebook', 'page-1')).resolves.toBe(true);
-    expect(calls[0]?.table).toBe('persona_default_accounts');
-    expect(eqArgs(calls[0])).toEqual([
-      ['persona_id', 'persona-1'],
-      ['provider', 'facebook'],
-      ['provider_account_id', 'page-1'],
-    ]);
-    const missing = makeStore([ok(null)]);
-    await expect(missing.store.accountBoundToPersona('persona-1', 'facebook', 'nope')).resolves.toBe(false);
-    const broken = makeStore([failed('db down')]);
-    await expect(broken.store.accountBoundToPersona('persona-1', 'facebook', 'page-1')).rejects.toThrow(
-      'Failed to load the persona account binding: db down',
-    );
-  });
 });

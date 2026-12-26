@@ -112,6 +112,6 @@ describe('personas · delete', () => {
       deletePersona: vi.fn(),
     } as unknown as PostEngineerClient;
     const response = await handlePersonaDelete(c, { personaId: 'persona-1' });
-    expect(text(response)).toContain('Deleting persona "Ava" would remove 2 schedule(s), 5 upcoming slot(s), 10 published slot(s) and 1 failed slot(s).');
+    expect(text(response)).toContain('Deleting persona "Ava" would remove 2 schedule(s), 5 upcoming slot(s), 10 published slot(s) and 1 failed slot(s). Their stored videos and images are deleted too, unless another post uses them.');
   });
 });

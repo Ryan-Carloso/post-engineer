@@ -15,11 +15,9 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { logger } from '@/lib/logger';
 import { POST } from '../route';
 
 const USER_ID = 'user-1';
-const ALLOWED_ID = '11111111-1111-4111-8111-111111111111';
 
 interface Calls {
   rpc: Array<{ fn: string; args: unknown }>;
@@ -28,18 +26,13 @@ interface Calls {
   rolledBackTables: string[];
 }
 
-function mockDatabase(
-  rpcErrors: { code: string } | { grant?: { code: string } | null } | null = null,
-  deleteError: { code: string } | null = null,
-): Calls {
+function mockDatabase(): Calls {
   const calls: Calls = { rpc: [], deletedPersonas: [], removedPaths: [], rolledBackTables: [] };
   let createdId = '';
-  const grantError = rpcErrors !== null && 'grant' in rpcErrors ? rpcErrors.grant ?? null : rpcErrors;
   const client = {
     rpc: vi.fn(async (fn: string, args: unknown) => {
       calls.rpc.push({ fn, args });
-      const error = grantError;
-      return { data: null, error };
+      return { data: null, error: null };
     }),
     storage: {
       from: () => ({
@@ -80,7 +73,7 @@ function mockDatabase(
           eq: (_column: string, id: string) => ({
             eq: async () => {
               calls.deletedPersonas.push(id);
-              return { error: deleteError };
+              return { error: null };
             },
           }),
         }),
@@ -92,7 +85,7 @@ function mockDatabase(
   return calls;
 }
 
-function signIn(auth: { isApiKey?: boolean; isOAuth?: boolean; keyId?: string; personaIds?: string[] | null }): void {
+function signIn(auth: { isApiKey?: boolean; isOAuth?: boolean; keyId?: string }): void {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: { userId: USER_ID, accessToken: 'token', ...auth },
     error: null,
@@ -112,27 +105,23 @@ describe('POST /api/persona with an API key', () => {
     vi.clearAllMocks();
   });
 
-  it.each([
-    ['a persona-scoped key', [ALLOWED_ID]],
-    ['a key with no persona yet', []],
-    ['an unrestricted key', null],
-  ])('creates the persona and grants it to %s', async (_label, personaIds) => {
+  it('creates the persona with no grant step, so the key reaches it at once', async () => {
     const calls = mockDatabase();
-    signIn({ isApiKey: true, keyId: 'key-1', personaIds });
+    signIn({ isApiKey: true, keyId: 'key-1' });
 
     const response = await POST(createRequest());
     const body = (await response.json()) as { personaId?: string };
 
     expect(response.status).toBe(200);
-    expect(calls.rpc.map((call) => call.fn)).toEqual(['grant_created_persona_to_api_key']);
-    expect(calls.rpc[0]?.args).toEqual({ p_user_id: USER_ID, p_api_key_id: 'key-1', p_persona_id: body.personaId });
+    expect(body.personaId).toBeTruthy();
+    expect(calls.rpc).toEqual([]);
     expect(calls.deletedPersonas).toEqual([]);
   });
 
   it.each([
     ['a browser session', {}],
     ['an OAuth caller', { isOAuth: true }],
-  ])('grants nothing for %s', async (_label, auth) => {
+  ])('creates the persona for %s with no grant step', async (_label, auth) => {
     const calls = mockDatabase();
     signIn(auth);
 
@@ -142,54 +131,4 @@ describe('POST /api/persona with an API key', () => {
     expect(calls.rpc).toEqual([]);
   });
 
-  it('removes the persona and its photo when the grant fails', async () => {
-    const errorSpy = vi.spyOn(logger, 'error');
-    const calls = mockDatabase({ code: '57014' });
-    signIn({ isApiKey: true, keyId: 'key-1', personaIds: [ALLOWED_ID] });
-
-    const response = await POST(createRequest(true));
-    const body = (await response.json()) as { success: boolean; error?: string; code?: string };
-
-    expect(response.status).toBe(500);
-    expect(body.success).toBe(false);
-    expect(body.code).toBe('INTERNAL_ERROR');
-    expect(body.error).toBe('Failed to give the API key access to the new persona.');
-    expect(calls.deletedPersonas).toHaveLength(1);
-    expect(calls.rolledBackTables).toEqual(['post_metrics', 'schedules']);
-    expect(calls.removedPaths.filter((paths) => paths.some((path) => path.endsWith('/photo.png')))).toHaveLength(1);
-    expect(errorSpy).toHaveBeenCalledWith(
-      '[api/persona] key grant failed; rolling back creation',
-      { code: '57014' },
-      { keyId: 'key-1', personaId: calls.deletedPersonas[0] },
-    );
-  });
-
-  it('logs a failed removal and still removes the photo when the grant fails', async () => {
-    const errorSpy = vi.spyOn(logger, 'error');
-    const calls = mockDatabase({ code: '57014' }, { code: '08006' });
-    signIn({ isApiKey: true, keyId: 'key-1', personaIds: [ALLOWED_ID] });
-
-    const response = await POST(createRequest(true));
-
-    expect(response.status).toBe(500);
-    expect(calls.rolledBackTables).toEqual(['post_metrics', 'schedules']);
-    expect(calls.removedPaths.filter((paths) => paths.some((path) => path.endsWith('/photo.png')))).toHaveLength(1);
-    expect(errorSpy).toHaveBeenCalledWith(
-      '[api/persona] creation rollback failed after key grant',
-      { code: '08006' },
-      { personaId: calls.deletedPersonas[0] },
-    );
-  });
-
-  it('removes the persona when the key has no id to grant', async () => {
-    const calls = mockDatabase();
-    signIn({ isApiKey: true, personaIds: [ALLOWED_ID] });
-
-    const response = await POST(createRequest());
-
-    expect(response.status).toBe(500);
-    expect(calls.rpc).toEqual([]);
-    expect(calls.deletedPersonas).toHaveLength(1);
-    expect(calls.rolledBackTables).toEqual(['post_metrics', 'schedules']);
-  });
 });

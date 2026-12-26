@@ -103,7 +103,7 @@ describe('live routes', () => {
     );
     expect(response.status).toBe(201);
     expect(service.create).toHaveBeenCalledWith(
-      { userId: 'user-1', scopedPersonaIds: null },
+      { userId: 'user-1' },
       { title: 'Kick live', destinations: [{ provider: 'kick', accountId: '12345', categoryId: 15 }] },
     );
     const rejected = await createLive(
@@ -129,13 +129,13 @@ describe('live routes', () => {
     expect(body.pairingCode).toBe('pe-live-test-code');
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.liveCreate, 'user-1');
     expect(service.create).toHaveBeenCalledWith(
-      { userId: 'user-1', scopedPersonaIds: null },
+      { userId: 'user-1' },
       { title: 'Live', destinations: [{ provider: 'youtube', accountId: 'channel-1' }] },
     );
   });
 
-  it('passes a scoped key persona scope to the service', async () => {
-    signedIn({ isApiKey: true, personaIds: [PERSONA_ID] });
+  it('passes an API key caller and its requested persona to the service', async () => {
+    signedIn({ isApiKey: true, keyId: 'key-1' });
     await createLive(
       post('https://post-engineer.test/api/live', {
         title: 'Live',
@@ -143,7 +143,8 @@ describe('live routes', () => {
         destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
       }),
     );
-    expect(service.create.mock.calls[0]?.[0]).toEqual({ userId: 'user-1', scopedPersonaIds: [PERSONA_ID] });
+    expect(service.create.mock.calls[0]?.[0]).toEqual({ userId: 'user-1' });
+    expect(service.create.mock.calls[0]?.[1]).toMatchObject({ personaId: PERSONA_ID });
   });
 
   it('rejects invalid bodies before the service runs', async () => {

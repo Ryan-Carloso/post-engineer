@@ -72,12 +72,8 @@ const ENDPOINTS = [
 
 const MACHINE_AUTH = [
   [
-    'scoped API key',
+    'API key',
     { authorization: 'Bearer pe_live_11111111111111111111111111111111' },
-  ],
-  [
-    'unscoped API key',
-    { authorization: 'Bearer pe_live_22222222222222222222222222222222' },
   ],
   [
     'OAuth JWT',

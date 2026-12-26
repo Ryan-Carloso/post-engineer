@@ -26,7 +26,6 @@ import { ListPersonaBibleProposalsResponseSchema, PersonaBibleProposalResponseSc
 
 const USER = 'user-1';
 const PERSONA = '11111111-1111-4111-8111-111111111111';
-const OTHER = '22222222-2222-4222-8222-222222222222';
 const PROPOSAL_ID = '44444444-4444-4444-8444-444444444444';
 const TEST_ID = '33333333-3333-4333-8333-333333333333';
 const PROPOSAL: PersonaBibleProposal = {
@@ -45,7 +44,7 @@ const PROPOSAL: PersonaBibleProposal = {
 };
 const BODY = { personaId: PERSONA, experimentId: TEST_ID, changes: { summary: 'Ana asks questions' } };
 
-function authAs(auth: { isApiKey?: boolean; isOAuth?: boolean; personaIds?: string[] | null } = {}): void {
+function authAs(auth: { isApiKey?: boolean; isOAuth?: boolean } = {}): void {
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: USER, accessToken: 't', ...auth }, error: null } as never);
 }
 
@@ -70,7 +69,7 @@ beforeEach(() => {
 
 describe('POST /api/persona/bible/proposals', () => {
   it('saves a proposal for an agent and answers 201 with it', async () => {
-    authAs({ isApiKey: true, personaIds: [PERSONA] });
+    authAs({ isApiKey: true });
     vi.mocked(proposeBibleChange).mockResolvedValue({ kind: 'proposed', proposal: PROPOSAL });
     const response = await propose(BODY);
     expect(response.status).toBe(201);
@@ -86,10 +85,11 @@ describe('POST /api/persona/bible/proposals', () => {
     expect(proposeBibleChange).not.toHaveBeenCalled();
   });
 
-  it('keeps a scoped key to its personas', async () => {
-    authAs({ isApiKey: true, personaIds: [OTHER] });
-    expect((await propose(BODY)).status).toBe(403);
-    expect(proposeBibleChange).not.toHaveBeenCalled();
+  it('lets an API key propose for any persona of its owner', async () => {
+    authAs({ isApiKey: true });
+    vi.mocked(proposeBibleChange).mockResolvedValue({ kind: 'proposed', proposal: PROPOSAL });
+    expect((await propose(BODY)).status).toBe(201);
+    expect(proposeBibleChange).toHaveBeenCalledWith(expect.anything(), USER, BODY);
   });
 
   it('maps the refusals', async () => {

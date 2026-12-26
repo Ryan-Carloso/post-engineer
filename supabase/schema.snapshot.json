@@ -1155,12 +1155,6 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
-                },
-                {
-                    "name": "persona_ids",
-                    "type": "uuid[]",
-                    "default": null,
-                    "notNull": false
                 }
             ],
             "policies": {

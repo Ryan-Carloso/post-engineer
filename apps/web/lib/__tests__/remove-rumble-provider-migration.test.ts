@@ -6,7 +6,7 @@ import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contr
 import { REQUIRED_COLUMNS } from '@/lib/schema-expectations.gen';
 
 const root = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(root, 'supabase', 'migrations', '170_remove-rumble-provider.sql'), 'utf8');
+const sql = readFileSync(join(root, 'supabase', 'migrations', '171_remove-rumble-provider.sql'), 'utf8');
 const snapshot = JSON.parse(readFileSync(join(root, 'supabase', 'schema.snapshot.json'), 'utf8')) as {
   tables: Record<
     string,
@@ -34,7 +34,7 @@ function functionBody(name: string): string {
   return sql.slice(start, end);
 }
 
-describe('supabase/migrations/170_remove-rumble-provider.sql', () => {
+describe('supabase/migrations/171_remove-rumble-provider.sql', () => {
   it('removes Rumble rows and schedule bindings before tightening the checks', () => {
     for (const statement of [
       "delete from public.live_destinations where provider = 'rumble'",
@@ -93,6 +93,6 @@ describe('supabase/migrations/170_remove-rumble-provider.sql', () => {
     expect(REQUIRED_COLUMNS.schedules).not.toContain('rumble_account_ids');
     expect(REQUIRED_COLUMNS.social_accounts).not.toContain('encrypted_rumble_live_connection');
     expect(databaseGen).not.toContain('rumble');
-    expect(readme).toContain('| 170 | `migrations/170_remove-rumble-provider.sql` |');
+    expect(readme).toContain('| 171 | `migrations/171_remove-rumble-provider.sql` |');
   });
 });

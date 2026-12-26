@@ -57,7 +57,6 @@ export function liveOperationSchemas({ success, object, str }) {
       }),
       extraResponses: {
         201: 'Session created.',
-        403: 'The persona or a destination account is outside the key scope.',
         409: 'LIVE_ALREADY_ACTIVE: another live session is active.',
       },
     },

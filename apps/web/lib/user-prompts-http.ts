@@ -5,7 +5,6 @@ import type { z } from 'zod';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
-import { resolvePromptAccess, type PromptAccess } from '@/lib/prompt-key-access';
 import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { UserPromptStoreError, type UserPromptRow, type UserPromptSummaryRow } from '@/lib/user-prompts';
@@ -20,6 +19,8 @@ import {
 } from '@/lib/contracts/prompts';
 import type { PromptListFilter } from '@/lib/prompt-search';
 import type { PromptVersionRef } from '@/lib/prompt-versions';
+
+type PromptAccess = 'manage' | 'public';
 
 export interface PromptCaller {
   userId: string | null;
@@ -47,33 +48,20 @@ export async function resolvePromptCaller(
   }
   const limited = await applyRateLimit(request, limit, session.auth.userId);
   if (limited) return limited;
-  const access = await resolvePromptAccess(session.auth);
-  return { userId: session.auth.userId, access };
+  return { userId: session.auth.userId, access: 'manage' };
 }
 
-function requireAccess(
-  caller: PromptCaller,
-  route: string,
-  allowed: readonly PromptAccess[],
-  denial: string,
-): { userId: string } | NextResponse {
+function requireAuthenticated(caller: PromptCaller, route: string): { userId: string } | NextResponse {
   if (caller.userId === null) return apiErrorResponse(401, 'Unauthorized.', { route });
-  if (!allowed.includes(caller.access)) {
-    return apiErrorResponse(403, denial, { route, code: ERROR_CODES.PERSONA_SCOPE_DENIED });
-  }
   return { userId: caller.userId };
 }
 
 export function requireAuthor(caller: PromptCaller, route: string): { userId: string } | NextResponse {
-  return requireAccess(caller, route, ['manage', 'author'], 'This API key can only read prompts.');
+  return requireAuthenticated(caller, route);
 }
 
-export function requireManager(
-  caller: PromptCaller,
-  route: string,
-  denial = 'A persona-scoped API key cannot delete prompts.',
-): { userId: string } | NextResponse {
-  return requireAccess(caller, route, ['manage'], denial);
+export function requireManager(caller: PromptCaller, route: string): { userId: string } | NextResponse {
+  return requireAuthenticated(caller, route);
 }
 
 export type BodyOutcome<Body> = { ok: true; body: Body } | { ok: false; response: NextResponse };
@@ -151,11 +139,10 @@ export async function resolvePromptManagerSlug(
   params: Promise<{ slug: string }>,
   route: string,
   limit: RateLimitProfile,
-  denial: string,
 ): Promise<{ userId: string; slug: string } | NextResponse> {
   const caller = await resolvePromptCaller(request, route, limit, { allowAnonymous: false });
   if (caller instanceof NextResponse) return caller;
-  return resolveSlugFor(requireManager(caller, route, denial), params, route);
+  return resolveSlugFor(requireManager(caller, route), params, route);
 }
 
 export function promptNotFound(route: string): NextResponse {

@@ -13,7 +13,7 @@ import {
   firstIssue,
 } from '@/lib/contracts/persona-memory';
 import {
-  checkPersonaScope,
+  validatePersonaId,
   isMachineCaller,
   personaNotFound,
   personaRouteSession,
@@ -38,7 +38,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const query = ListPersonaMemoriesQuerySchema.safeParse(params);
   if (!query.success) return personaValidationError(GET_ROUTE, firstIssue(query.error, ''), 'query');
-  const personaId = checkPersonaScope(auth.personaIds, query.data.personaId, GET_ROUTE);
+  const personaId = validatePersonaId(query.data.personaId, GET_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
   const supabase = createSupabaseServiceClient();
@@ -63,7 +63,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (raw instanceof NextResponse) return raw;
   const body = AddPersonaMemoryBodySchema.safeParse(raw);
   if (!body.success) return personaValidationError(POST_ROUTE, firstIssue(body.error, ''), 'body');
-  const personaId = checkPersonaScope(auth.personaIds, body.data.personaId, POST_ROUTE);
+  const personaId = validatePersonaId(body.data.personaId, POST_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
   const supabase = createSupabaseServiceClient();

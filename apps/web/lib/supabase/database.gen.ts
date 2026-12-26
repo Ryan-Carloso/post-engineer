@@ -1288,7 +1288,6 @@ export interface Database {
         created_at: string;
         last_used_at: string | null;
         revoked_at: string | null;
-        persona_ids: string[] | null;
         };
         Insert: {
         id?: string;
@@ -1299,7 +1298,6 @@ export interface Database {
         created_at?: string;
         last_used_at?: string | null;
         revoked_at?: string | null;
-        persona_ids?: string[] | null;
         };
         Update: {
         id?: string;
@@ -1310,7 +1308,6 @@ export interface Database {
         created_at?: string;
         last_used_at?: string | null;
         revoked_at?: string | null;
-        persona_ids?: string[] | null;
         };
         Relationships: [];
       };

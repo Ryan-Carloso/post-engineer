@@ -53,16 +53,14 @@ describe('/api/api-keys endpoints', () => {
           id: 'key-1',
           name: 'OpenCode CLI',
           key_prefix: 'pe_live_abc12345...',
-          persona_ids: null,
           created_at: '2026-09-18T10:00:00.000Z',
           last_used_at: null,
           revoked_at: null,
         },
         {
           id: 'key-2',
-          name: 'Scoped Agent',
+          name: 'Agent',
           key_prefix: 'pe_live_def67890...',
-          persona_ids: ['11111111-1111-4111-8111-111111111111'],
           created_at: '2026-09-18T10:00:00.000Z',
           last_used_at: null,
           revoked_at: null,
@@ -87,14 +85,12 @@ describe('/api/api-keys endpoints', () => {
       expect(data.success).toBe(true);
       expect(data.keys).toHaveLength(2);
       expect(data.keys[0].name).toBe('OpenCode CLI');
-      expect(data.keys[0].personaIds).toBeNull();
-      expect(data.keys[1].personaIds).toEqual(['11111111-1111-4111-8111-111111111111']);
+      expect(data.keys[0]).not.toHaveProperty('personaIds');
+      expect(data.keys[1]).not.toHaveProperty('personaIds');
     });
   });
 
   describe('POST /api/api-keys', () => {
-    const PERSONA_A = '11111111-1111-4111-8111-111111111111';
-    const PERSONA_B = '22222222-2222-4222-8222-222222222222';
 
     function mockSupabaseForCreate(ownedIds: string[]) {
       const insert = vi.fn().mockReturnValue({
@@ -104,7 +100,6 @@ describe('/api/api-keys endpoints', () => {
               id: 'key-new-id',
               name: 'My Custom Agent',
               key_prefix: 'pe_live_12345678...',
-              persona_ids: ownedIds.length > 0 ? ownedIds : null,
               created_at: '2026-09-18T10:00:00.000Z',
             },
             error: null,
@@ -159,7 +154,6 @@ describe('/api/api-keys endpoints', () => {
                     id: 'key-new-id',
                     name: 'My Custom Agent',
                     key_prefix: 'pe_live_12345678...',
-                    persona_ids: null,
                     created_at: '2026-09-18T10:00:00.000Z',
                   },
                   error: null,
@@ -174,7 +168,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'My Custom Agent', personaIds: null }),
+        body: JSON.stringify({ name: 'My Custom Agent' }),
       });
 
       const response = await POST(request);
@@ -183,49 +177,7 @@ describe('/api/api-keys endpoints', () => {
       expect(data.success).toBe(true);
       expect(data.key).toMatch(/^pe_live_/);
       expect(data.id).toBe('key-new-id');
-      expect(data.personaIds).toBeNull();
-    });
-
-    it('creates a scoped key limited to the chosen personas', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      const { insert } = mockSupabaseForCreate([PERSONA_A, PERSONA_B]);
-
-      const request = new Request('http://localhost:3434/api/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Scoped Agent', personaIds: [PERSONA_A, PERSONA_B] }),
-      });
-
-      const response = await POST(request);
-      expect(response.status).toBe(201);
-      const data = await response.json();
-      expect(data.success).toBe(true);
-      expect(data.personaIds).toEqual([PERSONA_A, PERSONA_B]);
-      expect(insert).toHaveBeenCalledWith(
-        expect.objectContaining({ persona_ids: [PERSONA_A, PERSONA_B] }),
-      );
-    });
-
-    it('creates a key that stores the persona scope and no mode', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      const { insert } = mockSupabaseForCreate([]);
-
-      const request = new Request('http://localhost:3434/api/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Plain Agent', personaIds: null }),
-      });
-
-      const response = await POST(request);
-      expect(response.status).toBe(201);
-      expect(insert).toHaveBeenCalledWith(expect.objectContaining({ persona_ids: null }));
-      expect(insert.mock.calls[0]?.[0]).not.toHaveProperty('approval_mode');
+      expect(data).not.toHaveProperty('personaIds');
     });
 
     it('ignores an approvalMode a deployed client still sends', async () => {
@@ -238,7 +190,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Old Client Agent', personaIds: null, approvalMode: 'sometimes' }),
+        body: JSON.stringify({ name: 'Old Client Agent', approvalMode: 'sometimes' }),
       });
 
       const response = await POST(request);
@@ -246,60 +198,6 @@ describe('/api/api-keys endpoints', () => {
       expect(insert.mock.calls[0]?.[0]).not.toHaveProperty('approval_mode');
     });
 
-    it('rejects personaIds from another user', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      mockSupabaseForCreate([PERSONA_A]);
-
-      const request = new Request('http://localhost:3434/api/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Scoped Agent', personaIds: [PERSONA_A, PERSONA_B] }),
-      });
-
-      const response = await POST(request);
-      expect(response.status).toBe(400);
-      const data = await response.json();
-      expect(data.success).toBe(false);
-      expect(data.error).toBe('personaIds must reference only your own personas.');
-      expect(data.field).toBe('personaIds');
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('[POST /api/api-keys] 400 personaIds must reference only your own personas.'),
-        expect.objectContaining({ route: 'POST /api/api-keys', field: 'personaIds' }),
-      );
-    });
-
-    it('rejects malformed personaIds', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      mockSupabaseForCreate([]);
-
-      const cases: Array<[string[], string]> = [
-        [['not-a-uuid'], 'personaIds must contain only valid persona IDs.'],
-        [[''], 'personaIds must contain only valid persona IDs.'],
-        [[], 'Select at least one persona or leave the key unrestricted.'],
-      ];
-      for (const [personaIds, expectedError] of cases) {
-        const request = new Request('http://localhost:3434/api/api-keys', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: 'Scoped Agent', personaIds }),
-        });
-        const response = await POST(request);
-        expect(response.status).toBe(400);
-        const data = await response.json();
-        expect(data.error).toBe(expectedError);
-        expect(data.field).toBe('personaIds');
-      }
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('[POST /api/api-keys] 400 Select at least one persona or leave the key unrestricted.'),
-        expect.objectContaining({ route: 'POST /api/api-keys', field: 'personaIds' }),
-      );
-    });
   });
 
   describe('DELETE /api/api-keys/[id]', () => {
@@ -352,7 +250,6 @@ describe('/api/api-keys endpoints', () => {
               id: 'key-new-id',
               name: 'Legacy Key',
               key_prefix: 'pe_live_12345678...',
-              persona_ids: null,
               created_at: '2026-09-18T10:00:00.000Z',
             },
             error: null,
@@ -445,25 +342,27 @@ describe('/api/api-keys endpoints', () => {
       );
     });
 
-    it('answers 500 when the persona ownership check fails', async () => {
-      session();
-      const { insert } = mockLegacy({ personasError: { message: 'db down' } });
-      const response = await postRaw(
-        JSON.stringify({ name: 'Scoped Agent', personaIds: [PERSONA_A], approvalMode: 'approval' }),
-      );
-      expect(response.status).toBe(500);
-      expect((await response.json()).error).toBe('Failed to verify personas.');
-      expect(insert).not.toHaveBeenCalled();
-    });
-
     it('rejects the removed personas payload with 400', async () => {
       session();
       const { insert } = mockLegacy();
       const response = await postRaw(
-        JSON.stringify({ name: 'Scoped Agent', personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] }),
+        JSON.stringify({ name: 'Agent', personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] }),
       );
       expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe('Send personaIds instead of personas.');
+      expect((await response.json()).error).toBe('personaIds is no longer supported; API keys access all of your personas.');
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    it('rejects a personaIds selection with 400 and creates no key', async () => {
+      session();
+      const { insert } = mockLegacy();
+      for (const personaIds of [[PERSONA_A], null]) {
+        const response = await postRaw(JSON.stringify({ name: 'Agent', personaIds }));
+        expect(response.status).toBe(400);
+        const body = await response.json();
+        expect(body.error).toBe('personaIds is no longer supported; API keys access all of your personas.');
+        expect(body.field).toBe('personaIds');
+      }
       expect(insert).not.toHaveBeenCalled();
     });
   });
@@ -551,7 +450,7 @@ describe('/api/api-keys failure logging', () => {
       new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'failing key', personaIds: null }),
+        body: JSON.stringify({ name: 'failing key' }),
       }),
     );
     expect(response.status).toBe(500);
@@ -610,14 +509,13 @@ describe('API-key privilege escalation (H3)', () => {
     vi.clearAllMocks();
   });
 
-  it('POST rejects a persona-scoped API key trying to mint a new key', async () => {
+  it('POST rejects a API key trying to mint a new key', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: {
         userId: 'user-1',
         accessToken: 'pe_live_scoped',
         isApiKey: true,
         keyId: 'key-scoped',
-        personaIds: ['11111111-1111-4111-8111-111111111111'],
       },
       error: null,
     });
@@ -649,7 +547,6 @@ describe('API-key privilege escalation (H3)', () => {
         accessToken: 'pe_live_scoped',
         isApiKey: true,
         keyId: 'key-scoped',
-        personaIds: null,
       },
       error: null,
     });
@@ -667,14 +564,13 @@ describe('API-key privilege escalation (H3)', () => {
     warn.mockRestore();
   });
 
-  it('DELETE rejects a persona-scoped API key trying to revoke a sibling key', async () => {
+  it('DELETE rejects a API key trying to revoke a sibling key', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: {
         userId: 'user-1',
         accessToken: 'pe_live_scoped',
         isApiKey: true,
         keyId: 'key-scoped',
-        personaIds: ['11111111-1111-4111-8111-111111111111'],
       },
       error: null,
     });
@@ -703,7 +599,6 @@ describe('API-key privilege escalation (H3)', () => {
         accessToken: 'pe_live_full',
         isApiKey: true,
         keyId: 'key-full',
-        personaIds: null,
       },
       error: null,
     });
@@ -728,7 +623,6 @@ describe('API-key privilege escalation (H3)', () => {
         accessToken: 'pe_live_full',
         isApiKey: true,
         keyId: 'key-full',
-        personaIds: null,
       },
       error: null,
     });
@@ -745,7 +639,7 @@ describe('API-key privilege escalation (H3)', () => {
 
 describe('bearer callers cannot manage API keys (API key or MCP OAuth token)', () => {
   const apiKeyAuth = {
-    auth: { userId: 'user-1', accessToken: 'pe_live_full', isApiKey: true, keyId: 'key-full', personaIds: null },
+    auth: { userId: 'user-1', accessToken: 'pe_live_full', isApiKey: true, keyId: 'key-full' },
     error: null,
   };
   const oauthAuth = {
@@ -819,14 +713,12 @@ describe('POST /api/api-keys rate limiting', () => {
   });
 });
 
-describe('POST /api/api-keys persona scope and publish gate copy', () => {
-  const PERSONA_A = '11111111-1111-4111-8111-111111111111';
-  const PERSONA_B = '22222222-2222-4222-8222-222222222222';
+describe('POST /api/api-keys create copy', () => {
   let userCounter = 0;
 
   function nextUser(): string {
     userCounter += 1;
-    return `scope-user-${userCounter}`;
+    return `create-user-${userCounter}`;
   }
 
   function session(): void {
@@ -841,7 +733,6 @@ describe('POST /api/api-keys persona scope and publish gate copy', () => {
       id: 'key-new-id',
       name: 'Agent',
       key_prefix: 'pe_live_12345678...',
-      persona_ids: null,
       created_at: '2026-09-18T10:00:00.000Z',
       ...options.data,
     };
@@ -884,53 +775,23 @@ describe('POST /api/api-keys persona scope and publish gate copy', () => {
 
   it('falls back to the default name when the name is blank', async () => {
     const { insert } = createStore();
-    const response = await create({ name: '   ', personaIds: null });
+    const response = await create({ name: '   ' });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Default API Key' }));
   });
 
   it('trims the name before saving', async () => {
     const { insert } = createStore();
-    const response = await create({ name: '  Agent  ', personaIds: null });
+    const response = await create({ name: '  Agent  ' });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
   });
 
   it('creates a key without storing a publishing mode', async () => {
     const { insert } = createStore();
-    const response = await create({ name: 'Agent', personaIds: null });
+    const response = await create({ name: 'Agent' });
     expect(response.status).toBe(201);
     expect(insert.mock.calls[0]?.[0]).not.toHaveProperty('approval_mode');
-  });
-
-  it('rejects a create body without personaIds instead of widening to every persona', async () => {
-    const { insert } = createStore();
-    const response = await create({ name: 'Agent' });
-    expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe('personaIds is required; send null to reach every persona.');
-    expect(insert).not.toHaveBeenCalled();
-  });
-
-  it('sends an unrestricted scope when personaIds is null', async () => {
-    const { insert, personaIn } = createStore();
-    const response = await create({ name: 'Agent', personaIds: null });
-    expect(response.status).toBe(201);
-    expect(personaIn).not.toHaveBeenCalled();
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ persona_ids: null }));
-  });
-
-  it('rejects duplicate personaIds that all belong to the user', async () => {
-    const { insert } = createStore({ ownedIds: [PERSONA_A] });
-    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, PERSONA_A] });
-    expect(response.status).toBe(400);
-    expect(insert).not.toHaveBeenCalled();
-  });
-
-  it('rejects a personaIds array holding a non-string', async () => {
-    const { insert } = createStore({ ownedIds: [PERSONA_A] });
-    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, 5] });
-    expect(response.status).toBe(400);
-    expect(insert).not.toHaveBeenCalled();
   });
 
   it('rejects a null name', async () => {
@@ -943,14 +804,14 @@ describe('POST /api/api-keys persona scope and publish gate copy', () => {
 
   it('ignores unknown body fields', async () => {
     const { insert } = createStore();
-    const response = await create({ name: 'Agent', personaIds: null, scopes: ['publish'] });
+    const response = await create({ name: 'Agent', scopes: ['publish'] });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
   });
 
   it('answers 500 when the insert returns no row', async () => {
     createStore({ data: null });
-    const response = await create({ name: 'Agent', personaIds: null });
+    const response = await create({ name: 'Agent' });
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Failed to create API key.');
   });
@@ -964,24 +825,6 @@ describe('POST /api/api-keys persona scope and publish gate copy', () => {
     const body = await response.json();
     expect(body.success).toBe(true);
     expect(body.keys).toEqual([]);
-  });
-
-  it('serializes a stored scope that is not an array as no persona', async () => {
-    vi.mocked(createSupabaseServiceClient).mockReturnValue({
-      from: vi.fn(() => ({
-        select: () => ({
-          eq: () => ({
-            order: async () => ({ data: [{ id: 'key-1', name: 'Agent', key_prefix: 'pe_live_1...', persona_ids: 'oops', created_at: '2026-09-18T10:00:00.000Z', last_used_at: null, revoked_at: null }], error: null }),
-          }),
-        }),
-      })),
-    } as unknown as SupabaseClient);
-    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
-    expect(response.status).toBe(200);
-    const data = await response.json();
-    expect(data.success).toBe(true);
-    expect(data.keys).toHaveLength(1);
-    expect(data.keys[0].personaIds).toEqual([]);
   });
 
   it('scopes the list query to the signed-in user', async () => {
@@ -998,10 +841,4 @@ describe('POST /api/api-keys persona scope and publish gate copy', () => {
     expect(eq).toHaveBeenCalledWith('user_id', 'list-owner');
   });
 
-  it('answers 500 when the persona ownership query fails before the insert', async () => {
-    const { insert } = createStore({ ownedIds: [PERSONA_A], personasError: { message: 'db down' } });
-    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, PERSONA_B] });
-    expect(response.status).toBe(500);
-    expect(insert).not.toHaveBeenCalled();
-  });
 });

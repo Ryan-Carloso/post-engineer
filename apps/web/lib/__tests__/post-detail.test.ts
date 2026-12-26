@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getSlotPost, personaScopeOf } from '../post-detail';
+import { getSlotPost } from '../post-detail';
 import { createSupabaseServiceClient } from '../supabase/service';
 import { logger } from '../logger';
 import { liveCountsForPosts, youtubeSeriesFor } from '@/lib/metrics/live-counts-store';
@@ -119,7 +119,7 @@ describe('getSlotPost', () => {
       throw new Error(`unexpected table ${table}`);
     });
 
-    const pending = getSlotPost({ from } as unknown as SupabaseClient, 'slot-1', 'user-1', null);
+    const pending = getSlotPost({ from } as unknown as SupabaseClient, 'slot-1', 'user-1');
     await vi.waitFor(() => expect(metricsStarted).toBe(true));
     releasePersona({ data: { id: 'persona-1', name: 'Viva Leve' }, error: null });
     releaseMetrics({ data: [], error: null });
@@ -134,7 +134,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.id).toBe('slot-1');
     expect(chains['scheduled_posts'].select).toHaveBeenCalledWith(
       'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
@@ -160,7 +160,7 @@ describe('getSlotPost', () => {
         error: null,
       },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.thumbnailTags).toEqual({ tags, source: 'agent', updatedAt: '2026-12-20T10:00:00Z' });
     expect(chains['post_thumbnail_tags'].in).toHaveBeenCalledWith('scheduled_post_id', ['slot-1']);
 
@@ -169,7 +169,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       post_thumbnail_tags: { data: null, error: { code: '57014', message: 'timeout' } },
     });
-    const fallback = await getSlotPost(failing.supabase, 'slot-1', 'user-1', null);
+    const fallback = await getSlotPost(failing.supabase, 'slot-1', 'user-1');
     expect(fallback?.slot.thumbnailTags).toBeNull();
     expect(logger.warn).toHaveBeenCalledWith('[post-detail] thumbnail tags lookup failed', expect.objectContaining({ slotId: 'slot-1' }));
   });
@@ -182,7 +182,7 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
 
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
 
     expect(detail?.slot.dispatch).toEqual({ scheduled: false, nativeYouTubeAt: null });
   });
@@ -195,7 +195,7 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
 
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
 
     expect(detail?.slot.dispatch).toEqual({ scheduled: true, nativeYouTubeAt: null });
   });
@@ -207,7 +207,7 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
 
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
 
     expect(detail?.slot.dispatch).toBeUndefined();
   });
@@ -232,7 +232,7 @@ describe('getSlotPost', () => {
         createSignedUrl: async () => ({ data: { signedUrl: 'https://signed.test/thumb.jpg' }, error: null }),
       }),
     };
-    const detail = await getSlotPost(scheduled.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(scheduled.supabase, 'slot-1', 'user-1');
     expect(detail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
     expect(createSupabaseServiceClient).toHaveBeenCalled();
 
@@ -243,7 +243,7 @@ describe('getSlotPost', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(published.supabase);
     const publishedStorage = published.supabase as unknown as Record<string, unknown>;
     publishedStorage.storage = withStorage.storage;
-    const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1', null);
+    const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1');
     expect(publishedDetail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
     expect(published.from).toHaveBeenCalledWith('video_uploads');
   });
@@ -261,7 +261,7 @@ describe('getSlotPost', () => {
         error: null,
       },
     });
-    const detail = await getSlotPost(owned.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(owned.supabase, 'slot-1', 'user-1');
     expect(detail?.script).toEqual({ id: 'script-1', title: 'Hook title', hook: 'Hook text', status: 'used' });
 
     const foreign = mockSupabase({
@@ -272,11 +272,11 @@ describe('getSlotPost', () => {
         error: null,
       },
     });
-    const foreignDetail = await getSlotPost(foreign.supabase, 'slot-1', 'user-1', null);
+    const foreignDetail = await getSlotPost(foreign.supabase, 'slot-1', 'user-1');
     expect(foreignDetail?.script).toBeNull();
   });
 
-  it('hides the script from a persona-scoped key of another persona', async () => {
+  it('shows the script of any persona of the owner', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: { ...SLOT_ROW, script_id: 'script-1' }, error: null },
       schedules: { data: SCHEDULE_ROW, error: null },
@@ -286,8 +286,8 @@ describe('getSlotPost', () => {
         error: null,
       },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', ['persona-1']);
-    expect(detail?.script).toBeNull();
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
+    expect(detail?.script).toEqual({ id: 'script-1', title: 'Hook title', hook: 'Hook text', status: 'in_production' });
   });
 
   it('returns per-window metrics for a published slot, marking an uncollected YouTube row', async () => {
@@ -313,7 +313,7 @@ describe('getSlotPost', () => {
         error: null,
       },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     const day = detail?.metrics.find((window) => window.window === '3d');
     expect(day?.entries).toHaveLength(1);
     expect(day?.entries[0]).toMatchObject({ provider: 'youtube', views: 1200, stayedToWatchPct: 64, collected: true });
@@ -345,7 +345,7 @@ describe('getSlotPost', () => {
       ],
       fetchedAt: '2026-10-21T10:00:00.000Z',
     }]);
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.live).toEqual(live);
     expect(detail?.dailyMetrics).toEqual([
       { provider: 'youtube', externalId: 'vid-1', views: 100, likes: 3, comments: 1, saves: null, collectedAt: '2026-10-19T23:59:59.000Z', snapshotDate: '2026-10-19' },
@@ -364,7 +364,7 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     vi.mocked(youtubeSeriesFor).mockRejectedValueOnce(new Error('quota'));
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.dailyMetrics).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith('[post-detail] YouTube daily series unavailable', { slotId: 'slot-1', error: 'quota' });
   });
@@ -375,7 +375,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.live).toEqual([]);
     expect(liveCountsForPosts).not.toHaveBeenCalled();
   });
@@ -386,7 +386,7 @@ describe('getSlotPost', () => {
       schedules: { data: { ...SCHEDULE_ROW, providers: ['instagram'] }, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.customThumbnailUrl).toBeNull();
     expect(from).not.toHaveBeenCalledWith('video_uploads');
   });
@@ -408,7 +408,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.firstComment).toBe('Link in bio');
     expect(detail?.slot.commentWarnings).toEqual([
       { provider: 'facebook', accountId: 'page-1', code: 'FIRST_COMMENT_FAILED' },
@@ -463,7 +463,7 @@ describe('getSlotPost', () => {
       }
       throw new Error(`unexpected table ${table}`);
     });
-    const detail = await getSlotPost({ from } as unknown as SupabaseClient, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost({ from } as unknown as SupabaseClient, 'slot-1', 'user-1');
     expect(detail?.nativeAccounts).toEqual([
       {
         provider: 'youtube',
@@ -484,7 +484,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.nativeAccounts).toEqual([]);
     expect(from).not.toHaveBeenCalledWith('social_accounts');
   });
@@ -495,7 +495,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.firstComment).toBeNull();
     expect(detail?.slot.commentWarnings).toEqual([]);
   });
@@ -507,7 +507,7 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://post-engineer.com');
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.postUrl).toBe('https://post-engineer.com/posts/slot-1');
   });
 
@@ -518,7 +518,7 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     vi.stubEnv('NEXT_PUBLIC_APP_URL', undefined);
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.postUrl).toBeNull();
   });
 
@@ -528,7 +528,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(chains['scheduled_posts'].eq).toHaveBeenCalledWith('id', 'slot-1');
     expect(chains['scheduled_posts'].eq).toHaveBeenCalledWith('user_id', 'user-1');
   });
@@ -539,11 +539,11 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     };
     const withPages = mockSupabase({ ...tables, schedules: { data: { ...SCHEDULE_ROW, providers: ['facebook'], facebook_account_ids: ['page-1', 'page-2'] }, error: null } });
-    const detail = await getSlotPost(withPages.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(withPages.supabase, 'slot-1', 'user-1');
     expect(detail?.schedule.facebookAccountIds).toEqual(['page-1', 'page-2']);
 
     const legacy = mockSupabase({ ...tables, schedules: { data: SCHEDULE_ROW, error: null } });
-    const legacyDetail = await getSlotPost(legacy.supabase, 'slot-1', 'user-1', null);
+    const legacyDetail = await getSlotPost(legacy.supabase, 'slot-1', 'user-1');
     expect(legacyDetail?.schedule.facebookAccountIds).toEqual([]);
   });
 
@@ -553,17 +553,17 @@ describe('getSlotPost', () => {
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     };
     const withAccounts = mockSupabase({ ...tables, schedules: { data: { ...SCHEDULE_ROW, providers: ['fanvue'], fanvue_account_ids: ['fv-1', 'fv-2'] }, error: null } });
-    const detail = await getSlotPost(withAccounts.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(withAccounts.supabase, 'slot-1', 'user-1');
     expect(detail?.schedule.fanvueAccountIds).toEqual(['fv-1', 'fv-2']);
 
     const legacy = mockSupabase({ ...tables, schedules: { data: SCHEDULE_ROW, error: null } });
-    const legacyDetail = await getSlotPost(legacy.supabase, 'slot-1', 'user-1', null);
+    const legacyDetail = await getSlotPost(legacy.supabase, 'slot-1', 'user-1');
     expect(legacyDetail?.schedule.fanvueAccountIds).toEqual([]);
   });
 
   it('returns null for an unknown id (PGRST116)', async () => {
     const { supabase } = mockSupabase({});
-    await expect(getSlotPost(supabase, 'nope', 'user-1', null)).resolves.toBeNull();
+    await expect(getSlotPost(supabase, 'nope', 'user-1')).resolves.toBeNull();
   });
 
   it('returns null when the schedule row is gone', async () => {
@@ -571,14 +571,14 @@ describe('getSlotPost', () => {
       scheduled_posts: { data: SLOT_ROW, error: null },
       schedules: { data: null, error: null },
     });
-    await expect(getSlotPost(supabase, 'slot-1', 'user-1', null)).resolves.toBeNull();
+    await expect(getSlotPost(supabase, 'slot-1', 'user-1')).resolves.toBeNull();
   });
 
   it('throws on DB errors so callers can 500', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: null, error: new Error('db down') },
     });
-    await expect(getSlotPost(supabase, 'slot-1', 'user-1', null)).rejects.toThrow('db down');
+    await expect(getSlotPost(supabase, 'slot-1', 'user-1')).rejects.toThrow('db down');
   });
 
   it('throws when the schedule lookup hits a DB error', async () => {
@@ -586,7 +586,7 @@ describe('getSlotPost', () => {
       scheduled_posts: { data: SLOT_ROW, error: null },
       schedules: { data: null, error: new Error('db down') },
     });
-    await expect(getSlotPost(supabase, 'slot-1', 'user-1', null)).rejects.toThrow('db down');
+    await expect(getSlotPost(supabase, 'slot-1', 'user-1')).rejects.toThrow('db down');
   });
 
   it('degrades to a null persona when the persona lookup 404s', async () => {
@@ -595,7 +595,7 @@ describe('getSlotPost', () => {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: null, error: PGRST116 },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.persona).toBeNull();
     expect(detail?.slot.id).toBe('slot-1');
   });
@@ -603,45 +603,27 @@ describe('getSlotPost', () => {
 });
 
 
-describe('persona scope (persona-scoped API keys)', () => {
+describe('slot persona handling', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('personaScopeOf is null for a session, OAuth or unscoped key and the list for a scoped key', () => {
-    expect(personaScopeOf({ isApiKey: false })).toBeNull();
-    expect(personaScopeOf({ isApiKey: true, personaIds: null })).toBeNull();
-    expect(personaScopeOf({ isApiKey: true, personaIds: ['persona-1'] })).toEqual(['persona-1']);
-    expect(personaScopeOf({ isApiKey: true, personaIds: [] })).toEqual([]);
-  });
-
-  it('returns an in-scope slot', async () => {
+  it('returns a slot with its persona', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: SLOT_ROW, error: null },
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', ['persona-1']);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.id).toBe('slot-1');
   });
 
-  it('returns null for a slot of another persona', async () => {
-    const { supabase, from } = mockSupabase({
-      scheduled_posts: { data: SLOT_ROW, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
-    });
-    await expect(getSlotPost(supabase, 'slot-1', 'user-1', ['persona-2'])).resolves.toBeNull();
-    expect(from).toHaveBeenCalledWith('schedules');
-    expect(from).not.toHaveBeenCalledWith('personas');
-    expect(createSupabaseServiceClient).not.toHaveBeenCalled();
-  });
-
-  it('returns a persona-less slot to a scoped key', async () => {
+  it('returns a persona-less slot', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: SLOT_ROW, error: null },
       schedules: { data: { ...SCHEDULE_ROW, persona_id: null }, error: null },
     });
-    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', []);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.id).toBe('slot-1');
     expect(detail?.persona).toBeNull();
   });
@@ -683,7 +665,7 @@ describe('getSlotPost prompt facts', () => {
   it('reads the prompt version with the service client for a cookie-session caller, even when another user owns the public prompt', async () => {
     const session = mockSupabase(sessionTables());
     const service = useServiceClient({ data: PUBLIC_PROMPT_OF_ANOTHER_USER, error: null });
-    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1');
     expect(detail?.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, hash: null, source: 'user' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(service.from).toHaveBeenCalledWith('prompt_versions');
@@ -693,21 +675,15 @@ describe('getSlotPost prompt facts', () => {
 
   it('does not touch the service client when the slot is not the caller\'s', async () => {
     const session = mockSupabase(sessionTables({ scheduled_posts: { data: null, error: PGRST116 } }));
-    await expect(getSlotPost(session.supabase, 'slot-1', 'user-1', null)).resolves.toBeNull();
+    await expect(getSlotPost(session.supabase, 'slot-1', 'user-1')).resolves.toBeNull();
     expect(session.chains['scheduled_posts'].eq.mock.calls).toContainEqual(['user_id', 'user-1']);
-    expect(createSupabaseServiceClient).not.toHaveBeenCalled();
-  });
-
-  it('does not touch the service client when the schedule is outside the API-key persona scope', async () => {
-    const session = mockSupabase(sessionTables());
-    await expect(getSlotPost(session.supabase, 'slot-1', 'user-1', ['persona-2'])).resolves.toBeNull();
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
 
   it('resolves an official promptRef locally without reading prompt_versions', async () => {
     const ref = `official:post-engineer-publish@sha256:${'a'.repeat(64)}`;
     const session = mockSupabase(sessionTables({ scheduled_posts: { data: { ...SLOT_ROW, prompt_ref: ref, prompt_version_id: null }, error: null } }));
-    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1');
     expect(detail?.prompt).toEqual({ slug: 'post-engineer-publish', title: 'post-engineer-publish', version: null, hash: 'a'.repeat(64), source: 'official' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
@@ -716,7 +692,7 @@ describe('getSlotPost prompt facts', () => {
   it('resolves a local promptRef locally as a user source', async () => {
     const ref = `local:my-skill@sha256:${'b'.repeat(64)}`;
     const session = mockSupabase(sessionTables({ scheduled_posts: { data: { ...SLOT_ROW, prompt_ref: ref, prompt_version_id: null }, error: null } }));
-    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1');
     expect(detail?.prompt).toEqual({ slug: 'my-skill', title: 'my-skill', version: null, hash: 'b'.repeat(64), source: 'user' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
@@ -724,14 +700,14 @@ describe('getSlotPost prompt facts', () => {
 
   it('does not create the service client for a slot with no prompt version', async () => {
     const session = mockSupabase(sessionTables({ scheduled_posts: { data: { ...SLOT_ROW, prompt_version_id: null }, error: null } }));
-    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1');
     expect(detail?.prompt).toBeNull();
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
 
   it('does not touch the service client when the schedule is not the caller\'s', async () => {
     const session = mockSupabase(sessionTables({ schedules: { data: null, error: null } }));
-    await expect(getSlotPost(session.supabase, 'slot-1', 'user-1', null)).resolves.toBeNull();
+    await expect(getSlotPost(session.supabase, 'slot-1', 'user-1')).resolves.toBeNull();
     expect(session.chains['schedules'].eq.mock.calls).toContainEqual(['user_id', 'user-1']);
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
@@ -739,7 +715,7 @@ describe('getSlotPost prompt facts', () => {
   it('logs at error level and hides the prompt when the service read fails', async () => {
     const session = mockSupabase(sessionTables());
     useServiceClient({ data: null, error: { code: 'XX000', message: 'down' } });
-    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
+    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1');
     expect(detail?.prompt).toBeNull();
     expect(detail?.slot.id).toBe('slot-1');
     expect(logger.error).toHaveBeenCalledWith(

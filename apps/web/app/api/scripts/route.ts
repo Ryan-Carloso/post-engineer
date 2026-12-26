@@ -7,7 +7,6 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
-import type { PromptKeyAuth } from '@/lib/prompt-key-access';
 import { checkOfficialPromptRef, legacyPromptVersionId } from '@/lib/prompt-ref-check';
 import {
   CreateVideoScriptBodySchema,
@@ -18,7 +17,6 @@ import {
 import { VIDEO_SCRIPT_COLUMNS, presentVideoScript } from '@/lib/video-scripts/present';
 import { verifySources, type SourceFailureReason } from '@/lib/video-scripts/verify-sources';
 import {
-  allowsPersona,
   authenticateScriptCaller,
   parseScriptBody,
   scriptInternalError,
@@ -38,14 +36,6 @@ const SOURCE_FAILURE_MESSAGES: Record<SourceFailureReason, string> = {
   excerpt_not_found: 'the excerpt is not on the page word for word',
 };
 
-function personaScopeDenied(route: string): NextResponse {
-  return apiErrorResponse(403, 'This API key cannot access the selected persona.', {
-    route,
-    code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-    field: 'personaId',
-  });
-}
-
 async function getHandler(request: Request): Promise<NextResponse> {
   const authenticated = await authenticateScriptCaller(request, RATE_LIMITS.scriptRead);
   if (!authenticated.ok) return authenticated.response;
@@ -57,12 +47,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
     return scriptValidationError(GET_ROUTE, `${field}: ${issue?.code === 'unrecognized_keys' ? 'unknown parameter' : issue?.message ?? 'invalid'}`, field);
   }
   const { status, personaId } = query.data;
-  if (personaId !== undefined && !allowsPersona(caller, personaId)) return personaScopeDenied(GET_ROUTE);
 
   let select = createSupabaseServiceClient().from('video_scripts').select(VIDEO_SCRIPT_COLUMNS).eq('user_id', caller.userId);
   if (status !== undefined) select = select.eq('status', status);
   if (personaId !== undefined) select = select.eq('persona_id', personaId);
-  else if (caller.personaIds !== null) select = select.in('persona_id', caller.personaIds);
   const { data, error } = await select
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
@@ -84,7 +72,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
 async function promptAttributionError(
   supabase: ReturnType<typeof createSupabaseServiceClient>,
-  caller: { userId: string; keyAuth: PromptKeyAuth },
+  caller: { userId: string },
   input: { promptVersionId?: string; promptRef?: string },
 ): Promise<NextResponse | null> {
   if (input.promptVersionId !== undefined && input.promptRef !== undefined) {
@@ -110,7 +98,6 @@ async function promptAttributionError(
   const version = await checkPromptVersion(supabase, {
     versionId,
     userId: caller.userId,
-    auth: caller.keyAuth,
   });
   if (version === 'error') {
     return apiErrorResponse(500, 'Failed to process the script.', { route: POST_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
@@ -132,7 +119,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const body = await parseScriptBody(request, CreateVideoScriptBodySchema, POST_ROUTE);
   if (!body.ok) return body.response;
   const input = body.value;
-  if (!allowsPersona(caller, input.personaId)) return personaScopeDenied(POST_ROUTE);
 
   const supabase = createSupabaseServiceClient();
   const { data: persona, error: personaError } = await supabase

@@ -727,11 +727,6 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
 
-      - name: Check API key persona grant
-        run: |
-          set -euo pipefail
-          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-api-key-persona-grant.sql
-
       - name: Check user prompts kind behaviour
         run: |
           set -euo pipefail

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiErrorResponse } from '@/lib/api-error';
 import { RATE_LIMITS } from '@/lib/rate-limit';
-import { personaScopeOf } from '@/lib/post-detail';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { resyncNativeOnSlot } from '@/lib/native/sync-actions';
 import { NATIVE_PROVIDERS } from '@/lib/contracts/providers';
@@ -38,7 +37,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   const body = await readBody(request);
   if (body instanceof NextResponse) return body;
 
-  const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
+  const owned = await loadOwnedSlot(supabase, slotId, auth.userId);
   if ('error' in owned) return owned.error;
 
   const refusal = await resyncNativeOnSlot(ROUTE, slotId, auth.userId, body);

@@ -16,7 +16,6 @@ class FakeStore implements LiveStore {
   destinations: LiveDestinationRow[] = [];
   accounts = new Set<string>(['youtube:channel-1', 'facebook:page-1', 'kick:12345']);
   personas = new Set<string>([PERSONA]);
-  bindings = new Set<string>();
   private sequence = 0;
 
   async findActiveSession(userId: string): Promise<LiveSessionRow | null> {
@@ -123,10 +122,6 @@ class FakeStore implements LiveStore {
   async personaExists(_userId: string, personaId: string): Promise<boolean> {
     return this.personas.has(personaId);
   }
-
-  async accountBoundToPersona(personaId: string, provider: string, accountId: string): Promise<boolean> {
-    return this.bindings.has(`${personaId}:${provider}:${accountId}`);
-  }
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -184,7 +179,7 @@ function makeService(store: FakeStore, fetchFn = providerFetch()) {
   });
 }
 
-const caller: LiveCaller = { userId: USER, scopedPersonaIds: null };
+const caller: LiveCaller = { userId: USER };
 
 const allDestinations = [
   { provider: 'youtube' as const, accountId: 'channel-1' },
@@ -339,28 +334,18 @@ describe('LiveService.create', () => {
     });
   });
 
-  it('fails closed for a scoped key without its persona and unbound accounts', async () => {
-    const store = new FakeStore();
-    const service = makeService(store);
-    const scoped: LiveCaller = { userId: USER, scopedPersonaIds: [PERSONA] };
-    const noPersona = await service.create(scoped, {
-      title: 'Live',
-      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
-    });
-    expect(noPersona).toMatchObject({ ok: false, status: 403 });
-    const unbound = await service.create(scoped, {
+  it('creates with or without a persona, bound account or not, for every caller type', async () => {
+    const withPersona = await makeService(new FakeStore()).create(caller, {
       title: 'Live',
       personaId: PERSONA,
       destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
     });
-    expect(unbound).toMatchObject({ ok: false, status: 403 });
-    store.bindings.add(`${PERSONA}:youtube:channel-1`);
-    const bound = await service.create(scoped, {
+    expect(withPersona.ok).toBe(true);
+    const withoutPersona = await makeService(new FakeStore()).create(caller, {
       title: 'Live',
-      personaId: PERSONA,
       destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
     });
-    expect(bound.ok).toBe(true);
+    expect(withoutPersona.ok).toBe(true);
   });
 });
 
@@ -419,11 +404,11 @@ describe('LiveService pairing exchange and end', () => {
     expect(again.ok).toBe(true);
   });
 
-  it('hides sessions from a scoped key outside the session persona', async () => {
+  it('hides sessions from another user', async () => {
     const { service, sessionId } = await createdLive();
-    const scoped: LiveCaller = { userId: USER, scopedPersonaIds: [PERSONA] };
-    expect(await service.get(scoped, sessionId)).toMatchObject({ ok: false, status: 404 });
-    expect(await service.end(scoped, sessionId)).toMatchObject({ ok: false, status: 404 });
+    const other: LiveCaller = { userId: 'user-2' };
+    expect(await service.get(other, sessionId)).toMatchObject({ ok: false, status: 404 });
+    expect(await service.end(other, sessionId)).toMatchObject({ ok: false, status: 404 });
   });
 });
 
@@ -440,13 +425,11 @@ describe('LiveService.create failures', () => {
     expect(store.sessions).toHaveLength(0);
   });
 
-  it('rejects a scoped key whose bound persona no longer exists', async () => {
+  it('rejects a persona that no longer exists', async () => {
     const store = new FakeStore();
-    store.bindings.add(`${PERSONA}:youtube:channel-1`);
     store.personas.delete(PERSONA);
     const service = makeService(store);
-    const scoped: LiveCaller = { userId: USER, scopedPersonaIds: [PERSONA] };
-    const outcome = await service.create(scoped, {
+    const outcome = await service.create(caller, {
       title: 'Live',
       personaId: PERSONA,
       destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
@@ -561,14 +544,13 @@ describe('LiveService get, mint and exchange failures', () => {
     });
   });
 
-  it('refuses to mint for unknown, ended, unready or out-of-scope sessions', async () => {
+  it('refuses to mint for unknown, ended, unready or another user sessions', async () => {
     const { store, service, sessionId } = await createdYouTubeLive();
     expect(await service.mintPairing(caller, '99999999-8888-4777-8666-555555555555')).toMatchObject({
       ok: false,
       status: 404,
     });
-    const scoped: LiveCaller = { userId: USER, scopedPersonaIds: [PERSONA] };
-    expect(await service.mintPairing(scoped, sessionId)).toMatchObject({ ok: false, status: 404 });
+    expect(await service.mintPairing({ userId: 'user-2' }, sessionId)).toMatchObject({ ok: false, status: 404 });
     const destination = store.destinations[0];
     if (destination) destination.status = 'failed';
     expect(await service.mintPairing(caller, sessionId)).toEqual({
