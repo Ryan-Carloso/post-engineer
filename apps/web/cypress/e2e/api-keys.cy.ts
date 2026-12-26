@@ -94,7 +94,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             id: 'key-1',
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
-                createdAt: '2026-09-18T10:00:00.000Z',
+            createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
             revokedAt: null,
           },
