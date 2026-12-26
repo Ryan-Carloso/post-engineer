@@ -4,7 +4,7 @@
       "id": "ui-primitives",
       "name": "Primitives",
       "path": "./stories/ui-primitives.stories.tsx",
-      "import": "import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport { Card } from '@/components/ui/card';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { Inbox } from 'lucide-react';\nimport { Note } from '@/components/ui/note';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { StatTile } from '@/components/ui/stat-tile';\nimport { ThemeToggle } from '@/components/ui/theme-toggle';",
+      "import": "import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport { Card } from '@/components/ui/card';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { Note } from '@/components/ui/note';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { ThemeToggle } from '@/components/ui/theme-toggle';",
       "stories": {
         "ui-primitives--button-story": {
           "id": "ui-primitives--button-story",
@@ -44,14 +44,6 @@
           "snippet": "const AvatarStory = () => (\n  <div className=\"flex items-center gap-3\">\n    <Avatar>\n      <AvatarImage src=\"https://avatars.githubusercontent.com/u/1?v=4\" alt=\"Usuário\" />\n      <AvatarFallback>PE</AvatarFallback>\n    </Avatar>\n    <Avatar>\n      <AvatarFallback>AN</AvatarFallback>\n    </Avatar>\n  </div>\n);",
           "template": [
             "const AvatarStory = () => (\n  <div className=\"flex items-center gap-3\">\n    <Avatar>\n      <AvatarImage src=\"https://avatars.githubusercontent.com/u/1?v=4\" alt=\"Usuário\" />\n      <AvatarFallback>PE</AvatarFallback>\n    </Avatar>\n    <Avatar>\n      <AvatarFallback>AN</AvatarFallback>\n    </Avatar>\n  </div>\n);"
-          ]
-        },
-        "ui-primitives--stat-tile-story": {
-          "id": "ui-primitives--stat-tile-story",
-          "name": "StatTile",
-          "snippet": "const StatTileStory = ({ label, value, hint, withSeries }) => (\n  <div style={{ maxWidth: 280 }}>\n    <StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} />\n  </div>\n);",
-          "template": [
-            "const StatTileStory = ({ label, value, hint, withSeries }) => (\n  <div style={{ maxWidth: 280 }}>\n    <StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} />\n  </div>\n);"
           ]
         },
         "ui-primitives--empty-state-story": {
@@ -118,9 +110,9 @@
         "ui-primitives--page-header-story": {
           "id": "ui-primitives--page-header-story",
           "name": "PageHeader",
-          "snippet": "const PageHeaderStory = () => (\n  <div className=\"space-y-8\">\n    {(['plain', 'dark', 'accent', 'simple'] as const).map((variant) => (\n      <PageHeader\n        key={variant}\n        variant={variant}\n        icon={<Inbox />}\n        title=\"Posts\"\n        description=\"Tudo que está agendado, em revisão ou publicado.\"\n        actions={<Button>Novo post</Button>}\n      />\n    ))}\n  </div>\n);",
+          "snippet": "const PageHeaderStory = () => (\n  <PageHeader\n    title=\"Posts\"\n    description=\"Tudo que está agendado, em revisão ou publicado.\"\n    actions={<Button>Novo post</Button>}\n  />\n);",
           "template": [
-            "const PageHeaderStory = () => (\n  <div className=\"space-y-8\">\n    {(['plain', 'dark', 'accent', 'simple'] as const).map((variant) => (\n      <PageHeader\n        key={variant}\n        variant={variant}\n        icon={<Inbox />}\n        title=\"Posts\"\n        description=\"Tudo que está agendado, em revisão ou publicado.\"\n        actions={<Button>Novo post</Button>}\n      />\n    ))}\n  </div>\n);"
+            "const PageHeaderStory = () => (\n  <PageHeader\n    title=\"Posts\"\n    description=\"Tudo que está agendado, em revisão ou publicado.\"\n    actions={<Button>Novo post</Button>}\n  />\n);"
           ]
         },
         "ui-primitives--theme-toggle-story": {
