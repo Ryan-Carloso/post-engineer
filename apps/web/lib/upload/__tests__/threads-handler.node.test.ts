@@ -144,7 +144,7 @@ describe('handleThreadsUpload', () => {
     expect(typeof onPermalinkError).toBe('function');
     onPermalinkError?.(new Error('THREADS_PERMALINK_FAILED: nope'));
     expect(logger.warn).toHaveBeenCalledWith('upload-content/threads: permalink read failed', {
-      accountId: '42',
+      account_id: '42',
       error: 'Error: THREADS_PERMALINK_FAILED: nope',
     });
   });

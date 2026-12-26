@@ -72,7 +72,7 @@ describe('withApiErrorReporting', () => {
 
   it('merges attached properties into the 2xx success event', async () => {
     const response = NextResponse.json({ ok: true });
-    attachApiErrorProperties(response, { scheduleId: 's-1', refundedTokens: 6 });
+    attachApiErrorProperties(response, { schedule_id: 's-1', refundedTokens: 6 });
     const wrapped = withApiErrorReporting('DELETE /api/schedule', async () => response);
 
     const res = await wrapped(getRequest('http://localhost/api/schedule', 'DELETE'));
@@ -87,14 +87,14 @@ describe('withApiErrorReporting', () => {
     expect(properties).toMatchObject({
       route: 'DELETE /api/schedule',
       status: 200,
-      scheduleId: 's-1',
+      schedule_id: 's-1',
       refundedTokens: 6,
     });
   });
 
   it('does not leak attached properties to a different response', async () => {
     const withProps = NextResponse.json({ ok: true });
-    attachApiErrorProperties(withProps, { scheduleId: 's-1' });
+    attachApiErrorProperties(withProps, { schedule_id: 's-1' });
     const wrapped = withApiErrorReporting('GET /api/test', async () => NextResponse.json({ ok: true }));
 
     await wrapped(getRequest());
@@ -104,7 +104,7 @@ describe('withApiErrorReporting', () => {
       string,
       Record<string, unknown>,
     ];
-    expect(properties).not.toHaveProperty('scheduleId');
+    expect(properties).not.toHaveProperty('schedule_id');
   });
 
   it.each([201, 204])('reports a %i as a server_success event', async (status) => {
@@ -143,7 +143,7 @@ describe('withApiErrorReporting', () => {
     ];
     expect(distinctId).toBe('user-123');
     expect(event).toBe('server_success');
-    expect(properties).toMatchObject({ userId: 'user-123', status: 200 });
+    expect(properties).toMatchObject({ user_id: 'user-123', status: 200 });
     expect(client.capture).not.toHaveBeenCalled();
     expect(client.captureException).not.toHaveBeenCalled();
   });
@@ -162,6 +162,7 @@ describe('withApiErrorReporting', () => {
       Record<string, unknown>,
     ];
     expect(event).toBe('server_success');
+    expect(properties).not.toHaveProperty('user_id');
     expect(properties).not.toHaveProperty('userId');
   });
 
@@ -578,7 +579,7 @@ describe('withApiErrorReporting', () => {
     ];
     expect(distinctId).toBe('user-123');
     expect(event).toBe('server_warning');
-    expect(properties).toMatchObject({ userId: 'user-123', status: 404 });
+    expect(properties).toMatchObject({ user_id: 'user-123', status: 404 });
     expect(client.capture).not.toHaveBeenCalled();
   });
 
@@ -642,7 +643,7 @@ describe('withApiErrorReporting', () => {
       Record<string, unknown>,
     ];
     expect(distinctId).toBe('user-123');
-    expect(properties).toMatchObject({ userId: 'user-123' });
+    expect(properties).toMatchObject({ user_id: 'user-123' });
     expect(client.captureException).not.toHaveBeenCalled();
   });
 
@@ -673,6 +674,7 @@ describe('withApiErrorReporting', () => {
       Error,
       Record<string, unknown>,
     ];
+    expect(properties).not.toHaveProperty('user_id');
     expect(properties).not.toHaveProperty('userId');
   });
 
@@ -692,6 +694,7 @@ describe('withApiErrorReporting', () => {
       Record<string, unknown>,
     ];
     expect(properties).toMatchObject({ route: 'GET /api/health', status: 500 });
+    expect(properties).not.toHaveProperty('user_id');
     expect(properties).not.toHaveProperty('userId');
   });
 
@@ -978,7 +981,7 @@ describe('withApiErrorReporting display-name person property', () => {
     ];
     expect(distinctId).toBe('user-123');
     expect(distinctId).not.toBe('Ryan');
-    expect(properties).toMatchObject({ userId: 'user-123', $set: { name: 'Ryan' } });
+    expect(properties).toMatchObject({ user_id: 'user-123', $set: { name: 'Ryan' } });
   });
 
   it('merges an attached $set into the display-name person property on a 2xx', async () => {
@@ -1022,7 +1025,7 @@ describe('withApiErrorReporting display-name person property', () => {
       string,
       Record<string, unknown>,
     ];
-    expect(properties).toMatchObject({ userId: 'user-123' });
+    expect(properties).toMatchObject({ user_id: 'user-123' });
     expect(properties).not.toHaveProperty('$set');
   });
 

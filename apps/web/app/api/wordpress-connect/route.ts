@@ -81,7 +81,7 @@ async function readCredentials(
 
 function wordpressConnectErrorResponse(error: WordpressError, userId: string): NextResponse {
   const failure = connectFailure(error);
-  const base = { cause: error, code: failure.code, metadata: { userId } };
+  const base = { cause: error, code: failure.code, metadata: { user_id: userId } };
   switch (failure.status) {
     case 400:
       return routeErrorResponse(400, errorMessage(failure.code), ROUTE, { ...base, field: failure.field });
@@ -125,7 +125,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return routeErrorResponse(500, errorMessage(ERROR_CODES.WORDPRESS_CONNECT_FAILED), ROUTE, {
       cause: error,
       code: ERROR_CODES.WORDPRESS_CONNECT_FAILED,
-      metadata: { userId: auth.userId },
+      metadata: { user_id: auth.userId },
       logMessage: 'WordPress connection failed.',
     });
   }
@@ -170,7 +170,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       );
       return routeErrorResponse(500, 'Could not save the WordPress account.', ROUTE, {
         cause: upsertError,
-        metadata: { userId: auth.userId },
+        metadata: { user_id: auth.userId },
       });
     }
 
@@ -189,7 +189,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return routeErrorResponse(500, errorMessage(ERROR_CODES.WORDPRESS_CONNECT_FAILED), ROUTE, {
       cause: error,
       code: ERROR_CODES.WORDPRESS_CONNECT_FAILED,
-      metadata: { userId: auth.userId },
+      metadata: { user_id: auth.userId },
       logMessage: 'WordPress connection failed.',
     });
   }

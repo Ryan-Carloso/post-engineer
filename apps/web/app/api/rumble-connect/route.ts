@@ -75,7 +75,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       await reportProfileFetchFailed('rumble', 'connect', upsertError ?? new Error('Could not save the Rumble account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Rumble account.', 'POST /api/rumble-connect', {
         cause: upsertError,
-        metadata: { userId: auth.userId },
+        metadata: { user_id: auth.userId },
       });
     }
 
@@ -84,7 +84,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     await reportProfileFetchFailed('rumble', 'connect', error, auth.userId);
     return routeErrorResponse(500, 'Could not connect the Rumble account.', 'POST /api/rumble-connect', {
       cause: error,
-      metadata: { userId: auth.userId },
+      metadata: { user_id: auth.userId },
       logMessage: 'Rumble connection failed.',
     });
   }

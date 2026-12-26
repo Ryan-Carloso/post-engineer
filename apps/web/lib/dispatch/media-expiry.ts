@@ -82,7 +82,7 @@ export function syncMediaExpiryWith(
 }
 
 export function syncUploadExpiryWith(deps: AlarmDeps, uploadId: string, after: Date | null): Promise<AlarmSyncResult> {
-  return guardAlarm(deps, FAILURE_MESSAGE, { uploadId }, () => readUploadAlarm(deps, uploadId, after));
+  return guardAlarm(deps, FAILURE_MESSAGE, { upload_id: uploadId }, () => readUploadAlarm(deps, uploadId, after));
 }
 
 export function syncSlotMediaExpiryWith(deps: AlarmDeps, slotId: string, after: Date | null): Promise<AlarmSyncResult> {
@@ -102,5 +102,5 @@ export function syncSlotMediaExpiry(slotId: string, after: Date | null = null): 
 }
 
 export function syncUploadExpiry(uploadId: string, after: Date | null = null): Promise<AlarmSyncResult> {
-  return withWakeupAlarms({ uploadId }, (deps) => syncUploadExpiryWith(deps, uploadId, after));
+  return withWakeupAlarms({ upload_id: uploadId }, (deps) => syncUploadExpiryWith(deps, uploadId, after));
 }

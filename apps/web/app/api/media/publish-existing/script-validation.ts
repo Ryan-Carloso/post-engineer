@@ -19,7 +19,7 @@ export async function validatePublishScript(
     .eq('id', scriptId)
     .maybeSingle();
   if (error) {
-    logger.error('[publish-existing] script lookup failed', error, { userId, scriptId });
+    logger.error('[publish-existing] script lookup failed', error, { user_id: userId, scriptId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route,
       code: ERROR_CODES.INTERNAL_ERROR,

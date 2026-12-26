@@ -171,7 +171,7 @@ async function refreshCandidateOnce(
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {
       provider: candidate.provider,
-      accountId: candidate.providerAccountId,
+      account_id: candidate.providerAccountId,
     });
     return outcome('skipped');
   }
@@ -201,7 +201,7 @@ async function refreshCandidateOnce(
     const unauthorized = deps.isUnauthorized(error);
     deps.logger.error('[token-refresh] refresh failed', error, {
       provider: candidate.provider,
-      accountId: candidate.providerAccountId,
+      account_id: candidate.providerAccountId,
       unauthorized,
     });
     deps.track(TOKEN_REFRESH_FAILED_EVENT, {
@@ -233,7 +233,7 @@ async function releaseLeaseQuietly(
   } catch (releaseError) {
     deps.logger.error('[token-refresh] lease release failed', releaseError, {
       provider: initial.provider,
-      accountId: initial.providerAccountId,
+      account_id: initial.providerAccountId,
     });
   }
 }

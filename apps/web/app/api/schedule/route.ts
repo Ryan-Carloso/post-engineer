@@ -56,7 +56,7 @@ function readCancelSlots(slotData: unknown, scheduleId: string, userId: string):
   for (const raw of Array.isArray(slotData) ? slotData : []) {
     const slot = narrowCancelSlot(raw);
     if (!slot) {
-      logger.error('[api/schedule] cancel skipped a slot row that could not be read', { scheduleId, userId });
+      logger.error('[api/schedule] cancel skipped a slot row that could not be read', { schedule_id: scheduleId, user_id: userId });
       continue;
     }
     seen.push(slot);
@@ -129,8 +129,8 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     .eq('user_id', user.id);
   if (remainingError) {
     logger.error('[api/schedule] cancel could not re-read slots after delete', remainingError, {
-      scheduleId,
-      userId: user.id,
+      schedule_id: scheduleId,
+      user_id: user.id,
     });
     return errorResponse(
       500,
@@ -164,7 +164,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     success: true,
     cancelledSlotIds: removed.map((slot) => slot.id),
   });
-  attachApiErrorProperties(response, scrubSecrets({ scheduleId }));
+  attachApiErrorProperties(response, scrubSecrets({ schedule_id: scheduleId }));
   return response;
 }
 

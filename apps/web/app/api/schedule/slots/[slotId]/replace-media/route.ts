@@ -129,7 +129,7 @@ async function persistReplacePatch(
     const taken = uploadAlreadyScheduledError();
     return apiErrorResponse(taken.status, taken.message, { route: ROUTE, code: taken.code, field: 'uploadId' });
   }
-  logger.error('[api/schedule/slots] replace media failed', updateError, { slotId: slot.id, userId });
+  logger.error('[api/schedule/slots] replace media failed', updateError, { slotId: slot.id, user_id: userId });
   return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
     route: ROUTE,
     code: ERROR_CODES.INTERNAL_ERROR,

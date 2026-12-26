@@ -166,7 +166,7 @@ export async function publishExistingPlanFailureWithAccounts(
     return null;
   } catch (error) {
     if (!(error instanceof PublishPlanError)) {
-      logger.error('[publish-existing] plan validation failed', error, { userId: fields.userId });
+      logger.error('[publish-existing] plan validation failed', error, { user_id: fields.userId });
       return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
         route,
         code: ERROR_CODES.INTERNAL_ERROR,

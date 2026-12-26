@@ -63,7 +63,7 @@ async function loadStoredCard(
     if (error.code === 'PGRST116') {
       return apiErrorResponse(404, 'Persona not found.', { route, code: ERROR_CODES.PERSONA_NOT_FOUND, field: 'personaId' });
     }
-    logger.error('[api/persona/identity-card] persona lookup failed', { personaId, code: error.code });
+    logger.error('[api/persona/identity-card] persona lookup failed', { persona_id: personaId, code: error.code });
     return apiErrorResponse(500, 'Failed to load persona.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   if (data === null) {
@@ -73,7 +73,7 @@ async function loadStoredCard(
   if (stored === null || stored === undefined) return { card: null };
   const parsed = parseIdentityCardValue(stored, 'identity_card');
   if (!parsed.ok) {
-    logger.error('[api/persona/identity-card] stored card failed validation', { personaId, problem: parsed.error });
+    logger.error('[api/persona/identity-card] stored card failed validation', { persona_id: personaId, problem: parsed.error });
     return apiErrorResponse(500, 'The stored identity card is invalid.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
   return { card: parsed.value };

@@ -59,7 +59,7 @@ async function getHandler(request: NextRequest) {
       });
     }
     if (channel === null) {
-      logger.warn('[youtube-oauth] Google account has no YouTube channel', { userId });
+      logger.warn('[youtube-oauth] Google account has no YouTube channel', { user_id: userId });
       await reportProfileFetchFailed('youtube', 'connect', new Error('YOUTUBE_NO_CHANNEL: no channel'), userId);
       return oauthPopupResponse('youtube-oauth-error', {
         error: 'This Google account has no YouTube channel. Create one on YouTube, then connect again.',

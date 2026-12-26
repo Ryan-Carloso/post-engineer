@@ -27,7 +27,7 @@ export async function validateAccounts(
     .select('provider, provider_account_id, needs_reconnect')
     .eq('user_id', userId);
   if (error) {
-    logger.error('[publish-existing] social accounts lookup failed', error, { userId });
+    logger.error('[publish-existing] social accounts lookup failed', error, { user_id: userId });
     return coded(500, ERROR_CODES.INTERNAL_ERROR, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR));
   }
   const byProvider = new Map<string, Set<string>>();

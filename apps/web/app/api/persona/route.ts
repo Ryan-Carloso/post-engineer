@@ -107,7 +107,7 @@ async function rejectPersonaUpdate(
   }
   const rejected = personaCheckViolationResponse(updateError, 'PATCH /api/persona');
   if (rejected) return rejected;
-  logger.error('[api/persona] update failed', { personaId, code: updateError.code });
+  logger.error('[api/persona] update failed', { persona_id: personaId, code: updateError.code });
   return routeErrorResponse(500, 'Failed to update persona.', 'PATCH /api/persona');
 }
 
@@ -235,7 +235,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
   const completedSteps: string[] = [];
   const cascadeFail = (step: string, error: unknown): NextResponse => {
     logger.error(`[api/persona] cascade delete failed at ${step}`, error, {
-      personaId,
+      persona_id: personaId,
       completedSteps,
     });
     return apiErrorResponse(500, 'Failed to delete persona.', {
@@ -269,7 +269,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     slotsDeleted = slotsCount ?? 0;
     if (slotsDeleted > deletedSlots.length) {
       logger.warn('[api/persona] some deleted posts were not returned; their stored files stay', {
-        personaId,
+        persona_id: personaId,
         slotsDeleted,
         returned: deletedSlots.length,
       });
@@ -310,7 +310,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     success: true,
   });
   attachApiErrorProperties(response, {
-    personaId,
+    persona_id: personaId,
     schedulesDeleted: schedulesCount ?? scheduleIds.length,
     slotsDeleted,
   });

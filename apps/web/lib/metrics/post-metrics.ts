@@ -214,7 +214,7 @@ function recordSnapshotFailure(
       postId: post.id,
       provider: target.provider,
       externalId: target.externalId,
-      accountId: target.accountId,
+      account_id: target.accountId,
       status,
       metaCode,
     });
@@ -268,7 +268,7 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
             postId: post.id,
             provider: target.provider,
             externalId: target.externalId,
-            accountId: target.accountId,
+            account_id: target.accountId,
           });
           continue;
         }
