@@ -341,7 +341,7 @@ export async function handleDeletePersona(
       content: [
         {
           type: 'text',
-          text: `Persona ${args.personaId} deleted: the persona, all its schedules and slots, and its photo are gone.`,
+          text: `Persona ${args.personaId} deleted: the persona, all its schedules and slots, and its photo are gone. Stored videos and images no other post uses are being deleted.`,
         },
       ],
     };
