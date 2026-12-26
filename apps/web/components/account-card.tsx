@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import Image from 'next/image';
 import { reportAccountCardDisplay } from '@/lib/account-card-telemetry';
 import type { AccountLabelOrigin } from '@/lib/account-display-diagnostics';
@@ -86,6 +86,74 @@ function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconn
   );
 }
 
+interface DisplayReportArgs {
+  compact: boolean;
+  type: AccountProvider;
+  shownLabel: string;
+  secondaryLabel: string | null;
+  storedDisplayName?: string | null;
+  thumbnail?: string;
+  thumbnailFailed: boolean;
+  labelOrigin?: AccountLabelOrigin;
+  labelRef: RefObject<HTMLHeadingElement | null>;
+  secondaryRef: RefObject<HTMLParagraphElement | null>;
+  cardRef: RefObject<HTMLElement | null>;
+}
+
+function useAccountCardDisplayReport(args: DisplayReportArgs): void {
+  const { compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin, labelRef, secondaryRef, cardRef } = args;
+  useLayoutEffect(() => {
+    if (compact) return;
+    const publish = (): void => {
+      reportAccountCardDisplay({
+        provider: type,
+        shownLabel,
+        secondaryLabel,
+        storedDisplayName,
+        thumbnailUrl: thumbnail,
+        thumbnailFailed,
+        labelOrigin,
+        compact: false,
+        labelEl: labelRef.current,
+        secondaryEl: secondaryRef.current,
+        cardEl: cardRef.current,
+      });
+    };
+    publish();
+    const node = cardRef.current;
+    if (node === null || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => publish());
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin, labelRef, secondaryRef, cardRef]);
+}
+
+function CompactAccountCard({ type, name, handle, thumbnail, selected, onSelect }: {
+  type: AccountProvider;
+  name: string;
+  handle?: string;
+  thumbnail?: string;
+  selected: boolean;
+  onSelect?: () => void;
+}) {
+  return (
+    <label
+      data-testid="account-card"
+      data-ui-diff-mask=""
+      title={handle || name}
+      onClick={onSelect}
+      className={cn(
+        'relative block size-16 cursor-pointer overflow-hidden rounded-xl border bg-card transition-colors',
+        selected
+          ? 'border-accent ring-2 ring-accent/15'
+          : 'border-line hover:border-muted-text',
+      )}
+    >
+      <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} unoptimized={type === 'mastodon'} />
+    </label>
+  );
+}
+
 export default function AccountCard({
   type,
   name,
@@ -116,30 +184,19 @@ export default function AccountCard({
   const shownLabel = handle || name;
   const secondaryLabel = tile === null ? email || customUrl || null : null;
 
-  useLayoutEffect(() => {
-    if (compact) return;
-    const publish = (): void => {
-      reportAccountCardDisplay({
-        provider: type,
-        shownLabel,
-        secondaryLabel,
-        storedDisplayName,
-        thumbnailUrl: thumbnail,
-        thumbnailFailed,
-        labelOrigin,
-        compact: false,
-        labelEl: labelRef.current,
-        secondaryEl: secondaryRef.current,
-        cardEl: cardRef.current,
-      });
-    };
-    publish();
-    const node = cardRef.current;
-    if (node === null || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => publish());
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin]);
+  useAccountCardDisplayReport({
+    compact,
+    type,
+    shownLabel,
+    secondaryLabel,
+    storedDisplayName,
+    thumbnail,
+    thumbnailFailed,
+    labelOrigin,
+    labelRef,
+    secondaryRef,
+    cardRef,
+  });
 
   if (tile !== null) {
     return (
@@ -159,20 +216,14 @@ export default function AccountCard({
 
   if (compact) {
     return (
-      <label
-        data-testid="account-card"
-        data-ui-diff-mask=""
-        title={handle || name}
-        onClick={onSelect}
-        className={cn(
-          'relative block size-16 cursor-pointer overflow-hidden rounded-xl border bg-card transition-colors',
-          selected
-            ? 'border-accent ring-2 ring-accent/15'
-            : 'border-line hover:border-muted-text',
-        )}
-      >
-        <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} unoptimized={type === 'mastodon'} />
-      </label>
+      <CompactAccountCard
+        type={type}
+        name={name}
+        handle={handle}
+        thumbnail={thumbnail}
+        selected={selected}
+        onSelect={onSelect}
+      />
     );
   }
 
