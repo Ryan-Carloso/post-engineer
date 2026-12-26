@@ -20,7 +20,7 @@ import {
 import type { PromptListFilter } from '@/lib/prompt-search';
 import type { PromptVersionRef } from '@/lib/prompt-versions';
 
-export type PromptAccess = 'manage' | 'public';
+type PromptAccess = 'manage' | 'public';
 
 export interface PromptCaller {
   userId: string | null;
