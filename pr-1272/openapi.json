@@ -5356,6 +5356,43 @@
                             ],
                             "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
                           },
+                          "sources": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string",
+                                  "format": "uri",
+                                  "minLength": 1,
+                                  "maxLength": 2048,
+                                  "description": "Source URL: https only, no credentials."
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "excerpt": {
+                                  "type": "string",
+                                  "minLength": 20,
+                                  "maxLength": 500
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "title",
+                                "excerpt"
+                              ]
+                            }
+                          },
+                          "sourcesVerifiedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -5388,6 +5425,8 @@
                           "hook",
                           "body",
                           "scene",
+                          "sources",
+                          "sourcesVerifiedAt",
                           "status",
                           "releaseNote",
                           "createdAt",
@@ -5447,6 +5486,33 @@
             }
           }
         },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only scripts in this status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ready",
+                "in_production",
+                "used",
+                "discarded"
+              ]
+            }
+          },
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": false,
+            "description": "Only scripts of this persona.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "description": "Lists your video scripts, newest first, at most 100 (truncated says when there are more). Optional query: status, personaId."
       },
       "post": {
@@ -5461,8 +5527,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success.",
+          "201": {
+            "description": "Script saved.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5619,6 +5685,43 @@
                           ],
                           "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
                         },
+                        "sources": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "format": "uri",
+                                "minLength": 1,
+                                "maxLength": 2048,
+                                "description": "Source URL: https only, no credentials."
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "excerpt": {
+                                "type": "string",
+                                "minLength": 20,
+                                "maxLength": 500
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "title",
+                              "excerpt"
+                            ]
+                          }
+                        },
+                        "sourcesVerifiedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
                         "status": {
                           "type": "string",
                           "enum": [
@@ -5651,6 +5754,8 @@
                         "hook",
                         "body",
                         "scene",
+                        "sources",
+                        "sourcesVerifiedAt",
                         "status",
                         "releaseNote",
                         "createdAt",
@@ -5854,6 +5959,38 @@
                       "framing"
                     ],
                     "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                  },
+                  "sources": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "minLength": 1,
+                          "maxLength": 2048,
+                          "description": "Source URL: https only, no credentials."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "excerpt": {
+                          "type": "string",
+                          "minLength": 20,
+                          "maxLength": 500
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "title",
+                        "excerpt"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -5861,7 +5998,8 @@
                   "title",
                   "hook",
                   "body",
-                  "scene"
+                  "scene",
+                  "sources"
                 ],
                 "additionalProperties": false
               }
@@ -6042,6 +6180,43 @@
                           ],
                           "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
                         },
+                        "sources": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "format": "uri",
+                                "minLength": 1,
+                                "maxLength": 2048,
+                                "description": "Source URL: https only, no credentials."
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "excerpt": {
+                                "type": "string",
+                                "minLength": 20,
+                                "maxLength": 500
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "title",
+                              "excerpt"
+                            ]
+                          }
+                        },
+                        "sourcesVerifiedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
                         "status": {
                           "type": "string",
                           "enum": [
@@ -6079,6 +6254,8 @@
                         "hook",
                         "body",
                         "scene",
+                        "sources",
+                        "sourcesVerifiedAt",
                         "status",
                         "releaseNote",
                         "createdAt",
@@ -6319,6 +6496,43 @@
                           ],
                           "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
                         },
+                        "sources": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "format": "uri",
+                                "minLength": 1,
+                                "maxLength": 2048,
+                                "description": "Source URL: https only, no credentials."
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "excerpt": {
+                                "type": "string",
+                                "minLength": 20,
+                                "maxLength": 500
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "title",
+                              "excerpt"
+                            ]
+                          }
+                        },
+                        "sourcesVerifiedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
                         "status": {
                           "type": "string",
                           "enum": [
@@ -6351,6 +6565,8 @@
                         "hook",
                         "body",
                         "scene",
+                        "sources",
+                        "sourcesVerifiedAt",
                         "status",
                         "releaseNote",
                         "createdAt",
@@ -6619,6 +6835,43 @@
                           ],
                           "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
                         },
+                        "sources": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "format": "uri",
+                                "minLength": 1,
+                                "maxLength": 2048,
+                                "description": "Source URL: https only, no credentials."
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "excerpt": {
+                                "type": "string",
+                                "minLength": 20,
+                                "maxLength": 500
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "title",
+                              "excerpt"
+                            ]
+                          }
+                        },
+                        "sourcesVerifiedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
                         "status": {
                           "type": "string",
                           "enum": [
@@ -6656,6 +6909,8 @@
                         "hook",
                         "body",
                         "scene",
+                        "sources",
+                        "sourcesVerifiedAt",
                         "status",
                         "releaseNote",
                         "createdAt",
