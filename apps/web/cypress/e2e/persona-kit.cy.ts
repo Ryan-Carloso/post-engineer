@@ -19,7 +19,14 @@ function mockKit(): void {
   });
   cy.intercept('GET', '/api/account', {
     statusCode: 200,
-    body: { authenticated: true, accounts: [{ provider: 'youtube', recordId: 'r1', channelId: 'UC1', channelName: 'Canal Um' }], message: 'ok' },
+    body: {
+      authenticated: true,
+      accounts: [
+        { provider: 'youtube', recordId: 'r1', channelId: 'UC1', channelName: 'Canal Um' },
+        { provider: 'bluesky', recordId: 'r2', did: 'did:plc:livre', handle: 'livre.bsky.social' },
+      ],
+      message: 'ok',
+    },
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
   cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: { version: 1, summary: 'Coach de corrida' }, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' } });
@@ -87,7 +94,7 @@ describe('Personas list and create page', () => {
             id: PERSONA_ID,
             name: 'Emma Kit',
             createdAt: new Date().toISOString(),
-            boundAccounts: { ...EMPTY_ACCOUNTS, youtube: ['UC1', 'UC2'], instagram: ['ig1'] },
+            boundAccounts: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] },
           },
           { id: OTHER_ID, name: 'Lucas Kit', createdAt: new Date().toISOString() },
         ],
@@ -101,7 +108,8 @@ describe('Personas list and create page', () => {
     cy.visit('/personas');
     cy.contains('h1', 'Canais').should('be.visible');
     cy.contains('Emma Kit').should('be.visible');
-    cy.contains('×2').should('be.visible');
+    cy.contains('1 rede conectada').should('be.visible');
+    cy.contains('Faltam 16 redes').should('be.visible');
     cy.contains('Nenhuma conta ligada').should('be.visible');
     cy.contains('a', 'Emma Kit').click();
     cy.contains('button', 'Deletar persona', { timeout: 15_000 }).scrollIntoView().click();
@@ -113,14 +121,35 @@ describe('Personas list and create page', () => {
     cy.get('[role="alertdialog"]').should('not.exist');
   });
 
-  it('shows the empty state and opens the create page from it', () => {
-    cy.intercept('GET', '/api/persona/list', { statusCode: 200, body: { authenticated: true, personas: [] } });
+  it('adds a free account to a persona from the list', () => {
+    cy.intercept('PUT', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true } }).as('saveAccounts');
+    cy.visit('/personas');
+    cy.get('button[aria-label="Usar @livre.bsky.social do Bluesky em Emma Kit"]').click();
+    cy.wait('@saveAccounts').then(({ request }) => {
+      expect(request.url).to.contain(PERSONA_ID);
+      expect(request.body.accounts.bluesky).to.deep.equal(['did:plc:livre']);
+    });
+  });
+
+  it('creates the first persona on the same page', () => {
+    let created = false;
+    cy.intercept('GET', '/api/persona/list', (req) => {
+      const personas = created ? [{ id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString() }] : [];
+      req.reply({ statusCode: 200, body: { authenticated: true, personas } });
+    });
+    cy.intercept('POST', '/api/persona', (req) => {
+      created = true;
+      req.reply({ statusCode: 200, body: { success: true, personaId: PERSONA_ID } });
+    }).as('createPersona');
     cy.visit('/personas');
     cy.contains('Você ainda não tem personas').should('be.visible');
-    cy.contains('a', 'Nova persona').click();
-    cy.location('pathname').should('eq', '/persona');
-    cy.contains('h1', 'Criar persona').should('be.visible');
-    cy.get('#persona-name').should('be.visible');
+    cy.get('#new-persona-name').type('Emma Kit');
+    cy.get('button[aria-label="Usar @livre.bsky.social do Bluesky em Emma Kit"]').click();
+    cy.contains('button', 'Criar persona').click();
+    cy.wait('@createPersona');
+    cy.location('pathname').should('eq', '/personas');
+    cy.get('[data-testid="new-persona"]').should('not.exist');
+    cy.contains('h2', 'Emma Kit').should('be.visible');
   });
 
   it('shows a loading status while loading, then an error with retry that recovers', () => {

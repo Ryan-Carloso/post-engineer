@@ -83,6 +83,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
       ...(query.postId !== null ? { postId: query.postId } : {}),
     },
     { provider: query.provider, accountId: query.accountId },
+    { refresh: 'background' },
   );
   void livePromise.catch(() => undefined);
 
@@ -176,6 +177,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
     ),
   });
 }
+
+export const maxDuration = 60;
 
 export const GET = withApiErrorReporting('GET /api/metrics', getHandler, {
   reportSuccess: false,
