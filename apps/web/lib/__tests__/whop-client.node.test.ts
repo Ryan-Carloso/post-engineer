@@ -167,6 +167,70 @@ describe('whop error capture (#1305)', () => {
     expect(rendered).not.toContain('fake-client-secret-value');
   });
 
+  it('JSON body without known error fields falls back to the redacted body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            upstream: { access_token: 'fake-access-token-value', note: 'denied upstream' },
+            flags: ['alpha', 'beta'],
+            count: 3,
+          },
+          403,
+        ),
+      ),
+    );
+    const error = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(error.upstreamDetail).toContain('denied upstream');
+    expect(error.upstreamDetail).toContain('[redacted]');
+    expect(error.upstreamDetail).not.toContain('fake-access-token-value');
+  });
+
+  it('nested error object and numeric code are surfaced', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: { code: 'company_suspended', message: 'company is suspended' } }, 403)),
+    );
+    const nested = await captureError(whopApi('access-1', 'GET', '/accounts/me'));
+    expect(nested.upstreamDetail).toContain('company_suspended');
+    expect(nested.upstreamDetail).toContain('company is suspended');
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'invalid_request', code: 12345 }, 400)));
+    const numeric = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(numeric.upstreamDetail).toContain('invalid_request');
+    expect(numeric.upstreamDetail).toContain('12345');
+  });
+
+  it('empty and scalar bodies produce no invented detail; bearer and colon secrets are redacted in text', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+    const empty = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(empty.upstreamDetail).toBeNull();
+    expect(empty.message).not.toContain(': :');
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('"scalar failure"', { status: 400 })));
+    const scalar = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(scalar.upstreamDetail).toContain('scalar failure');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('denied Bearer fake-bearer-value and client_secret: fake-secret-value end', { status: 403 })),
+    );
+    const text = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(text.upstreamDetail).toContain('Bearer [redacted]');
+    expect(text.upstreamDetail).not.toContain('fake-bearer-value');
+    expect(text.upstreamDetail).not.toContain('fake-secret-value');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('prefix {"client_secret": "fake-secret-value", "note": "kept"} suffix', { status: 403 })),
+    );
+    const quoted = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(quoted.upstreamDetail).toContain('"client_secret": "[redacted]"');
+    expect(quoted.upstreamDetail).toContain('kept');
+    expect(quoted.upstreamDetail).not.toContain('fake-secret-value');
+  });
+
   it('non-JSON failure body is truncated to 500 chars and key=value secrets are redacted', async () => {
     const body = `denied access_token=fake-access-token-value code_verifier=fake-verifier-value ${'x'.repeat(600)}`;
     vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 403 })));
