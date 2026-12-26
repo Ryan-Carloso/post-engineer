@@ -4,7 +4,7 @@
       "id": "data-bound-api-keys-e-sessão",
       "name": "APIkeysesessão",
       "path": "./stories/data-bound.stories.tsx",
-      "import": "import { AccountPanel } from '@/components/ui/account-panel';\nimport ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';\nimport ApiKeysSection from '@/components/ui/api-keys-section';\nimport ApiKeysTable from '@/components/ui/api-keys-table';\nimport { AppShell } from '@/components/ui/app-shell';\nimport { CalendarProvider } from '@/components/calendar-provider';\nimport { MonthView } from '@/components/month-view';",
+      "import": "import { AccountPanel } from '@/components/ui/account-panel';\nimport ApiKeyForm from '@/components/ui/api-key-form';\nimport ApiKeysSection from '@/components/ui/api-keys-section';\nimport ApiKeysTable from '@/components/ui/api-keys-table';\nimport { AppShell } from '@/components/ui/app-shell';\nimport { CalendarProvider } from '@/components/calendar-provider';\nimport { MonthView } from '@/components/month-view';",
       "stories": {
         "data-bound-api-keys-e-sessão--api-keys-section-story": {
           "id": "data-bound-api-keys-e-sessão--api-keys-section-story",
@@ -17,17 +17,17 @@
         "data-bound-api-keys-e-sessão--api-keys-table-story": {
           "id": "data-bound-api-keys-e-sessão--api-keys-table-story",
           "name": "ApiKeysTable",
-          "snippet": "const ApiKeysTableStory = () => (\n  <div style={{ maxWidth: 720 }}>\n    <ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() => undefined} onRevoke={() => undefined} />\n  </div>\n);",
+          "snippet": "const ApiKeysTableStory = () => (\n  <div style={{ maxWidth: 720 }}>\n    <ApiKeysTable keys={KEYS} busy={false} onEdit={() => undefined} onRevoke={() => undefined} />\n  </div>\n);",
           "template": [
-            "const ApiKeysTableStory = () => (\n  <div style={{ maxWidth: 720 }}>\n    <ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() => undefined} onRevoke={() => undefined} />\n  </div>\n);"
+            "const ApiKeysTableStory = () => (\n  <div style={{ maxWidth: 720 }}>\n    <ApiKeysTable keys={KEYS} busy={false} onEdit={() => undefined} onRevoke={() => undefined} />\n  </div>\n);"
           ]
         },
-        "data-bound-api-keys-e-sessão--permissions-form": {
-          "id": "data-bound-api-keys-e-sessão--permissions-form",
-          "name": "ApiKeyPermissionsForm",
-          "snippet": "const PermissionsForm = ({ mode, pending, failed }) => (\n  <div style={{ maxWidth: 640 }}>\n    <ApiKeyPermissionsForm\n      mode={mode}\n      personas={PERSONAS}\n      personasLoading={false}\n      personasLoadFailed={false}\n      initialName={mode === 'edit' ? 'Deploy' : ''}\n      initialPersonaIds={mode === 'edit' ? ['persona-ana'] : []}\n      pending={pending}\n      failed={failed}\n      onSubmit={() => undefined}\n      onCancel={() => undefined}\n    />\n  </div>\n);",
+        "data-bound-api-keys-e-sessão--api-key-form-story": {
+          "id": "data-bound-api-keys-e-sessão--api-key-form-story",
+          "name": "ApiKeyForm",
+          "snippet": "const ApiKeyFormStory = ({ mode, pending, failed }) => (\n  <div style={{ maxWidth: 640 }}>\n    <ApiKeyForm\n      mode={mode}\n      initialName={mode === 'edit' ? 'Deploy' : ''}\n      pending={pending}\n      failed={failed}\n      onSubmit={() => undefined}\n      onCancel={() => undefined}\n    />\n  </div>\n);",
           "template": [
-            "const PermissionsForm = ({ mode, pending, failed }) => (\n  <div style={{ maxWidth: 640 }}>\n    <ApiKeyPermissionsForm\n      mode={mode}\n      personas={PERSONAS}\n      personasLoading={false}\n      personasLoadFailed={false}\n      initialName={mode === 'edit' ? 'Deploy' : ''}\n      initialPersonaIds={mode === 'edit' ? ['persona-ana'] : []}\n      pending={pending}\n      failed={failed}\n      onSubmit={() => undefined}\n      onCancel={() => undefined}\n    />\n  </div>\n);"
+            "const ApiKeyFormStory = ({ mode, pending, failed }) => (\n  <div style={{ maxWidth: 640 }}>\n    <ApiKeyForm\n      mode={mode}\n      initialName={mode === 'edit' ? 'Deploy' : ''}\n      pending={pending}\n      failed={failed}\n      onSubmit={() => undefined}\n      onCancel={() => undefined}\n    />\n  </div>\n);"
           ]
         },
         "data-bound-api-keys-e-sessão--account-panel-story": {
