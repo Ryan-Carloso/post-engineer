@@ -212,7 +212,7 @@ export function CalendarView() {
   const firstWeekday = FIRST_WEEKDAY[locale];
   const gridDays = useMemo(() => buildMonthGrid(cursor.year, cursor.month, firstWeekday), [cursor, firstWeekday]);
   const monthRange = useMemo(() => gridRange(gridDays), [gridDays]);
-  const rangeQuery = useScheduleRangeQuery(monthKey(cursor.year, cursor.month), monthRange.from, monthRange.to, true);
+  const rangeQuery = useScheduleRangeQuery(monthKey(cursor.year, cursor.month), monthRange.from, monthRange.to, true, false);
   const rangeRefetch = rangeQuery.refetch;
   useRefetchOnAccessLoss(accessQuery.data?.active, rangeRefetch);
   const showingPreviousMonth = rangeQuery.isPlaceholderData === true;

@@ -23,7 +23,10 @@ describe('fetchScheduleRange', () => {
       jsonResponse(200, {
         success: true,
         truncated: true,
-        slots: [{ id: 'a', schedule_id: 's1', slot_at: '2030-06-05T12:00:00Z', status: 'awaiting', title: 'T' }],
+        slots: [{
+          id: 'a', schedule_id: 's1', slot_at: '2030-06-05T12:00:00Z', status: 'awaiting', title: 'T',
+          media: { kind: 'image', url: 'https://storage.test/signed.png', contentType: 'image/png' },
+        }],
       }),
     );
     vi.stubGlobal('fetch', fetchMock);
@@ -31,10 +34,22 @@ describe('fetchScheduleRange', () => {
     const result = await fetchScheduleRange('2030-06-01T03:00:00.000Z', '2030-07-01T03:00:00.000Z');
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/schedule/status?from=2030-06-01T03%3A00%3A00.000Z&to=2030-07-01T03%3A00%3A00.000Z&mediaUrls=false',
+      '/api/schedule/status?from=2030-06-01T03%3A00%3A00.000Z&to=2030-07-01T03%3A00%3A00.000Z&mediaUrls=true',
     );
     expect(result.truncated).toBe(true);
     expect(result.slots).toMatchObject([{ id: 'a', scheduleId: 's1', slotAt: '2030-06-05T12:00:00Z', status: 'awaiting' }]);
+    expect(result.slots[0]?.media?.url).toBe('https://storage.test/signed.png');
+  });
+
+  it('asks for no signed media urls when the caller shows no thumbnails', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { success: true, truncated: false, slots: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchScheduleRange('2030-06-01T03:00:00.000Z', '2030-07-01T03:00:00.000Z', false);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/schedule/status?from=2030-06-01T03%3A00%3A00.000Z&to=2030-07-01T03%3A00%3A00.000Z&mediaUrls=false',
+    );
   });
 
   it.each([
@@ -66,7 +81,9 @@ describe('scheduleRangeQueryOptions', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2025-01-01T00:00:00.000Z'));
     const options = scheduleRangeQueryOptions('2030-06', 'from-iso', 'to-iso');
-    expect(options.queryKey).toEqual(['schedule-range', '2030-06', 'from-iso', 'to-iso']);
+    expect(options.queryKey).toEqual(['schedule-range', '2030-06', 'from-iso', 'to-iso', true]);
+    expect(scheduleRangeQueryOptions('2030-06', 'from-iso', 'to-iso', false).queryKey)
+      .toEqual(['schedule-range', '2030-06', 'from-iso', 'to-iso', false]);
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(30_000);
     const refetchInterval = options.refetchInterval as (query: { state: { data: ScheduleRange | undefined } }) => number | false;
