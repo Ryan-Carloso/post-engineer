@@ -30,13 +30,31 @@ function axiosMessage(axiosError: AxiosError<Record<string, unknown>>): string {
   return JSON.stringify(responseData);
 }
 
+export function isAmbiguousInstagramError(error: unknown): boolean {
+  if (!(error instanceof InstagramApiError)) return false;
+  if (error.providerCode === 1 || error.providerCode === 2) return true;
+  if (error.providerSubcode === 2207006 || error.providerSubcode === 2207008) return true;
+  return error.statusCode >= 500 || error.statusCode === 408;
+}
+
 export function throwInstagramApiError(error: unknown, context: string, { log }: { log: boolean } = { log: true }): never {
   const asError = error instanceof Error ? error : new Error(String(error));
   if (axios.isAxiosError(error)) {
     const axiosError = error as AxiosError<Record<string, unknown>>;
     const responseData = axiosError.response?.data;
     const message = axiosMessage(axiosError);
-    if (log) {
+    const status = axiosError.response?.status ?? 500;
+    const providerCode = readMetaErrorCode(responseData);
+    const providerSubcode = readMetaErrorSubcode(responseData);
+    const retryable =
+      status >= 500 || status === 408 || providerCode === 1 || providerCode === 2;
+    if (log && retryable) {
+      logger.warn('[instagram] API error, will reconcile or retry', {
+        context,
+        status: axiosError.response?.status,
+        message,
+      });
+    } else if (log) {
       logger.error('[instagram] API ERROR', asError, {
         context,
         status: axiosError.response?.status,
@@ -44,7 +62,7 @@ export function throwInstagramApiError(error: unknown, context: string, { log }:
         responseData,
       });
     }
-    throw new InstagramApiError(message, axiosError.response?.status ?? 500, asError, readMetaErrorCode(responseData), readMetaErrorSubcode(responseData));
+    throw new InstagramApiError(message, status, asError, providerCode, providerSubcode);
   }
   if (log) {
     logger.error('[instagram] NON-AXIOS ERROR', asError, { context, message: asError.message });
@@ -140,4 +158,42 @@ export async function publishInstagramContainer(
     logger.warn('[instagram] permalink read failed after publish', { creationId, error: String(error) });
   }
   return { mediaId: creationId, postId: published.id, permalink };
+}
+
+export interface InstagramRecentMedia {
+  id: string;
+  caption?: string;
+  mediaType?: string;
+  permalink?: string;
+  timestamp?: string;
+}
+
+export async function readRecentInstagramMedia(
+  apiVersion: string,
+  igUserId: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<InstagramRecentMedia[]> {
+  const response = await axios.get(
+    `${INSTAGRAM_GRAPH}/${apiVersion}/${igUserId}/media`,
+    requestConfig(
+      { fields: 'id,caption,media_type,permalink,timestamp', limit: 25, access_token: accessToken },
+      signal,
+    ),
+  );
+  const rows = (response.data as { data?: unknown }).data;
+  if (!Array.isArray(rows)) return [];
+  const media: InstagramRecentMedia[] = [];
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) continue;
+    const record = row as Record<string, unknown>;
+    if (typeof record.id !== 'string' || record.id === '') continue;
+    const item: InstagramRecentMedia = { id: record.id };
+    if (typeof record.caption === 'string') item.caption = record.caption;
+    if (typeof record.media_type === 'string') item.mediaType = record.media_type;
+    if (typeof record.permalink === 'string') item.permalink = record.permalink;
+    if (typeof record.timestamp === 'string') item.timestamp = record.timestamp;
+    media.push(item);
+  }
+  return media;
 }

@@ -300,7 +300,7 @@ export function failOutcome(
   const decision = decidePublishRetry(errorCode, attemptsOf(outcome), outcome.retryAfterSeconds);
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
-    delete outcome.pendingRemote;
+    if (decision.code !== 'publish_unknown') delete outcome.pendingRemote;
     delete outcome.retryAfterSeconds;
     outcome.status = 'failed';
     outcome.code = decision.code;
