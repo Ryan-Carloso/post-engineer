@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
 import { PersonaWhopSection } from '../persona-whop-section';
 import { PostWhopRevenue } from '../../posts/[id]/post-whop-revenue';
 
@@ -41,6 +42,19 @@ describe('PersonaWhopSection', () => {
     fireEvent.change(input, { target: { value: 'biz_1' } });
     fireEvent.click(screen.getByText('persona.whopConnect'));
     await waitFor(() => expect(open).toHaveBeenCalled());
+  });
+
+  it('warns and disables connect when Whop is not configured on this server', async () => {
+    stubFetch(() => ({ connected: false }));
+    render(
+      <OAuthConfiguredProvider configured={null} whopConfigured={false}>
+        <PersonaWhopSection personaId="persona-1" />
+      </OAuthConfiguredProvider>,
+    );
+    expect(await screen.findByTestId('whop-not-configured')).toHaveTextContent('accounts.notConfigured');
+    expect(screen.getByPlaceholderText('biz_...')).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText('biz_...'), { target: { value: 'biz_1' } });
+    expect(screen.getByText('persona.whopConnect')).toBeDisabled();
   });
 
   it('shows connected business, picked variant and revenue', async () => {
