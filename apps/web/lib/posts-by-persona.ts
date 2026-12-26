@@ -7,11 +7,16 @@ export interface PersonaScope {
 
 const POSTGREST_MAX_ROWS = 1000;
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function selectPosts(supabase: SupabaseClient, scope: PersonaScope | null, columns: string) {
   if (scope === null) return supabase.from('scheduled_posts').select<string, Record<string, unknown>>(columns);
   const posts = supabase.from('scheduled_posts_by_persona').select<string, Record<string, unknown>>(columns);
   if (!scope.withUnassigned) return posts.in('persona_id', [...scope.personaIds]);
   if (scope.personaIds.length === 0) return posts.is('persona_id', null);
+  for (const id of scope.personaIds) {
+    if (!UUID_RE.test(id)) throw new Error('invalid persona scope');
+  }
   return posts.or(`persona_id.is.null,persona_id.in.(${scope.personaIds.join(',')})`);
 }
 
