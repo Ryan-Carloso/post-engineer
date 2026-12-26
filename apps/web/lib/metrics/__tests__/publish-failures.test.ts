@@ -13,6 +13,7 @@ import {
   type FailurePostInput,
 } from '../publish-failures';
 import type { PublishFailuresQuery } from '../metrics-query';
+import { postsTableFake, SERVER_ROW_CAP } from '@/test/posts-table-fake';
 
 const NOW = new Date('2026-10-22T12:00:00.000Z');
 const PERSONA = '11111111-2222-4333-8444-555555555555';
@@ -302,7 +303,7 @@ function fakeClient(tables: Record<string, { data: unknown; error: unknown }>) {
   const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
   const from = vi.fn((table: string) => {
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'gte', 'in', 'order', 'is', 'or']) {
+    for (const method of ['select', 'eq', 'gte', 'in', 'order', 'is', 'or', 'contains']) {
       builder[method] = vi.fn((...args: unknown[]) => { calls.push({ table, method, args }); return builder; });
     }
     builder.limit = vi.fn(async (...args: unknown[]) => {
@@ -318,7 +319,7 @@ describe('fetchPublishFailures', () => {
   function postRecord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
       id: 'post-1',
-      schedule_id: 'sched-1',
+      persona_id: PERSONA,
       status: 'failed',
       slot_at: RECENT,
       publish_outcomes: [outcome()],
@@ -326,14 +327,16 @@ describe('fetchPublishFailures', () => {
     };
   }
 
-  it('reads failed and published posts for the user since the cutoff and resolves personas', async () => {
+  it('reads the failed outcomes of failed and published posts for the user since the cutoff, in two reads', async () => {
     const { client, calls, from } = fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
     });
     const result = await fetchPublishFailures(client, 'user-1', query(), NOW);
-    expect(from).toHaveBeenCalledWith('scheduled_posts');
-    expect(from).toHaveBeenCalledWith('schedules');
+    expect(from.mock.calls).toEqual([['scheduled_posts'], ['scheduled_posts']]);
+    expect(calls.filter((call) => call.method === 'contains').map((call) => call.args)).toEqual([
+      ['publish_outcomes', '[{"status":"failed"}]'],
+      ['publish_outcomes', '[{"status":"failed"}]'],
+    ]);
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['user_id', 'user-1'] });
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['status', 'failed'] });
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['status', 'published'] });
@@ -348,15 +351,14 @@ describe('fetchPublishFailures', () => {
   });
 
   it('scopes a persona-scoped key in SQL before the posts cap', async () => {
-    const { client, calls } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
+    const { client, calls, from } = fakeClient({
+      scheduled_posts_by_persona: { data: [postRecord()], error: null },
     });
     const result = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
-    expect(calls).toContainEqual({ table: 'schedules', method: 'in', args: ['persona_id', [PERSONA]] });
-    expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'in', args: ['schedule_id', ['sched-1']] });
-    const scopeIndex = calls.findIndex((call) => call.method === 'in' && call.args[0] === 'schedule_id');
-    const limitIndex = calls.findIndex((call) => call.table === 'scheduled_posts' && call.method === 'limit');
+    expect(from.mock.calls).toEqual([['scheduled_posts_by_persona'], ['scheduled_posts_by_persona']]);
+    expect(calls).toContainEqual({ table: 'scheduled_posts_by_persona', method: 'in', args: ['persona_id', [PERSONA]] });
+    const scopeIndex = calls.findIndex((call) => call.method === 'in' && call.args[0] === 'persona_id');
+    const limitIndex = calls.findIndex((call) => call.method === 'limit');
     expect(scopeIndex).toBeGreaterThanOrEqual(0);
     expect(limitIndex).toBeGreaterThan(scopeIndex);
     expect(result.total).toBe(1);
@@ -366,45 +368,49 @@ describe('fetchPublishFailures', () => {
     const many = Array.from({ length: 5001 }, (_, index) => postRecord({ id: `post-${index}` }));
     const { client } = fakeClient({
       scheduled_posts: { data: many, error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
     });
     const result = await fetchPublishFailures(client, 'user-1', query(), NOW);
     expect(result.truncated).toBe(true);
     expect(result.total).toBe(5000);
   });
 
-  it('marks truncated when a schedules scope hits the lookup cap', async () => {
-    const manySchedules = Array.from({ length: 5001 }, (_, index) => ({ id: `sched-${index}`, persona_id: PERSONA }));
-    const scenarios: Array<{ query: PublishFailuresQuery; personaIds?: ReadonlyArray<string> | null }> = [
-      { query: query({ personaId: PERSONA }) },
-      { query: query({ personaId: '^@none' }) },
-      { query: query(), personaIds: [PERSONA] },
+  it('counts every failure of an account with more schedules and posts than one read returns', async () => {
+    const TOTAL = SERVER_ROW_CAP + 500;
+    const personaAt = (index: number) => [PERSONA, OTHER_PERSONA, null][index % 3];
+    const failsAt = (index: number) => index < 30;
+    const client = postsTableFake({
+      schedules: Array.from({ length: TOTAL }, (_, index) => ({ id: `s${index}`, user_id: 'user-1', persona_id: personaAt(index) })),
+      posts: Array.from({ length: TOTAL }, (_, index) => ({
+        id: `post-${index}`, user_id: 'user-1', schedule_id: `s${index}`, status: 'published',
+        slot_at: new Date(NOW.getTime() - (TOTAL - index) * 60_000).toISOString(),
+        publish_outcomes: [failsAt(index) ? outcome() : { ...outcome(), status: 'published' }],
+      })),
+    }) as unknown as SupabaseClient;
+    const scenarios: Array<{ query: PublishFailuresQuery; personaIds: string[] | null; total: number }> = [
+      { query: query(), personaIds: null, total: 30 },
+      { query: query({ personaId: PERSONA }), personaIds: null, total: 10 },
+      { query: query({ personaId: '^@none' }), personaIds: null, total: 10 },
+      { query: query(), personaIds: [PERSONA], total: 10 },
+      { query: query({ personaId: PERSONA }), personaIds: [PERSONA, OTHER_PERSONA], total: 10 },
+      { query: query({ personaId: OTHER_PERSONA }), personaIds: [PERSONA], total: 0 },
+      { query: query({ personaId: '^@none' }), personaIds: [PERSONA], total: 0 },
     ];
     for (const scenario of scenarios) {
-      const { client, calls } = fakeClient({
-        scheduled_posts: { data: [postRecord()], error: null },
-        schedules: { data: manySchedules, error: null },
-      });
-      const result = await fetchPublishFailures(client, 'user-1', scenario.query, NOW, { personaIds: scenario.personaIds ?? null });
-      expect(result.truncated).toBe(true);
-      const scopeLimits = calls.filter((call) => call.table === 'schedules' && call.method === 'limit' && call.args[0] === 5001);
-      expect(scopeLimits.length).toBeGreaterThanOrEqual(1);
-      const postScope = calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in' && call.args[0] === 'schedule_id');
-      if (postScope !== undefined) {
-        expect(postScope.args[1] as string[]).toHaveLength(5000);
-      }
+      const result = await fetchPublishFailures(client, 'user-1', scenario.query, NOW, { personaIds: scenario.personaIds });
+      expect(result).toMatchObject({ total: scenario.total, truncated: false });
     }
   });
 
   it('hides other personas failures from a persona-scoped key', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: OTHER_PERSONA }], error: null },
+    const { client, from } = fakeClient({
+      scheduled_posts_by_persona: { data: [postRecord({ persona_id: OTHER_PERSONA })], error: null },
     });
     const scoped = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
     expect(scoped.total).toBe(0);
+    from.mockClear();
     const emptyScope = await fetchPublishFailures(client, 'user-1', query(), NOW, { personaIds: [] });
     expect(emptyScope.total).toBe(0);
+    expect(from).not.toHaveBeenCalled();
   });
 
   it('throws when the posts lookup fails', async () => {
@@ -422,41 +428,38 @@ describe('fetchPublishFailures', () => {
     };
     const pending = { failed: deferred(), published: deferred() };
     const started: string[] = [];
-    const scheduleLookups: unknown[] = [];
-    const from = vi.fn((table: string) => {
+    const from = vi.fn((_table: string) => {
       let status: 'failed' | 'published' = 'failed';
       const builder: Record<string, unknown> = {};
-      for (const method of ['select', 'gte', 'order']) builder[method] = () => builder;
+      for (const method of ['select', 'gte', 'order', 'contains']) builder[method] = () => builder;
       builder.eq = (column: string, value: string) => {
         if (column === 'status') status = value === 'published' ? 'published' : 'failed';
         return builder;
       };
-      builder.in = (_column: string, ids: unknown) => { scheduleLookups.push(ids); return builder; };
       builder.limit = () => {
-        if (table === 'schedules') return Promise.resolve({ data: [], error: null });
         started.push(status);
         return pending[status].promise;
       };
       return builder;
     });
-    return { client: { from } as unknown as SupabaseClient, pending, started, scheduleLookups };
+    return { client: { from } as unknown as SupabaseClient, pending, started, from };
   }
 
   it('overlaps the failed and published queries and merges failed first', async () => {
-    const { client, pending, started, scheduleLookups } = deferredClient();
+    const { client, pending, started, from } = deferredClient();
     const pareto = fetchPublishFailures(client, 'user-1', query(), NOW);
     await vi.waitFor(() => expect(started).toEqual(['failed', 'published']));
     pending.published.resolve({
       data: [
-        postRecord({ id: 'shared', schedule_id: 'sched-published', status: 'published', publish_outcomes: [] }),
-        postRecord({ id: 'post-2', schedule_id: 'sched-2', status: 'published' }),
+        postRecord({ id: 'shared', status: 'published', publish_outcomes: [] }),
+        postRecord({ id: 'post-2', status: 'published' }),
       ],
       error: null,
     });
     await pending.published.promise;
     pending.failed.resolve({ data: [postRecord({ id: 'shared' })], error: null });
     const result = await pareto;
-    expect(scheduleLookups).toEqual([['sched-1', 'sched-2']]);
+    expect(from).toHaveBeenCalledTimes(2);
     expect(result.total).toBe(2);
   });
 

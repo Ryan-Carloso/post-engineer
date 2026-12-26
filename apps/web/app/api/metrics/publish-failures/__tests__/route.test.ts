@@ -27,7 +27,7 @@ function fakeClient(tables: Record<string, { data: unknown; error: unknown }>) {
   const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
   const from = vi.fn((table: string) => {
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'gte', 'in', 'order', 'is', 'or']) {
+    for (const method of ['select', 'eq', 'gte', 'in', 'order', 'is', 'or', 'contains']) {
       builder[method] = vi.fn((...args: unknown[]) => { calls.push({ table, method, args }); return builder; });
     }
     builder.limit = vi.fn(async (...args: unknown[]) => {
@@ -44,7 +44,7 @@ function postRecord(overrides: Record<string, unknown> = {}): Record<string, unk
   const recent = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
   return {
     id: 'post-1',
-    schedule_id: 'sched-1',
+    persona_id: PERSONA,
     status: 'failed',
     slot_at: recent,
     publish_outcomes: [
@@ -67,7 +67,6 @@ describe('GET /api/metrics/publish-failures', () => {
   it('returns aggregated bars without any raw error text', async () => {
     fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
     });
     const response = await get('?period=28d');
     expect(response.status).toBe(200);
@@ -104,7 +103,6 @@ describe('GET /api/metrics/publish-failures', () => {
   it('honours the network filter', async () => {
     fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
     });
     const response = await get('?period=7d&provider=instagram');
     const body = (await response.json()) as { total: number; bars: unknown[] };
@@ -115,8 +113,7 @@ describe('GET /api/metrics/publish-failures', () => {
 
   it('honours the persona filter', async () => {
     fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
+      scheduled_posts_by_persona: { data: [postRecord()], error: null },
     });
     const own = await get(`?period=28d&persona=${PERSONA}`);
     expect(own.status).toBe(200);
@@ -142,8 +139,7 @@ describe('GET /api/metrics/publish-failures', () => {
       error: null,
     } as never);
     fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: OTHER_PERSONA }], error: null },
+      scheduled_posts_by_persona: { data: [postRecord({ persona_id: OTHER_PERSONA })], error: null },
     });
     const response = await get('?period=28d');
     const body = (await response.json()) as { total: number };
@@ -158,7 +154,6 @@ describe('GET /api/metrics/publish-failures', () => {
     } as never);
     fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: OTHER_PERSONA }], error: null },
     });
     const response = await get('?period=28d');
     const body = (await response.json()) as { total: number };

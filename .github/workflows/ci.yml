@@ -833,6 +833,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-bible-versions.sql
 
+      - name: Check posts by persona view behaviour
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-scheduled-posts-by-persona.sql
+
       - name: Check post captions behaviour
         run: |
           set -euo pipefail

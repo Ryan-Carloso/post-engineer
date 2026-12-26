@@ -23,6 +23,7 @@ import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOM
 import { resolvePublishLinks } from '@/lib/publish-links';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
+import { selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
 const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
@@ -77,32 +78,11 @@ async function withMedia(
 
 type StatusAuth = NonNullable<Awaited<ReturnType<typeof requireSupabaseSession>>['auth']>;
 
-type VisibleSchedules = { kind: 'all' } | { kind: 'only'; scheduleIds: string[] } | { kind: 'error' };
-
-async function visibleSchedules(
-  supabase: SupabaseClient,
-  auth: StatusAuth,
-  userId: string,
-  personaId: string | null,
-): Promise<VisibleSchedules> {
-  if (!isScopedApiKey(auth) && personaId === null) return { kind: 'all' };
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('id, persona_id')
-    .eq('user_id', userId);
-  if (error) {
-    logger.error('[api/schedule/status] scope lookup failed', error);
-    return { kind: 'error' };
-  }
-  const allowed = isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
-  const scheduleIds = (data ?? [])
-    .filter(
-      (row: { persona_id: string | null }) =>
-        (allowed === null || row.persona_id === null || allowed.includes(row.persona_id)) &&
-        (personaId === null || row.persona_id === personaId),
-    )
-    .map((row: { id: string }) => row.id);
-  return { kind: 'only', scheduleIds };
+function statusScope(auth: StatusAuth, personaId: string | null): PersonaScope | null {
+  const keyPersonaIds = isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
+  if (personaId === null) return keyPersonaIds === null ? null : { personaIds: keyPersonaIds, withUnassigned: true };
+  const allowed = keyPersonaIds === null || keyPersonaIds.includes(personaId);
+  return { personaIds: allowed ? [personaId] : [], withUnassigned: false };
 }
 
 function machineRangeError(params: URLSearchParams, isMachine: boolean, rangeKind: string): string | null {
@@ -130,21 +110,18 @@ async function rangeResponse(
   supabase: SupabaseClient,
   userId: string,
   isMachine: boolean,
-  scheduleIds: string[] | null,
+  scope: PersonaScope | null,
   range: { from: string; to: string },
 ): Promise<NextResponse> {
-  let rangeQuery = supabase
-    .from('scheduled_posts')
-    .select(RESULT_SELECT)
+  const maxSlots = isMachine ? MACHINE_RANGE_MAX_SLOTS : RANGE_MAX_SLOTS;
+  const { data, error } = await selectPosts(supabase, scope, RESULT_SELECT)
     .eq('user_id', userId)
     .in('status', [...RANGE_STATUSES])
     .gte('slot_at', range.from)
     .lt('slot_at', range.to)
     .order('slot_at', { ascending: true })
-    .order('id', { ascending: true });
-  if (scheduleIds) rangeQuery = rangeQuery.in('schedule_id', scheduleIds);
-  const maxSlots = isMachine ? MACHINE_RANGE_MAX_SLOTS : RANGE_MAX_SLOTS;
-  const { data, error } = await rangeQuery.limit(maxSlots + 1);
+    .order('id', { ascending: true })
+    .limit(maxSlots + 1);
   if (error) {
     logger.error('[api/schedule/status] range query failed', error);
     return apiErrorResponse(500, 'Failed to load schedule status.', {
@@ -193,71 +170,39 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const supabase = isMachine ? createSupabaseServiceClient() : await createSupabaseServerClient();
   const userId = auth.userId;
 
-  const visible = await visibleSchedules(
-    supabase,
-    auth,
-    userId,
-    persona.kind === 'persona' ? persona.personaId : null,
-  );
-  if (visible.kind === 'error') {
-    return apiErrorResponse(500, 'Failed to load schedule status.', {
-      route: 'GET /api/schedule/status',
-      code: 'INTERNAL_ERROR',
-    });
-  }
-  const scheduleIds = visible.kind === 'only' ? visible.scheduleIds : null;
-  if (scheduleIds !== null && scheduleIds.length === 0) {
+  const scope = statusScope(auth, persona.kind === 'persona' ? persona.personaId : null);
+  if (scope !== null && scope.personaIds.length === 0 && !scope.withUnassigned) {
     return range.kind === 'range'
       ? NextResponse.json({ success: true, slots: [], truncated: false })
       : NextResponse.json({ success: true, upcoming: [], recent: [], hasAnyPost: false });
   }
 
   if (range.kind === 'range') {
-    return rangeResponse(supabase, userId, isMachine, scheduleIds, range);
+    return rangeResponse(supabase, userId, isMachine, scope, range);
   }
 
   const limit = parseStatusLimit(
     request ? new URL(request.url).searchParams.get('limit') : null,
   );
-  let upcomingQuery = supabase
-    .from('scheduled_posts')
-    .select(`id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`)
-    .eq('user_id', userId)
-    .in('status', ['ready'])
-    .order('slot_at', { ascending: true });
-  let recentQuery = supabase
-    .from('scheduled_posts')
-    .select(RESULT_SELECT)
-    .eq('user_id', userId)
-    .in('status', ['published', 'failed', 'expired'])
-    .order('slot_at', { ascending: false });
-  let publishingQuery = supabase
-    .from('scheduled_posts')
-    .select(RESULT_SELECT)
-    .eq('user_id', userId)
-    .in('status', ['publishing'])
-    .or(PUBLISHING_OUTCOME_OR_FILTER)
-    .order('slot_at', { ascending: true });
-  let anyPostQuery = supabase.from('scheduled_posts').select('id').eq('user_id', userId);
-  let publishingAnyQuery = supabase
-    .from('scheduled_posts')
-    .select('id')
-    .eq('user_id', userId)
-    .in('status', ['publishing']);
-  if (scheduleIds) {
-    upcomingQuery = upcomingQuery.in('schedule_id', scheduleIds);
-    recentQuery = recentQuery.in('schedule_id', scheduleIds);
-    publishingQuery = publishingQuery.in('schedule_id', scheduleIds);
-    anyPostQuery = anyPostQuery.in('schedule_id', scheduleIds);
-    publishingAnyQuery = publishingAnyQuery.in('schedule_id', scheduleIds);
-  }
-
   const [upcoming, recent, publishing, anyPost, publishingAny] = await Promise.all([
-    upcomingQuery.limit(limit),
-    recentQuery.limit(limit),
-    publishingQuery.limit(limit),
-    anyPostQuery.limit(1),
-    publishingAnyQuery.limit(1),
+    selectPosts(supabase, scope, `id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`)
+      .eq('user_id', userId)
+      .in('status', ['ready'])
+      .order('slot_at', { ascending: true })
+      .limit(limit),
+    selectPosts(supabase, scope, RESULT_SELECT)
+      .eq('user_id', userId)
+      .in('status', ['published', 'failed', 'expired'])
+      .order('slot_at', { ascending: false })
+      .limit(limit),
+    selectPosts(supabase, scope, RESULT_SELECT)
+      .eq('user_id', userId)
+      .in('status', ['publishing'])
+      .or(PUBLISHING_OUTCOME_OR_FILTER)
+      .order('slot_at', { ascending: true })
+      .limit(limit),
+    selectPosts(supabase, scope, 'id').eq('user_id', userId).limit(1),
+    selectPosts(supabase, scope, 'id').eq('user_id', userId).in('status', ['publishing']).limit(1),
   ]);
 
   const queryError = firstQueryError([upcoming, recent, publishing, anyPost, publishingAny]);
