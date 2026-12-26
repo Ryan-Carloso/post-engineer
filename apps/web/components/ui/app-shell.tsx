@@ -25,6 +25,11 @@ const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 const NEW_POST_HREF = '/posts/new';
+const CALENDAR_HREF = '/posts';
+
+function pageWidthClass(pathname: string): string {
+  return pathname === CALENDAR_HREF ? 'max-w-7xl' : 'max-w-5xl';
+}
 
 function isNavActive(item: NavItem, pathname: string): boolean {
   return item.routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
@@ -32,11 +37,12 @@ function isNavActive(item: NavItem, pathname: string): boolean {
 
 export function AppShell({ children, selfHosted = false }: { children: React.ReactNode; selfHosted?: boolean }) {
   useAccessQuery({ enabled: !selfHosted });
+  const pathname = usePathname();
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-surface">
       <main className="min-w-0 flex-1 overflow-y-auto">
         <TopBar selfHosted={selfHosted} />
-        <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-32 sm:px-6 md:pt-12 md:pb-20">{children}</div>
+        <div className={cn('mx-auto w-full px-4 pt-6 pb-32 sm:px-6 md:pt-12 md:pb-20', pageWidthClass(pathname))}>{children}</div>
       </main>
       <MobileDock />
     </div>
@@ -48,7 +54,7 @@ function TopBar({ selfHosted }: { selfHosted: boolean }) {
   const pathname = usePathname();
   return (
     <header data-testid="top-bar" className="sticky top-0 z-30 bg-surface/85 backdrop-blur">
-      <div className="mx-auto grid h-16 w-full max-w-5xl grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
+      <div className={cn('mx-auto grid h-16 w-full grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]', pageWidthClass(pathname))}>
         <Link href="/posts" data-testid="nav-brand" className="flex min-w-0 items-center gap-2.5 justify-self-start">
           <AppLogo size={30} className="rounded-lg" />
           <span className="truncate text-base font-semibold tracking-tight text-ink">{t('nav.brand')}</span>
