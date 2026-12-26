@@ -131,16 +131,13 @@ describe('AccountPanel', () => {
   });
 
 
-  it('renders the version badge', async () => {
-    mockFetch.mockImplementation(async (url: string) =>
-      url === '/api/version'
-        ? { ok: true, json: async () => ({ version: '1.8.0', build: 502, commit: 'abc123' }) }
-        : { ok: false, status: 404, json: async () => ({}) },
-    );
+  it('renders the build version without requesting it', () => {
+    vi.stubEnv('VERSION', '1.8.0');
+    vi.stubEnv('PR_NUMBER', '');
+    vi.stubEnv('BUILD', '502');
     render(<AccountPanel />, { wrapper: createWrapper() });
-    await waitFor(() => {
-      expect(screen.getByTestId('version-badge')).toHaveTextContent('BETA - 1.8.0 (502)');
-    });
+    expect(screen.getByTestId('version-badge')).toHaveTextContent('BETA - 1.8.0 (502)');
+    expect(mockFetch).not.toHaveBeenCalledWith('/api/version', expect.anything());
   });
 
 

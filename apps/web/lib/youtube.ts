@@ -1,6 +1,5 @@
 import 'server-only';
 
-import { google } from 'googleapis';
 import { withCallSignal } from '@/lib/call-signal';
 import type { OAuth2Client } from 'google-auth-library';
 import { Readable } from 'stream';
@@ -41,8 +40,9 @@ export interface YouTubeUploadOptions {
   aiLabel?: boolean;
 }
 
-export function getYouTubeClient(authClient: OAuth2Client) {
-  return google.youtube({
+export async function getYouTubeClient(authClient: OAuth2Client) {
+  const { youtube } = await import('googleapis/build/src/apis/youtube/index.js');
+  return youtube({
     version: 'v3',
     auth: authClient
   } as never);
@@ -233,7 +233,7 @@ export async function setYouTubeThumbnail(
   thumbnail: { buffer: Buffer; contentType: string },
   callSignal?: AbortSignal,
 ): Promise<void> {
-  const youtube = getYouTubeClient(authClient);
+  const youtube = await getYouTubeClient(authClient);
   await youtube.thumbnails.set(
     {
       videoId,
@@ -247,7 +247,7 @@ export async function getYouTubeVideoInfo(
   authClient: OAuth2Client,
   videoId: string
 ): Promise<unknown> {
-  const youtube = getYouTubeClient(authClient);
+  const youtube = await getYouTubeClient(authClient);
 
   const response = await youtube.videos.list(
     {

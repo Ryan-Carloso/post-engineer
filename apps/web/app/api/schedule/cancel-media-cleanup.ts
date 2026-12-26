@@ -51,7 +51,7 @@ export async function removeCancelledMedia(
   userId: string,
 ): Promise<void> {
   for (const slot of removedSlots) {
-    if (await purgeSlotMedia(serviceClient, refsOf(slot, userId))) continue;
+    if (await purgeSlotMedia(serviceClient, refsOf(slot, userId), new Date())) continue;
     logger.error('[api/schedule] cancel could not remove stored media', null, { slotId: slot.id });
     await requeueUnpurgedMedia(serviceClient, slot, userId);
   }

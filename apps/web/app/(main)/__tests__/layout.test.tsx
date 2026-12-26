@@ -1,8 +1,16 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+
+const mocks = vi.hoisted(() => ({
+  cookies: vi.fn(),
+  readPublishUsage: vi.fn(async () => ({ success: true, usage: null })),
+}));
+
+vi.mock('next/headers', () => ({ cookies: mocks.cookies }));
+vi.mock('@/lib/publish-usage-action', () => ({ readPublishUsage: mocks.readPublishUsage }));
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: React.ComponentProps<'a'> & { href: string }) => (
@@ -121,10 +129,6 @@ vi.mock('@/lib/i18n/provider', async () => {
   return { useI18n, I18nProvider };
 });
 
-vi.mock('../user-activity-signal', () => ({
-  UserActivitySignal: () => <span data-testid="user-activity-signal" />,
-}));
-
 import MainLayout from '../layout';
 import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import { useSessionQuery } from '@/lib/api';
@@ -160,11 +164,32 @@ beforeEach(() => {
   vi.mocked(usePathname).mockReturnValue('/');
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('app/(main)/layout — MainLayout', () => {
-  it('renders the server-side user-activity signal once beside the shell', () => {
+  it('reads no request cookie in wakeup mode, so its pages stay static', () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    expect(screen.getAllByTestId('user-activity-signal')).toHaveLength(1);
     expect(screen.getByTestId('nav-brand')).toBeInTheDocument();
+    expect(mocks.cookies).not.toHaveBeenCalled();
+  });
+
+  it.each(['/account', '/posts', '/accounts/connect/blogger'])(
+    'calls the usage action, which notes the user activity, when hosted %s loads',
+    async (pathname) => {
+      vi.stubEnv('SELF_HOSTED', '');
+      vi.mocked(usePathname).mockReturnValue(pathname);
+      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+      await waitFor(() => expect(mocks.readPublishUsage).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it('does not call the usage action when self-hosted', () => {
+    vi.stubEnv('SELF_HOSTED', 'true');
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    expect(mocks.readPublishUsage).not.toHaveBeenCalled();
   });
 
   it('support link uses the shared support email, not a hardcoded copy', () => {

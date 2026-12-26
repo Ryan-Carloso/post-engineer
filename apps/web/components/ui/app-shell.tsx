@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bot, House, Plus, Share2, type LucideIcon } from 'lucide-react';
+import { useAccessQuery } from '@/lib/access-query';
 import { useI18n } from '@/lib/i18n/provider';
 import { AccountMenu } from '@/components/ui/account-menu';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,7 @@ function isNavActive(item: NavItem, pathname: string): boolean {
 }
 
 export function AppShell({ children, selfHosted = false }: { children: React.ReactNode; selfHosted?: boolean }) {
+  useAccessQuery({ enabled: !selfHosted });
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-surface">
       <main className="min-w-0 flex-1 overflow-y-auto">
