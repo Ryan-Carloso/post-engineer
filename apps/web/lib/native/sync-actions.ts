@@ -3,14 +3,19 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { PROVIDER_LABELS } from '@/lib/account-options';
 import { logger } from '@/lib/logger';
+import { checkNativeRemoval } from '@/lib/native/removal-check';
 import type { NativeRefusal } from '@/lib/native/sync-messages';
 import {
   cancelNativeAccount,
   cancelNativeForSlot,
+  cancellableNativeOutcomes,
   clearNativeForReupload,
   resyncNativeAccount,
   syncNativeEdit,
+  type NativeOutcome,
+  type NativeSyncDeps,
   type NativeSyncEdit,
   type NativeSyncSlot,
 } from '@/lib/native/sync';
@@ -19,7 +24,9 @@ import {
   loadNativeSyncSlot,
   loadNativeSyncSlotsOfAccount,
   loadNativeSyncSlotsOfSchedule,
+  loadNativeSyncSlotsOfUser,
   nativeSyncDeps,
+  type NativeUserSlot,
 } from '@/lib/native/sync-store';
 import type { NativeNetwork } from '@/lib/native/types';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
@@ -117,6 +124,43 @@ async function cancelAll(route: string, slots: readonly NativeSyncSlot[]): Promi
     await dispatchAfterSync(slot.id);
   }
   return null;
+}
+
+async function cancelUpcoming(item: NativeUserSlot, refused: Map<string, string[]>, deps: NativeSyncDeps): Promise<void> {
+  const { slot, unreadable } = item;
+  const refuse = (key: string, network: NativeNetwork) => refused.set(`${slot.id}:${key}`, [PROVIDER_LABELS[network]]);
+  unreadable.forEach((network) => refuse(network, network));
+  const removable: NativeOutcome[] = [];
+  for (const outcome of cancellableNativeOutcomes(slot)) {
+    if (refused.has(`${slot.id}:${outcome.native.remoteId}`)) continue;
+    const check = await checkNativeRemoval(outcome, slot, deps);
+    if (check === 'remove' && unreadable.length === 0) removable.push(outcome);
+    else if (check !== 'published') refuse(outcome.native.remoteId, outcome.native.network);
+  }
+  if (removable.length === 0) return;
+  await cancelNativeForSlot({ slot, only: removable }, deps);
+  for (const { native } of removable) if (native.status !== 'cancelled') refuse(native.remoteId, native.network);
+  await dispatchAfterSync(slot.id);
+}
+
+export async function cancelNativeOfUser(
+  userId: string,
+  refused: Map<string, string[]>,
+  checkTime: () => void,
+): Promise<void> {
+  const supabase = createSupabaseServiceClient();
+  const deps = nativeSyncDeps();
+  let afterId: string | null = null;
+  for (;;) {
+    const page: NativeUserSlot[] = await loadNativeSyncSlotsOfUser(supabase, userId, afterId);
+    if (page.length === 0) return;
+    for (const item of page) {
+      afterId = item.slot.id;
+      if (cancellableNativeOutcomes(item.slot).length === 0 && item.unreadable.length === 0) continue;
+      checkTime();
+      await cancelUpcoming(item, refused, deps);
+    }
+  }
 }
 
 export async function clearNativeOnReupload(
