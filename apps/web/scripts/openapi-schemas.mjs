@@ -105,7 +105,17 @@ export const operationSchemas = {
     }),
   },
   'GET /api/schedule': {
-    response: success({ schedules: { type: 'array', items: scheduleSummary } }),
+    description: 'Without query parameters it answers the schedules oldest first, cut at the 1000 rows one database request returns. With limit it answers one page, newest first, with total and nextBefore.',
+    query: [
+      { name: 'limit', required: false, description: '1 to 100. Required when before or personaId is sent.' },
+      { name: 'before', required: false, description: 'nextBefore of the previous page.' },
+      { name: 'personaId', required: false, description: 'Only the schedules of this persona.' },
+    ],
+    response: success({
+      schedules: { type: 'array', items: scheduleSummary },
+      total: { type: 'integer', minimum: 0, description: 'Paged answers only: how many schedules match, on every page together.' },
+      nextBefore: { type: 'string', nullable: true, description: 'Paged answers only: pass as before for the next page; null on the last page.' },
+    }),
   },
   'DELETE /api/schedule': {
     query: [{ name: 'id', required: true }],
