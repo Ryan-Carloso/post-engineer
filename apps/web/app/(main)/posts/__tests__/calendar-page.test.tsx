@@ -56,10 +56,17 @@ function inRange(url: string): SlotRow[] {
   return backend.slots.filter((slot) => Date.parse(slot.slot_at) >= from && Date.parse(slot.slot_at) < to);
 }
 
+function embeddedSchedule(scheduleId: string): unknown {
+  const found = (backend.schedules as { id: string; persona_id: string | null; providers: string[] }[])
+    .find((entry) => entry.id === scheduleId);
+  return found === undefined ? null : { personaId: found.persona_id, providers: found.providers, accountIds: [] };
+}
+
 function answer(url: string, method: string): { ok: boolean; body: unknown } {
   if (method === 'POST') return { ok: backend.retryOk, body: backend.retryOk ? { success: true, status: 'ready' } : { success: false } };
   if (url.startsWith('/api/schedule/status?from=')) {
-    return { ok: backend.rangeOk, body: { success: backend.rangeOk, slots: inRange(url), truncated: backend.truncated } };
+    const slots = inRange(url).map((slot) => ({ ...slot, schedule: embeddedSchedule(slot.schedule_id) }));
+    return { ok: backend.rangeOk, body: { success: backend.rangeOk, slots, truncated: backend.truncated } };
   }
   if (url.startsWith('/api/schedule/status')) return { ok: true, body: { success: true, upcoming: [], recent: [], hasAnyPost: backend.hasAnyPost } };
   if (url === '/api/schedule') return { ok: true, body: { success: true, schedules: backend.schedules } };
@@ -376,6 +383,13 @@ describe('filters', () => {
     expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
   });
 
+  it('keeps the no-persona chip while that filter is on, even with no such post in view', async () => {
+    navigation.search = 'persona=%5E%40none';
+    backend.slots = [row('a')];
+    show();
+    expect(await screen.findByRole('button', { name: 'Sem persona' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('filters by network and says when nothing matches', async () => {
     navigation.search = 'provider=bluesky';
     backend.slots = [row('a'), row('b', { schedule_id: 's2' })];
@@ -428,12 +442,12 @@ describe('loading, errors and new accounts', () => {
     expect(await screen.findByText(/mais publicações do que o limite de 1000/)).toBeInTheDocument();
   });
 
-  it('reads the schedules again when a post belongs to one it does not know yet', async () => {
-    backend.schedules = [schedule('s1', 'p1')];
+  it('reads the personas again when a post belongs to a persona it does not know yet', async () => {
+    backend.schedules = [schedule('s1', 'p1'), schedule('s2', 'gone')];
     backend.slots = [row('a'), row('b', { schedule_id: 's2' })];
     show();
     await openWeek();
-    await waitFor(() => expect(requests.filter((request) => request === 'GET /api/schedule').length).toBeGreaterThan(1));
+    await waitFor(() => expect(requests.filter((request) => request === 'GET /api/persona/list').length).toBeGreaterThan(1));
   });
 
   it('reads the posts again once access is gone', async () => {

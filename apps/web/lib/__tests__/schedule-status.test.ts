@@ -29,6 +29,12 @@ describe('mapSlot', () => {
     });
   });
 
+  it('carries the schedule of a calendar post, or that it has none', () => {
+    const schedule = { personaId: null, providers: ['youtube'], accountIds: ['ch1'] };
+    expect(mapSlot(row({ schedule })).schedule).toEqual(schedule);
+    expect(mapSlot(row({ schedule: null })).schedule).toBeNull();
+  });
+
   it('defaults a missing description and media to null', () => {
     const mapped = mapSlot(row());
 
