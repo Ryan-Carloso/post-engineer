@@ -17,6 +17,7 @@ import {
 import {
   buildWhopAuthorizeUrl,
   exchangeWhopCode,
+  isWhopConfigured,
   refreshWhopTokens,
   revokeWhopToken,
   whopApi,
@@ -42,6 +43,9 @@ export class WhopService {
     }
     const personaOwner = await this.store.personaOwner(personaId);
     if (personaOwner !== ownerId) throw new WhopServiceError('PERSONA_NOT_FOUND', 'Persona not found.', 404);
+    if (!isWhopConfigured()) {
+      throw new WhopServiceError('WHOP_NOT_CONFIGURED', 'Whop is not configured on this server.', 503);
+    }
     const existing = await this.store.connectionForBusiness(businessId);
     if (existing !== null && existing.persona_id !== personaId) {
       throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);

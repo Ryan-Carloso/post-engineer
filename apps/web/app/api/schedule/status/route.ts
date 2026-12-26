@@ -13,6 +13,7 @@ import {
   MACHINE_RANGE_MAX_SLOTS,
   MACHINE_RANGE_MAX_SPAN_DAYS,
   parseStatusLimit,
+  parseStatusMediaUrls,
   parseStatusPersonaId,
   parseStatusRange,
   RANGE_MAX_SLOTS,
@@ -20,12 +21,15 @@ import {
 } from '@/lib/contracts/schedule';
 import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
 import { resolvePublishLinks } from '@/lib/publish-links';
-import { SCHEDULE_ACCOUNT_COLUMNS, isSocialProvider } from '@/lib/contracts/providers';
 import type { AttentionDismissal, SlotTargetLeg } from '@/lib/schedule-status';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
+import type { SlotSchedule } from '@/lib/schedule-status';
+import { readSlotSchedulesAndLegs } from '@/lib/slot-schedules';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
+type PreviewStatuses = ReadonlySet<string> | undefined;
+const NO_SIGNED_STATUSES: ReadonlySet<string> = new Set();
 const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
 const firstQueryError = (results: { error: unknown }[]): unknown => results.find((result) => result.error)?.error ?? null;
 const publishingField = (rows: unknown[] | null): { hasPublishing?: true } => (rows !== null && rows.length > 0 ? { hasPublishing: true } : {});
@@ -44,6 +48,7 @@ async function withMedia(
   rows: Record<string, unknown>[],
   serviceOf: () => SupabaseClient,
   userId: string,
+  previewStatuses: PreviewStatuses,
 ): Promise<Record<string, unknown>[]> {
   const hasMedia = rows.some(
     (row) => typeof row.media_kind === 'string' && typeof row.media_ref === 'string' && row.media_ref !== '',
@@ -62,6 +67,7 @@ async function withMedia(
           status: typeof row.status === 'string' ? row.status : '',
         },
       })),
+      previewStatuses,
     )
     : rows.map(() => null);
   return rows.map((row, index) => {
@@ -74,6 +80,19 @@ async function withMedia(
       media: media[index] ?? null,
     };
   });
+}
+
+type StatusFilter = { personaId: string | null; previewStatuses: PreviewStatuses } | { field: string; message: string };
+
+function parseStatusFilter(params: URLSearchParams): StatusFilter {
+  const persona = parseStatusPersonaId(params);
+  if (persona.kind === 'error') return { field: 'personaId', message: persona.message };
+  const mediaUrls = parseStatusMediaUrls(params);
+  if (mediaUrls.kind === 'error') return { field: 'mediaUrls', message: mediaUrls.message };
+  return {
+    personaId: persona.kind === 'persona' ? persona.personaId : null,
+    previewStatuses: mediaUrls.signed ? undefined : NO_SIGNED_STATUSES,
+  };
 }
 
 type VisibleSchedules = { kind: 'all' } | { kind: 'only'; scheduleIds: string[] } | { kind: 'error' };
@@ -104,8 +123,9 @@ function machineRangeError(params: URLSearchParams, isMachine: boolean, rangeKin
 }
 
 function presentRangeRows(
-  capped: { status?: unknown; publish_outcomes?: unknown }[],
+  capped: { schedule_id: string; status?: unknown; publish_outcomes?: unknown }[],
   nativeAccounts: Awaited<ReturnType<typeof readNativeAccountsBatch>>,
+  schedules: ReadonlyMap<string, SlotSchedule> | null,
 ): Record<string, unknown>[] {
   return capped.map((row, index) => {
     const accounts = nativeAccounts[index];
@@ -114,49 +134,9 @@ function presentRangeRows(
       ...presentPublishRow({ ...row }),
       publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
       nativeAccounts: accounts,
+      ...(schedules === null ? {} : { schedule: schedules.get(row.schedule_id) ?? null }),
     };
   });
-}
-
-const TARGET_LEG_COLUMNS = ['id', 'providers', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', ');
-
-function legsForSchedule(schedule: Record<string, unknown>): SlotTargetLeg[] {
-  const legs: SlotTargetLeg[] = [];
-  const providers = Array.isArray(schedule.providers) ? schedule.providers : [];
-  for (const provider of providers) {
-    if (!isSocialProvider(provider)) continue;
-    const accountIds = schedule[SCHEDULE_ACCOUNT_COLUMNS[provider]];
-    if (!Array.isArray(accountIds)) continue;
-    for (const accountId of accountIds) {
-      if (typeof accountId === 'string' && accountId !== '') legs.push({ provider, accountId });
-    }
-  }
-  return legs;
-}
-
-async function targetLegsBySchedule(
-  supabase: SupabaseClient,
-  userId: string,
-  scheduleIds: string[],
-): Promise<Map<string, SlotTargetLeg[]>> {
-  const legs = new Map<string, SlotTargetLeg[]>();
-  if (scheduleIds.length === 0) return legs;
-  const { data, error } = await supabase
-    .from('schedules')
-    .select(TARGET_LEG_COLUMNS)
-    .eq('user_id', userId)
-    .in('id', scheduleIds);
-  if (error) {
-    logger.error('[api/schedule/status] target legs lookup failed', error);
-    return legs;
-  }
-  if (data !== null) {
-    for (const row of data) {
-      const schedule = row as unknown as Record<string, unknown>;
-      if (typeof schedule.id === 'string') legs.set(schedule.id, legsForSchedule(schedule));
-    }
-  }
-  return legs;
 }
 
 function legsOrEmpty(legs: Map<string, SlotTargetLeg[]>, scheduleId: unknown): SlotTargetLeg[] {
@@ -195,10 +175,11 @@ async function rangeResponse(
   isMachine: boolean,
   scheduleIds: string[] | null,
   range: { from: string; to: string },
+  previewStatuses: PreviewStatuses,
 ): Promise<NextResponse> {
   let rangeQuery = supabase
     .from('scheduled_posts')
-    .select(RESULT_SELECT)
+    .select(RESULT_SELECT, { count: 'exact' })
     .eq('user_id', userId)
     .in('status', [...RANGE_STATUSES])
     .gte('slot_at', range.from)
@@ -207,7 +188,7 @@ async function rangeResponse(
     .order('id', { ascending: true });
   if (scheduleIds) rangeQuery = rangeQuery.in('schedule_id', scheduleIds);
   const maxSlots = isMachine ? MACHINE_RANGE_MAX_SLOTS : RANGE_MAX_SLOTS;
-  const { data, error } = await rangeQuery.limit(maxSlots + 1);
+  const { data, error, count } = await rangeQuery.limit(maxSlots + 1);
   if (error) {
     logger.error('[api/schedule/status] range query failed', error);
     return apiErrorResponse(500, 'Failed to load schedule status.', {
@@ -216,20 +197,23 @@ async function rangeResponse(
     });
   }
   const rows = data ?? [];
-  const truncated = rows.length > maxSlots;
+  const truncated = (count ?? rows.length) > maxSlots;
   const capped = rows.slice(0, maxSlots);
-  const nativeAccounts = await readNativeAccountsBatch(
-    supabase,
-    userId,
-    capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes),
-  );
-  const presented = presentRangeRows(capped, nativeAccounts);
-  const rangeScheduleIds = [...new Set(capped.map((row: { schedule_id?: unknown }) => row.schedule_id).filter((id): id is string => typeof id === 'string'))];
-  const slotIds = capped.map((row: { id?: unknown }) => row.id).filter((id): id is string => typeof id === 'string');
-  const [targetLegs, dismissals] = await Promise.all([
-    targetLegsBySchedule(supabase, userId, rangeScheduleIds),
-    rangeDismissals(supabase, userId, slotIds),
+  const [nativeAccounts, scheduleRead] = await Promise.all([
+    readNativeAccountsBatch(supabase, userId, capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes)),
+    isMachine ? null : readSlotSchedulesAndLegs(supabase, userId, capped),
   ]);
+  if (scheduleRead instanceof Error) {
+    logger.error('[api/schedule/status] schedules read failed', scheduleRead);
+    return apiErrorResponse(500, 'Failed to load schedule status.', {
+      route: 'GET /api/schedule/status',
+      code: 'INTERNAL_ERROR',
+    });
+  }
+  const presented = presentRangeRows(capped, nativeAccounts, scheduleRead === null ? null : scheduleRead.schedules);
+  const targetLegs: Map<string, SlotTargetLeg[]> = scheduleRead === null ? new Map() : scheduleRead.targetLegs;
+  const slotIds = capped.map((row: { id?: unknown }) => row.id).filter((id): id is string => typeof id === 'string');
+  const dismissals = await rangeDismissals(supabase, userId, slotIds);
   const withTargets = presented.map((row) => ({
     ...row,
     targetLegs: legsOrEmpty(targetLegs, row.schedule_id),
@@ -244,6 +228,7 @@ async function rangeResponse(
     withTargets,
     () => (isMachine ? supabase : createSupabaseServiceClient()),
     userId,
+    previewStatuses,
   );
   const withRefs: Record<string, unknown>[] = ranged.map((row) => ({
     ...row,
@@ -259,9 +244,9 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (range.kind === 'error') {
     return apiErrorResponse(400, range.message, { route: 'GET /api/schedule/status', field: 'range' });
   }
-  const persona = parseStatusPersonaId(params);
-  if (persona.kind === 'error') {
-    return apiErrorResponse(400, persona.message, { route: 'GET /api/schedule/status', field: 'personaId' });
+  const filter = parseStatusFilter(params);
+  if ('message' in filter) {
+    return apiErrorResponse(400, filter.message, { route: 'GET /api/schedule/status', field: filter.field });
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -278,7 +263,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const visible = await visibleSchedules(
     supabase,
     userId,
-    persona.kind === 'persona' ? persona.personaId : null,
+    filter.personaId,
   );
   if (visible.kind === 'error') {
     return apiErrorResponse(500, 'Failed to load schedule status.', {
@@ -294,7 +279,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
 
   if (range.kind === 'range') {
-    return rangeResponse(supabase, userId, isMachine, scheduleIds, range);
+    return rangeResponse(supabase, userId, isMachine, scheduleIds, range, filter.previewStatuses);
   }
 
   const limit = parseStatusLimit(
@@ -366,8 +351,9 @@ async function getHandler(request: Request): Promise<NextResponse> {
       ),
       serviceOf,
       userId,
+      filter.previewStatuses,
     ),
-    withMedia(presentPublishRows(recent.data), serviceOf, userId),
+    withMedia(presentPublishRows(recent.data), serviceOf, userId, filter.previewStatuses),
   ]);
 
   return NextResponse.json({

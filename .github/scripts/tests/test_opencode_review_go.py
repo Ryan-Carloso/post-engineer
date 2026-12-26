@@ -83,6 +83,25 @@ def test_go_provider_reads_its_key_from_env(tmp_path):
     }
 
 
+def test_iceman_primary_gets_the_full_go_capabilities(tmp_path):
+    providers = configure(
+        tmp_path,
+        REVIEW_MODELS="opencode/c",
+        REVIEW_PRIMARY_MODEL="opencode-go/iceman-contributor-free",
+        OPENCODE_GO_API_KEY=GO_KEY,
+    )
+    assert providers["opencode-go"]["models"]["iceman-contributor-free"] == {
+        "name": "iceman-contributor-free",
+        "reasoning": True,
+        "tool_call": True,
+        "temperature": True,
+        "interleaved": {"field": "reasoning_content"},
+        "modalities": {"input": ["text"], "output": ["text"]},
+        "limit": {"context": 1048576, "output": 131072},
+        "options": {"reasoningEffort": "high"},
+    }
+
+
 def test_go_provider_is_left_out_without_its_key(tmp_path):
     providers = configure(
         tmp_path,
@@ -172,7 +191,7 @@ def test_go_secret_is_masked_when_configured():
 
 def test_the_go_model_goes_first_and_is_not_part_of_the_fallback_race():
     env = workflow()["env"]
-    assert env["REVIEW_PRIMARY_MODEL"] == "opencode-go/beam-contributor"
+    assert env["REVIEW_PRIMARY_MODEL"] == "opencode-go/iceman-contributor-free"
     assert "opencode-go/" not in env["REVIEW_MODELS"]
 
 

@@ -191,6 +191,7 @@ vi.mock('@/components/account-card', () => ({
 
 import { AccountsFrame } from '../accounts-frame';
 import { PROVIDER_SECTIONS } from '../provider-section-list';
+import { WhopAccountsSection } from '../whop-accounts-section';
 import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
 import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, type OAuthConnectProvider } from '@/lib/contracts/providers';
 import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
@@ -220,6 +221,7 @@ function AccountsSection() {
   return (
     <AccountsFrame>
       {PROVIDER_SECTIONS.map(({ provider, Section }) => <Section key={provider} />)}
+      <WhopAccountsSection />
     </AccountsFrame>
   );
 }
@@ -339,6 +341,14 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     render(<AccountsSection />, { wrapper: createWrapper() });
     expect(screen.getByText('@instauser')).toBeTruthy();
     expect(screen.queryByTestId('account-card-remove')).not.toBeInTheDocument();
+  });
+
+  it('lists the Whop tile after the provider sections', () => {
+    const { container } = render(<AccountsSection />, { wrapper: createWrapper() });
+    const labels = Array.from(container.querySelectorAll('section[data-connected]'), (node) => node.textContent);
+    expect(labels).toHaveLength(19);
+    expect(labels[18]).toContain('accounts.whopLabel');
+    expect(screen.getByRole('button', { name: 'accounts.whopConnect' })).toBeInTheDocument();
   });
 
   it('YouTube connect button calls startOAuth', async () => {
