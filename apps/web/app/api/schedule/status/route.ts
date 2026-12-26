@@ -24,6 +24,8 @@ import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOM
 import { resolvePublishLinks } from '@/lib/publish-links';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
+import type { SlotSchedule } from '@/lib/schedule-status';
+import { readSlotSchedules } from '@/lib/slot-schedules';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
 type PreviewStatuses = ReadonlySet<string> | undefined;
@@ -119,8 +121,9 @@ function rangeSpanDays(isMachine: boolean): number {
 }
 
 function presentRangeRows(
-  capped: { status?: unknown; publish_outcomes?: unknown }[],
+  capped: { schedule_id: string; status?: unknown; publish_outcomes?: unknown }[],
   nativeAccounts: Awaited<ReturnType<typeof readNativeAccountsBatch>>,
+  schedules: ReadonlyMap<string, SlotSchedule> | null,
 ): Record<string, unknown>[] {
   return capped.map((row, index) => {
     const accounts = nativeAccounts[index];
@@ -129,6 +132,7 @@ function presentRangeRows(
       ...presentPublishRow({ ...row }),
       publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
       nativeAccounts: accounts,
+      ...(schedules === null ? {} : { schedule: schedules.get(row.schedule_id) ?? null }),
     };
   });
 }
@@ -143,7 +147,7 @@ async function rangeResponse(
 ): Promise<NextResponse> {
   let rangeQuery = supabase
     .from('scheduled_posts')
-    .select(RESULT_SELECT)
+    .select(RESULT_SELECT, { count: 'exact' })
     .eq('user_id', userId)
     .in('status', [...RANGE_STATUSES])
     .gte('slot_at', range.from)
@@ -152,7 +156,7 @@ async function rangeResponse(
     .order('id', { ascending: true });
   if (scheduleIds) rangeQuery = rangeQuery.in('schedule_id', scheduleIds);
   const maxSlots = isMachine ? MACHINE_RANGE_MAX_SLOTS : RANGE_MAX_SLOTS;
-  const { data, error } = await rangeQuery.limit(maxSlots + 1);
+  const { data, error, count } = await rangeQuery.limit(maxSlots + 1);
   if (error) {
     logger.error('[api/schedule/status] range query failed', error);
     return apiErrorResponse(500, 'Failed to load schedule status.', {
@@ -161,14 +165,20 @@ async function rangeResponse(
     });
   }
   const rows = data ?? [];
-  const truncated = rows.length > maxSlots;
+  const truncated = (count ?? rows.length) > maxSlots;
   const capped = rows.slice(0, maxSlots);
-  const nativeAccounts = await readNativeAccountsBatch(
-    supabase,
-    userId,
-    capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes),
-  );
-  const presented = presentRangeRows(capped, nativeAccounts);
+  const [nativeAccounts, schedules] = await Promise.all([
+    readNativeAccountsBatch(supabase, userId, capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes)),
+    isMachine ? null : readSlotSchedules(supabase, userId, capped),
+  ]);
+  if (schedules instanceof Error) {
+    logger.error('[api/schedule/status] schedules read failed', schedules);
+    return apiErrorResponse(500, 'Failed to load schedule status.', {
+      route: 'GET /api/schedule/status',
+      code: 'INTERNAL_ERROR',
+    });
+  }
+  const presented = presentRangeRows(capped, nativeAccounts, schedules);
   const slots = withPostUrl(
     await withMedia(
       presented,

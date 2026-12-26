@@ -19,12 +19,6 @@ function interceptShellData(): void {
     body: { authenticated: true, accounts: [], message: 'ok' },
   }).as('getAccounts');
 
-
-  cy.intercept('GET', '/api/schedule', {
-    statusCode: 200,
-    body: { success: true, schedules: [] },
-  }).as('getSchedules');
-
   cy.intercept('GET', '/api/schedule/status**', {
     statusCode: 200,
     body: { success: true, upcoming: [], recent: [] },
@@ -71,7 +65,6 @@ describe('Main Layout — navegação', () => {
     visitHome();
     cy.location('pathname', { timeout: 15_000 }).should('eq', '/posts');
     cy.get('[data-testid=nav-brand]').should('be.visible');
-    cy.wait('@getSchedules');
     cy.wait('@getScheduleStatus');
 
     cy.get('[data-testid=top-bar] nav a').should('have.length', 3);

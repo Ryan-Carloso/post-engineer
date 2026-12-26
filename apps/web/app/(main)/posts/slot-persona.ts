@@ -21,7 +21,7 @@ export function personaRing(personaIds: readonly string[], personaId: string | n
 }
 
 export function slotPersona(slot: ScheduledSlot, joins: PostJoins, labels: PersonaLabels): SlotPersona {
-  const personaId = joins.scheduleById.get(slot.scheduleId)?.personaId ?? null;
+  const personaId = slot.schedule?.personaId ?? null;
   if (personaId === null) return { key: 'none', name: labels.none, ring: NO_PERSONA_RING };
   const ring = personaRing([...joins.personaPhotoById.keys()], personaId);
   const photo = joins.personaPhotoById.get(personaId);
