@@ -421,8 +421,7 @@ describe('requireWebSession', () => {
   });
 
   it.each([
-    ['a scoped API key', { authorization: 'Bearer pe_live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
-    ['an unscoped API key', { authorization: 'Bearer pe_live_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }],
+    ['an API key', { authorization: 'Bearer pe_live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
     ['an x-api-key header', { 'x-api-key': 'pe_live_cccccccccccccccccccccccccccccccc' }],
     ['an OAuth JWT', { authorization: 'Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ1c2VyLWlkIn0.signature' }],
   ])('rejects %s with 403 and never resolves or logs the credential', async (_name, headers) => {
