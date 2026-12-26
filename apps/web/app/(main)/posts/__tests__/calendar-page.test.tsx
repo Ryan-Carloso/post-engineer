@@ -383,6 +383,13 @@ describe('filters', () => {
     expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
   });
 
+  it('keeps the no-persona chip while that filter is on, even with no such post in view', async () => {
+    navigation.search = 'persona=%5E%40none';
+    backend.slots = [row('a')];
+    show();
+    expect(await screen.findByRole('button', { name: 'Sem persona' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('filters by network and says when nothing matches', async () => {
     navigation.search = 'provider=bluesky';
     backend.slots = [row('a'), row('b', { schedule_id: 's2' })];

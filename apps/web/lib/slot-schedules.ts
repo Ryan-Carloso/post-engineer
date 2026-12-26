@@ -4,6 +4,11 @@ import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import type { SlotSchedule } from '@/lib/schedule-status';
 
 const ACCOUNT_COLUMNS = Object.values(SCHEDULE_ACCOUNT_COLUMNS);
+const NULLABLE_ACCOUNT_COLUMNS = new Set<string>(
+  (['tumblr', 'wordpress', 'blogger', 'mastodon', 'devto', 'hashnode'] as const).map(
+    (provider) => SCHEDULE_ACCOUNT_COLUMNS[provider],
+  ),
+);
 const SCHEDULE_SELECT = ['id', 'persona_id', 'providers', ...ACCOUNT_COLUMNS].join(', ');
 const SCHEDULE_IDS_PER_URL = 200;
 
@@ -17,7 +22,9 @@ const ScheduleRowsSchema = z.array(
 function accountIdsOf(row: Record<string, unknown>): string[] | Error {
   const accountIds: string[] = [];
   for (const column of ACCOUNT_COLUMNS) {
-    const parsed = IdsSchema.safeParse(row[column]);
+    const value = row[column];
+    if ((value === null || value === undefined) && NULLABLE_ACCOUNT_COLUMNS.has(column)) continue;
+    const parsed = IdsSchema.safeParse(value);
     if (!parsed.success) {
       return new Error('slot schedules read failed: unexpected schedule row shape', { cause: parsed.error });
     }

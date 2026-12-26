@@ -36,7 +36,7 @@ import {
 } from './calendar-days';
 import { attentionSlots, homeRange } from './home-days';
 import { MonthGrid } from './month-grid';
-import { PersonaChips, PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins, type PostFilters, type PostJoins } from './post-joins';
+import { POSTS_NO_PERSONA, PersonaChips, PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins, type PostFilters, type PostJoins } from './post-joins';
 import { StartSteps, type StartProgress } from './start-steps';
 import { useMonthPrefetch } from './use-month-prefetch';
 import { WeekColumns, WeekDayPicker } from './week-view';
@@ -149,8 +149,8 @@ function usePeriodSlots(period: CalendarPeriod, joins: PostJoins, filters: PostF
   const ready = slots !== undefined && !joins.isLoading;
   const slotsByDay = useMemo(() => bucketByDay(ready ? slots.filter(passes) : NO_SLOTS), [ready, slots, passes]);
   const hasNoPersona = useMemo(
-    () => (slots ?? NO_SLOTS).some((slot) => slot.schedule?.personaId === null),
-    [slots],
+    () => filters.persona === POSTS_NO_PERSONA || (slots ?? NO_SLOTS).some((slot) => slot.schedule?.personaId === null),
+    [slots, filters.persona],
   );
   const count = mode === 'week'
     ? [...slotsByDay.values()].reduce((total, day) => total + day.length, 0)

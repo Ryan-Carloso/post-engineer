@@ -66,6 +66,17 @@ describe('readSlotSchedules', () => {
     expect(nullResult).toHaveProperty('message', 'slot schedules read failed: unexpected schedule row shape');
   });
 
+  it('reads a null or missing account column of a newer network as no accounts', async () => {
+    const nullable = ['tumblr_account_ids', 'wordpress_account_ids', 'blogger_account_ids', 'mastodon_account_ids', 'devto_account_ids', 'hashnode_account_ids'];
+    const row = scheduleRow('s0', Object.fromEntries(nullable.map((column) => [column, null])));
+    delete row['wordpress_account_ids'];
+    const { client } = fakeClient(() => ({ data: [row], error: null }));
+
+    const schedules = await readSlotSchedules(client, 'user-1', slotsOf(1));
+
+    expect(schedules).toEqual(new Map([['s0', { personaId: 'p1', providers: ['youtube'], accountIds: [] }]]));
+  });
+
   it('reports a failed batch instead of a partial answer', async () => {
     const { client } = fakeClient((ids) =>
       ids.includes('s200') ? { data: null, error: { message: 'boom' } } : { data: ids.map((id) => scheduleRow(id)), error: null },
