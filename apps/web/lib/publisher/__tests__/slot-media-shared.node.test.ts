@@ -80,7 +80,7 @@ function selected(row: Row, params: URLSearchParams): boolean {
   });
 }
 
-function database(posts: Row[], failSharedCheck = false) {
+function database(posts: Row[], failSharedCheck = false, onRequest?: (request: string) => void) {
   const requests: string[] = [];
   const tables: Record<string, Row[]> = {
     scheduled_posts: posts,
@@ -93,7 +93,9 @@ function database(posts: Row[], failSharedCheck = false) {
     const url = new URL(String(input));
     const table = url.pathname.split('/').at(-1) ?? 'none';
     const shared = url.searchParams.has('or');
-    requests.push(`${init?.method} ${table}${shared ? ' shared' : ''}`);
+    const request = `${init?.method} ${table}${shared ? ' shared' : ''}`;
+    requests.push(request);
+    onRequest?.(request);
     if (shared && failSharedCheck) return Response.json({ message: 'db down' }, { status: 400 });
     const rows = tables[table].filter((row) => selected(row, url.searchParams));
     if (init?.method !== 'PATCH') return Response.json(rows);
@@ -214,5 +216,78 @@ describe('media shared by two posts', () => {
     const { client } = database(both());
     await Promise.all([expireSlotMedia(client, 'a', NOW), expireSlotMedia(client, 'b', NOW)]);
     expect(removed).toContain(VIDEO_PATH);
+  });
+});
+
+describe('leftovers swept with a cutoff one hour back', () => {
+  const CUTOFF = new Date('2026-12-01T11:00:00.000Z');
+  const TWO_HOURS_AGO = '2026-12-01T10:00:00.000Z';
+  const HALF_HOUR_AGO = '2026-12-01T11:30:00.000Z';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    removed.length = 0;
+  });
+
+  it('deletes the unshared video of a post that expired two hours ago', async () => {
+    const a = post('a', 'published', TWO_HOURS_AGO);
+
+    expect(await sweepExpiredSlotMedia(database([a]).client, CUTOFF, 5)).toBe(1);
+    expect(removed).toEqual([VIDEO_PATH]);
+    expect(a).toMatchObject({ media_ref: null, media_expires_at: null });
+  });
+
+  it.each([
+    ['published', HALF_HOUR_AGO],
+    ['failed', FUTURE],
+    ['ready', TWO_HOURS_AGO],
+    ['publishing', TWO_HOURS_AGO],
+    ['ready', null],
+    ['publishing', null],
+  ])('leaves a %s post with expiry %s untouched', async (status, expiresAt) => {
+    const a = post('a', status, expiresAt);
+
+    expect(await sweepExpiredSlotMedia(database([a]).client, CUTOFF, 5)).toBe(0);
+    expect(removed).toEqual([]);
+    expect(a).toEqual(post('a', status, expiresAt));
+  });
+
+  it.each([
+    ['ready', null],
+    ['publishing', null],
+    ['failed', FUTURE],
+    ['published', HALF_HOUR_AGO],
+  ])('keeps the video while another post is %s with expiry %s', async (status, expiresAt) => {
+    const b = post('b', status, expiresAt);
+
+    expect(await sweepExpiredSlotMedia(database([post('a', 'failed', TWO_HOURS_AGO), b]).client, CUTOFF, 5)).toBe(1);
+    expect(removed).toEqual([]);
+    expect(b).toEqual(post('b', status, expiresAt));
+  });
+
+  it('keeps the new media of a post whose media is replaced mid-sweep', async () => {
+    const a = post('a', 'failed', TWO_HOURS_AGO);
+    const replacement = { status: 'ready', media_ref: THUMBNAIL, media_expires_at: null };
+    const { client } = database([a], false, (request) => {
+      if (request === 'GET video_uploads') Object.assign(a, replacement);
+    });
+
+    await sweepExpiredSlotMedia(client, CUTOFF, 5);
+
+    expect(removed).toEqual([VIDEO_PATH]);
+    expect(a).toEqual(post('a', 'ready', null, { media_ref: THUMBNAIL }));
+  });
+
+  it('is harmless when two sweeps run at once', async () => {
+    const a = post('a', 'published', TWO_HOURS_AGO);
+    const b = post('b', 'ready', null, { media_ref: THUMBNAIL });
+    const { client } = database([a, b]);
+
+    await Promise.all([sweepExpiredSlotMedia(client, CUTOFF, 5), sweepExpiredSlotMedia(client, CUTOFF, 5)]);
+
+    expect(new Set(removed)).toEqual(new Set([VIDEO_PATH]));
+    expect(a).toMatchObject({ media_ref: null, media_expires_at: null });
+    expect(b).toEqual(post('b', 'ready', null, { media_ref: THUMBNAIL }));
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });
