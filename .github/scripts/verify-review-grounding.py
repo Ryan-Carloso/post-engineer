@@ -38,6 +38,15 @@ This revision:
    that states there is nothing to report, with no finding-like markup,
    is published unchanged and exits 0.
 
+5. Double proof: a CRITICAL or MAJOR finding needs two distinct verbatim
+   quotes — the call site (first fence) and the definition of the callee
+   or contract it cites (a second fence before the ``Suggested fix:``
+   block, found verbatim somewhere in the checkout or the PR context).
+   A CRITICAL/MAJOR without double proof is demoted to MINOR with a
+   ``sem prova dupla`` note and no longer blocks. After demotion the
+   Verdict line is recomputed: REQUEST_CHANGES only when a proven
+   CRITICAL/MAJOR (kept or unverified) remains, APPROVE otherwise.
+
 Usage:
     python3 verify-review-grounding.py <review.md> <output.md> \\
         [--context pr-context.md] [--files pr-files.txt]
@@ -45,6 +54,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -74,6 +84,18 @@ MIN_SUBSTANTIVE_CHARS = 12
 UNVERIFIED_SECTION_HEADING = "## Unverified findings — location could not be matched"
 
 PATH_RESOLVED_NOTE = "_Path resolved from the cited location._"
+
+DEMOTION_NOTE = (
+    "_Demoted to MINOR (sem prova dupla): a CRITICAL/MAJOR finding needs "
+    "two verbatim quotes — the call site and the definition of the callee "
+    "or contract it cites. Only one quote could be verified, so this "
+    "finding does not block merge._"
+)
+
+VERDICT_LINE_RE = re.compile(r"^Verdict:\s*(APPROVE|REQUEST_CHANGES)\s*$", re.MULTILINE)
+
+_SKIP_WALK_DIRS = {".git", "node_modules", ".next", "dist", "__pycache__"}
+_MAX_PROOF_FILE_BYTES = 2_000_000
 
 _LINE_SUFFIX_RE = re.compile(
     r"(?:#L\d+(?:-L?\d+)?|:\d+(?:\s*[-–]\s*\d+)?)\s*$"
@@ -240,6 +262,131 @@ def first_fence(body: str) -> str | None:
         else:
             collected.append(line)
     return None
+
+
+def fence_blocks(body: str) -> list[str]:
+    """Contents of every fenced block in ``body``, in order."""
+    blocks: list[str] = []
+    collected: list[str] | None = None
+    for line in body.splitlines():
+        if collected is None:
+            if FENCE_OPEN_RE.match(line):
+                collected = []
+        elif line.strip() == "```":
+            blocks.append("\n".join(collected))
+            collected = None
+        else:
+            collected.append(line)
+    return blocks
+
+
+def proof_quote(body: str) -> str | None:
+    """The definition quote of a finding, when one is present.
+
+    It is the second fenced block, it must start before the
+    ``Suggested fix:`` block (whose fence is the fix, not a quote), and it
+    must differ from the call-site quote.
+    """
+    fix_index = body.find("Suggested fix:")
+    region = body if fix_index == -1 else body[:fix_index]
+    blocks = fence_blocks(region)
+    if len(blocks) < 2:
+        return None
+    first, second = blocks[0], blocks[1]
+    if not second.strip() or normalize(second).strip() == normalize(first).strip():
+        return None
+    if not _substantive(second.splitlines()):
+        return None
+    return second
+
+
+def _checkout_files(root: Path) -> list[Path]:
+    found: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_WALK_DIRS)
+        for name in sorted(filenames):
+            candidate = Path(dirpath) / name
+            try:
+                if candidate.stat().st_size <= _MAX_PROOF_FILE_BYTES:
+                    found.append(candidate)
+            except OSError:
+                continue
+    return found
+
+
+def quote_in_checkout(
+    quote: str,
+    root: Path,
+    context: Path | None,
+    changed: list[str],
+    primary: str | None,
+) -> bool:
+    """True when ``quote`` appears verbatim in the checkout or the context."""
+    if context is not None and context.is_file():
+        context_text = normalize(context.read_text(encoding="utf-8", errors="replace"))
+        if normalize(quote).strip() in context_text:
+            return True
+    candidates: list[Path] = []
+    seen: set[Path] = set()
+
+    def add(candidate: Path | None) -> None:
+        if candidate is not None and candidate not in seen:
+            seen.add(candidate)
+            candidates.append(candidate)
+
+    if primary:
+        add(_contained_file(root, _normalize_rel(primary)))
+    for rel in changed:
+        add(_contained_file(root, rel))
+    root_resolved = root.resolve()
+    for candidate in _checkout_files(root_resolved):
+        add(candidate)
+    for candidate in candidates:
+        try:
+            lines = candidate.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        if find_snippet(lines, quote, None) is not None:
+            return True
+    return False
+
+
+def has_double_proof(
+    body: str,
+    root: Path,
+    context: Path | None,
+    changed: list[str],
+) -> bool:
+    """True when the finding carries a verified, distinct definition quote."""
+    quote = proof_quote(body)
+    if quote is None:
+        return False
+    loc_line = next(
+        (line for line in body.splitlines() if LOCATION_LINE_RE.match(line)), None
+    )
+    primary: str | None = None
+    if loc_line is not None:
+        parsed = LOCATION_LINE_RE.match(loc_line)
+        if parsed is not None:
+            primary, _start, _end = parse_location(parsed.group(1))
+            if primary.upper() == "PR":
+                primary = None
+    return quote_in_checkout(quote, root, context, changed, primary)
+
+
+def severity_of(heading: str) -> str:
+    match = SEVERITY_RE.match(heading)
+    return match.group(1).upper() if match else ""
+
+
+def demote_heading(heading: str) -> str:
+    return SEVERITY_RE.sub("MINOR", heading, count=1)
+
+
+def recompute_verdict(tail: str, blocking: bool) -> str:
+    """Rewrite the Verdict line so only proven CRITICAL/MAJOR block."""
+    verdict = "REQUEST_CHANGES" if blocking else "APPROVE"
+    return VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
 
 
 def _substantive(lines: list[str]) -> bool:
@@ -577,12 +724,26 @@ def main(argv: list[str] | None = None) -> int:
 
     kept: list[str] = []
     unverified: list[tuple[str, Check]] = []
+    blocking = False
     for heading, body in findings:
         check = verify_finding(heading, body, root, context, changed)
         if check.ok:
-            kept.append(f"### {heading}\n{check.body.strip()}")
+            severity = severity_of(heading)
+            if severity in {"CRITICAL", "MAJOR"} and not has_double_proof(
+                check.body, root, context, changed
+            ):
+                print(f"demoted finding (sem prova dupla): {heading}")
+                heading = demote_heading(heading)
+                body_out = check.body.strip() + "\n\n" + DEMOTION_NOTE
+            else:
+                body_out = check.body.strip()
+                if severity in {"CRITICAL", "MAJOR"}:
+                    blocking = True
+            kept.append(f"### {heading}\n{body_out}")
         else:
             unverified.append((heading, check))
+            if severity_of(heading) in {"CRITICAL", "MAJOR"}:
+                blocking = True
             print(f"unverified finding ({check.reason}): {heading}")
 
     parts: list[str] = []
@@ -596,7 +757,7 @@ def main(argv: list[str] | None = None) -> int:
     if unverified:
         parts.append(render_unverified(unverified))
     if tail.strip():
-        parts.append(tail.strip())
+        parts.append(recompute_verdict(tail.strip(), blocking))
     body = "\n\n".join(parts) + "\n"
     if not kept:
         _write_not_reviewed(dst, body)

@@ -245,10 +245,11 @@ def test_backticked_location_is_kept_and_reanchored(verifier, tmp_path, monkeypa
     )
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
-    assert "CRITICAL: Raw provider response body" in published
+    assert "MINOR: Raw provider response body" in published
+    assert "sem prova dupla" in published
     assert "**Location:** pkg/mod.py:56-56" in published
     assert "corrected from 61" in published
-    assert "Verdict: REQUEST_CHANGES" in published
+    assert "Verdict: APPROVE" in published
     assert "Looking at the PR diff" not in published
     for line in published.splitlines():
         if line.startswith("**Location:**"):
@@ -423,6 +424,108 @@ def test_ambiguous_basename_is_not_a_guess(
     assert "apps/a/thing.ts" not in published
     assert "apps/b/thing.ts" not in published
     assert "**Location:** apps/web/lib/thing.ts:2-2" not in published
+
+
+DOUBLE_PROOF_FINDING = """\
+## OpenCode review — abc1234
+
+### CRITICAL: caller ignores the scrub contract
+
+**Location:** apps/web/lib/thing.ts:1
+
+```ts
+export function thing() {
+```
+
+**Definition:** apps/web/lib/callee.ts:1-3
+
+```ts
+export function scrubbed(value: string) {
+  return value.trim();
+}
+```
+
+The caller passes raw text where the definition requires scrubbed input.
+
+Verdict: REQUEST_CHANGES
+"""
+
+
+@pytest.fixture()
+def repo_with_callee(repo):
+    callee = repo / "apps" / "web" / "lib" / "callee.ts"
+    callee.write_text(
+        "export function scrubbed(value: string) {\n"
+        "  return value.trim();\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    return repo
+
+
+def test_critical_with_double_proof_keeps_severity_and_blocks(
+    verifier, repo_with_callee, tmp_path, monkeypatch, capsys
+):
+    rc, published, _ = run_main(
+        verifier, monkeypatch, capsys, DOUBLE_PROOF_FINDING, tmp_path
+    )
+    assert rc == 0
+    assert "### CRITICAL: caller ignores the scrub contract" in published
+    assert "sem prova dupla" not in published
+    assert "Verdict: REQUEST_CHANGES" in published
+
+
+def test_major_without_double_proof_is_demoted_and_does_not_block(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = DOUBLE_PROOF_FINDING.replace("### CRITICAL:", "### MAJOR:").replace(
+        "**Definition:** apps/web/lib/callee.ts:1-3\n\n```ts\nexport function scrubbed(value: string) {\n  return value.trim();\n}\n```\n\n",
+        "",
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "### MINOR: caller ignores the scrub contract" in published
+    assert "sem prova dupla" in published
+    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" not in published
+
+
+def test_suggested_fix_fence_is_not_double_proof(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = DOUBLE_PROOF_FINDING.replace("### CRITICAL:", "### MAJOR:").replace(
+        "**Definition:** apps/web/lib/callee.ts:1-3\n\n```ts\nexport function scrubbed(value: string) {\n  return value.trim();\n}\n```\n\nThe caller passes raw text where the definition requires scrubbed input.",
+        "The caller passes raw text.\nSuggested fix:\n```ts\nexport function scrubbed(value: string) {\n  return value.trim();\n}\n```",
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "### MINOR: caller ignores the scrub contract" in published
+    assert "sem prova dupla" in published
+    assert "Verdict: APPROVE" in published
+
+
+def test_repeated_call_site_quote_is_not_double_proof(
+    verifier, repo_with_callee, tmp_path, monkeypatch, capsys
+):
+    review = DOUBLE_PROOF_FINDING.replace(
+        "```ts\nexport function scrubbed(value: string) {\n  return value.trim();\n}\n```",
+        "```ts\nexport function thing() {\n```",
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "### MINOR: caller ignores the scrub contract" in published
+    assert "sem prova dupla" in published
+    assert "Verdict: APPROVE" in published
+
+
+def test_minor_only_review_verdict_recomputed_to_approve(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = GROUNDED_FINDING + "\nVerdict: REQUEST_CHANGES\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "### MINOR: magic number" in published
+    assert "Verdict: APPROVE" in published
 
 
 def test_review_prompts_require_english():
