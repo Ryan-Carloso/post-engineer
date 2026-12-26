@@ -25,7 +25,7 @@ vi.mock('@/lib/i18n/provider', () => {
   return { useI18n, I18nProvider };
 });
 
-import { POSTS_NO_PERSONA, PostFiltersBar, usePostFilters, type PostFilters, type PostJoins } from '../post-joins';
+import { POSTS_NO_PERSONA, PostFiltersBar, useJoinsCoverSlots, usePostFilters, type PostFilters, type PostJoins } from '../post-joins';
 import type { ScheduledSlot } from '@/lib/api';
 import type { SlotSchedule } from '@/lib/schedule-status';
 
@@ -245,6 +245,45 @@ describe('usePostFilters passes', () => {
     expect(result.current.status).toBe('all');
     expect(result.current.hasActiveFilter).toBe(false);
     expect(result.current.passes(makeSlot())).toBe(true);
+  });
+});
+
+describe('useJoinsCoverSlots', () => {
+  const removed: ScheduledSlot = makeSlot({ schedule: { personaId: 'p-new', providers: ['youtube'], accountIds: [] } });
+
+  function cover(slots: ScheduledSlot[] | undefined, overrides: Partial<PostJoins> = {}) {
+    const joins: PostJoins = { ...makeJoins(), ...overrides };
+    const view = renderHook((props: { slots: ScheduledSlot[] | undefined; joins: PostJoins }) =>
+      useJoinsCoverSlots(props.slots, props.joins), { initialProps: { slots, joins } });
+    return { ...view, joins };
+  }
+
+  it('asks for the persona names again when a post belongs to a persona it does not know', () => {
+    expect(cover([makeSlot(), removed]).joins.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing when every persona is known, or a post has no persona or no schedule', () => {
+    const known = [makeSlot(), makeSlot({ scheduleId: 's3' }), makeSlot({ schedule: null })];
+    expect(cover(known).joins.refetch).not.toHaveBeenCalled();
+  });
+
+  it('waits for the posts and for a settled persona list', () => {
+    expect(cover(undefined).joins.refetch).not.toHaveBeenCalled();
+    expect(cover([removed], { isLoading: true }).joins.refetch).not.toHaveBeenCalled();
+    expect(cover([removed], { isError: true }).joins.refetch).not.toHaveBeenCalled();
+  });
+
+  it('asks once per unknown persona, and again only for a new one', () => {
+    const { joins, rerender } = cover(undefined);
+    rerender({ slots: [removed], joins });
+    expect(joins.refetch).toHaveBeenCalledTimes(1);
+
+    rerender({ slots: [removed], joins: { ...joins, personaNameById: new Map(joins.personaNameById) } });
+    expect(joins.refetch).toHaveBeenCalledTimes(1);
+
+    const another = makeSlot({ schedule: { personaId: 'p-newer', providers: ['youtube'], accountIds: [] } });
+    rerender({ slots: [removed, another], joins });
+    expect(joins.refetch).toHaveBeenCalledTimes(2);
   });
 });
 
