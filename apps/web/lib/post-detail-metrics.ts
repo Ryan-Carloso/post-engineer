@@ -24,7 +24,6 @@ export async function readPostMetrics(
   supabase: SupabaseClient,
   slotId: string,
   userId: string,
-  personaScope: readonly string[] | null,
   personaId: string | null,
   publishedAt: string | null,
 ): Promise<PostMetricsWindow[]> {
@@ -53,7 +52,6 @@ export async function readPostMetrics(
     if (!isMetricsWindow(window)) continue;
     if (typeof record.account_id !== 'string' || typeof record.external_id !== 'string') continue;
     if (typeof record.collected_at !== 'string') continue;
-    if (personaScope !== null && personaId !== null && record.persona_id !== personaId) continue;
     const analyticsStatus = isAnalyticsStatus(record.analytics_status) ? record.analytics_status : null;
     const key = `${provider}:${record.account_id}:${record.external_id}`;
     const bucket = byWindow.get(window);

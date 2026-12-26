@@ -7,7 +7,7 @@ export const personas = {
   deleteConfirm: 'Deletar',
   cancel: 'Cancelar',
   deleteDialogTitle: 'Deletar persona',
-  deleteDialogIntro: 'Isto vai apagar permanentemente a persona e tudo ligado a ela:',
+  deleteDialogIntro: 'Isto vai apagar permanentemente a persona e tudo ligado a ela, inclusive os vídeos e imagens guardados:',
   deleteDialogSchedule: 'agendamento',
   deleteDialogSchedules: 'agendamentos',
   deleteDialogSlot: 'post futuro',

@@ -27,7 +27,6 @@ const source = {
   description: 'Who wrote it, e.g. "claude-code". Default: "web" in the browser, "agent" for an API key or OAuth caller.',
 };
 const pinned = { type: 'boolean', description: 'Pinned memories come first.' };
-const scopeDenied = { 403: 'A persona-scoped API key that does not include this persona.' };
 
 export function personaMemoryOperationSchemas({ success, object, str }) {
   const nullableStr = { ...str, nullable: true };
@@ -91,7 +90,6 @@ export function personaMemoryOperationSchemas({ success, object, str }) {
         memories,
         recentPosts: { type: 'array', items: post },
       }),
-      extraResponses: scopeDenied,
     },
     'GET /api/persona/memory': {
       description: 'Lists the shared memories of one persona, pinned first, then newest first.',
@@ -101,24 +99,21 @@ export function personaMemoryOperationSchemas({ success, object, str }) {
         { name: 'limit', required: false, description: `1 to ${PERSONA_MEMORY_LIST_MAX_LIMIT}, default 50.` },
       ],
       response: success({ memories, total: { type: 'integer' } }),
-      extraResponses: scopeDenied,
     },
     'POST /api/persona/memory': {
       description: `Adds one memory to a persona. A persona keeps at most ${PERSONA_MEMORY_MAX_PER_PERSONA} memories.`,
       request: { ...object({ personaId: str, kind, content, source, pinned }, ['personaId', 'kind', 'content']), additionalProperties: false },
       response: success({ memory }),
-      extraResponses: { ...scopeDenied, 409: `The persona already has ${PERSONA_MEMORY_MAX_PER_PERSONA} memories.` },
+      extraResponses: { 409: `The persona already has ${PERSONA_MEMORY_MAX_PER_PERSONA} memories.` },
     },
     'PATCH /api/persona/memory/[id]': {
       description: 'Changes the kind, content or pinned flag of one memory. Send at least one of them.',
       request: { ...object({ kind, content, pinned }, []), additionalProperties: false },
       response: success({ memory }),
-      extraResponses: scopeDenied,
     },
     'DELETE /api/persona/memory/[id]': {
       description: 'Deletes one memory.',
       response: success({ id: str }),
-      extraResponses: scopeDenied,
     },
   };
 }

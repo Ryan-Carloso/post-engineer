@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { parseWhopBody, scopedPersona, whopCaller, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { parseWhopBody, whopCaller, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
 import { CheckoutLinkBodySchema } from '@/lib/whop/whop-schemas';
 
 const ROUTE = 'POST /api/whop/checkout-links';
@@ -13,8 +13,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
   const body = await parseWhopBody(request, CheckoutLinkBodySchema, ROUTE);
   if (body instanceof NextResponse) return body;
-  const personaId = scopedPersona(auth, body.personaId, ROUTE);
-  if (personaId instanceof NextResponse) return personaId;
+  const personaId = body.personaId;
   try {
     const link = await whopService().createCheckoutLink({
       ownerId: auth.userId,

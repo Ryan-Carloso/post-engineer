@@ -2,7 +2,10 @@ import 'server-only';
 
 import type { OAuth2Client } from 'google-auth-library';
 import { logger } from '@/lib/logger';
-import { httpStatusOf } from '@/lib/upload/account-unauthorized';
+import { httpStatusOf } from '@/lib/account-break';
+import { isInsufficientScopeError } from '@/lib/youtube-connect-scope';
+
+export { isInsufficientScopeError };
 
 const YOUTUBE_ANALYTICS_TIMEOUT_MS = 20_000;
 
@@ -53,26 +56,6 @@ export function videoSnippet(videoInfo: unknown): Record<string, unknown> {
 
 function readRecord(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
-}
-
-function collectReasons(error: unknown): string[] {
-  const reasons: string[] = [];
-  const apiError = readRecord(readRecord(readRecord(error, 'response'), 'data'), 'error');
-  for (const list of [readRecord(error, 'errors'), readRecord(apiError, 'errors'), readRecord(apiError, 'details')]) {
-    if (!Array.isArray(list)) continue;
-    for (const item of list) {
-      const reason = readRecord(item, 'reason');
-      if (typeof reason === 'string') reasons.push(reason);
-    }
-  }
-  return reasons;
-}
-
-export function isInsufficientScopeError(error: unknown): boolean {
-  if (httpStatusOf(error) !== 403) return false;
-  const reasons = collectReasons(error);
-  if (reasons.includes('insufficientPermissions') || reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT')) return true;
-  return error instanceof Error && /insufficient authentication scopes/i.test(error.message);
 }
 
 async function runQuery(client: OAuth2Client, params: Record<string, string>): Promise<unknown> {

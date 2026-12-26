@@ -13,26 +13,7 @@ import {
   extractKeyPrefix,
   validateApiKeyFormat,
   resolveApiKey,
-  isPersonaAllowed,
-  isScopedApiKey,
-  storedPersonaIds,
 } from '../api-keys';
-
-describe('storedPersonaIds', () => {
-  it('keeps null as the all-personas sentinel', () => {
-    expect(storedPersonaIds(null)).toBeNull();
-  });
-
-  it('keeps a stored persona list', () => {
-    expect(storedPersonaIds(['persona-a', 'persona-b'])).toEqual(['persona-a', 'persona-b']);
-  });
-
-  it('fails closed to no personas for unreadable values', () => {
-    expect(storedPersonaIds(undefined)).toEqual([]);
-    expect(storedPersonaIds('oops')).toEqual([]);
-    expect(storedPersonaIds([42])).toEqual([]);
-  });
-});
 
 describe('API Keys Utilities', () => {
   it('generates a valid api key starting with pe_live_', () => {
@@ -84,7 +65,6 @@ describe('API Keys Utilities', () => {
                         data: {
                           id: 'key-id-1',
                           user_id: 'user-id-abc',
-                          persona_ids: null,
                           revoked_at: null,
                         },
                         error: null,
@@ -103,66 +83,7 @@ describe('API Keys Utilities', () => {
     };
 
     const resolved = await resolveApiKey(rawKey, mockSupabase as unknown as SupabaseClient);
-    expect(resolved).toEqual({ userId: 'user-id-abc', keyId: 'key-id-1', personaIds: null});
-  });
-
-  it('resolves persona scope when the key is restricted', async () => {
-    const rawKey = 'pe_live_scoped_key_1234567890abcdef12';
-    const personaIds = [
-      '11111111-1111-4111-8111-111111111111',
-      '22222222-2222-4222-8222-222222222222',
-    ];
-
-    const mockSupabase = {
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            is: vi.fn().mockReturnValue({
-              single: vi.fn().mockResolvedValue({
-                data: {
-                  id: 'key-id-2',
-                  user_id: 'user-id-abc',
-                  persona_ids: personaIds,
-                  revoked_at: null,
-                },
-                error: null,
-              }),
-            }),
-          }),
-        }),
-        update: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({ or: vi.fn().mockResolvedValue({ error: null }) }),
-        }),
-      }),
-    };
-
-    const resolved = await resolveApiKey(rawKey, mockSupabase as unknown as SupabaseClient);
-    expect(resolved?.personaIds).toEqual(personaIds);
-  });
-
-  it('fails closed on a missing persona scope instead of widening to every persona', async () => {
-    const rawKey = 'pe_live_legacy_key_1234567890abcdef12';
-
-    const mockSupabase = {
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            is: vi.fn().mockReturnValue({
-              single: vi.fn().mockResolvedValue({
-                data: { id: 'key-id-3', user_id: 'user-id-abc', revoked_at: null },
-                error: null,
-              }),
-            }),
-          }),
-        }),
-        update: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({ or: vi.fn().mockResolvedValue({ error: null }) }),
-        }),
-      }),
-    };
-
-    const resolved = await resolveApiKey(rawKey, mockSupabase as unknown as SupabaseClient);
-    expect(resolved?.personaIds).toEqual([]);
+    expect(resolved).toEqual({ userId: 'user-id-abc', keyId: 'key-id-1' });
   });
 
   it('returns null if api key is not found or revoked', async () => {
@@ -207,7 +128,7 @@ describe('API Keys Utilities', () => {
         eq: vi.fn().mockReturnValue({
           is: vi.fn().mockReturnValue({
             single: vi.fn().mockResolvedValue({
-              data: { id: 'key-id-9', user_id: 'user-id-abc', persona_ids: null, revoked_at: null, last_used_at: lastUsedAt },
+              data: { id: 'key-id-9', user_id: 'user-id-abc', revoked_at: null, last_used_at: lastUsedAt },
               error: null,
             }),
           }),
@@ -235,14 +156,14 @@ describe('API Keys Utilities', () => {
     it('selects last_used_at in the key lookup', async () => {
       const mock = touchMock(NOW.toISOString());
       await resolveApiKey(RAW_KEY, mock.supabase);
-      expect(mock.selectColumns).toHaveBeenCalledWith('id, user_id, persona_ids, revoked_at, last_used_at');
+      expect(mock.selectColumns).toHaveBeenCalledWith('id, user_id, revoked_at, last_used_at');
     });
 
     it('does not write when the key was used less than an hour ago', async () => {
       const fresh = new Date(NOW.getTime() - API_KEY_LAST_USED_TOUCH_INTERVAL_MS + 1000).toISOString();
       const mock = touchMock(fresh);
       const resolved = await resolveApiKey(RAW_KEY, mock.supabase);
-      expect(resolved).toEqual({ userId: 'user-id-abc', keyId: 'key-id-9', personaIds: null});
+      expect(resolved).toEqual({ userId: 'user-id-abc', keyId: 'key-id-9' });
       expect(mock.update).not.toHaveBeenCalled();
     });
 
@@ -280,39 +201,12 @@ describe('API Keys Utilities', () => {
     it('logs a failed write and still resolves the key', async () => {
       const mock = touchMock(null, { code: '57014', message: 'canceling statement due to statement timeout' });
       const resolved = await resolveApiKey(RAW_KEY, mock.supabase);
-      expect(resolved).toEqual({ userId: 'user-id-abc', keyId: 'key-id-9', personaIds: null});
+      expect(resolved).toEqual({ userId: 'user-id-abc', keyId: 'key-id-9' });
       expect(warnMock).toHaveBeenCalledWith('[api-keys] last_used_at touch failed', {
         keyId: 'key-id-9',
         code: '57014',
         message: 'canceling statement due to statement timeout',
       });
-    });
-  });
-
-  describe('isPersonaAllowed', () => {
-    it('allows everything when scope is null (unrestricted key)', () => {
-      expect(isPersonaAllowed(null, 'any-persona-id')).toBe(true);
-    });
-
-    it('allows everything when scope is undefined (web session)', () => {
-      expect(isPersonaAllowed(undefined, 'any-persona-id')).toBe(true);
-    });
-
-    it('allows only listed personas for scoped keys', () => {
-      expect(isPersonaAllowed(['p-1', 'p-2'], 'p-1')).toBe(true);
-      expect(isPersonaAllowed(['p-1', 'p-2'], 'p-3')).toBe(false);
-    });
-  });
-
-  describe('isScopedApiKey', () => {
-    it('detects restricted api keys', () => {
-      expect(isScopedApiKey({ isApiKey: true, personaIds: ['p-1'] })).toBe(true);
-    });
-
-    it('treats unrestricted keys and sessions as unscoped', () => {
-      expect(isScopedApiKey({ isApiKey: true, personaIds: null })).toBe(false);
-      expect(isScopedApiKey({ isApiKey: true })).toBe(false);
-      expect(isScopedApiKey({})).toBe(false);
     });
   });
 
@@ -325,7 +219,6 @@ describe('API Keys Utilities', () => {
         data: {
           id: 'key-id-cache',
           user_id: 'user-cache',
-          persona_ids: ['persona-1'],
           revoked_at: null,
           last_used_at: NOW.toISOString(),
         },
@@ -360,7 +253,7 @@ describe('API Keys Utilities', () => {
       const mock = cacheMock();
       const first = await resolveApiKey(RAW_KEY, mock.supabase);
       const second = await resolveApiKey(RAW_KEY, mock.supabase);
-      expect(first).toEqual({ userId: 'user-cache', keyId: 'key-id-cache', personaIds: ['persona-1'] });
+      expect(first).toEqual({ userId: 'user-cache', keyId: 'key-id-cache' });
       expect(second).toEqual(first);
       expect(mock.single).toHaveBeenCalledTimes(1);
     });
@@ -372,7 +265,6 @@ describe('API Keys Utilities', () => {
           data: {
             id: 'key-id-cache',
             user_id: 'user-cache',
-            persona_ids: null,
             revoked_at: null,
             last_used_at: NOW.toISOString(),
           },

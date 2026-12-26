@@ -62,7 +62,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
         name: 'MCP Automation',
         key: 'pe_live_1234567890abcdef1234567890abcdef',
         keyPrefix: 'pe_live_12345678...',
-        personaIds: null,
         createdAt: new Date().toISOString(),
       },
     }).as('createApiKey');
@@ -72,7 +71,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.get('[data-testid="create-api-key-form"]').should('be.visible');
 
     cy.get('[data-testid="api-key-name-input"]').type('MCP Automation');
-    cy.get('[data-testid="api-key-all-personas"]').click();
     cy.get('[data-testid="submit-create-key-btn"]').click();
 
     cy.wait('@createApiKey');
@@ -95,7 +93,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             id: 'key-1',
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
-            personaIds: null,
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
             revokedAt: null,
@@ -123,14 +120,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.wait('@revokeApiKey');
   });
 
-  it('edits the personas of an active key', () => {
-    cy.intercept('GET', '/api/persona/list', {
-      statusCode: 200,
-      body: {
-        authenticated: true,
-        personas: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Ana', aiLabel: false }],
-      },
-    });
+  it('renames an active key', () => {
     cy.intercept('GET', '/api/api-keys', {
       statusCode: 200,
       body: {
@@ -140,7 +130,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             id: 'key-1',
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
-            personaIds: ['11111111-1111-4111-8111-111111111111'],
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
             revokedAt: null,
@@ -150,17 +139,17 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     });
     cy.intercept('PATCH', '/api/api-keys/key-1', {
       statusCode: 200,
-      body: { success: true, key: { id: 'key-1', name: 'Production Server', keyPrefix: 'pe_live_prod1234...', personaIds: [], createdAt: '2026-09-18T10:00:00.000Z', lastUsedAt: null, revokedAt: null } },
+      body: { success: true, key: { id: 'key-1', name: 'Renamed Server', keyPrefix: 'pe_live_prod1234...', createdAt: '2026-09-18T10:00:00.000Z', lastUsedAt: null, revokedAt: null } },
     }).as('updateApiKey');
 
     cy.visit('/recipes');
     cy.get('[data-testid="manage-keys"] summary', { timeout: 15_000 }).scrollIntoView().click();
     cy.get('[data-testid="edit-key-btn-key-1"]').filter(':visible').click();
     cy.get('[data-testid="edit-api-key-form"]').should('be.visible');
+    cy.get('[data-testid="api-key-name-input"]').clear().type('Renamed Server');
     cy.get('[data-testid="save-api-key-btn"]').click();
     cy.wait('@updateApiKey').its('request.body').should('deep.equal', {
-      name: 'Production Server',
-      personaIds: ['11111111-1111-4111-8111-111111111111'],
+      name: 'Renamed Server',
     });
   });
 

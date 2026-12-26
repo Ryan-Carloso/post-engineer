@@ -5,7 +5,7 @@ import type { MetricsWindow } from '@/lib/contracts/metrics';
 import { buildLegacyPromptRef, parsePromptRef } from '@/lib/contracts/prompt-ref';
 import { COMPARISON_ROW_LIMIT } from './comparison-limits';
 import { comparePrompts, type AccountResult, type ComparedVideo, type PromptVersionFacts, type PublishGuardrail } from './prompt-comparison';
-import { comparisonPeriod, scopedFailureSources, tallyPublishFailures, withPublishGuardrails, type FailureSource } from './publish-guardrail';
+import { comparisonPeriod, filteredFailureSources, tallyPublishFailures, withPublishGuardrails, type FailureSource } from './publish-guardrail';
 
 export interface ComparisonQuery {
   userId: string;
@@ -129,7 +129,7 @@ async function readFailureMap(
   if (schedules !== null) posts = posts.in('schedule_id', [...schedules.keys()]);
   const { data, error } = await posts.limit(COMPARISON_ROW_LIMIT + 1);
   if (error !== null) return { ok: false, cause: error };
-  return { ok: true, value: tallyPublishFailures(scopedFailureSources(failureSources(data, schedules), period, query.personaIds)) };
+  return { ok: true, value: tallyPublishFailures(filteredFailureSources(failureSources(data, schedules), period, query.personaIds)) };
 }
 
 export async function readPromptComparison(supabase: SupabaseClient, query: ComparisonQuery): Promise<ComparisonOutcome> {

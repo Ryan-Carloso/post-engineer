@@ -433,10 +433,9 @@ describe('/api/schedule', () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: {
         userId: USER_ID,
-        accessToken: 'pe_live_scoped',
+        accessToken: 'pe_live_key',
         isApiKey: true,
-        keyId: 'key-scoped',
-        personaIds: ['p-allowed'],
+        keyId: 'key-1',
       },
       error: null,
     } as never);
@@ -469,25 +468,24 @@ describe('/api/schedule', () => {
   });
 });
 
-describe('/api/schedule persona scoping (scoped API keys)', () => {
-  const SCOPED_AUTH = {
+describe('/api/schedule with an API key', () => {
+  const API_KEY_AUTH = {
     auth: {
       userId: USER_ID,
-      accessToken: 'pe_live_scoped',
+      accessToken: 'pe_live_key',
       isApiKey: true,
-      keyId: 'key-scoped',
-      personaIds: ['p-allowed'],
+      keyId: 'key-1',
     },
     error: null,
   };
 
-  function scopedSupabase(handlers: Parameters<typeof mockSupabase>[0]): void {
+  function apiKeySupabase(handlers: Parameters<typeof mockSupabase>[0]): void {
     mockSupabase(handlers);
-    vi.mocked(requireSupabaseSession).mockResolvedValue(SCOPED_AUTH as never);
+    vi.mocked(requireSupabaseSession).mockResolvedValue(API_KEY_AUTH as never);
   }
 
-  it('GET lists only schedules whose persona is in scope', async () => {
-    scopedSupabase({
+  it('GET lists schedules of every persona of the owner', async () => {
+    apiKeySupabase({
       list: {
         data: [scheduleRow('s-1', 'p-allowed'), scheduleRow('s-2', 'p-other')],
         error: null,
@@ -496,7 +494,7 @@ describe('/api/schedule persona scoping (scoped API keys)', () => {
     const res = await GET(new Request('http://localhost/api/schedule'));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { schedules: { id: string }[] };
-    expect(body.schedules.map((s) => s.id)).toEqual(['s-1']);
+    expect(body.schedules.map((s) => s.id)).toEqual(['s-1', 's-2']);
   });
 
   it('GET with a browser session still lists every schedule', async () => {
@@ -514,8 +512,8 @@ describe('/api/schedule persona scoping (scoped API keys)', () => {
 
 
 
-  it('GET lists a persona-less schedule for a scoped key', async () => {
-    scopedSupabase({
+  it('GET lists persona-less schedules for an API key', async () => {
+    apiKeySupabase({
       list: {
         data: [scheduleRow('s-1', 'p-allowed'), scheduleRow('s-2', 'p-other'), scheduleRow('s-3', null)],
         error: null,
@@ -524,11 +522,11 @@ describe('/api/schedule persona scoping (scoped API keys)', () => {
     const res = await GET(new Request('http://localhost/api/schedule'));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { schedules: { id: string }[] };
-    expect(body.schedules.map((s) => s.id)).toEqual(['s-1', 's-3']);
+    expect(body.schedules.map((s) => s.id)).toEqual(['s-1', 's-2', 's-3']);
   });
 
-  it('DELETE removes a persona-less schedule for a scoped key', async () => {
-    scopedSupabase({
+  it('DELETE removes a persona-less schedule for an API key', async () => {
+    apiKeySupabase({
       current: { data: { persona_id: null } },
       remove: { error: null },
     });
@@ -536,17 +534,17 @@ describe('/api/schedule persona scoping (scoped API keys)', () => {
     expect(res.status).toBe(200);
   });
 
-  it('DELETE rejects an out-of-scope schedule with 403', async () => {
-    scopedSupabase({
+  it('DELETE removes a schedule of any persona of the owner', async () => {
+    apiKeySupabase({
       current: { data: { persona_id: 'p-other' } },
       remove: { error: null },
     });
     const res = await DELETE(new Request('http://localhost/api/schedule?id=22222222-2222-4222-8222-222222222222', { method: 'DELETE' }));
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
-  it('DELETE removes an in-scope schedule', async () => {
-    scopedSupabase({
+  it('DELETE removes a schedule of the owner', async () => {
+    apiKeySupabase({
       current: { data: { persona_id: 'p-allowed' } },
       remove: { error: null },
     });
@@ -554,26 +552,15 @@ describe('/api/schedule persona scoping (scoped API keys)', () => {
     expect(res.status).toBe(200);
   });
 
-  it('DELETE returns 404 for a missing schedule', async () => {
-    scopedSupabase({
+  it('DELETE of a missing schedule is a no-op success for an API key', async () => {
+    apiKeySupabase({
       current: { data: null },
       remove: { error: null },
     });
     const res = await DELETE(new Request('http://localhost/api/schedule?id=99999999-9999-4999-8999-999999999999', { method: 'DELETE' }));
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
   });
 
-  it('DELETE returns 500 when the scope lookup fails for a reason other than not found', async () => {
-    const db = mockSupabase({
-      current: { data: null, error: { code: '57014', message: 'timeout' } },
-    });
-    vi.mocked(requireSupabaseSession).mockResolvedValue(SCOPED_AUTH as never);
-    const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111', { method: 'DELETE' }));
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toBe('Failed to fetch schedule.');
-    expect(db.deleteCalls).toEqual([]);
-  });
 });
 
 describe('DELETE /api/schedule cancels unpublished slots', () => {

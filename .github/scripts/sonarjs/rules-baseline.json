@@ -86,8 +86,7 @@
     "sonarjs/super-linear-regex": 1
   },
   "apps/web/app/api/persona/publishing-accounts/route.ts": {
-    "sonarjs/no-nested-conditional": 1,
-    "sonarjs/no-redundant-optional": 1
+    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/api/prompts/route.ts": {
     "sonarjs/no-nested-conditional": 1

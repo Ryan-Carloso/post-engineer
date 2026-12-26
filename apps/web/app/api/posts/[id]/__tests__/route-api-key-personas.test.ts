@@ -64,10 +64,17 @@ function scheduleRow(personaId: string | null): Record<string, unknown> {
   };
 }
 
+const eqCalls: Array<[string, string, unknown]> = [];
+
 function mockService(rows: Rows): void {
+  eqCalls.length = 0;
   const result = (table: string): { data: unknown; error: unknown } => {
     if (table === 'scheduled_posts') {
-      return rows.slot === null ? { data: null, error: PGRST116 } : { data: rows.slot, error: null };
+      const ownerFilter = eqCalls.find(([t, column]) => t === table && column === 'user_id');
+      if (rows.slot === null || (ownerFilter !== undefined && ownerFilter[2] !== USER_ID)) {
+        return { data: null, error: PGRST116 };
+      }
+      return { data: rows.slot, error: null };
     }
     if (table === 'schedules') return { data: scheduleRow(rows.schedulePersonaId), error: null };
     if (table === 'personas') return { data: { id: rows.schedulePersonaId, name: 'Persona' }, error: null };
@@ -77,7 +84,10 @@ function mockService(rows: Rows): void {
     const chain: Record<string, unknown> = {};
     Object.assign(chain, {
       select: vi.fn(() => chain),
-      eq: vi.fn(() => chain),
+      eq: vi.fn((column: string, value: unknown) => {
+        eqCalls.push([table, column, value]);
+        return chain;
+      }),
       single: vi.fn(async () => result(table)),
       maybeSingle: vi.fn(async () => result(table)),
       order: vi.fn(async () => result(table)),
@@ -87,9 +97,9 @@ function mockService(rows: Rows): void {
   vi.mocked(createSupabaseServiceClient).mockReturnValue({ from } as never);
 }
 
-function scopedKey(personaIds: string[]): void {
+function apiKey(userId = USER_ID): void {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, isApiKey: true, personaIds },
+    auth: { userId, isApiKey: true, keyId: 'key-1' },
     error: null,
   } as never);
 }
@@ -106,44 +116,45 @@ function callGetSlot(slotId: string): Promise<Response> {
   });
 }
 
-describe('persona-scoped API keys on post detail reads', () => {
+describe('API keys on post detail reads', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('GET /api/posts/[id] returns an in-scope slot', async () => {
-    scopedKey([PERSONA_A]);
-    mockService({ slot: SLOT_ROW, schedulePersonaId: PERSONA_A });
+  it('GET /api/posts/[id] returns a slot of any persona of the owner', async () => {
+    apiKey();
+    mockService({ slot: SLOT_ROW, schedulePersonaId: PERSONA_B });
     const response = await callGetPost(SLOT_ID);
     expect(response.status).toBe(200);
     expect(((await response.json()) as { slot: { id: string } }).slot.id).toBe(SLOT_ID);
+    expect(eqCalls).toContainEqual(['scheduled_posts', 'user_id', USER_ID]);
   });
 
-  it('GET /api/posts/[id] returns 404 for another persona’s slot', async () => {
-    scopedKey([PERSONA_A]);
-    mockService({ slot: SLOT_ROW, schedulePersonaId: PERSONA_B });
+  it('GET /api/posts/[id] returns 404 for a slot of another user', async () => {
+    apiKey('user-2');
+    mockService({ slot: SLOT_ROW, schedulePersonaId: PERSONA_A });
     const response = await callGetPost(SLOT_ID);
     expect(response.status).toBe(404);
   });
 
-  it('GET /api/posts/[id] returns a persona-less slot to a key scoped to no persona', async () => {
-    scopedKey([]);
+  it('GET /api/posts/[id] returns a persona-less slot', async () => {
+    apiKey();
     mockService({ slot: SLOT_ROW, schedulePersonaId: null });
     const response = await callGetPost(SLOT_ID);
     expect(response.status).toBe(200);
   });
 
-  it('GET /api/schedule/slots/[slotId] returns 404 for another persona’s slot', async () => {
-    scopedKey([PERSONA_A]);
+  it('GET /api/schedule/slots/[slotId] returns a slot of any persona of the owner', async () => {
+    apiKey();
     mockService({ slot: SLOT_ROW, schedulePersonaId: PERSONA_B });
     const response = await callGetSlot(SLOT_ID);
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
   });
 
-  it('GET /api/schedule/slots/[slotId] returns an in-scope slot', async () => {
-    scopedKey([PERSONA_A]);
+  it('GET /api/schedule/slots/[slotId] returns 404 for a slot of another user', async () => {
+    apiKey('user-2');
     mockService({ slot: SLOT_ROW, schedulePersonaId: PERSONA_A });
     const response = await callGetSlot(SLOT_ID);
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(404);
   });
 });

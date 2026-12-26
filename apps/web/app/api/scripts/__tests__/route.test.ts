@@ -58,8 +58,8 @@ function signIn(overrides: Record<string, unknown> = {}): void {
   });
 }
 
-function signInScoped(personaIds: string[]): void {
-  signIn({ isApiKey: true, personaIds });
+function signInApiKey(): void {
+  signIn({ isApiKey: true, keyId: 'key-1' });
 }
 
 function useSupabase(options: Parameters<typeof fakeSupabase>[0]): FakeSupabase {
@@ -196,13 +196,11 @@ describe('POST /api/scripts', () => {
     expect(await json(response)).toMatchObject({ field: 'scene.pose' });
   });
 
-  it('refuses a persona outside the scope of the API key', async () => {
-    signInScoped([OTHER_PERSONA]);
-    const fake = useSupabase({});
+  it('saves a script for any persona of the owner with an API key', async () => {
+    signInApiKey();
+    useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }], video_scripts: [{ data: row(), error: null }] } });
     const response = await POST(request('/api/scripts', 'POST', NEW_SCRIPT));
-    expect(response.status).toBe(403);
-    expect(await json(response)).toMatchObject({ code: 'PERSONA_SCOPE_DENIED' });
-    expect(fake.queries).toHaveLength(0);
+    expect(response.status).toBe(201);
   });
 
   it('answers 404 for a persona of another user', async () => {
@@ -311,12 +309,12 @@ describe('POST /api/scripts', () => {
 });
 
 describe('GET /api/scripts', () => {
-  it('reads only the personas of a scoped API key', async () => {
-    signInScoped([PERSONA, 'not-a-uuid']);
+  it('reads scripts of every persona of the owner for an API key', async () => {
+    signInApiKey();
     const fake = useSupabase({ results: { video_scripts: [{ data: [row()], error: null }] } });
     const response = await GET(request('/api/scripts', 'GET'));
     expect(response.status).toBe(200);
-    expect(fake.queries[0]?.calls).toContainEqual(['in', 'persona_id', [PERSONA]]);
+    expect(fake.queries[0]?.calls.some((call) => call[0] === 'in' && call[1] === 'persona_id')).toBe(false);
     expect(fake.queries[0]?.calls).toContainEqual(['eq', 'user_id', USER]);
   });
 
@@ -367,11 +365,11 @@ describe('GET /api/scripts/[id]', () => {
     expect((body.script as Record<string, unknown>).imagePrompt).toBeNull();
   });
 
-  it('hides a script of a persona outside the API key scope', async () => {
-    signInScoped([OTHER_PERSONA]);
+  it('returns a script of any persona of the owner to an API key', async () => {
+    signInApiKey();
     useSupabase({ results: { video_scripts: [{ data: row({ persona_card: null }), error: null }] } });
     const response = await GET_ONE(request(`/api/scripts/${SCRIPT}`, 'GET'), params(SCRIPT));
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
   });
 
   it('answers 404 for a malformed id without reading', async () => {
@@ -412,27 +410,27 @@ describe('POST /api/scripts/[id]/release', () => {
 });
 
 describe('POST /api/scripts/claim', () => {
-  it('claims among every persona of an unscoped caller', async () => {
+  it('claims among every persona of the caller', async () => {
     const fake = useSupabase({ rpc: { claim_next_video_script: { data: [row({ status: 'in_production' })], error: null } } });
     const body = await json(await CLAIM(request('/api/scripts/claim', 'POST')));
     expect(fake.rpcCalls[0]?.args).toEqual({ p_user_id: USER, p_persona_ids: null });
     expect(body.script).toMatchObject({ id: SCRIPT, status: 'in_production', imagePrompt: null });
   });
 
-  it('limits a scoped API key to its personas', async () => {
-    signInScoped([PERSONA]);
+  it('claims among every persona of the owner for an API key', async () => {
+    signInApiKey();
     const fake = useSupabase({ rpc: { claim_next_video_script: { data: [], error: null } } });
     const body = await json(await CLAIM(request('/api/scripts/claim', 'POST', {})));
-    expect(fake.rpcCalls[0]?.args).toEqual({ p_user_id: USER, p_persona_ids: [PERSONA] });
+    expect(fake.rpcCalls[0]?.args).toEqual({ p_user_id: USER, p_persona_ids: null });
     expect(body).toEqual({ success: true, script: null });
   });
 
-  it('refuses a persona outside the scope before claiming', async () => {
-    signInScoped([PERSONA]);
-    const fake = useSupabase({});
+  it('claims only within the requested persona', async () => {
+    signInApiKey();
+    const fake = useSupabase({ rpc: { claim_next_video_script: { data: [], error: null } } });
     const response = await CLAIM(request('/api/scripts/claim', 'POST', { personaId: OTHER_PERSONA }));
-    expect(response.status).toBe(403);
-    expect(fake.rpcCalls).toHaveLength(0);
+    expect(response.status).toBe(200);
+    expect(fake.rpcCalls[0]?.args).toEqual({ p_user_id: USER, p_persona_ids: [OTHER_PERSONA] });
   });
 
   it('logs and answers 500 when the claim fails', async () => {

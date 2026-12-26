@@ -4,7 +4,7 @@ import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import type { NativeTarget } from '@/lib/native/adapter';
 import { nativeTargetKind } from '@/lib/native/plan';
 import { NATIVE_MAX_CONFIRM_CHECKS, nativeConfirmAt, nativeEventTimes } from '@/lib/native/types';
-import type { NativeState } from '@/lib/native/types';
+import type { NativeFailureCode, NativeState, NativeStatus } from '@/lib/native/types';
 import { MAX_PUBLISH_ATTEMPTS, PUBLISH_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
 import { nativeHandoffProperties } from '@/lib/publisher/events';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
@@ -26,6 +26,7 @@ export interface NativeEventsInput {
 
 const ACCESS_LAPSED_CODE = 'access_lapsed';
 const UNKNOWN_CODE = 'publish_unknown';
+const TOKEN_EXPIRED_CODE = 'token_expired';
 const REMOVAL_RETRY_LIMIT = MAX_PUBLISH_ATTEMPTS;
 
 export function isScheduledNative(outcome: AccountOutcome): outcome is ScheduledOutcome {
@@ -163,6 +164,7 @@ function confirmedLink(network: NativeState['network'], url: string | null): Rec
 
 function publishConfirmed(outcome: ScheduledOutcome, url: string | null): void {
   outcome.native = basedOn(outcome.native, { status: 'confirmed', ...(url === null ? {} : { remoteUrl: url }) });
+  delete outcome.native.confirmFailureCode;
   publishOutcome(outcome, confirmedLink(outcome.native.network, url));
   delete outcome.nextEventAt;
 }
@@ -236,51 +238,93 @@ async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: Nativ
   await input.persist({ publish_outcomes: input.slot.outcomes });
 }
 
-function checkOnNetwork(outcome: ScheduledOutcome, detail: string | null): void {
-  const label = PROVIDER_LABELS[outcome.native.network];
-  outcome.native = basedOn(outcome.native, { status: 'unknown' });
-  outcome.status = 'failed';
-  outcome.code = UNKNOWN_CODE;
-  outcome.requiresUser = true;
-  outcome.error = detail === null ? null : scrubErrorText(detail, 200);
-  outcome.notice =
-    `${label} did not tell us whether it published this post. Check ${label} before posting it again: ` +
-    'this slot will not publish it a second time.';
-  outcome.retryAt = null;
-  delete outcome.nextEventAt;
+interface ConfirmFailure {
+  code: NativeFailureCode;
+  message: string;
 }
 
-function pendingAgain(outcome: ScheduledOutcome, detail: string | null): void {
-  const checks = (outcome.native.checks ?? 0) + 1;
-  if (checks >= NATIVE_MAX_CONFIRM_CHECKS) {
-    outcome.native = basedOn(outcome.native, { checks });
-    checkOnNetwork(outcome, detail);
+function checksLabel(checks: number): string {
+  return checks === 1 ? '1 check' : `${checks} checks`;
+}
+
+function confirmDetail(code: NativeFailureCode, checks: number, message: string): string {
+  return scrubErrorText(`native confirm ${code} after ${checksLabel(checks)}: ${message}`, 300);
+}
+
+function settleConfirmFailure(outcome: ScheduledOutcome, failure: ConfirmFailure | null, pending: NativeStatus | null): void {
+  const label = PROVIDER_LABELS[outcome.native.network];
+  const checks = outcome.native.checks ?? 0;
+  outcome.native = basedOn(outcome.native, { status: 'unknown' });
+  outcome.status = 'failed';
+  outcome.requiresUser = true;
+  outcome.retryAt = null;
+  delete outcome.nextEventAt;
+  if (failure !== null && failure.code === 'unauthorized') {
+    outcome.code = TOKEN_EXPIRED_CODE;
+    outcome.notice =
+      `${label} may already have published this post, but we could not confirm it because the account ` +
+      `connection is no longer valid. Reconnect ${label}, then check ${label} before posting it again: ` +
+      'this slot will not publish it a second time.';
+  } else {
+    outcome.code = UNKNOWN_CODE;
+    outcome.notice =
+      `${label} did not tell us whether it published this post. Check ${label} before posting it again: ` +
+      'this slot will not publish it a second time.';
+  }
+  if (failure === null) {
+    outcome.error = null;
+    outcome.detail = `native confirm still ${pending ?? 'pending'} after ${checksLabel(checks)}`;
     return;
   }
-  outcome.native = basedOn(outcome.native, { checks });
+  outcome.error = scrubErrorText(failure.message, 200);
+  outcome.detail = confirmDetail(failure.code, checks, failure.message);
+}
+
+function pendingAgain(outcome: ScheduledOutcome, failure: ConfirmFailure | null, pending: NativeStatus | null): void {
+  const checks = (outcome.native.checks ?? 0) + 1;
+  const sticky =
+    failure !== null && failure.code !== 'unauthorized' && outcome.native.confirmFailureCode === 'unauthorized';
+  const effective: ConfirmFailure | null = sticky
+    ? { code: 'unauthorized', message: typeof outcome.error === 'string' ? outcome.error : '' }
+    : failure;
+  outcome.native = basedOn(outcome.native, {
+    checks,
+    ...(effective === null ? {} : { confirmFailureCode: effective.code }),
+  });
+  if (effective === null) delete outcome.native.confirmFailureCode;
+  if (checks >= NATIVE_MAX_CONFIRM_CHECKS) {
+    settleConfirmFailure(outcome, effective, pending);
+    return;
+  }
   outcome.status = 'scheduled';
-  outcome.error = detail === null ? null : scrubErrorText(detail, 200);
+  if (effective === null) {
+    outcome.error = null;
+    delete outcome.detail;
+  } else if (!sticky) {
+    outcome.error = scrubErrorText(effective.message, 200);
+    outcome.detail = scrubErrorText(effective.message, 300);
+  }
   const next = nextConfirmAt(outcome.native, checks);
   if (next === null) delete outcome.nextEventAt;
   else outcome.nextEventAt = next;
 }
 
-function missingItem(outcome: ScheduledOutcome, now: Date): void {
-  const label = PROVIDER_LABELS[outcome.native.network];
-  outcome.native = basedOn(outcome.native, { status: 'cancelled' });
-  failOutcome(outcome, `${label} no longer has this scheduled post, so it was not published`, UNKNOWN_CODE, now);
+function missingItem(outcome: ScheduledOutcome, now: Date, failure: ConfirmFailure): void {
+  const checks = (outcome.native.checks ?? 0) + 1;
+  outcome.native = basedOn(outcome.native, { status: 'cancelled', checks, confirmFailureCode: failure.code });
+  failOutcome(outcome, failure.message, UNKNOWN_CODE, now, confirmDetail(failure.code, checks, failure.message));
   delete outcome.nextEventAt;
 }
 
 async function confirmOutcome(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<void> {
   const target = targetOf(outcome, input.slot);
   if (target === null) {
-    missingItem(outcome, input.now);
+    missingItem(outcome, input.now, { code: 'unsupported', message: 'the slot has no owner to confirm this post with' });
     return;
   }
   const reading = await input.deps.adapter(outcome.native.network).read(target);
   if (!reading.ok) {
-    pendingAgain(outcome, reading.message);
+    pendingAgain(outcome, { code: reading.code, message: reading.message }, null);
     return;
   }
   if (reading.value.status === 'published') {
@@ -292,10 +336,14 @@ async function confirmOutcome(outcome: ScheduledOutcome, input: NativeEventsInpu
     return;
   }
   if (reading.value.status === 'missing') {
-    missingItem(outcome, input.now);
+    const label = PROVIDER_LABELS[outcome.native.network];
+    missingItem(outcome, input.now, {
+      code: 'not_found',
+      message: `${label} no longer has this scheduled post, so it was not published`,
+    });
     return;
   }
-  pendingAgain(outcome, null);
+  pendingAgain(outcome, null, reading.value.status);
 }
 
 function settleAccessCheck(outcome: ScheduledOutcome): void {

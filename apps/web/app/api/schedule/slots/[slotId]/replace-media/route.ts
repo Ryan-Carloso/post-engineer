@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { RATE_LIMITS } from '@/lib/rate-limit';
-import { personaScopeOf } from '@/lib/post-detail';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
@@ -146,7 +145,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   if (parsedUploadId instanceof NextResponse) return parsedUploadId;
   const uploadId = parsedUploadId;
 
-  const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
+  const owned = await loadOwnedSlot(supabase, slotId, auth.userId);
   if ('error' in owned) return owned.error;
   const { slot } = owned;
   const currentStatus = slot.status;

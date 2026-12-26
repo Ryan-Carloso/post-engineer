@@ -6,7 +6,6 @@ export interface ApiKeyItem {
   id: string;
   name: string;
   keyPrefix: string;
-  personaIds: string[] | null;
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -21,7 +20,6 @@ export async function fetchApiKeys(): Promise<ApiKeyItem[]> {
 
 export interface CreateApiKeyInput {
   name: string;
-  personaIds?: string[] | null;
 }
 
 export async function createApiKey(input: CreateApiKeyInput): Promise<{
@@ -29,7 +27,6 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{
   name: string;
   key: string;
   keyPrefix: string;
-  personaIds: string[] | null;
   createdAt: string;
 }> {
   const response = await fetch('/api/api-keys', {
@@ -37,7 +34,6 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       name: input.name,
-      personaIds: input.personaIds ?? null,
     }),
   });
   if (!response.ok) throw new HttpStatusError('Failed to create API key', response.status);
@@ -54,13 +50,11 @@ export async function revokeApiKey(id: string): Promise<void> {
 export interface UpdateApiKeyInput {
   id: string;
   name?: string;
-  personaIds?: string[] | null;
 }
 
 export async function updateApiKey(input: UpdateApiKeyInput): Promise<ApiKeyItem> {
   const body: Record<string, unknown> = {};
   if (input.name !== undefined) body.name = input.name;
-  if (input.personaIds !== undefined) body.personaIds = input.personaIds;
   const response = await fetch(`/api/api-keys/${encodeURIComponent(input.id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -96,7 +90,6 @@ export function useCreateApiKeyMutation() {
           id: `temp-${crypto.randomUUID()}`,
           name: input.name,
           keyPrefix: '…',
-          personaIds: input.personaIds ?? null,
           createdAt: new Date().toISOString(),
           lastUsedAt: null,
           revokedAt: null,
@@ -157,7 +150,6 @@ export function useUpdateApiKeyMutation() {
               ? {
                 ...key,
                 ...(input.name !== undefined ? { name: input.name } : {}),
-                ...(input.personaIds !== undefined ? { personaIds: input.personaIds } : {}),
               }
               : key,
           ),

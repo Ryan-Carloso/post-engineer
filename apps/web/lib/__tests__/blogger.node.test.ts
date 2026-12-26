@@ -108,7 +108,11 @@ describe('exchangeBloggerCode', () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(tokenBody({ refresh_token: undefined })));
     await expect(exchangeBloggerCode('code-1')).rejects.toMatchObject({ code: 'token_error' });
     mockFetch.mockResolvedValueOnce(jsonResponse(tokenBody({ scope: 'https://www.googleapis.com/auth/userinfo.email' })));
-    await expect(exchangeBloggerCode('code-1')).rejects.toMatchObject({ code: 'token_error' });
+    await expect(exchangeBloggerCode('code-1')).rejects.toMatchObject({
+      code: 'insufficient_permissions',
+      message: expect.stringContaining('tick the Blogger permission'),
+      detail: 'granted_scopes=https://www.googleapis.com/auth/userinfo.email',
+    });
   });
 
   it('fails fast when the client id or secret is missing', async () => {
@@ -536,7 +540,7 @@ describe('blogger-http helpers', () => {
     expect(() => parseTokenResponse({ expires_in: 3600 }, 'refresh')).toThrow('no access token');
     expect(() => parseTokenResponse({ access_token: 'a', expires_in: 0 }, 'refresh')).toThrow('invalid expires_in');
     expect(() => parseTokenResponse({ access_token: 'a', expires_in: 10 }, 'refresh', { requiredScope: BLOGGER_SCOPE })).toThrow(
-      BLOGGER_SCOPE,
+      'tick the Blogger permission',
     );
   });
 });
