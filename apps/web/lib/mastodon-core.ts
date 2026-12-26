@@ -253,7 +253,7 @@ function networkError(error: unknown, url: string): MastodonError {
 export interface PinnedRequestInit {
   method?: string;
   headers?: Readonly<Record<string, string>>;
-  body?: string | Uint8Array;
+  body?: string | Blob;
   timeoutMs: number;
   maxBytes?: number;
   signal?: AbortSignal;

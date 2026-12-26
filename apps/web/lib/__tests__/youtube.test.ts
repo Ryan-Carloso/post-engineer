@@ -221,6 +221,48 @@ describe('uploadYouTubeVideo', () => {
     );
   });
 
+  it('sends only the viewed bytes of a pooled Buffer with a non-zero byte offset', async () => {
+    fetchMock.mockResolvedValueOnce(sessionResponse()).mockResolvedValueOnce(doneResponse({ id: 'yt-offset' }));
+    const backing = Buffer.from([9, 9, 1, 2, 3, 9, 9]);
+    const pooled = backing.subarray(2, 5);
+    expect(pooled.byteOffset).not.toBe(0);
+
+    await uploadYouTubeVideo(fakeAuth, pooled, metadata);
+
+    const [, startInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((startInit.headers as Record<string, string>)['X-Upload-Content-Length']).toBe('3');
+    const [, putInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    const sent = putInit.body as Blob;
+    expect([...new Uint8Array(await sent.arrayBuffer())]).toEqual([1, 2, 3]);
+  });
+
+  it('wraps a Buffer in a zero-copy view of its memory instead of copying the bytes', async () => {
+    const RealBlob = globalThis.Blob;
+    const seenParts: BlobPart[][] = [];
+    class CapturingBlob extends RealBlob {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options);
+        seenParts.push([...(parts ?? [])]);
+      }
+    }
+    const backing = Buffer.from([9, 9, 4, 5, 6, 9, 9]);
+    const pooled = backing.subarray(2, 5);
+    vi.stubGlobal('Blob', CapturingBlob);
+    try {
+      fetchMock.mockResolvedValueOnce(sessionResponse()).mockResolvedValueOnce(doneResponse({ id: 'yt-view' }));
+      await uploadYouTubeVideo(fakeAuth, pooled, metadata);
+    } finally {
+      vi.stubGlobal('Blob', RealBlob);
+    }
+
+    const views = seenParts.flat().filter((part): part is Uint8Array<ArrayBuffer> => part instanceof Uint8Array);
+    const videoView = views.find((view) => view.byteLength === pooled.byteLength);
+    expect(videoView).toBeDefined();
+    expect(videoView?.buffer).toBe(backing.buffer);
+    expect(videoView?.byteOffset).toBe(pooled.byteOffset);
+    expect([...(videoView ?? [])]).toEqual([4, 5, 6]);
+  });
+
   it('opens a resumable session with the metadata, then sends the bytes with the token', async () => {
     fetchMock.mockResolvedValueOnce(sessionResponse()).mockResolvedValueOnce(doneResponse({ id: 'yt-9' }));
     await uploadYouTubeVideo(fakeAuth, Buffer.from('test'), metadata);

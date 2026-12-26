@@ -59,14 +59,14 @@ async function sendPart(
   context: LinkedInUploadContext,
   state: LinkedInUploadState,
   index: number,
-  bytes: Uint8Array,
+  bytes: Blob,
   signal: AbortSignal,
 ): Promise<Outcome> {
   const part = state.parts[index];
   const response = await fetch(part.url, {
     method: 'PUT',
     headers: { Authorization: 'Bearer ' + context.accessToken, 'Content-Type': 'application/octet-stream' },
-    body: bytes.subarray(part.first, part.last + 1) as Uint8Array<ArrayBuffer>,
+    body: bytes.slice(part.first, part.last + 1),
     signal,
   });
   if (response.body !== null) await response.body.cancel();
@@ -87,17 +87,17 @@ function linkedinProtocol(
 ): ResumableProtocol<LinkedInUploadState, LinkedInUploadResult> {
   return {
     async start(bytes) {
-      const upload = await initializeLinkedInVideoUpload(context.accessToken, context.ownerUrn, bytes.length, context.contentType);
+      const upload = await initializeLinkedInVideoUpload(context.accessToken, context.ownerUrn, bytes.size, context.contentType);
       const parts = upload.uploadInstructions.map((instruction) => ({
         url: instruction.uploadUrl,
         first: instruction.firstByte,
         last: instruction.lastByte,
         etag: null,
       }));
-      const covered = parts.every((part) => part.url.startsWith('https://') && part.last >= part.first && part.last < bytes.length);
+      const covered = parts.every((part) => part.url.startsWith('https://') && part.last >= part.first && part.last < bytes.size);
       if (parts.length === 0 || !covered) throw fail('initializeUpload returned unusable part instructions', 502);
       const expiresAt = typeof upload.uploadUrlsExpireAt === 'number' ? upload.uploadUrlsExpireAt : null;
-      return { kind: 'linkedin', v: 1, video: upload.video, uploadToken: upload.uploadToken, total: bytes.length, expiresAt, parts, restarts: 0 };
+      return { kind: 'linkedin', v: 1, video: upload.video, uploadToken: upload.uploadToken, total: bytes.size, expiresAt, parts, restarts: 0 };
     },
     async verify(state) {
       if (state.expiresAt !== null && now() >= state.expiresAt - URL_EXPIRY_MARGIN_MS) return { kind: 'expired', status: 410 };

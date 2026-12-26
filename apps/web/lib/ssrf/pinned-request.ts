@@ -1,13 +1,14 @@
 import http from 'node:http';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import https from 'node:https';
+import { pipeline } from 'node:stream';
 
 export const RESPONSE_OVERFLOW_HEADER = 'x-post-engineer-response-overflow';
 
 export interface PinnedRequestOptions {
   method?: string;
   headers?: Readonly<Record<string, string>>;
-  body?: string | Uint8Array;
+  body?: string | Uint8Array | Blob;
   timeoutMs: number;
   maxBytes?: number;
   signal?: AbortSignal;
@@ -75,6 +76,14 @@ function abortError(signal: AbortSignal): Error {
   return error;
 }
 
+const BODY_CHUNK_BYTES = 256 * 1024;
+
+async function* chunksOf(body: Blob): AsyncGenerator<Uint8Array> {
+  for (let offset = 0; offset < body.size; offset += BODY_CHUNK_BYTES) {
+    yield new Uint8Array(await body.slice(offset, offset + BODY_CHUNK_BYTES).arrayBuffer());
+  }
+}
+
 export function requestPinned(
   url: string,
   addresses: readonly string[],
@@ -87,13 +96,15 @@ export function requestPinned(
   if (signal?.aborted === true) {
     return Promise.reject(abortError(signal));
   }
+  const bodyBlob = options.body instanceof Blob ? options.body : null;
   let bodyBytes: Buffer | null = null;
-  if (options.body !== undefined) {
+  if (options.body !== undefined && !(options.body instanceof Blob)) {
     bodyBytes = typeof options.body === 'string' ? Buffer.from(options.body, 'utf8') : Buffer.from(options.body);
   }
+  const bodyLength = bodyBlob?.size ?? bodyBytes?.length;
   const headers: Record<string, string> = { ...(options.headers ?? {}) };
-  if (bodyBytes !== null && !Object.keys(headers).some((name) => name.toLowerCase() === 'content-length')) {
-    headers['Content-Length'] = String(bodyBytes.length);
+  if (bodyLength !== undefined && !Object.keys(headers).some((name) => name.toLowerCase() === 'content-length')) {
+    headers['Content-Length'] = String(bodyLength);
   }
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -177,6 +188,27 @@ export function requestPinned(
         return;
       }
       signal.addEventListener('abort', onAbort, { once: true });
+    }
+    if (bodyBlob !== null) {
+      const blob = bodyBlob;
+      let bodyReadError: Error | null = null;
+      async function* trackedChunks(): AsyncGenerator<Uint8Array> {
+        try {
+          yield* chunksOf(blob);
+        } catch (error) {
+          bodyReadError = error instanceof Error ? error : new Error(String(error));
+          throw error;
+        }
+      }
+      pipeline(trackedChunks(), state.req, () => {
+        if (bodyReadError === null) return;
+        const error = bodyReadError;
+        settle(() => {
+          state.req?.destroy();
+          reject(error);
+        });
+      });
+      return;
     }
     if (bodyBytes !== null) state.req.write(bodyBytes);
     state.req.end();

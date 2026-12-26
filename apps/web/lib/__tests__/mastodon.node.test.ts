@@ -33,6 +33,10 @@ import {
 } from '@/lib/mastodon-text';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/videos';
 
+async function bodyBytes(body: Blob): Promise<Buffer> {
+  return Buffer.from(await body.arrayBuffer());
+}
+
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -708,12 +712,12 @@ describe('Mastodon account identity, metadata and media contract', () => {
     expect(mastodonIdempotencyKey('slot-1', 'other.example:42')).not.toBe(first);
   });
 
-  it('builds a single-file multipart body safely', () => {
-    const body = multipartFileBody('boundary-1', {
+  it('builds a single-file multipart body safely', async () => {
+    const body = await bodyBytes(multipartFileBody('boundary-1', {
       bytes: new Uint8Array([1, 2, 3]),
       filename: 'my photo?.png',
       contentType: 'image/png',
-    });
+    }));
     const text = body.toString('latin1');
     expect(text).toContain('--boundary-1\r\n');
     expect(text).toContain('name="file"; filename="my_photo_.png"');
@@ -722,23 +726,23 @@ describe('Mastodon account identity, metadata and media contract', () => {
     expect(text).toContain('\r\n--boundary-1--\r\n');
   });
 
-  it('falls back to application/octet-stream for unsafe multipart content types', () => {
-    const body = multipartFileBody('boundary-2', {
+  it('falls back to application/octet-stream for unsafe multipart content types', async () => {
+    const body = await bodyBytes(multipartFileBody('boundary-2', {
       bytes: new Uint8Array([1]),
       filename: 'photo.png',
       contentType: 'image/png\r\nX-Injected: yes',
-    });
+    }));
     const text = body.toString('latin1');
     expect(text).toContain('Content-Type: application/octet-stream\r\n\r\n');
     expect(text).not.toContain('X-Injected');
   });
 
-  it('accepts a valid MIME type with parameters excluded', () => {
-    const body = multipartFileBody('boundary-3', {
+  it('accepts a valid MIME type with parameters excluded', async () => {
+    const body = await bodyBytes(multipartFileBody('boundary-3', {
       bytes: new Uint8Array([1]),
       filename: 'photo.png',
       contentType: '  image/png  ',
-    });
+    }));
     expect(body.toString('latin1')).toContain('Content-Type: image/png\r\n\r\n');
   });
 });
@@ -765,7 +769,7 @@ describe('Mastodon media upload, polling and status publishing', () => {
       Authorization: 'Bearer secret-token',
     });
     expect(String(calls[0].options.headers?.['Content-Type'])).toMatch(/^multipart\/form-data; boundary=/);
-    const body = Buffer.from(calls[0].options.body as Uint8Array).toString('latin1');
+    const body = (await bodyBytes(calls[0].options.body as Blob)).toString('latin1');
     expect(body).toContain('filename="clip.mp4"');
     expect(body).toContain('Content-Type: video/mp4');
   });

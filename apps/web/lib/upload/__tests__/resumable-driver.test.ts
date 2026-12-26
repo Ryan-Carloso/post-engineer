@@ -12,7 +12,7 @@ type Out = ChunkOutcome<State, string>;
 
 function protocol(overrides: Partial<ResumableProtocol<State, string>>): ResumableProtocol<State, string> {
   return {
-    start: async (bytes) => ({ offset: 0, total: bytes.length, restarts: 0 }),
+    start: async (bytes) => ({ offset: 0, total: bytes.size, restarts: 0 }),
     verify: async (state) => ({ kind: 'progress', state, sentBytes: 0 }),
     send: async (state): Promise<Out> => ({ kind: 'done', result: 'ok' + String(state.offset) }),
     nextChunkBytes: (state) => state.total - state.offset,
@@ -22,7 +22,7 @@ function protocol(overrides: Partial<ResumableProtocol<State, string>>): Resumab
   };
 }
 
-const BYTES = new Uint8Array(10);
+const BYTES = new Blob([new Uint8Array(10)]);
 const noSleep = async (): Promise<void> => undefined;
 
 describe('resumable driver', () => {
@@ -53,7 +53,7 @@ describe('resumable driver', () => {
   });
 
   it('restarts an expired session a limited number of times', async () => {
-    const start = vi.fn(async (bytes: Uint8Array): Promise<State> => ({ offset: 0, total: bytes.length, restarts: 0 }));
+    const start = vi.fn(async (bytes: Blob): Promise<State> => ({ offset: 0, total: bytes.size, restarts: 0 }));
     const upload = createResumableUpload(
       protocol({ start, send: async () => ({ kind: 'expired', status: 404 }) }),
       { sleep: noSleep },
@@ -66,9 +66,9 @@ describe('resumable driver', () => {
   it('cuts the session creation with the hop deadline', async () => {
     const deadline = new AbortController();
     let createSignal: AbortSignal | undefined;
-    const start = vi.fn(async (bytes: Uint8Array, signal: AbortSignal): Promise<State> => {
+    const start = vi.fn(async (bytes: Blob, signal: AbortSignal): Promise<State> => {
       createSignal = signal;
-      return { offset: 0, total: bytes.length, restarts: 0 };
+      return { offset: 0, total: bytes.size, restarts: 0 };
     });
     const upload = createResumableUpload(protocol({ start }), { sleep: noSleep });
 
@@ -79,9 +79,9 @@ describe('resumable driver', () => {
   });
 
   it('aborts the session creation of a hop whose deadline already passed', async () => {
-    const start = vi.fn(async (bytes: Uint8Array, signal: AbortSignal): Promise<State> => {
+    const start = vi.fn(async (bytes: Blob, signal: AbortSignal): Promise<State> => {
       expect(signal.aborted).toBe(true);
-      return { offset: 0, total: bytes.length, restarts: 0 };
+      return { offset: 0, total: bytes.size, restarts: 0 };
     });
     const deadline = new AbortController();
     deadline.abort();

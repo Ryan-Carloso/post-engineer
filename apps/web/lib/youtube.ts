@@ -187,9 +187,12 @@ export function createVideoMetadata(options: YouTubeUploadOptions): YouTubeVideo
   };
 }
 
-async function videoBytes(videoFile: File | Buffer): Promise<Uint8Array> {
-  if (videoFile instanceof File) return new Uint8Array(await videoFile.arrayBuffer());
-  return new Uint8Array(videoFile.buffer, videoFile.byteOffset, videoFile.byteLength);
+function videoBlob(videoFile: File | Buffer): Blob {
+  return videoFile instanceof File
+    ? videoFile
+    : new Blob([
+        new Uint8Array(videoFile.buffer, videoFile.byteOffset, videoFile.byteLength) as Uint8Array<ArrayBuffer>,
+    ]);
 }
 
 function youtubeUpload(authClient: OAuth2Client, metadata: YouTubeVideoMetadata, contentType: string) {
@@ -214,7 +217,7 @@ export async function uploadYouTubeVideo(
   metadata: YouTubeVideoMetadata,
 ): Promise<{ id: string; url: string }> {
   const upload = youtubeUpload(authClient, metadata, contentTypeOf(videoFile));
-  return uploadToCompletion(upload, await videoBytes(videoFile));
+  return uploadToCompletion(upload, videoBlob(videoFile));
 }
 
 export async function uploadYouTubeVideoStep(
@@ -224,7 +227,7 @@ export async function uploadYouTubeVideoStep(
   hop: { state: YouTubeUploadState | undefined; deadline: UploadDeadline | undefined },
 ): Promise<ResumableStep<YouTubeUploadState, YouTubeUploadResult>> {
   const upload = youtubeUpload(authClient, metadata, contentTypeOf(videoFile));
-  return stepUpload(upload, hop.state, await videoBytes(videoFile), hop.deadline);
+  return stepUpload(upload, hop.state, videoBlob(videoFile), hop.deadline);
 }
 
 export async function setYouTubeThumbnail(

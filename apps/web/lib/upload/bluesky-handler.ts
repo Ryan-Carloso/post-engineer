@@ -15,7 +15,7 @@ import {
   type BlueskySession,
 } from '@/lib/bluesky';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
-import { sniffPublishMedia } from '@/lib/upload/publish-media-file';
+import { detectPublishMedia } from '@/lib/upload/publish-media-file';
 import { outboundFetch, OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch';
 import { logger } from '@/lib/logger';
 import { scrubErrorText } from '@/lib/scrub-error-text';
@@ -94,17 +94,16 @@ export async function handleBlueskyUpload(
     return { success: false, results: [accountFailure('', 'Bluesky video limit is 100MB.', 'content_rejected')] };
   }
 
-  const buffer = Buffer.from(await rawFile.arrayBuffer());
-  const sniffed = sniffPublishMedia(buffer, rawFile.type);
-  const image = sniffed !== null && sniffed.kind === 'image' ? sniffed : null;
-  if (image !== null && image.buffer.length > BLUESKY_IMAGE_MAX_BYTES) {
+  const media = await detectPublishMedia(rawFile);
+  const image = media !== null && media.kind === 'image' ? media : null;
+  if (image !== null && rawFile.size > BLUESKY_IMAGE_MAX_BYTES) {
     return {
       success: false,
       results: [accountFailure('', 'Image exceeds the Bluesky 1 MB limit', 'content_rejected')],
     };
   }
   const validation = image !== null ? { ok: true as const } : validateVideoForBluesky({
-    sizeBytes: buffer.length,
+    sizeBytes: rawFile.size,
     durationSeconds: Number(formData.get('durationSeconds') ?? 0),
     mimeType: rawFile.type || 'video/mp4',
   });
@@ -121,7 +120,7 @@ export async function handleBlueskyUpload(
       ownerUserId,
       did,
       caption,
-      buffer,
+      file: rawFile,
       mimeType,
       kind: image !== null ? 'image' : 'video',
       firstCommentText: firstComment.text,
@@ -136,7 +135,7 @@ interface BlueskyAccountInput {
   ownerUserId: string;
   did: string;
   caption: string;
-  buffer: Buffer;
+  file: File;
   mimeType: string;
   kind: 'video' | 'image';
   firstCommentText: string | null;
@@ -160,7 +159,7 @@ async function publishAccount(input: BlueskyAccountInput): Promise<BlueskyAccoun
       handle,
       did,
       caption: input.caption,
-      buffer: input.buffer,
+      file: input.file,
       mimeType: input.mimeType,
       kind: input.kind,
     }, input.call);
@@ -209,7 +208,7 @@ async function uploadVideoBlob(
     accessJwt: string;
     pdsHost: string;
     did: string;
-    buffer: Buffer;
+    file: File;
     mimeType: string;
     filename: string;
     signal?: AbortSignal;
@@ -226,9 +225,9 @@ async function uploadVideoBlob(
     headers: {
       Authorization: `Bearer ${serviceToken}`,
       'Content-Type': args.mimeType,
-      'Content-Length': String(args.buffer.length),
+      'Content-Length': String(args.file.size),
     },
-    body: new Uint8Array(args.buffer),
+    body: args.file,
     ...(args.signal === undefined ? {} : { signal: args.signal }),
   }, OUTBOUND_UPLOAD_TIMEOUT_MS);
 
@@ -311,7 +310,7 @@ async function awaitVideoJob(accessJwt: string, jobId: string): Promise<unknown>
 
 async function uploadImageBlob(
   accessJwt: string,
-  buffer: Buffer,
+  file: File,
   mimeType: string,
   signal?: AbortSignal,
 ): Promise<unknown> {
@@ -320,9 +319,9 @@ async function uploadImageBlob(
     headers: {
       Authorization: `Bearer ${accessJwt}`,
       'Content-Type': mimeType,
-      'Content-Length': String(buffer.length),
+      'Content-Length': String(file.size),
     },
-    body: new Uint8Array(buffer),
+    body: file,
     ...(signal === undefined ? {} : { signal }),
   }, OUTBOUND_UPLOAD_TIMEOUT_MS);
   if (!response.ok) {
@@ -340,7 +339,7 @@ interface BlueskyPublishArgs {
   handle: string;
   did: string;
   caption: string;
-  buffer: Buffer;
+  file: File;
   mimeType: string;
   kind: 'video' | 'image';
   signal?: AbortSignal;
@@ -397,7 +396,7 @@ async function createRecord(
 
 async function publishImage(args: BlueskyPublishArgs): Promise<BlueskyPublished> {
   const session = await openSession(args);
-  const image = await uploadImageBlob(session.accessJwt, args.buffer, args.mimeType, args.signal);
+  const image = await uploadImageBlob(session.accessJwt, args.file, args.mimeType, args.signal);
   const record = await createRecord(session, args.caption, {
     $type: 'app.bsky.embed.images',
     images: [{ alt: '', image }],
@@ -410,7 +409,7 @@ async function startVideoJob(session: BlueskySession, args: BlueskyPublishArgs):
     accessJwt: session.accessJwt,
     pdsHost: session.pdsHost,
     did: session.did,
-    buffer: args.buffer,
+    file: args.file,
     mimeType: args.mimeType,
     filename: 'video.mp4',
     ...(args.signal === undefined ? {} : { signal: args.signal }),

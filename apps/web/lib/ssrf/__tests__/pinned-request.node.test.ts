@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { IncomingMessage } from 'node:http';
+import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
@@ -350,5 +350,103 @@ describe('requestPinned response headers, limits and cancellation', () => {
         maxBytes: 8,
       }),
     ).rejects.toBeInstanceOf(PinnedResponseTooLargeError);
+  });
+});
+
+describe.each([
+  ['bytes', (body: Buffer<ArrayBuffer>) => body],
+  ['blob', (body: Buffer<ArrayBuffer>) => new Blob([body.subarray(0, 100), new Blob([body.subarray(100)])])],
+])('requestPinned upload sent as %s', (_name, bodyOf) => {
+  const BODY = Buffer.from(Uint8Array.from({ length: 5 * 1024 * 1024 + 13 }, (_, index) => (index * 31 + (index >> 8) * 17) % 256));
+  let server: http.Server;
+
+  async function listen(handler: (request: IncomingMessage, response: ServerResponse) => void): Promise<string> {
+    server = http.createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('no port');
+    return `http://upload.invalid:${address.port}/media`;
+  }
+
+  const upload = (url: string, options: { timeoutMs?: number; signal?: AbortSignal } = {}) =>
+    requestPinned(url, ['127.0.0.1'], { method: 'POST', headers: { 'Content-Type': 'video/mp4' }, body: bodyOf(BODY), timeoutMs: 5_000, ...options });
+
+  afterEach(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+
+  it('delivers the exact bytes with their length and no chunked encoding', async () => {
+    const received: Buffer[] = [];
+    let headers: IncomingMessage['headers'] = {};
+    const url = await listen((request, response) => {
+      headers = request.headers;
+      request.on('data', (chunk: Buffer) => received.push(chunk));
+      request.on('end', () => response.end('ok'));
+    });
+    const response = await upload(url);
+    expect(await response.text()).toBe('ok');
+    expect(Buffer.concat(received).equals(BODY)).toBe(true);
+    expect(headers['content-length']).toBe(String(BODY.length));
+    expect(headers['transfer-encoding']).toBeUndefined();
+  });
+
+  it('rejects with the socket error when the server drops the connection midway', async () => {
+    let requests = 0;
+    const url = await listen((request) => {
+      requests += 1;
+      request.once('data', () => request.socket.resetAndDestroy());
+    });
+    await expect(upload(url)).rejects.toMatchObject({ code: expect.stringMatching(/^(ECONNRESET|EPIPE)$/) });
+    expect(requests).toBe(1);
+  });
+
+  it('rejects at the deadline when the server stops reading', async () => {
+    const url = await listen((request) => {
+      request.pause();
+    });
+    await expect(upload(url, { timeoutMs: 200 })).rejects.toThrow('timeout');
+  });
+
+  it('stops the upload when the caller aborts', async () => {
+    const controller = new AbortController();
+    const url = await listen((request) => {
+      request.on('error', () => undefined);
+      request.once('data', () => controller.abort(new Error('caller cancelled')));
+    });
+    await expect(upload(url, { signal: controller.signal })).rejects.toThrow('caller cancelled');
+  });
+
+  it('returns an answer sent before the whole body was read', async () => {
+    const url = await listen((request, response) => {
+      request.resume();
+      response.writeHead(413).end('too large');
+    });
+    const response = await upload(url);
+    expect(response.status).toBe(413);
+    expect(await response.text()).toBe('too large');
+  });
+});
+
+describe('requestPinned blob body read failure', () => {
+  it('rejects with the read error instead of waiting for the deadline', async () => {
+    const server = http.createServer((request) => {
+      request.resume();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('no port');
+    const body = new Blob([Buffer.alloc(1024, 1)]);
+    body.slice = () => ({ arrayBuffer: async () => { throw new Error('blob read failed'); } }) as unknown as Blob;
+    try {
+      await expect(
+        requestPinned(`http://upload.invalid:${address.port}/media`, ['127.0.0.1'], {
+          method: 'POST', body, timeoutMs: 2_000,
+        }),
+      ).rejects.toThrow('blob read failed');
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 });

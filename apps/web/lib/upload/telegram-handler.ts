@@ -65,7 +65,6 @@ export async function handleTelegramUpload(
     return rejected(`Caption exceeds the Telegram ${TELEGRAM_CAPTION_MAX_LENGTH}-character limit`);
   }
 
-  const buffer = Buffer.from(await rawFile.arrayBuffer());
   const supabase = createSupabaseServiceClient();
   const results: TelegramAccountResult[] = [];
 
@@ -84,7 +83,7 @@ export async function handleTelegramUpload(
         botToken,
         chatId: accountId,
         kind: media.kind,
-        file: new Blob([buffer], { type: rawFile.type }),
+        file: rawFile,
         filename: rawFile.name === '' ? 'file' : rawFile.name,
         caption,
         signal,

@@ -104,7 +104,7 @@ function youtubeProtocol(context: YouTubeUploadContext): ResumableProtocol<YouTu
         headers: {
           Authorization: await bearer(),
           'Content-Type': 'application/json; charset=UTF-8',
-          'X-Upload-Content-Length': String(bytes.length),
+          'X-Upload-Content-Length': String(bytes.size),
           'X-Upload-Content-Type': context.contentType,
         },
         body: JSON.stringify(youtubeInsertBody(context.metadata, context.publishAt)),
@@ -118,7 +118,7 @@ function youtubeProtocol(context: YouTubeUploadContext): ResumableProtocol<YouTu
       if (location === null || !location.startsWith('https://')) {
         throw fail('YouTube upload session returned no location', 502, true);
       }
-      return { kind: 'youtube', v: 1, sessionUri: location, offset: 0, total: bytes.length, restarts: 0 };
+      return { kind: 'youtube', v: 1, sessionUri: location, offset: 0, total: bytes.size, restarts: 0 };
     },
     async verify(state, signal) {
       const response = await fetchFn(state.sessionUri, {
@@ -135,7 +135,7 @@ function youtubeProtocol(context: YouTubeUploadContext): ResumableProtocol<YouTu
       const response = await fetchFn(state.sessionUri, {
         method: 'PUT',
         headers: { Authorization: await bearer(), 'Content-Type': context.contentType, 'Content-Range': range },
-        body: bytes.subarray(state.offset, end) as Uint8Array<ArrayBuffer>,
+        body: bytes.slice(state.offset, end),
         redirect: 'manual',
         signal,
       });
