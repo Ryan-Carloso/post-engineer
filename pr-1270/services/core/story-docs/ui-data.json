@@ -9,25 +9,25 @@
         "ui-data--beta-usage-admitted": {
           "id": "ui-data--beta-usage-admitted",
           "name": "BetaUsageCard admitted",
-          "snippet": "const BetaUsageAdmitted = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard\n      state={{ kind: 'admitted', published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}\n      {...LINKS}\n    />\n  </div>\n);",
+          "snippet": "const BetaUsageAdmitted = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard\n      state={{ kind: 'admitted', published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}\n     \n    />\n  </div>\n);",
           "template": [
-            "const BetaUsageAdmitted = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard\n      state={{ kind: 'admitted', published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}\n      {...LINKS}\n    />\n  </div>\n);"
+            "const BetaUsageAdmitted = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard\n      state={{ kind: 'admitted', published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}\n     \n    />\n  </div>\n);"
           ]
         },
         "ui-data--beta-usage-waiting": {
           "id": "ui-data--beta-usage-waiting",
           "name": "BetaUsageCard waiting",
-          "snippet": "const BetaUsageWaiting = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard state={{ kind: 'waiting' }} {...LINKS} />\n  </div>\n);",
+          "snippet": "const BetaUsageWaiting = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard state={{ kind: 'waiting' }} />\n  </div>\n);",
           "template": [
-            "const BetaUsageWaiting = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard state={{ kind: 'waiting' }} {...LINKS} />\n  </div>\n);"
+            "const BetaUsageWaiting = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard state={{ kind: 'waiting' }} />\n  </div>\n);"
           ]
         },
         "ui-data--community-links-story": {
           "id": "ui-data--community-links-story",
           "name": "CommunityLinks",
-          "snippet": "const CommunityLinksStory = () => (\n  <div style={{ maxWidth: 360 }}>\n    <CommunityLinks {...LINKS} />\n  </div>\n);",
+          "snippet": "const CommunityLinksStory = () => (\n  <div style={{ maxWidth: 360 }}>\n    <CommunityLinks />\n  </div>\n);",
           "template": [
-            "const CommunityLinksStory = () => (\n  <div style={{ maxWidth: 360 }}>\n    <CommunityLinks {...LINKS} />\n  </div>\n);"
+            "const CommunityLinksStory = () => (\n  <div style={{ maxWidth: 360 }}>\n    <CommunityLinks />\n  </div>\n);"
           ]
         },
         "ui-data--agent-logos-story": {
