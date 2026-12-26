@@ -8,8 +8,6 @@ import type {
   LiveSessionResponse,
   LiveSessionView,
   PairingCodeResponse,
-  SetRumbleLiveKeyBody,
-  SetRumbleLiveKeyResponse,
 } from '@/lib/contracts/live';
 import {
   LIVE_PROVIDER_LABEL,
@@ -50,7 +48,7 @@ export type LiveOutcome<T> =
 
 export interface LiveServiceDeps {
   store: LiveStore;
-  accessToken: (userId: string, provider: Exclude<LiveProvider, 'rumble'>, accountId: string) => Promise<string>;
+  accessToken: (userId: string, provider: LiveProvider, accountId: string) => Promise<string>;
   fetchFn?: LiveFetch;
   now?: () => Date;
   encryptConnection?: (connection: LiveConnection) => string;
@@ -296,19 +294,6 @@ export class LiveService {
     destination: LiveDestinationRow,
     categoryId?: number,
   ): Promise<CreatedProviderLive> {
-    if (destination.provider === 'rumble') {
-      const encrypted = await this.deps.store.getRumbleConnection(userId, destination.provider_account_id);
-      if (encrypted === undefined) {
-        throw new Error('The Rumble account is not connected. Connect it first, then create the live again.');
-      }
-      if (encrypted === null) {
-        throw new Error(
-          'No Rumble static stream key is saved for this account. Save the static stream URL and key first, then create the live again.',
-        );
-      }
-      const connection = this.decrypt(encrypted);
-      return { externalId: destination.provider_account_id, externalStreamId: null, permalink: null, connection };
-    }
     const accessToken = await this.deps.accessToken(userId, destination.provider, destination.provider_account_id);
     const input = {
       accessToken,
@@ -436,7 +421,7 @@ export class LiveService {
   private async endDestination(userId: string, destination: LiveDestinationRow): Promise<boolean> {
     const store = this.deps.store;
     try {
-      if (destination.provider !== 'rumble' && destination.provider !== 'kick') {
+      if (destination.provider !== 'kick') {
         if (destination.external_id === null) {
           throw new Error(`The ${LIVE_PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
         }
@@ -460,16 +445,4 @@ export class LiveService {
     }
   }
 
-  async setRumbleKey(
-    caller: LiveCaller,
-    body: SetRumbleLiveKeyBody,
-  ): Promise<LiveOutcome<SetRumbleLiveKeyResponse>> {
-    const encrypted = this.encrypt({ streamUrl: body.streamUrl, streamKey: body.streamKey });
-    const saved = await this.deps.store.setRumbleConnection(caller.userId, body.accountId, encrypted);
-    if (!saved) {
-      return failure(404, 'Rumble account not found. Connect the Rumble account first, then save its static stream key.', 'LIVE_ACCOUNT_NOT_FOUND');
-    }
-    const accountId = body.accountId;
-    return { ok: true, value: { success: true, accountId, configured: true } };
-  }
 }

@@ -25,14 +25,6 @@
     {
       "args": {
         "action": "connect",
-        "provider": "rumble",
-        "channelId": "c1",
-        "accessToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      }
-    },
-    {
-      "args": {
-        "action": "connect",
         "provider": "telegram",
         "botToken": "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         "chatId": "-1001234567890",

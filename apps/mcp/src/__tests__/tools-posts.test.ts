@@ -64,7 +64,6 @@ const SLOT_DETAIL = {
     pinterestAccountIds: [],
     pinterestBoardId: null,
     threespeakAccountIds: [],
-    rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
     tumblrAccountIds: [], ghostAccountIds: [],

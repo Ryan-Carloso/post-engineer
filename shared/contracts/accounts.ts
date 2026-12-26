@@ -94,14 +94,6 @@ const ThreespeakAccountSchema = z.object({
   ...accountTimestamps,
 });
 
-const RumbleAccountSchema = z.object({
-  provider: z.literal('rumble'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  ...accountTimestamps,
-});
-
 const FanvueAccountSchema = z.object({
   provider: z.literal('fanvue'),
   recordId: z.string(),
@@ -140,7 +132,6 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   FacebookAccountSchema,
   PinterestAccountSchema,
   ThreespeakAccountSchema,
-  RumbleAccountSchema,
   FanvueAccountSchema,
   KickAccountSchema,
   TelegramAccountSchema,
@@ -290,12 +281,6 @@ export const ThreespeakConnectResponseSchema = z.object({
   username: z.string(),
 });
 
-export const RumbleConnectResponseSchema = z.object({
-  success: z.literal(true),
-  accountId: z.string(),
-  channelId: z.string(),
-});
-
 export const TelegramConnectResponseSchema = z.object({
   success: z.literal(true),
   accountId: z.string(),
@@ -372,7 +357,6 @@ export const PersonaPublishingAccountsSchema = z.object({
   facebook: z.array(z.string()),
   pinterest: z.array(z.string()),
   '3speak': z.array(z.string()),
-  rumble: z.array(z.string()),
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
   tumblr: z.array(z.string()),

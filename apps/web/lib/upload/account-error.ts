@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, BloggerError, DevtoError, GhostError, HashnodeError, RumbleError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, BloggerError, DevtoError, GhostError, HashnodeError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { MastodonError } from '@/lib/mastodon';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
@@ -300,7 +300,6 @@ function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof HashnodeError) return hashnodeErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'rc_quota') return 'rc_quota';
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
-  if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';
   return null;
 }

@@ -40,7 +40,6 @@ vi.mock('@/lib/api', () => ({
 }));
 
 vi.mock('@/lib/social-accounts-queries', () => ({
-  useRumbleAccountsQuery: vi.fn(),
   useTelegramAccountsQuery: vi.fn(),
   useTumblrAccountsQuery: vi.fn(),
   useGhostAccountsQuery: vi.fn(),
@@ -195,7 +194,7 @@ import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
-import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { useInstagramOAuth } from '@/lib/oauth/instagram-handler';
@@ -229,7 +228,6 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(usePinterestAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useTumblrAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useGhostAccountsQuery, { partial: true }).mockReturnValue(failed);
@@ -282,7 +280,6 @@ beforeEach(() => {
   vi.mocked(usePinterestOAuth).mockReturnValue(pinterestOAuth);
   vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useFanvueOAuth).mockReturnValue(fanvueOAuth);
-  vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTumblrAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTumblrOAuth).mockReturnValue(tumblrOAuth);
@@ -334,7 +331,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(19);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(18);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -355,7 +352,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(19);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(18);
   });
 
   it('shows YouTube accounts list when authenticated with accounts', () => {
@@ -1105,205 +1102,6 @@ describe('Fanvue accounts section', () => {
   });
 });
 
-describe('Rumble accounts section', () => {
-  async function submitRumbleConnect(status: number, body: unknown) {
-    const fetchMock = vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => body }));
-    vi.stubGlobal('fetch', fetchMock);
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(connectButton('rumble'));
-    fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
-    fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
-    fireEvent.click(screen.getByTestId('rumble-connect-button'));
-    return fetchMock;
-  }
-
-  it('renders the section with its localized copy and opens the credential dialog from its button', async () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getByText('accounts.rumbleLabel')).toBeTruthy();
-    expect(screen.getByText('accounts.rumbleDescription')).toBeTruthy();
-    fireEvent.click(connectButton('rumble'));
-    expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
-    expect(screen.getByTestId('rumble-password-input')).toBeTruthy();
-  });
-
-  it('lists each connected channel, marking a stored name or the channel id', () => {
-    vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({
-      data: {
-        authenticated: true,
-        accounts: [
-          { provider: 'rumble', recordId: 'r1', providerAccountId: 'chan-1', accountName: 'My Channel', connectedAt: 0, lastUsed: 0 },
-          { provider: 'rumble', recordId: 'r2', providerAccountId: 'chan-2', accountName: null, connectedAt: 0, lastUsed: 0 },
-        ],
-      },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    const cards = screen.getAllByTestId('account-card').filter((el) => el.getAttribute('data-provider') === 'rumble');
-    expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveAttribute('data-label-origin', 'stored');
-    expect(cards[1]).toHaveAttribute('data-label-origin', 'provider_id');
-    expect(screen.getByText('My Channel')).toBeTruthy();
-    expect(screen.getByText('chan-2')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'accounts.connectAnother' }).length).toBeGreaterThan(0);
-  });
-
-  it('renders the dialog copy and starts closed with empty fields', async () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument();
-    fireEvent.click(connectButton('rumble'));
-    expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
-    expect(screen.getByText('accounts.rumbleConnectTitle')).toBeTruthy();
-    expect(screen.getByText('accounts.rumbleConnectHint')).toBeTruthy();
-    expect(screen.getByText('accounts.rumbleChannelLabel')).toBeTruthy();
-    expect(screen.getByText('accounts.rumbleTokenLabel')).toBeTruthy();
-    expect(screen.getByText('accounts.rumbleConnect')).toBeTruthy();
-    expect(screen.getByText('accounts.rumbleSecurityHint')).toBeTruthy();
-    expect(screen.getByRole('dialog')).toHaveAttribute('aria-labelledby', 'rumble-dialog-title');
-    expect(document.getElementById('rumble-dialog-title')).toHaveTextContent('accounts.rumbleConnectTitle');
-    expect(screen.getByTestId('rumble-handle-input')).toHaveValue('');
-    expect(screen.getByTestId('rumble-password-input')).toHaveValue('');
-  });
-
-  it('closes the Rumble dialog from its close button', async () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(connectButton('rumble'));
-    expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'accounts.closeDialog' }));
-    await waitFor(() => expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument());
-  });
-
-  it('keeps the Rumble connect button disabled until both fields are non-blank', async () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(connectButton('rumble'));
-    const button = await screen.findByTestId('rumble-connect-button');
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByTestId('rumble-handle-input'), { target: { value: '   ' } });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: '   ' } });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
-    expect(button).not.toBeDisabled();
-  });
-
-  it('renders no Rumble cards when the query has no data', () => {
-    vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.queryAllByTestId('account-card')).toHaveLength(0);
-  });
-
-  it('posts trimmed values, closes the dialog and refetches on success', async () => {
-    const refetch = vi.fn();
-    vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({
-      data: { authenticated: true, accounts: [] },
-      isLoading: false,
-      error: null,
-      refetch,
-    });
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true }) }));
-    vi.stubGlobal('fetch', fetchMock);
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(connectButton('rumble'));
-    fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: '  chan-1  ' } });
-    fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
-    fireEvent.click(screen.getByTestId('rumble-connect-button'));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/rumble-connect');
-    expect(init.method).toBe('POST');
-    expect((init.body as FormData).get('channelId')).toBe('chan-1');
-    await waitFor(() => expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument());
-    expect(refetch).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('rumble-connect-error')).not.toBeInTheDocument();
-  });
-
-  it('disables the connect button while the request is pending and re-enables it after', async () => {
-    let resolveFetch: (value: unknown) => void = () => undefined;
-    const fetchMock = vi.fn(
-      () => new Promise((resolve) => { resolveFetch = resolve as (value: unknown) => void; }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(connectButton('rumble'));
-    fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
-    fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
-    fireEvent.click(screen.getByTestId('rumble-connect-button'));
-    await waitFor(() => expect(screen.getByTestId('rumble-connect-button')).toBeDisabled());
-    resolveFetch({ ok: true, status: 200, json: async () => ({ success: true }) });
-    await waitFor(() => expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument());
-  });
-
-  it('reports a dead hub session (401), shows the error text and clears the token', async () => {
-    const notify = vi.mocked(notifyIfSessionExpired);
-    notify.mockClear();
-    const fetchMock = await submitRumbleConnect(401, { success: false, error: 'Authentication required.' });
-    expect(await screen.findByTestId('rumble-connect-error')).toHaveTextContent('accounts.rumbleConnectError');
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(notify).mock.calls[0][0]).toMatchObject({ status: 401 });
-    expect(screen.getByTestId('rumble-password-input')).toHaveValue('');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the error text when the connect request throws', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(connectButton('rumble'));
-    fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
-    fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
-    fireEvent.click(screen.getByTestId('rumble-connect-button'));
-    expect(await screen.findByTestId('rumble-connect-error')).toHaveTextContent('accounts.rumbleConnectError');
-  });
-
-  it('names the stored channel in the disconnect dialog', async () => {
-    const mutateAsync = vi.fn().mockResolvedValue({ success: true });
-    vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
-    vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({
-      data: { authenticated: true, accounts: [{ provider: 'rumble', recordId: 'r1', providerAccountId: 'chan-1', accountName: 'My Channel', connectedAt: 0, lastUsed: 0 }] },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getByTestId('rumble-disconnect-button'));
-    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent('My Channel');
-  });
-
-  it('posts channelId + accessToken to /api/rumble-connect and shows the error on a 400', async () => {
-    const fetchMock = await submitRumbleConnect(400, { success: false, error: 'bad token' });
-    expect(await screen.findByTestId('rumble-connect-error')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/rumble-connect');
-    const form = init.body as FormData;
-    expect(form.get('channelId')).toBe('chan-1');
-    expect(form.get('accessToken')).toBe('a'.repeat(40));
-  });
-
-  it('reports a Rumble disconnect failure for that provider', async () => {
-    const mutateAsync = vi.fn().mockResolvedValue({ success: false });
-    vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
-    vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({
-      data: { authenticated: true, accounts: [{ provider: 'rumble', recordId: 'r1', providerAccountId: 'chan-1', accountName: 'My Channel', connectedAt: 0, lastUsed: 0 }] },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getByTestId('rumble-disconnect-button'));
-    await screen.findByTestId('confirm-dialog');
-    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
-    await waitFor(() => expect(reportAccountDisconnectFailed).toHaveBeenCalledWith('rumble', 'rejected'));
-  });
-});
-
 describe('Dev.to accounts section', () => {
   it('renders the section, lists a connected account by username and opens the api key dialog', async () => {
     vi.mocked(useDevtoAccountsQuery, { partial: true }).mockReturnValue({
@@ -1526,18 +1324,6 @@ describe('error state wiring — broken cards offer reconnect, healthy cards kee
         const healthy = { provider: 'bluesky', recordId: 'r-ok', did: 'did:plc:ok', handle: 'ok.bsky.social', status: 'ok', connectedAt: 0, lastUsed: 0 } as const;
         const accounts = which === 'broken' ? [broken] : which === 'healthy' ? [healthy] : [broken, healthy];
         vi.mocked(useBlueskyAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts }, isLoading: false });
-      },
-    },
-    {
-      type: 'rumble',
-      label: 'accounts.rumbleLabel',
-      inputTestId: 'rumble-handle-input',
-      prefilled: 'chan-broken',
-      setAccounts: (which) => {
-        const broken = { provider: 'rumble', recordId: 'r-broken', providerAccountId: 'chan-broken', accountName: 'chan-broken', status: 'error', connectedAt: 0, lastUsed: 0 } as const;
-        const healthy = { provider: 'rumble', recordId: 'r-ok', providerAccountId: 'chan-ok', accountName: 'chan-ok', status: 'ok', connectedAt: 0, lastUsed: 0 } as const;
-        const accounts = which === 'broken' ? [broken] : which === 'healthy' ? [healthy] : [broken, healthy];
-        vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts }, isLoading: false, error: null, refetch: vi.fn() });
       },
     },
     {

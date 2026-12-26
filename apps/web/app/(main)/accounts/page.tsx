@@ -18,7 +18,6 @@ import {
   LinkedinAccountsSection,
   MastodonAccountsSection,
   PinterestAccountsSection,
-  RumbleAccountsSection,
   TelegramAccountsSection,
   GhostAccountsSection,
   ThreadsAccountsSection,
@@ -48,7 +47,6 @@ export default function AccountsPage(): ReactNode {
           <KickAccountsSection />
           <TumblrAccountsSection />
           <ThreespeakAccountsSection />
-          <RumbleAccountsSection />
           <TelegramAccountsSection />
           <GhostAccountsSection />
           <WordpressAccountsSection />

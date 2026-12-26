@@ -22,7 +22,6 @@ export const CONNECT_URL_ERRORS = {
   AUTHENTICATION_REQUIRED: 'authentication_required',
   INVALID_JSON_BODY: 'invalid_json_body',
   BLUESKY_REQUIRES_APP_PASSWORD: 'bluesky_requires_app_password',
-  RUMBLE_REQUIRES_ACCESS_TOKEN: 'rumble_requires_access_token',
   TELEGRAM_REQUIRES_BOT_TOKEN: 'telegram_requires_bot_token',
   GHOST_REQUIRES_ADMIN_API_KEY: 'ghost_requires_admin_api_key',
   WORDPRESS_REQUIRES_APPLICATION_PASSWORD: 'wordpress_requires_application_password',
@@ -41,7 +40,6 @@ export type ConnectUrlErrorCode =
 const DIRECT_CONNECT_ERRORS: Record<DirectConnectProvider, ConnectUrlErrorCode> = {
   bluesky: CONNECT_URL_ERRORS.BLUESKY_REQUIRES_APP_PASSWORD,
   '3speak': CONNECT_URL_ERRORS.INVALID_PROVIDER,
-  rumble: CONNECT_URL_ERRORS.RUMBLE_REQUIRES_ACCESS_TOKEN,
   telegram: CONNECT_URL_ERRORS.TELEGRAM_REQUIRES_BOT_TOKEN,
   ghost: CONNECT_URL_ERRORS.GHOST_REQUIRES_ADMIN_API_KEY,
   wordpress: CONNECT_URL_ERRORS.WORDPRESS_REQUIRES_APPLICATION_PASSWORD,

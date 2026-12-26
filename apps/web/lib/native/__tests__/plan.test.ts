@@ -64,7 +64,7 @@ describe('planNative', () => {
   });
 
   it('leaves every network without native scheduling to the alarm', () => {
-    for (const provider of ['instagram', 'threads', 'linkedin', 'pinterest', 'telegram', 'bluesky', '3speak', 'rumble']) {
+    for (const provider of ['instagram', 'threads', 'linkedin', 'pinterest', 'telegram', 'bluesky', '3speak']) {
       expect(plan(provider, 'upload', at(1))).toBe('alarm');
     }
   });

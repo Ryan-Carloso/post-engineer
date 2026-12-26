@@ -73,7 +73,6 @@ vi.mock('@/lib/i18n/provider', () => ({
         'accounts.pinterestDescription': 'Publish video Pins to your Pinterest boards.',
         'accounts.fanvueDescription': 'Publish videos to your Fanvue account.',
         'accounts.threespeakDescription': 'Publish videos to the Hive blockchain and earn HIVE rewards.',
-        'accounts.rumbleDescription': 'Publish videos to your Rumble channel with a manually issued access token.',
         'accounts.blueskyConnectTitle': 'Connect your Bluesky account',
         'accounts.blueskyConnectHint':
           'Create an app password under Settings → Privacy → App passwords and paste it below to publish videos.',
@@ -94,15 +93,6 @@ vi.mock('@/lib/i18n/provider', () => ({
         'accounts.threespeakCredentialRejected': '3Speak rejected this username or posting key — check both and try again.',
         'accounts.threespeakSecurityHint':
           'Your posting key is stored encrypted. Never paste your owner, active, or master password — only the posting key.',
-        'accounts.rumbleConnectTitle': 'Connect Rumble',
-        'accounts.rumbleConnectHint':
-          'Rumble has no OAuth: request the 40-character access token by emailing bd@rumble.com, then paste it here with your channel ID. The token is stored encrypted and never shown again.',
-        'accounts.rumbleChannelLabel': 'Channel ID',
-        'accounts.rumbleTokenLabel': 'Access token',
-        'accounts.rumbleConnect': 'Connect Rumble',
-        'accounts.rumbleSecurityHint':
-          'The access token is like a password for your Rumble account: anyone with it can upload as you. Keep it private — if it leaks, email Rumble to revoke it.',
-        'accounts.rumbleConnectError': 'Could not connect Rumble. Check the channel ID and the 40-character access token.',
         'accounts.telegramErrorIsGroup': 'That chat is a group, not a channel. Pick Group above and try again.',
         'pricing.whatsappHelp': 'Hi, I need help with Post Engineer.',
         'access.communityQuestions': 'Questions? Talk to us',
@@ -150,7 +140,7 @@ import {
 import { ONBOARDING_WIZARD_SEEN_KEY, ONBOARDING_WIZARD_SEEN_METADATA_KEY } from '@/lib/onboarding-wizard-keys';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
-const PROVIDERS = ['YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', 'Fanvue', '3Speak', 'Rumble'];
+const PROVIDERS = ['YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', 'Fanvue', '3Speak'];
 
 const YOUTUBE_ACCOUNT = {
   provider: 'youtube',
@@ -329,15 +319,6 @@ const TELEGRAM_ACCOUNT = {
   lastUsed: 1,
 } as const;
 
-const RUMBLE_ACCOUNT = {
-  provider: 'rumble',
-  recordId: 'rec-rumble-1',
-  channelId: 'ch-1',
-  channelName: 'Rumble Channel',
-  connectedAt: 1,
-  lastUsed: 1,
-} as const;
-
 let accountResponseQueue: Array<Array<Record<string, unknown>>> = [];
 let accountFetchFails = false;
 let connectResponse: { ok: boolean; status?: number; body: unknown } = { ok: true, body: { success: true } };
@@ -362,7 +343,7 @@ function installStep2Mocks() {
     if (url === '/api/google-oauth/start') {
       return { ok: true, json: async () => ({ success: true, auth_url: 'https://accounts.google.com/o/oauth2/auth' }) } as Response;
     }
-    if (url === '/api/bluesky-connect' || url === '/api/threespeak-connect' || url === '/api/rumble-connect' || url === '/api/telegram-connect') {
+    if (url === '/api/bluesky-connect' || url === '/api/threespeak-connect' || url === '/api/telegram-connect') {
       return {
         ok: connectResponse.ok,
         status: connectResponse.status ?? (connectResponse.ok ? 200 : 400),
@@ -680,28 +661,6 @@ describe('OnboardingWizard connect screen', () => {
     const body = postCall?.[1]?.body as FormData;
     expect(body.get('username')).toBe('alice');
     expect(body.get('postingKey')).toBe('wrong-key');
-  });
-
-  it('connects Rumble inline with channel ID plus access token', async () => {
-    const user = userEvent.setup();
-    accountResponseQueue = [[], [RUMBLE_ACCOUNT as unknown as Record<string, unknown>]];
-    const dialog = await openStep2List();
-    await user.click(screen.getByTestId('onboarding-provider-rumble'));
-    await user.type(screen.getByTestId('rumble-handle-input'), 'ch-1');
-    await user.type(screen.getByTestId('rumble-password-input'), 't'.repeat(40));
-    await user.click(screen.getByTestId('rumble-connect-button'));
-    await waitFor(() => {
-      expect(fetchMock.mock.calls.some(([url]) => url === '/api/rumble-connect')).toBe(true);
-    });
-    const postCall = fetchMock.mock.calls.find(([url]) => url === '/api/rumble-connect');
-    const body = postCall?.[1]?.body as FormData;
-    expect(body.get('channelId')).toBe('ch-1');
-    expect(body.get('accessToken')).toBe('t'.repeat(40));
-    await waitFor(() => {
-      expect(within(dialog).getByText('Connected')).toBeInTheDocument();
-    });
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    expect(within(dialog).getByText('Your first post')).toBeInTheDocument();
   });
 
   it('connects Telegram inline with the setup guide, sending the picked kind', async () => {

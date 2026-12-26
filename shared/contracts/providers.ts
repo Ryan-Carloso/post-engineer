@@ -7,7 +7,6 @@ export const SOCIAL_PROVIDERS = [
   'facebook',
   'pinterest',
   '3speak',
-  'rumble',
   'fanvue',
   'telegram',
   'tumblr',
@@ -29,7 +28,6 @@ export const ACCOUNT_PROVIDERS = [
   'facebook',
   'pinterest',
   '3speak',
-  'rumble',
   'fanvue',
   'telegram',
   'tumblr',
@@ -59,7 +57,6 @@ export const PROVIDER_TOKEN_RENEWAL = {
   facebook: 'refresh-token',
   pinterest: 'refresh-token',
   '3speak': 'stored-credential',
-  rumble: 'stored-credential',
   fanvue: 'refresh-token',
   telegram: 'stored-credential',
   tumblr: 'refresh-token',
@@ -87,7 +84,7 @@ export const TOKEN_REFRESH_PROVIDERS: readonly TokenRefreshProvider[] = SOCIAL_P
 
 export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
 
-export const LIVE_PROVIDERS = ['youtube', 'facebook', 'rumble', 'kick'] as const satisfies readonly AccountProvider[];
+export const LIVE_PROVIDERS = ['youtube', 'facebook', 'kick'] as const satisfies readonly AccountProvider[];
 export type LiveProvider = (typeof LIVE_PROVIDERS)[number];
 export type NativeProvider = (typeof NATIVE_PROVIDERS)[number];
 
@@ -103,7 +100,7 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'ghost', 'wordpress', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
+export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'telegram', 'ghost', 'wordpress', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
 export const WEB_ONLY_CONNECT_PROVIDERS = ['mastodon'] as const satisfies readonly AccountProvider[];
@@ -143,7 +140,6 @@ export const PROVIDER_MEDIA_CAPABILITIES = {
   facebook: { image: true, video: true, text: false, maxItems: 1 },
   pinterest: { image: true, video: true, text: false, maxItems: 1 },
   '3speak': { image: false, video: true, text: false, maxItems: 1 },
-  rumble: { image: false, video: true, text: false, maxItems: 1 },
   fanvue: { image: false, video: true, text: false, maxItems: 1 },
   telegram: { image: true, video: true, text: false, maxItems: 1 },
   tumblr: { image: true, video: true, text: false, maxItems: 1 },
@@ -177,7 +173,7 @@ export function isTextOnlyProvider(value: unknown): value is TextOnlyProvider {
   return typeof value === 'string' && (TEXT_ONLY_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'ghost', 'wordpress', 'blogger', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
+export const TITLE_PROVIDERS = ['youtube', 'fanvue', 'ghost', 'wordpress', 'blogger', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
 type TitleProvider = (typeof TITLE_PROVIDERS)[number];
 
 export function isTitleProvider(value: unknown): value is TitleProvider {
@@ -206,7 +202,7 @@ export function isCommentProvider(value: unknown): value is CommentProvider {
   return typeof value === 'string' && (COMMENT_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const EMBED_PROVIDERS = ['youtube', 'instagram', 'facebook', 'threads', 'telegram', 'rumble', '3speak', 'pinterest', 'linkedin'] as const satisfies readonly SocialProvider[];
+export const EMBED_PROVIDERS = ['youtube', 'instagram', 'facebook', 'threads', 'telegram', '3speak', 'pinterest', 'linkedin'] as const satisfies readonly SocialProvider[];
 export type EmbedProvider = (typeof EMBED_PROVIDERS)[number];
 
 export const PUBLISH_ACCOUNT_FIELDS = {
@@ -218,7 +214,6 @@ export const PUBLISH_ACCOUNT_FIELDS = {
   facebook: 'facebookAccountIds',
   pinterest: 'pinterestAccountIds',
   '3speak': 'threespeakAccountIds',
-  rumble: 'rumbleAccountIds',
   fanvue: 'fanvueAccountIds',
   telegram: 'telegramAccountIds',
   tumblr: 'tumblrAccountIds',
@@ -239,7 +234,6 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   facebook: 'facebook_account_ids',
   pinterest: 'pinterest_account_ids',
   '3speak': 'threespeak_account_ids',
-  rumble: 'rumble_account_ids',
   fanvue: 'fanvue_account_ids',
   telegram: 'telegram_account_ids',
   tumblr: 'tumblr_account_ids',

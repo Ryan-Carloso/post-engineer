@@ -494,11 +494,11 @@ describe('MetricsCharts', () => {
       return [item.textContent, span?.className, span?.style.backgroundColor];
     });
     expect(swatches).toEqual([
-      ['alpha', 'size-2.5 shrink-0 rounded-none [clip-path:polygon(50%_0,100%_35%,79%_100%,21%_100%,0_35%)]', 'var(--chart-4)'],
-      ['delta', 'size-2.5 shrink-0 rotate-45 rounded-[2px]', 'var(--chart-1)'],
-      ['epsilon', 'size-2.5 shrink-0 rounded-full', 'var(--chart-2)'],
+      ['alpha', 'size-2.5 shrink-0 rounded-none [clip-path:polygon(50%_0,100%_35%,79%_100%,21%_100%,0_35%)]', 'var(--chart-3)'],
+      ['delta', 'size-2.5 shrink-0 rounded-full', 'var(--chart-5)'],
+      ['epsilon', 'size-2.5 shrink-0 rounded-full', 'var(--chart-1)'],
       ['Facebook', 'size-2.5 shrink-0 rotate-45 rounded-[2px]', 'var(--chart-1)'],
-      ['Telegram', 'size-2.5 shrink-0 rounded-none [clip-path:polygon(50%_0,100%_100%,0_100%)]', 'var(--chart-1)'],
+      ['Telegram', 'size-2.5 shrink-0 rotate-45 rounded-[2px]', 'var(--chart-5)'],
       ['YouTube', 'size-2.5 shrink-0 rounded-full', 'var(--chart-1)'],
     ]);
     const series = card.getAllByTestId('scatter-series').map((el) => [
@@ -507,19 +507,19 @@ describe('MetricsCharts', () => {
       el.getAttribute('data-strokewidth'), el.getAttribute('data-animation'), el.getAttribute('data-classname'),
     ]);
     expect(series).toEqual([
-      ['alpha', 'var(--chart-4)', 'star', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
-      ['delta', 'var(--chart-1)', 'diamond', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
-      ['epsilon', 'var(--chart-2)', 'circle', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
+      ['alpha', 'var(--chart-3)', 'star', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
+      ['delta', 'var(--chart-5)', 'circle', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
+      ['epsilon', 'var(--chart-1)', 'circle', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
       ['Facebook', 'var(--chart-1)', 'diamond', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
-      ['Telegram', 'var(--chart-1)', 'triangle', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
+      ['Telegram', 'var(--chart-5)', 'diamond', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
       ['YouTube', 'var(--chart-1)', 'circle', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
     ]);
     expect(JSON.parse(card.getByTestId('chart-container').getAttribute('data-config') ?? '{}')).toEqual({
-      alpha: { label: 'alpha', color: 'var(--chart-4)' },
-      delta: { label: 'delta', color: 'var(--chart-1)' },
-      epsilon: { label: 'epsilon', color: 'var(--chart-2)' },
+      alpha: { label: 'alpha', color: 'var(--chart-3)' },
+      delta: { label: 'delta', color: 'var(--chart-5)' },
+      epsilon: { label: 'epsilon', color: 'var(--chart-1)' },
       facebook: { label: 'Facebook', color: 'var(--chart-1)' },
-      telegram: { label: 'Telegram', color: 'var(--chart-1)' },
+      telegram: { label: 'Telegram', color: 'var(--chart-5)' },
       youtube: { label: 'YouTube', color: 'var(--chart-1)' },
     });
     expect(card.getByTestId('scatter-chart')).toHaveAttribute('data-margin', '{"left":8,"right":12,"top":8,"bottom":28}');

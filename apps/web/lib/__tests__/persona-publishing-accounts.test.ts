@@ -101,7 +101,6 @@ describe('getPersonaDefaultAccounts', () => {
       facebook: [],
       pinterest: [],
       '3speak': [],
-      rumble: [],
       fanvue: [],
       telegram: [],
       tumblr: [], ghost: [],
@@ -286,7 +285,6 @@ describe('emptyPersonaDefaultAccounts', () => {
       facebook: [],
       pinterest: [],
       '3speak': [],
-      rumble: [],
       fanvue: [],
       telegram: [],
       tumblr: [], ghost: [],
@@ -368,7 +366,7 @@ describe('prunePublishingAccounts', () => {
   });
 
   it('keeps providers whose connected list is unknown', () => {
-    const accounts = { ...emptyPersonaDefaultAccounts(), youtube: ['UC-1'], rumble: ['chan-1'] };
+    const accounts = { ...emptyPersonaDefaultAccounts(), youtube: ['UC-1'], hashnode: ['pub-1'] };
     expect(prunePublishingAccounts(accounts, { youtube: ['UC-1'] })).toEqual(accounts);
   });
 

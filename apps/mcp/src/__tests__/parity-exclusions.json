@@ -161,9 +161,6 @@
     "POST /api/prompts/[slug]/versions/[version]/restore": {
       "kind": "web-only"
     },
-    "POST /api/rumble-connect": {
-      "kind": "web-session-only"
-    },
     "POST /api/telegram-connect": {
       "kind": "web-session-only"
     },
@@ -175,9 +172,6 @@
     },
     "POST /api/wordpress-connect": {
       "kind": "web-session-only"
-    },
-    "PUT /api/live/rumble-key": {
-      "kind": "bearer-rejected"
     },
     "PUT /api/prompts/[slug]/personas": {
       "kind": "web-only"

@@ -461,7 +461,7 @@ describe('POST /api/media/publish-existing', () => {
   });
 
   it('refuses an image upload for a video-only network before claiming it (400 IMAGE_PROVIDER_UNSUPPORTED)', async () => {
-    const client = fakeSupabase({ socialRows: [{ provider: 'rumble', provider_account_id: 'rb-1' }] });
+    const client = fakeSupabase({ socialRows: [{ provider: 'fanvue', provider_account_id: 'rb-1' }] });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const imageRow = uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' });
     mockUploadStore({ uploadRow: imageRow });
@@ -471,7 +471,7 @@ describe('POST /api/media/publish-existing', () => {
         media: { kind: 'upload', uploadId: UPLOAD_ID },
         title: 'Photo',
         description: 'A photo.',
-        publishing: { mode: 'asap', providers: ['rumble'], accounts: { rumble: ['rb-1'] } },
+        publishing: { mode: 'asap', providers: ['fanvue'], accounts: { fanvue: ['rb-1'] } },
       }),
     );
     expect(response.status).toBe(400);
@@ -920,7 +920,6 @@ describe('POST /api/media/publish-existing', () => {
   it.each([
     { provider: 'pinterest', account: 'p1', extra: { pinterestBoardId: 'b1' } },
     { provider: '3speak', account: 'sp-1', extra: {} },
-    { provider: 'rumble', account: 'rb-1', extra: {} },
     { provider: 'fanvue', account: 'fv-1', extra: {} },
     { provider: 'facebook', account: 'fb-1', extra: {} },
   ] as const)('publishes to $provider without a first comment', async ({ provider, account, extra }) => {

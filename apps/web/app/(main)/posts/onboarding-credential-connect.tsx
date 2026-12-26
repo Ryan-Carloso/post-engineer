@@ -27,7 +27,6 @@ async function credentialFailure(
   const credentialErrorKeys: Record<CredentialProvider, ((code: unknown) => TranslationKey) | null> = {
     bluesky: null,
     '3speak': null,
-    rumble: null,
     telegram: (errorCode) => telegramConnectErrorKey(errorCode, chatKind),
     ghost: ghostConnectErrorKey,
     wordpress: null,

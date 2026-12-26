@@ -101,14 +101,6 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     rateLimitCodes: [],
     contentCodes: [],
   },
-  rumble: {
-    uploadLimit: [],
-    auth: [],
-    content: [],
-    transient: [],
-    rateLimitCodes: [],
-    contentCodes: [],
-  },
   fanvue: {
     uploadLimit: [],
     auth: [],

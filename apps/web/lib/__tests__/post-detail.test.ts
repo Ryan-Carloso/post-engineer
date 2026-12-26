@@ -140,7 +140,7 @@ describe('getSlotPost', () => {
       'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
-      'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, timezone, publish_mode'
+      'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, timezone, publish_mode'
     );
     expect(detail?.slot.status).toBe('ready');
     expect(detail?.schedule.publishMode).toBe('scheduled');
@@ -545,20 +545,6 @@ describe('getSlotPost', () => {
     const legacy = mockSupabase({ ...tables, schedules: { data: SCHEDULE_ROW, error: null } });
     const legacyDetail = await getSlotPost(legacy.supabase, 'slot-1', 'user-1');
     expect(legacyDetail?.schedule.facebookAccountIds).toEqual([]);
-  });
-
-  it('returns the schedule rumble channel ids, empty when the column is absent', async () => {
-    const tables = {
-      scheduled_posts: { data: SLOT_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
-    };
-    const withChannels = mockSupabase({ ...tables, schedules: { data: { ...SCHEDULE_ROW, providers: ['rumble'], rumble_account_ids: ['chan-1', 'chan-2'] }, error: null } });
-    const detail = await getSlotPost(withChannels.supabase, 'slot-1', 'user-1');
-    expect(detail?.schedule.rumbleAccountIds).toEqual(['chan-1', 'chan-2']);
-
-    const legacy = mockSupabase({ ...tables, schedules: { data: SCHEDULE_ROW, error: null } });
-    const legacyDetail = await getSlotPost(legacy.supabase, 'slot-1', 'user-1');
-    expect(legacyDetail?.schedule.rumbleAccountIds).toEqual([]);
   });
 
   it('returns the schedule fanvue account ids, empty when the column is absent', async () => {
