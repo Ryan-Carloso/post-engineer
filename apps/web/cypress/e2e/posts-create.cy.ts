@@ -112,6 +112,7 @@ describe('Posts calendar', () => {
   });
 
   it('drives the calendar: change month, go to today, open seven days from a day', () => {
+    cy.viewport(1440, 900);
     visitPosts();
     const nextMonth = frozenNow();
     nextMonth.setDate(1);
