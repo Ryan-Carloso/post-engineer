@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { presentScheduleList } from './response-shape.js';
+import { listSchedulePage } from './schedule-page.js';
+import { resolveWantedPersona } from './tools-posts.js';
 import { failureSummary, noticeSummary } from './publish-notices.js';
 import { queuedPublishText } from './queued-publish.js';
 import {
@@ -131,41 +133,32 @@ export async function handleListSchedules(
     const message = parsed.error.issues.map((issue) => issue.message).join('; ');
     return { content: [{ type: 'text', text: `Error in schedules · list: ${message}` }], isError: true };
   }
-  const wanted = parsed.data.persona;
+  const { persona: wanted, limit, before } = parsed.data;
   return handleLibraryCall('schedules', 'list', async () => {
     let personasError: unknown = null;
-    const personas =
-      typeof client.listPersonas === 'function'
-        ? Promise.resolve()
-            .then(() => client.listPersonas())
-            .catch((error: unknown) => {
-              personasError = error;
-              return null;
-            })
-        : null;
-    const [raw, personaListing] = await Promise.all([client.listSchedules(), personas]);
-    const names = new Map((personaListing?.personas ?? []).map((persona) => [persona.id, persona.name]));
-    const listing = presentScheduleList(raw) as unknown as Record<string, unknown> & { schedules?: Record<string, unknown>[] };
-    for (const schedule of listing.schedules ?? []) {
-      const personaId = schedule.personaId;
-      const name = typeof personaId === 'string' ? names.get(personaId) : undefined;
-      if (name !== undefined) schedule.persona = name;
-    }
-    listing.schedulesTotal = (listing.schedules ?? []).length;
-    if (wanted === undefined) return listing;
-    const match = [...names].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
-    if (match === undefined) {
-      if (personasError !== null) {
-        throw new Error(
-          `listing personas to resolve "${wanted}" failed: ${getErrorMessage(personasError)}. Call personas (action: list) directly and pass the persona id.`,
-        );
-      }
-      throw new Error(
-        `unknown persona "${wanted}". personas (action: list) shows them: ${[...names.values()].join(', ') || 'none yet'}.`,
-      );
-    }
-    const kept = (listing.schedules ?? []).filter((schedule) => schedule.personaId === match[0]);
-    return { ...listing, schedules: kept, persona: match[1], personaId: match[0], schedulesTotal: kept.length };
+    const listedNames = Promise.resolve()
+      .then(() => client.listPersonas())
+      .then((listing) => new Map(listing.personas.map((persona) => [persona.id, persona.name])))
+      .catch((error: unknown) => {
+        personasError = error;
+        return new Map<string, string>();
+      });
+    const only = wanted === undefined ? undefined : resolveWantedPersona(wanted, await listedNames, personasError);
+    const [page, names] = await Promise.all([
+      listSchedulePage(client, { limit, before, personaId: only?.personaId }),
+      listedNames,
+    ]);
+    const { schedules, total, ...listing } = presentScheduleList(page);
+    return {
+      ...listing,
+      schedules: schedules.map((schedule) => {
+        const personaId = 'personaId' in schedule ? schedule.personaId : null;
+        const persona = typeof personaId === 'string' ? names.get(personaId) : undefined;
+        return persona === undefined ? schedule : { ...schedule, persona };
+      }),
+      schedulesTotal: total,
+      ...only,
+    };
   });
 }
 

@@ -34,7 +34,8 @@ export async function fetchPostsUpTo(
     const pageSize = Math.min(POSTGREST_MAX_ROWS, maxRows - rows.length);
     const { data, error } = await buildQuery().range(rows.length, rows.length + pageSize - 1);
     if (error) return { data: rows, error };
-    const page = data ?? [];
+    if (data === null) break;
+    const page = data;
     rows.push(...page);
     if (page.length < pageSize) break;
   }

@@ -35,7 +35,9 @@ function holds(value: unknown, json: string): boolean {
 
 function orTest(filters: string): Test {
   const tests = splitTopLevel(filters).map((filter): Test => {
-    const [, column, operator, operand] = /^(\w+)\.(is|in|cs)\.(.*)$/.exec(filter) ?? [];
+    const match = /^(\w+)\.(is|in|cs)\.(.*)$/.exec(filter);
+    if (match === null) throw new Error(`posts-table-fake: unsupported filter "${filter}"`);
+    const [, column, operator, operand] = match;
     if (operator === 'is' && operand === 'null') return (row) => row[column] === null;
     if (operator === 'in') return (row) => operand.slice(1, -1).split(',').includes(String(row[column]));
     if (operator === 'cs') return (row) => holds(row[column], operand);
