@@ -55,18 +55,25 @@ export async function removeMedia(
   return { error: messages.length === 0 ? null : { message: messages.join('; ') } };
 }
 
+function signingTime(stableForSeconds: number | undefined): Date {
+  const now = Date.now();
+  return new Date(stableForSeconds === undefined ? now : now - (now % (stableForSeconds * 1000)));
+}
+
 export async function signMediaReadUrl(
   area: MediaArea,
   path: string,
   ttlSeconds: number,
   client?: SupabaseClient,
-  options: { minRemainingMs?: number } = {},
+  options: { minRemainingMs?: number; stableForSeconds?: number } = {},
 ): Promise<string> {
   const key = mediaKey(area, path);
   const owner = client ?? DEFAULT_SERVICE_CLIENT_OWNER;
   const minRemainingMs = effectiveMinRemainingMs(ttlSeconds, options.minRemainingMs);
-  return cachedSignedUrl(owner, `media:${area}:${key}:${ttlSeconds}:${minRemainingMs}`, ttlSeconds, async () => {
-    if ((await headR2Object(key)) !== null) return presignR2Get(key, ttlSeconds);
+  const signedAt = signingTime(options.stableForSeconds);
+  const window = options.stableForSeconds === undefined ? 'now' : signedAt.getTime();
+  return cachedSignedUrl(owner, `media:${area}:${key}:${ttlSeconds}:${minRemainingMs}:${window}`, ttlSeconds, async () => {
+    if ((await headR2Object(key)) !== null) return presignR2Get(key, ttlSeconds, signedAt);
     const { data, error } = await legacyClient(client).storage.from(area).createSignedUrl(path, ttlSeconds);
     if (error !== null || data === null || !data.signedUrl) throw new Error(error?.message ?? 'no url');
     return data.signedUrl;

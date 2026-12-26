@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { ImageIcon } from '@/lib/ui';
 import { logger } from '@/lib/logger';
-import { describeImageSource } from '@/lib/image-source';
+import { describeImageSource, isPublicAssetPath } from '@/lib/image-source';
 
 export interface PersonaAvatarProps {
   avatarUrl?: string;
@@ -15,11 +15,25 @@ export interface PersonaAvatarProps {
   size?: number;
 }
 
-function displayCandidates(avatarUrl?: string, photoUrl?: string): string[] {
-  const urls: string[] = [];
-  if (typeof avatarUrl === 'string' && avatarUrl.length > 0) urls.push(avatarUrl);
-  if (typeof photoUrl === 'string' && photoUrl.length > 0) urls.push(photoUrl);
-  return urls;
+interface AvatarCandidate {
+  url: string;
+  resized: boolean;
+}
+
+function resizedThenOriginal(url: string, optimizerCanFetch: boolean): AvatarCandidate[] {
+  const original = { url, resized: false };
+  return optimizerCanFetch ? [{ url, resized: true }, original] : [original];
+}
+
+function displayCandidates(avatarUrl?: string, photoUrl?: string): AvatarCandidate[] {
+  const candidates: AvatarCandidate[] = [];
+  if (typeof avatarUrl === 'string' && avatarUrl.length > 0) {
+    candidates.push(...resizedThenOriginal(avatarUrl, isPublicAssetPath(avatarUrl)));
+  }
+  if (typeof photoUrl === 'string' && photoUrl.length > 0) {
+    candidates.push(...resizedThenOriginal(photoUrl, photoUrl.startsWith('https://')));
+  }
+  return candidates;
 }
 
 function personaInitials(name: string): string {
@@ -36,7 +50,7 @@ export default function PersonaAvatar({
 }: PersonaAvatarProps) {
   const candidates = displayCandidates(avatarUrl, photoUrl);
   const initials = personaInitials(name);
-  const candidatesKey = candidates.join('|');
+  const candidatesKey = candidates.map((candidate) => candidate.url).join('|');
   const [imageState, setImageState] = useState<{ key: string; failedCount: number; loadedUrl: string | null }>({
     key: candidatesKey,
     failedCount: 0,
@@ -45,7 +59,8 @@ export default function PersonaAvatar({
   const failedCount = imageState.key === candidatesKey ? imageState.failedCount : 0;
   const loadedUrl = imageState.key === candidatesKey ? imageState.loadedUrl : null;
   const loggedEmptyChain = useRef<string | null>(null);
-  const imageUrl = candidates[failedCount];
+  const candidate = candidates[failedCount];
+  const imageUrl = candidate?.url;
   const imageFailed = failedCount >= candidates.length;
 
   useEffect(() => {
@@ -87,9 +102,9 @@ export default function PersonaAvatar({
       <Image
         src={imageUrl}
         alt={name}
-        width={size}
-        height={size}
-        unoptimized
+        width={size * 2}
+        height={size * 2}
+        unoptimized={!candidate.resized}
         onLoad={handleImageLoad}
         onError={handleImageError}
         className={cn('size-full object-cover transition-opacity duration-150', imageLoading && 'opacity-0')}

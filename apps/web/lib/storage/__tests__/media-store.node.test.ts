@@ -132,6 +132,32 @@ describe('signMediaReadUrl', () => {
     expect(url.searchParams.get('X-Amz-Expires')).toBe('3600');
   });
 
+  it('keeps one R2 URL for a whole window, whichever process signs it, then moves on', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(headR2Object).mockResolvedValue({ sizeBytes: 3 });
+      const windowSeconds = 30 * 60;
+      const ttlSeconds = 90 * 60;
+      const windowStart = Math.floor(Date.now() / (windowSeconds * 1000)) * windowSeconds * 1000;
+      const signAt = async (offsetSeconds: number, client = legacy().client): Promise<string> => {
+        vi.setSystemTime(windowStart + offsetSeconds * 1000);
+        return signMediaReadUrl('personas', 'u/p/photo.png', ttlSeconds, client, { stableForSeconds: windowSeconds });
+      };
+      const first = await signAt(1);
+      await expect(signAt(900)).resolves.toBe(first);
+      await expect(signAt(windowSeconds - 1)).resolves.toBe(first);
+      const next = await signAt(windowSeconds);
+      expect(next).not.toBe(first);
+      expect(new URL(first).searchParams.get('X-Amz-Expires')).toBe(String(ttlSeconds));
+      const cached = legacy().client;
+      await expect(signAt(windowSeconds - 1, cached)).resolves.toBe(first);
+      await expect(signAt(windowSeconds, cached)).resolves.toBe(next);
+    } finally {
+      vi.useRealTimers();
+      vi.mocked(headR2Object).mockReset();
+    }
+  });
+
   it('signs the legacy object when R2 does not have it, and throws when that fails', async () => {
     const held = legacy({ signed: 'https://legacy.test/photo' });
     await expect(signMediaReadUrl('personas', 'u/p/photo.png', 60, held.client)).resolves.toBe('https://legacy.test/photo');
