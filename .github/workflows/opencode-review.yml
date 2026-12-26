@@ -318,7 +318,7 @@ jobs:
             if ! .github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL" \
               "PR #$PR_NUMBER review" .github/review/review-prompt.md \
               pr.diff pr-context.md .github/review/review-checklist.md; then
-              echo "Beam chunked review produced no verdict; falling back to the free race. The posted comment names the model that produced the verdict." >&2
+              echo "Primary chunked review ($REVIEW_PRIMARY_MODEL) produced no verdict; falling back to the free race. The posted comment names the model that produced the verdict." >&2
               run_free_race
             fi
           else
