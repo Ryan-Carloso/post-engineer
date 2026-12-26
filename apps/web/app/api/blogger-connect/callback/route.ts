@@ -21,8 +21,8 @@ function errorPopup(code: ErrorCode): NextResponse {
 }
 
 function grantedScopesOf(error: BloggerError): string[] {
-  const detail = error.detail ?? '';
-  if (!detail.startsWith('granted_scopes=')) return [];
+  const detail = error.detail;
+  if (detail === undefined || !detail.startsWith('granted_scopes=')) return [];
   return detail.slice('granted_scopes='.length).split(/\s+/).filter((entry) => entry !== '');
 }
 
