@@ -218,14 +218,28 @@ describe('/api/api-keys endpoints', () => {
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
 
-      const request = new Request('http://localhost:3434/api/api-keys/key-1', {
+      const request = new Request('http://localhost:3434/api/api-keys/11111111-1111-4111-8111-111111111111', {
         method: 'DELETE',
       });
 
-      const response = await DELETE(request, { params: Promise.resolve({ id: 'key-1' }) });
+      const response = await DELETE(request, { params: Promise.resolve({ id: '11111111-1111-4111-8111-111111111111' }) });
       expect(response.status).toBe(200);
       const data = await response.json();
       expect(data.success).toBe(true);
+    });
+
+    it('rejects a non-UUID id with 400 before touching the database', async () => {
+      vi.mocked(requireSupabaseSession).mockResolvedValue({
+        auth: { userId: 'user-1', accessToken: 'token' },
+        error: null,
+      });
+      vi.mocked(createSupabaseServiceClient).mockClear();
+      const response = await DELETE(new Request('http://localhost:3434/api/api-keys/not-a-uuid', { method: 'DELETE' }), {
+        params: Promise.resolve({ id: 'not-a-uuid' }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ success: false, error: 'Invalid key ID.', field: 'id' });
+      expect(vi.mocked(createSupabaseServiceClient)).not.toHaveBeenCalled();
     });
   });
 
@@ -483,8 +497,8 @@ describe('/api/api-keys failure logging', () => {
     } as unknown as SupabaseClient);
 
     const response = await DELETE(
-      new Request('http://localhost:3434/api/api-keys/key-1', { method: 'DELETE' }),
-      { params: Promise.resolve({ id: 'key-1' }) },
+      new Request('http://localhost:3434/api/api-keys/11111111-1111-4111-8111-111111111111', { method: 'DELETE' }),
+      { params: Promise.resolve({ id: '11111111-1111-4111-8111-111111111111' }) },
     );
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(

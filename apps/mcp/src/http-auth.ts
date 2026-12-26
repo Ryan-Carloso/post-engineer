@@ -81,7 +81,7 @@ export async function authenticateHttpRequest(
   const authorization = req.headers.authorization;
   if (authorization === undefined) return null;
   const parts = authorization.split(' ');
-  if (parts.length !== 2 || parts[0] !== 'Bearer') return null;
+  if (parts.length !== 2 || parts[0]?.toLowerCase() !== 'bearer') return null;
   const token = parts[1];
   if (token === undefined || token === '' || token.split('.').length !== 3) return null;
   try {

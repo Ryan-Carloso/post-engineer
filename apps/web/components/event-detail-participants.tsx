@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useCopyText } from "@/lib/use-copy-text";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -218,7 +219,13 @@ function ParticipantActions({
   onRemove,
 }: ParticipantRowProps) {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const { copied, failed, copy } = useCopyText();
   const label = participant.name ?? participant.email;
+  const copyLabel = copied
+    ? "Copied"
+    : failed
+      ? `Could not copy ${participant.email}`
+      : `Copy ${participant.email}`;
 
   return (
     <div
@@ -229,12 +236,12 @@ function ParticipantActions({
     >
       <button
         type="button"
-        aria-label={`Copy ${participant.email}`}
-        title="Copy email"
+        aria-label={copyLabel}
+        title={copied ? "Copied" : failed ? "Could not copy" : "Copy email"}
         className={ACTION_BUTTON_CLASS}
-        onClick={() => void navigator.clipboard?.writeText(participant.email)}
+        onClick={() => copy(participant.email)}
       >
-        <Copy className="size-4" />
+        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
       </button>
       {onToggleOptional && (
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>

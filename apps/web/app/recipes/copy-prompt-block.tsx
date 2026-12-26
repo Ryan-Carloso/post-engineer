@@ -4,11 +4,12 @@ import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { CopyIcon } from '@/components/motion/copy-icon';
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
 import AgentLogos from '@/components/ui/agent-logos';
 
 export default function CopyPromptBlock({ prompt }: { prompt: string }) {
   const { t } = useI18n();
-  const { copied, copy } = useCopyText();
+  const { copied, failed, copy } = useCopyText();
 
   return (
     <section className="mt-12">
@@ -37,6 +38,7 @@ export default function CopyPromptBlock({ prompt }: { prompt: string }) {
           {prompt}
         </pre>
       </div>
+      {failed ? <InlineFieldError className="mt-3" message={t('recipes.copyFailed')} /> : null}
       <p className="mt-4 leading-relaxed text-ink-soft">{t('recipes.copyNext')}</p>
     </section>
   );

@@ -1279,6 +1279,18 @@ describe('GET range mode', () => {
     expect(client.chain.limit).not.toHaveBeenCalled();
   });
 
+  it('rejects a machine range over 62 days with the 30-day machine cap message', async () => {
+    const client = mockRangeClient([]);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const response = await GET(new Request('https://example.com/api/schedule/status?from=2026-08-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z'));
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('The range cannot exceed 30 days.');
+    expect(body.field).toBe('range');
+    expect(client.chain.limit).not.toHaveBeenCalled();
+  });
+
   it('accepts a machine range of exactly 30 days', async () => {
     const client = mockRangeClient([]);
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);

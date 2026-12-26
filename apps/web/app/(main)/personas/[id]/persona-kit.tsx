@@ -119,7 +119,7 @@ function PersonaProfile() {
   const { t } = useI18n();
   const { formState: { errors } } = useFormContext();
   const result = usePersonaStore((s) => s.result);
-  const needsName = Boolean(errors.name) || (result?.success === false && result.error === t('persona.errName'));
+  const needsName = Boolean(errors.name) || (result?.success === false && result.code === 'PERSONA_NAME_REQUIRED');
   return (
     <Disclosure title={t('personaKit.profile')} testId="persona-profile" open={needsName || undefined}>
       <Card as="section" className="space-y-6">
@@ -150,7 +150,7 @@ function PersonaSaveBar({ persona }: { persona: PersonaRecord }) {
       <p role="status" data-testid="persona-kit-saved" className="mt-6 text-center text-sm font-medium text-success">{t('personaKit.saved')}</p>
     ) : null;
   }
-  const accountError = result?.success === false && result.error === t('publishing.mustSelectAccount');
+  const accountError = result?.success === false && result.code === 'PERSONA_ACCOUNT_REQUIRED';
   return (
     <div data-testid="persona-save-bar" className="sticky bottom-24 z-20 mt-6 md:bottom-6">
       <Card padding="none" className="flex flex-wrap items-center justify-between gap-3 py-3 pr-3 pl-5 shadow-lg">

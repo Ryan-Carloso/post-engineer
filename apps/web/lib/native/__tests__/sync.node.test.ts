@@ -124,6 +124,42 @@ function harness(options: {
   };
 }
 
+function harnessUpdates(
+  updates: Array<NativeResult<{ publishAt: Date }>>,
+): { deps: NativeSyncDeps; recording: Recording } {
+  const recording: Recording = { updates: [], removes: [], saved: [] };
+  let index = 0;
+  const adapter = (network: NativeNetwork): NativeAdapter => ({
+    network,
+    canDeleteRemote: true,
+    remoteUrl: (target) => `https://example.test/${target.remoteId}`,
+    async update(target, edit, now) {
+      recording.updates.push({ target, edit, now });
+      const result: NativeResult<{ publishAt: Date }> =
+        updates[index] ?? failure<{ publishAt: Date }>('transient', 'unexpected update');
+      index += 1;
+      return result;
+    },
+    async remove(target) {
+      recording.removes.push(target);
+      return { ok: true, value: { removed: true } };
+    },
+    async read() {
+      return { ok: true, value: { status: 'scheduled', url: null } };
+    },
+  });
+  return {
+    recording,
+    deps: {
+      adapter,
+      saveOutcomes: async (slotId, outcomes) => {
+        recording.saved.push({ slotId, outcomes: structuredClone(outcomes) });
+      },
+      clock: () => NOW,
+    },
+  };
+}
+
 function nativeAt(slot: NativeSyncSlot, index = 0): NonNullable<AccountOutcome['native']> {
   const native = slot.outcomes[index]?.native;
   if (native === undefined) throw new Error('missing native state');
@@ -234,6 +270,60 @@ describe('syncNativeEdit', () => {
     expect(recording.saved).toHaveLength(0);
     expect(nativeAt(slot)).toMatchObject({ publishAt: PUBLISH_AT, syncedVersion: 1, status: 'scheduled' });
   });
+  it('commits and saves earlier remote edits before returning a later refusal', async () => {
+    const slot = slotOf({
+      outcomes: [
+        outcomeOf('youtube', 'acct-yt', { remoteId: 'vid-1' }),
+        outcomeOf('facebook', 'acct-fb', { remoteId: '1_2' }),
+      ],
+    });
+    const { deps, recording } = harnessUpdates([
+      { ok: true, value: { publishAt: new Date('2026-12-24T21:30:00.000Z') } },
+      failure('transient', 'Facebook timed out'),
+    ]);
+
+    const result = await syncNativeEdit(
+      { slot, edit: { slotAt: '2026-12-24T21:30:00.000Z', title: 'New title' } },
+      deps,
+    );
+
+    expect(result).toMatchObject({ ok: false, refusal: { status: 502 } });
+    expect(nativeAt(slot, 0)).toMatchObject({
+      publishAt: '2026-12-24T21:30:00.000Z',
+      syncedVersion: 2,
+      status: 'scheduled',
+    });
+    expect(nativeAt(slot, 1)).toMatchObject({ publishAt: PUBLISH_AT, syncedVersion: 1, status: 'scheduled' });
+    expect(recording.updates).toHaveLength(2);
+    expect(recording.saved).toHaveLength(1);
+    expect(recording.saved[0]?.outcomes[0]?.native).toMatchObject({ syncedVersion: 2, status: 'scheduled' });
+  });
+
+  it('saves an earlier out-of-sync edit before returning a later refusal', async () => {
+    const slot = slotOf({
+      outcomes: [
+        outcomeOf('facebook', 'acct-fb', { remoteId: '1_2' }),
+        outcomeOf('youtube', 'acct-yt', { remoteId: 'vid-1' }),
+      ],
+    });
+    const { deps, recording } = harnessUpdates([
+      failure('unsupported', 'Facebook has no way to reschedule a post'),
+      failure('transient', 'YouTube timed out'),
+    ]);
+
+    const result = await syncNativeEdit({ slot, edit: { slotAt: '2026-12-24T21:30:00.000Z' } }, deps);
+
+    expect(result.ok).toBe(false);
+    expect(nativeAt(slot, 0)).toMatchObject({
+      status: 'out_of_sync',
+      outOfSyncReason: 'Facebook has no way to reschedule a post',
+    });
+    expect(slot.outcomes[0]?.nextEventAt).toBeUndefined();
+    expect(nativeAt(slot, 1)).toMatchObject({ status: 'scheduled', syncedVersion: 1 });
+    expect(recording.saved).toHaveLength(1);
+    expect(recording.saved[0]?.outcomes[0]?.native?.status).toBe('out_of_sync');
+  });
+
 
   it('refuses an unusable connection with the network name and saves nothing', async () => {
     const slot = slotOf({ outcomes: [outcomeOf('fanvue', 'acct-fv', { remoteId: 'post-1' })] });

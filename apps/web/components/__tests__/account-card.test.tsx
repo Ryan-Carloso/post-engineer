@@ -48,6 +48,24 @@ describe('AccountCard', () => {
     expect(screen.getByRole('img', { name: 'Meu Canal' }).textContent).toBe('ME');
   });
 
+  it('retries the thumbnail when the thumbnail URL changes after a failure', () => {
+    const { rerender } = render(<AccountCard {...baseProps} thumbnail="https://img.example/old.jpg" />);
+    fireEvent.error(screen.getByRole('img', { name: 'Meu Canal' }));
+    expect(screen.getByRole('img', { name: 'Meu Canal' }).tagName).toBe('SPAN');
+    rerender(<AccountCard {...baseProps} thumbnail="https://img.example/new.jpg" />);
+    const image = screen.getByRole('img', { name: 'Meu Canal' });
+    expect(image.tagName).toBe('IMG');
+    expect(image.getAttribute('src')).toBe('https://img.example/new.jpg');
+  });
+
+  it('resets the compact avatar failure when its thumbnail changes', () => {
+    const { rerender } = render(<AccountCard {...baseProps} compact thumbnail="https://img.example/old.jpg" />);
+    fireEvent.error(screen.getByRole('img', { name: 'Meu Canal' }));
+    expect(screen.getByRole('img', { name: 'Meu Canal' }).tagName).toBe('SPAN');
+    rerender(<AccountCard {...baseProps} compact thumbnail="https://img.example/new.jpg" />);
+    expect(screen.getByRole('img', { name: 'Meu Canal' }).tagName).toBe('IMG');
+  });
+
   describe('selection mode (onSelect)', () => {
 
     it('reflects selected={true} on the checkbox', () => {

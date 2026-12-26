@@ -148,6 +148,23 @@ describe('publishThreadsMedia', () => {
     expect(mockFetch.mock.calls.some(([url]) => String(url).includes('threads_publish'))).toBe(false);
   });
 
+  it('aborts container polling when the signal aborts during the poll wait', async () => {
+    const controller = new AbortController();
+    const sleep = vi.fn(async () => {
+      controller.abort();
+    });
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'c1' }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'IN_PROGRESS' }));
+    await expect(
+      publishThreadsMedia({ ...input, sleep, signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledTimes(1);
+    const readReset = mockFetch.mock.calls[1][1] as RequestInit;
+    expect(readReset.signal?.aborted).toBe(true);
+  });
+
   it('keeps a live post a success when the permalink read fails, and reports the failure', async () => {
     const onPermalinkError = vi.fn();
     mockFetch

@@ -98,6 +98,57 @@ describe('design system lint rules', () => {
       ruleIds('no-duplicate-copy', 'export function Card() { return <div><p className="sr-only">{t("same.key")}</p><p>{t("same.key")}</p></div>; }'),
       [],
     );
+    assert.deepEqual(
+      ruleIds(
+        'no-duplicate-copy',
+        `
+          export function Card({ x }) {
+            if (x === 'a') {
+              x === '!a' && <p>{t("same.key")}</p>;
+              if (x === 'b') {
+                return <p>{t("same.key")}</p>;
+              } else {
+                return <p>{t("same.key")}</p>;
+              }
+            }
+          }
+        `,
+      ),
+      [],
+    );
+    assert.deepEqual(
+      ruleIds(
+        'no-duplicate-copy',
+        `
+          export function Card({ x }) {
+            if (x === 'a') {
+              return <div>
+                {x === '!a' && <p>{t("same.key")}</p>}
+                {x === 'b' ? null : <p>{t("same.key")}</p>}
+              </div>;
+            }
+          }
+        `,
+      ),
+      [],
+    );
+    assert.deepEqual(
+      ruleIds(
+        'no-duplicate-copy',
+        `
+          export function Card({ x }) {
+            if (x === 'a') {
+              x === '!a' && <p>{t("same.key")}</p>;
+              if (x === 'b') {
+                return null;
+              }
+              return <p>{t("same.key")}</p>;
+            }
+          }
+        `,
+      ),
+      [],
+    );
   });
 
   it('no-nested-modals rejects modal surfaces nested inside modal surfaces', () => {
@@ -134,9 +185,17 @@ describe('design system lint rules', () => {
     assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <button><svg /></button>;'), ['interactiveName']);
     assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <FieldLabel>Name</FieldLabel>;'), ['labelUnassociated']);
     assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <a href="/"><button>Go</button></a>;'), ['nestedInteractive']);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <Button asChild={false}><button>Go</button></Button>;'), ['nestedInteractive']);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <Button asChild="false"><button>Go</button></Button>;'), ['nestedInteractive']);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <Button asChild><button>Go</button></Button>;'), []);
     assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <div onClick={() => {}} />;'), ['clickableSemantics']);
     assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <><FieldLabel htmlFor="name">Name</FieldLabel><input id="name" /></>;'), []);
     assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <input aria-hidden="true" className="hidden" />;'), []);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <input aria-hidden={true} className="hidden" />;'), []);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <input aria-hidden />;'), []);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <input aria-hidden="false" />;'), ['inputName']);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <input aria-hidden={false} />;'), ['inputName']);
+    assert.deepEqual(ruleIds('require-accessible-inputs', 'export const x = <input aria-hidden="" />;'), ['inputName']);
   });
 
   it('require-focus-states rejects outline removal without a visible focus replacement', () => {

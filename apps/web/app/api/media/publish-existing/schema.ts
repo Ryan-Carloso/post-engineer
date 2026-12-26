@@ -171,13 +171,16 @@ function youtubeAsapMetadataIssues(
   return issues;
 }
 
-function experimentAssignmentIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
+function experimentAssignmentIssues(
+  input: z.infer<typeof BodySchema>,
+  providers: readonly string[],
+): ValidationIssue[] {
   if (input.experimentAssignmentId === undefined) return [];
   const issues: ValidationIssue[] = [];
   if (input.publishing.mode === 'asap') {
     issues.push(invalid('experimentAssignmentId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'experimentAssignmentId'));
   }
-  if (!input.publishing.providers.includes('youtube')) {
+  if (!providers.includes('youtube')) {
     issues.push(invalid('experimentAssignmentId only applies to YouTube: add youtube to publishing.providers.', 'experimentAssignmentId'));
   }
   return issues;
@@ -218,6 +221,13 @@ function resolvedSchedule(input: z.infer<typeof BodySchema>): PublishExistingReq
   return { ...schedule, scheduleMode: schedule.scheduleMode ?? 'site' };
 }
 
+function normalizedProvidersForChecks(
+  input: z.infer<typeof BodySchema>,
+  providers: Checked<Provider[]>,
+): readonly string[] {
+  return providers.ok ? providers.value : input.publishing.providers;
+}
+
 export function checkPublishExistingSemantics(
   input: z.infer<typeof BodySchema>,
 ): Checked<PublishExistingRequest> {
@@ -232,9 +242,10 @@ export function checkPublishExistingSemantics(
 
   const providers = validateProviders(input.publishing.providers);
   if (!providers.ok) issues.push(...providers.issues);
+  const normalizedProviders = normalizedProvidersForChecks(input, providers);
   const firstCommentIssue = firstCommentRequiredIssue(providers, firstComment);
   if (firstCommentIssue !== null) issues.push(firstCommentIssue);
-  const board = validatePinterestBoard(input.publishing.providers, input.publishing.pinterestBoardId);
+  const board = validatePinterestBoard(normalizedProviders, input.publishing.pinterestBoardId);
   if (!board.ok) issues.push(...board.issues);
 
   const mode = input.publishing.mode;
@@ -250,10 +261,10 @@ export function checkPublishExistingSemantics(
     if (mediaIssue !== null) issues.push(mediaIssue);
   }
 
-  issues.push(...experimentAssignmentIssues(input));
+  issues.push(...experimentAssignmentIssues(input, normalizedProviders));
 
   if (input.thumbnailUploadId !== undefined) {
-    const issue = thumbnailIssue(input.media, input.thumbnailUploadId, input.publishing.providers);
+    const issue = thumbnailIssue(input.media, input.thumbnailUploadId, normalizedProviders);
     if (issue !== null) issues.push(issue);
   }
 

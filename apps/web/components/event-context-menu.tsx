@@ -107,13 +107,38 @@ function SubMenu({
   const [open, setOpen] = React.useState(false);
   const timeoutRef = React.useRef<ReturnType<typeof setTimeout>>(null);
 
-  function handleMouseEnter() {
+  function clearCloseTimeout() {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+  }
+
+  React.useEffect(
+    () => () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    },
+    [],
+  );
+
+  function handleMouseEnter() {
+    clearCloseTimeout();
     setOpen(true);
   }
 
   function handleMouseLeave() {
+    clearCloseTimeout();
     timeoutRef.current = setTimeout(() => setOpen(false), 150);
+  }
+
+  function handleToggle() {
+    clearCloseTimeout();
+    setOpen((value) => !value);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      e.preventDefault();
+      handleMouseEnter();
+    }
   }
 
   return (
@@ -124,11 +149,15 @@ function SubMenu({
     >
       <button
         type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
         className={cn(
           "relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-xs outline-none select-none",
           "text-white hover:bg-[#303030] focus:bg-[#303030]",
           open && "bg-[#303030]",
         )}
+        onClick={handleToggle}
+        onKeyDown={handleKeyDown}
       >
         {trigger}
         <svg

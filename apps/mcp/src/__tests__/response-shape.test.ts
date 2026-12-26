@@ -103,6 +103,21 @@ describe('presentScheduleList', () => {
     });
   });
 
+  it('covers devto and hashnode accounts too', () => {
+    const listed = presentScheduleList({
+      success: true,
+      schedules: [{ id: 'sch-2', devto_account_ids: ['dev-1'], hashnode_account_ids: ['hash-1'] }],
+    });
+    const [schedule] = listed.schedules as Record<string, unknown>[];
+    expect(schedule).toEqual({
+      scheduleId: 'sch-2',
+      accounts: [
+        { provider: 'devto', accountIds: ['dev-1'] },
+        { provider: 'hashnode', accountIds: ['hash-1'] },
+      ],
+    });
+  });
+
   it('passes a payload without schedules through untouched', () => {
     expect(presentScheduleList({ success: true } as { schedules?: unknown })).toEqual({ success: true });
   });

@@ -163,6 +163,13 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
       const name = callName(ts, node);
       if (name !== null && WRITE_CALLS.has(name)) writePositions.push(pos);
       if (name !== null) calledNames.add(name);
+      if (
+        name !== null &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression)
+      ) {
+        calledNames.add(`${node.expression.expression.text}.${name}`);
+      }
       if (ts.isIdentifier(node.expression)) {
         calledNames.add(node.expression.text);
         if (!callSites.has(node.expression.text)) callSites.set(node.expression.text, []);

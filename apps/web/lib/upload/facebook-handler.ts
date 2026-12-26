@@ -1,7 +1,7 @@
 import { withCallSignal } from '@/lib/call-signal';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { touchSocialAccount } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import { publishFacebookMedia, FACEBOOK_TEXT_MAX_CHARS, FACEBOOK_VIDEO_MAX_BYTES } from '@/lib/facebook';
 import { facebookScheduleParams, facebookScheduleUrl, type FacebookScheduledKind } from '@/lib/native/facebook';
@@ -154,7 +154,13 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
       now: new Date(),
       signal: input.signal,
     });
-    await touchSocialAccount(supabase, ownerUserId, 'facebook', accountId);
+    await touchSocialAccountAfterPublish(
+      '[publish-facebook] last_used_at touch failed after scheduling',
+      supabase,
+      ownerUserId,
+      'facebook',
+      accountId,
+    );
     return { accountId, success: true, postId: scheduledId };
   }
   const published = await publishFacebookMedia({
@@ -167,7 +173,13 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     onPermalinkError: (error) => logger.warn('upload-content/facebook: permalink read failed', { account_id: accountId, error: String(error) }),
     onAiLabelError: (error) => logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { account_id: accountId }),
   });
-  await touchSocialAccount(supabase, ownerUserId, 'facebook', accountId);
+  await touchSocialAccountAfterPublish(
+    '[publish-facebook] last_used_at touch failed after publishing',
+    supabase,
+    ownerUserId,
+    'facebook',
+    accountId,
+  );
   return {
     accountId,
     success: true,

@@ -120,9 +120,12 @@ function reasonText(reason: string, fallback: string): string {
 function failureLines(failures: PublishFailure[], names: Map<string, string>): string[] {
   return failures.map((item) => {
     const label = providerLabel(item.provider);
-    const who = names.get(`${item.provider}\u0000${item.accountId}`) ?? (item.accountId === '' ? label : item.accountId);
+    const named = names.get(`${item.provider}\u0000${item.accountId}`);
+    const who = named ?? (item.accountId === '' ? null : item.accountId);
     const detail = reasonText(item.reason, '');
-    return clean(detail === '' ? `${label} — ${who}` : `${label} — ${who} — ${detail}`);
+    const parts = who === null ? [label] : [label, who];
+    if (detail !== '') parts.push(detail);
+    return clean(parts.join(' — '));
   });
 }
 

@@ -10,7 +10,7 @@ fail() {
 
 [ -f VERSION ] || fail "The repo-root VERSION file is missing."
 release_line="$(tr -d '[:space:]' < VERSION)"
-if [[ ! "$release_line" =~ ^([0-9]+)\.([0-9]+)(\.[0-9]+)?$ ]]; then
+if [[ ! "$release_line" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
   fail "VERSION \"$release_line\" is not MAJOR.MINOR."
 fi
 base="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"

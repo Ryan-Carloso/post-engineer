@@ -176,10 +176,16 @@ describe('facebookNativeWindow', () => {
 });
 
 describe('fanvueNativeWindow', () => {
-  it('schedules up to one year ahead', () => {
+  it('schedules up to one year (365 days) ahead', () => {
     expect(fanvueNativeWindow('2026-12-11T12:01:00.000Z', NOW)).toBe('native');
     expect(fanvueNativeWindow('2027-12-11T12:00:00.000Z', NOW)).toBe('native');
     expect(fanvueNativeWindow('2027-12-11T12:00:01.000Z', NOW)).toBe('alarm');
+  });
+
+  it('uses the same 365-day window across a leap year', () => {
+    const leapNow = new Date('2027-03-01T12:00:00.000Z');
+    expect(fanvueNativeWindow('2028-02-29T12:00:00.000Z', leapNow)).toBe('native');
+    expect(fanvueNativeWindow('2028-03-01T12:00:00.000Z', leapNow)).toBe('alarm');
   });
 
   it('never schedules a time that has already passed', () => {

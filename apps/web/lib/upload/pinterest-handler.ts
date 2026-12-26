@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { touchSocialAccount } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { getValidPinterestAccessToken } from '@/lib/pinterest-tokens';
 import {
   createPinterestVideoPin,
@@ -103,7 +103,13 @@ async function publishAccount(upload: PinterestUpload, accountId: string): Promi
         ...(upload.call === undefined ? {} : { signal: upload.call.signal }),
       }, accountId, upload.call);
 
-    await touchSocialAccount(supabase, upload.ownerUserId, 'pinterest', accountId);
+    await touchSocialAccountAfterPublish(
+      '[publish-pinterest] last_used_at touch failed after publishing',
+      supabase,
+      upload.ownerUserId,
+      'pinterest',
+      accountId,
+    );
     return { accountId, success: true, postId: published.pinId, permalink: published.permalink };
   } catch (error) {
     const remote = remoteAccountResult(accountId, error);

@@ -33,5 +33,8 @@ export async function postBlueskyFirstComment(input: {
     ),
     input.signal,
   );
-  return typeof body.uri === 'string' ? body.uri : '';
+  if (typeof body.uri !== 'string' || body.uri === '') {
+    throw new FirstCommentError('BLUESKY_COMMENT_FAILED: missing uri', 502);
+  }
+  return body.uri;
 }

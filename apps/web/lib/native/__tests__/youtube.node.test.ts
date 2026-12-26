@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   YOUTUBE_WATCH_URL,
   buildYoutubeScheduleParams,
@@ -11,11 +11,20 @@ import type { YoutubeScheduledReading } from '@/lib/native/youtube';
 import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import type { YouTubeVideoMetadata } from '@/lib/youtube';
 
+const NOW = new Date('2026-12-11T12:00:00.000Z');
 const VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos';
 const THUMBNAILS_URL = 'https://www.googleapis.com/upload/youtube/v3/thumbnails/set';
 const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
 const EXISTING_PUBLISH_AT = '2027-01-05T15:00:00.000Z';
 const NEW_PUBLISH_AT = '2027-02-01T10:30:00.000Z';
+
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(NOW.getTime());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const EXISTING_VIDEO = {
   id: 'vid-1',

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { ThreadsError } from '@/lib/errors';
+import { abortError, sleepWithSignal } from '@/lib/async-signal';
 import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
 
 export const THREADS_TEXT_MAX_CHARS = 500;
@@ -197,10 +198,12 @@ async function waitForContainer(
   containerId: string,
   accessToken: string,
   sleep: (ms: number) => Promise<void>,
+  signal: AbortSignal | undefined,
 ): Promise<void> {
   for (let attempt = 0; attempt < CONTAINER_POLL_MAX_ATTEMPTS; attempt += 1) {
-    if ((await readThreadsContainer(containerId, accessToken)) === 'ready') return;
-    await sleep(CONTAINER_POLL_INTERVAL_MS);
+    if (signal?.aborted === true) throw abortError(signal);
+    if ((await readThreadsContainer(containerId, accessToken, signal)) === 'ready') return;
+    await sleepWithSignal(CONTAINER_POLL_INTERVAL_MS, sleep, signal);
   }
   throw new ThreadsError('THREADS_CONTAINER_TIMEOUT: container did not finish processing', 504);
 }
@@ -248,7 +251,7 @@ export async function publishThreadsContainer(
 
 export async function publishThreadsMedia(input: PublishThreadsMediaInput): Promise<ThreadsPublishResult> {
   const containerId = await createThreadsContainer(input);
-  await waitForContainer(containerId, input.accessToken, input.sleep ?? realSleep);
+  await waitForContainer(containerId, input.accessToken, input.sleep ?? realSleep, input.signal);
   return publishThreadsContainer(input, containerId);
 }
 

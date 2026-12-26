@@ -26,7 +26,6 @@
   "apps/web/lib/__tests__/support/fake-user-prompts-db.ts": 29,
   "apps/web/lib/account-display-diagnostics.ts": 18,
   "apps/web/lib/api-error-reporting.ts": 16,
-  "apps/web/lib/errors.ts": 20,
   "apps/web/lib/first-comment/outcome-warnings.ts": 18,
   "apps/web/lib/metrics/metrics-coverage.ts": 46,
   "apps/web/lib/metrics/post-metrics-reopen.ts": 38,

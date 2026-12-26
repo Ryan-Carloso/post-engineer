@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
 import { postBlueskyFirstComment } from '@/lib/first-comment/bluesky';
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
@@ -8,7 +9,6 @@ import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import {
   BLUESKY_VIDEO_MAX_BYTES,
   BlueskyError,
-  countBlueskyGraphemes,
   loginToBlueskySession,
   truncateBlueskyCaption,
   validateVideoForBluesky,
@@ -33,6 +33,12 @@ const BSKY_SERVICE = 'https://bsky.social';
 const POLL_INTERVAL_MS = 1_000;
 const POLL_MAX_MS = 60_000;
 const BLUESKY_IMAGE_MAX_BYTES = 1_000_000;
+
+class BlueskyRecordUnknownError extends BlueskyError {
+  constructor(message: string) {
+    super('post_failed', message);
+  }
+}
 
 interface BlueskyAccountResult {
   accountId: string;
@@ -165,7 +171,13 @@ async function publishAccount(input: BlueskyAccountInput): Promise<BlueskyAccoun
       kind: input.kind,
     }, input.call);
 
-    await touchSocialAccount(supabase, ownerUserId, 'bluesky', did);
+    await touchSocialAccountAfterPublish(
+      '[publish-bluesky] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      'bluesky',
+      did,
+    );
     return {
       accountId: did,
       success: true,
@@ -185,7 +197,7 @@ async function publishAccount(input: BlueskyAccountInput): Promise<BlueskyAccoun
     const remote = remoteAccountResult(did, error);
     if (remote !== null) return remote;
     reportAccountUnauthorized('bluesky', did, ownerUserId, error);
-    return accountFailure(did, error);
+    return accountFailure(did, error, error instanceof BlueskyRecordUnknownError ? 'publish_unknown' : undefined);
   }
 }
 
@@ -365,7 +377,7 @@ async function createRecord(
 ): Promise<BlueskyRecord> {
   const record: BlueskyPostRecord = {
     $type: 'app.bsky.feed.post',
-    text: caption.slice(0, Math.min(caption.length, countBlueskyGraphemes(caption) + 1)),
+    text: caption,
     createdAt: new Date().toISOString(),
     langs: ['pt'],
     embed,
@@ -388,11 +400,16 @@ async function createRecord(
   if (!postResponse.ok) {
     throw new Error(`Bluesky post failed (${postResponse.status})`);
   }
-  const postBody = (await postResponse.json()) as { uri?: string; cid?: string };
-  return {
-    uri: postBody.uri ?? `at://${session.did}/app.bsky.feed.post/unknown`,
-    cid: postBody.cid ?? '',
-  };
+  const postBody = (await postResponse.json().catch(() => ({}))) as { uri?: unknown; cid?: unknown };
+  if (
+    typeof postBody.uri !== 'string' ||
+    postBody.uri === '' ||
+    typeof postBody.cid !== 'string' ||
+    postBody.cid === ''
+  ) {
+    throw new BlueskyRecordUnknownError('Bluesky createRecord returned no post uri or cid');
+  }
+  return { uri: postBody.uri, cid: postBody.cid };
 }
 
 async function publishImage(args: BlueskyPublishArgs): Promise<BlueskyPublished> {

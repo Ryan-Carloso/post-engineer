@@ -54,6 +54,15 @@ describe('parseNaiveDateTime', () => {
     expect(parseNaiveDateTime('2026-10-01T14:60:00')).toBeNull();
   });
 
+  it('rejects impossible calendar dates instead of rolling them forward', () => {
+    expect(parseNaiveDateTime('2026-02-31T14:00:00')).toBeNull();
+    expect(parseNaiveDateTime('2025-02-29T14:00:00')).toBeNull();
+    expect(parseNaiveDateTime('2026-04-31T14:00:00')).toBeNull();
+    expect(parseNaiveDateTime('2024-02-29T14:00:00')).toEqual({
+      year: 2024, month: 2, day: 29, hour: 14, minute: 0, second: 0,
+    });
+  });
+
   it('rejects non-datetime strings', () => {
     expect(parseNaiveDateTime('tomorrow')).toBeNull();
     expect(parseNaiveDateTime('2026-10-01T14:00:00Z')).toBeNull();
@@ -97,6 +106,12 @@ describe('parseZonedDateTime', () => {
   it('respects a Zulu instant as-is', () => {
     const result = parseZonedDateTime('2026-10-01T14:00:00Z', 'Europe/Lisbon');
     expect(result?.toISOString()).toBe('2026-10-01T14:00:00.000Z');
+  });
+
+  it('rejects impossible calendar dates, with or without an explicit offset', () => {
+    expect(parseZonedDateTime('2026-02-31T14:00:00', 'Europe/Lisbon')).toBeNull();
+    expect(parseZonedDateTime('2026-02-31T14:00:00Z', 'Europe/Lisbon')).toBeNull();
+    expect(parseZonedDateTime('2026-02-31T14:00:00+01:00', 'Europe/Lisbon')).toBeNull();
   });
 
   it('returns null for garbage', () => {

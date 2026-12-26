@@ -1,3 +1,37 @@
+const MP4_BRANDS = new Set([
+  'isom',
+  'iso2',
+  'iso3',
+  'iso4',
+  'iso5',
+  'iso6',
+  'mp41',
+  'mp42',
+  'avc1',
+  'dash',
+  'mmp4',
+  'msnv',
+  'MSNV',
+  'NDAS',
+  'NDSC',
+  'NDSH',
+  'NDSM',
+  'NDSP',
+  'NDSS',
+  'NDXC',
+  'NDXH',
+  'NDXM',
+  'NDXP',
+  'NDXS',
+  'F4V ',
+  'f4v ',
+  'M4V ',
+  'M4VH',
+  'M4VP',
+  'MP4V',
+  'mp4v',
+]);
+
 export function detectMagicMimeType(buffer: Buffer): string | null {
   if (buffer.length < 12) return null;
 
@@ -27,11 +61,10 @@ export function detectMagicMimeType(buffer: Buffer): string | null {
   }
 
   if (buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
-    const brand = buffer.subarray(8, 12).toString('ascii').trim();
-    if (brand === 'qt') {
-      return 'video/quicktime';
-    }
-    return 'video/mp4';
+    const brand = buffer.subarray(8, 12).toString('latin1');
+    if (brand === 'qt  ') return 'video/quicktime';
+    if (MP4_BRANDS.has(brand)) return 'video/mp4';
+    return null;
   }
 
   return null;

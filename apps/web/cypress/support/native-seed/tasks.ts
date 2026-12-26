@@ -101,7 +101,7 @@ export async function seedNativeScenario(scenario: unknown, env: NodeJS.ProcessE
 
 export async function readSeededSlot(slotId: unknown, env: NodeJS.ProcessEnv = process.env): Promise<SeededSlot | null> {
   if (typeof slotId !== 'string' || slotId === '') throw new Error('native:slot needs a slot id');
-  const base = requiredEnv(env, SUPABASE_URL_KEY);
+  const base = localStack(requiredEnv(env, SUPABASE_URL_KEY), 'native:slot');
   const key = requiredEnv(env, SERVICE_KEY);
   const url = `${base}/rest/v1/scheduled_posts?id=eq.${encodeURIComponent(slotId)}&select=id,status,slot_at,dispatch_at,publish_outcomes`;
   const response = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
@@ -118,9 +118,9 @@ export interface E2EAccessResult {
   accessUntil: string;
 }
 
-function localStack(base: string): string {
+function localStack(base: string, task = 'native:access'): string {
   if (!LOCAL_STACK.test(base)) {
-    throw new Error(`native:access only touches a local Supabase stack (got ${base})`);
+    throw new Error(`${task} only touches a local Supabase stack (got ${base})`);
   }
   return base;
 }

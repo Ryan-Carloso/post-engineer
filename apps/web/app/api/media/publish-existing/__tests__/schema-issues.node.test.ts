@@ -175,6 +175,37 @@ describe('checkPublishExistingSemantics issues', () => {
     ]);
   });
 
+  it('normalizes trimmed provider names for experiment, Pinterest board and thumbnail checks', () => {
+    expect(
+      issuesOf(input({
+        experimentAssignmentId: OTHER_ID,
+        firstComment: 'Link in bio',
+        publishing: publishing({ providers: [' youtube '] }),
+      })),
+    ).toEqual([]);
+    expect(issuesOf(input({ publishing: publishing({ providers: [' pinterest '] }) }))).toEqual([
+      issue('Pinterest publishing needs a board: set publishing.pinterestBoardId.', 'publishing.pinterestBoardId'),
+    ]);
+    expect(
+      issuesOf(input({ publishing: publishing({ providers: [' pinterest '], pinterestBoardId: 'b1' }) })),
+    ).toEqual([]);
+    expect(
+      issuesOf(input({
+        thumbnailUploadId: OTHER_ID,
+        firstComment: 'Link in bio',
+        publishing: publishing({ providers: [' youtube '] }),
+      })),
+    ).not.toContainEqual(
+      issue('thumbnailUploadId only applies to YouTube: add youtube to publishing.providers.', 'thumbnailUploadId'),
+    );
+  });
+
+  it('requires firstComment for Telegram like the other comment networks', () => {
+    expect(issuesOf(input({ publishing: publishing({ providers: ['telegram'] }) }))).toContainEqual(
+      issue('firstComment is required: the selected networks post a first comment.', 'firstComment'),
+    );
+  });
+
   it('needs an uploaded video for a script', () => {
     expect(issuesOf(input({ scriptId: OTHER_ID }))).toEqual([]);
     const image = { kind: 'image' as const, imageData: 'aGk=', contentType: 'image/png' as const };

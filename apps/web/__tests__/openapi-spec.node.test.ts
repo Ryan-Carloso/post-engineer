@@ -127,6 +127,29 @@ describe('public/openapi.json', () => {
     expect(statuses('/api/videos/publish-by-id', 'post')).toEqual(expect.arrayContaining(['402', '409']));
   });
 
+  it('documents video script sources, query filters and 201 creation', () => {
+    const ops = spec.paths as unknown as Record<
+      string,
+      Record<string, {
+        parameters?: Array<{ name: string; schema: { enum?: string[]; format?: string } }>;
+        responses: Record<string, { content?: unknown }>;
+        requestBody?: { content: Record<string, { schema: { required?: string[]; properties: Record<string, { items?: { required?: string[] } }> } }> };
+      }>
+    >;
+    const scripts = ops['/api/scripts'];
+    expect(scripts?.get.parameters?.map((parameter) => parameter.name)).toEqual(['status', 'personaId']);
+    expect(scripts?.get.parameters?.[0]?.schema.enum).toEqual(['ready', 'in_production', 'used', 'discarded']);
+    const post = scripts?.post;
+    expect(post?.responses['200']).toBeUndefined();
+    expect(post?.responses['201']).toBeDefined();
+    const requestSchema = post?.requestBody?.content['application/json'].schema;
+    expect(requestSchema?.required).toContain('sources');
+    expect(requestSchema?.properties.sources?.items?.required).toEqual(['url', 'title', 'excerpt']);
+    const responseSchema = (post?.responses['201'].content as Record<string, { schema: { properties: { script: { properties: Record<string, unknown> } } } }>)['application/json'].schema;
+    expect(responseSchema.properties.script.properties).toHaveProperty('sources');
+    expect(responseSchema.properties.script.properties).toHaveProperty('sourcesVerifiedAt');
+  });
+
   it('documents the optional persona filter of the experiments comparison', () => {
     const operation = (spec.paths['/api/experiments']?.get ?? {}) as {
       parameters?: Array<{ name: string; required: boolean; description?: string; schema: { format?: string } }>;

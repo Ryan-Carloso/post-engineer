@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Button } from '@/components/ui/button';
@@ -99,12 +99,13 @@ function publicationsState(
 
 function patEditedState(current: HashnodeDialogState, value: string): HashnodeDialogState {
   if (current.publications === null) {
-    return { ...current, pat: value, error: null };
+    return { ...current, pat: value, error: null, loadingPublications: false };
   }
   return {
     ...current,
     pat: value,
     error: null,
+    loadingPublications: false,
     publications: null,
     selectedId: '',
     noPublications: false,
@@ -298,8 +299,10 @@ export function HashnodeAccountsSection(): ReactNode {
   const { t } = useI18n();
   const query = useHashnodeAccountsQuery();
   const [dialog, setDialog] = useState<HashnodeDialogState>(EMPTY_STATE);
+  const publicationsRequestRef = useRef(0);
 
   const show = (publicationId?: string): void => {
+    publicationsRequestRef.current += 1;
     if (publicationId !== undefined) {
       setDialog({
         ...EMPTY_STATE,
@@ -313,10 +316,12 @@ export function HashnodeAccountsSection(): ReactNode {
   };
 
   const close = (): void => {
+    publicationsRequestRef.current += 1;
     setDialog((current) => (current.pending ? current : { ...EMPTY_STATE }));
   };
 
   const editPat = (value: string): void => {
+    publicationsRequestRef.current += 1;
     setDialog((current) => patEditedState(current, value));
   };
 
@@ -335,6 +340,8 @@ export function HashnodeAccountsSection(): ReactNode {
   const loadPublications = async (): Promise<void> => {
     const pat = dialog.pat.trim();
     if (pat === '' || dialog.loadingPublications || dialog.pending) return;
+    const request = publicationsRequestRef.current + 1;
+    publicationsRequestRef.current = request;
     setDialog((current) => ({
       ...current,
       loadingPublications: true,
@@ -345,6 +352,7 @@ export function HashnodeAccountsSection(): ReactNode {
     }));
     try {
       const { response, body } = await postJson('/api/hashnode-connect/publications', { pat });
+      if (request !== publicationsRequestRef.current) return;
       if (!response.ok) {
         const failure = failureOf(response, body);
         setDialog((current) => dialogErrorState(current, t(failure.key), failure.clearPat, false, false));
@@ -357,6 +365,7 @@ export function HashnodeAccountsSection(): ReactNode {
       }
       setDialog((current) => publicationsState(current, parsed.data.publications));
     } catch {
+      if (request !== publicationsRequestRef.current) return;
       setDialog((current) => dialogErrorState(current, t('accounts.hashnodeErrorFailed'), false, false, false));
     }
   };

@@ -1,3 +1,9 @@
+import { SCHEDULE_ACCOUNT_COLUMNS } from './contracts/providers.js';
+
+function camelizeKey(key: string): string {
+  return key.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
+}
+
 export function camelizeKeys<T>(value: T): T {
   if (Array.isArray(value)) return value.map((entry) => camelizeKeys(entry)) as unknown as T;
   if (value === null || typeof value !== 'object' || value instanceof Date) return value;
@@ -38,23 +44,9 @@ export function presentPostList<TPayload extends { upcoming?: unknown; recent?: 
   return listing as TPayload;
 }
 
-const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])[] = [
-  ['youtube', 'youtubeAccountIds'],
-  ['instagram', 'instagramAccountIds'],
-  ['linkedin', 'linkedinAccountIds'],
-  ['bluesky', 'blueskyAccountIds'],
-  ['threads', 'threadsAccountIds'],
-  ['facebook', 'facebookAccountIds'],
-  ['pinterest', 'pinterestAccountIds'],
-  ['3speak', 'threespeakAccountIds'],
-  ['fanvue', 'fanvueAccountIds'],
-  ['telegram', 'telegramAccountIds'],
-  ['tumblr', 'tumblrAccountIds'],
-  ['ghost', 'ghostAccountIds'],
-  ['wordpress', 'wordpressAccountIds'],
-  ['blogger', 'bloggerAccountIds'],
-  ['mastodon', 'mastodonAccountIds'],
-];
+const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])[] = Object.entries(
+  SCHEDULE_ACCOUNT_COLUMNS,
+).map(([provider, column]) => [provider, camelizeKey(column)] as const);
 
 function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(
   schedule: TSchedule,

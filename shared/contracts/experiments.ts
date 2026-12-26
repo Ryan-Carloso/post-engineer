@@ -17,12 +17,14 @@ const PromptComparisonQuerySchema = z.strictObject({
 });
 
 export function parseComparisonWindow(params: URLSearchParams): MetricsWindow | { error: string } {
-  const raw: Record<string, string> = {};
-  for (const [key, value] of params) raw[key] = value;
-  const parsed = PromptComparisonQuerySchema.safeParse(raw);
-  if (!parsed.success) {
-    return { error: Object.keys(raw).some((key) => key !== 'window') ? 'Unknown query parameter.' : `window must be one of ${METRICS_WINDOWS.join(', ')}.` };
+  for (const key of params.keys()) {
+    if (key !== 'window') return { error: 'Unknown query parameter.' };
   }
+  const windows = params.getAll('window');
+  if (windows.length > 1) return { error: 'Duplicate window parameter.' };
+  if (windows.length === 0) return DEFAULT_COMPARISON_WINDOW;
+  const parsed = PromptComparisonQuerySchema.safeParse({ window: windows[0] });
+  if (!parsed.success) return { error: `window must be one of ${METRICS_WINDOWS.join(', ')}.` };
   return parsed.data.window ?? DEFAULT_COMPARISON_WINDOW;
 }
 

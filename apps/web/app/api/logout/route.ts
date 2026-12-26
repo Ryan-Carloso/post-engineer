@@ -22,15 +22,12 @@ async function postHandler() {
     const { error } = await supabase.auth.signOut({ scope: 'local' });
 
     if (error) {
-      logger.error('Logout failed during sign-out', new Error(error.message), {
-        logId,
-        endpoint: '/api/logout',
-        error: error.message,
-      });
-
       return apiErrorResponse(500, 'Failed to sign out.', {
         route: 'POST /api/logout',
         code: 'INTERNAL_ERROR',
+        cause: error,
+        logMessage: 'Logout failed during sign-out',
+        metadata: { logId, endpoint: '/api/logout', error: error.message },
       });
     }
 
@@ -44,17 +41,16 @@ async function postHandler() {
       message: 'Logout successful. Your session has been ended.',
     });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown logout error';
-
-    logger.error('Logout failed with an unexpected error', new Error(errorMessage), {
-      logId,
-      endpoint: '/api/logout',
-      error: errorMessage,
-    });
-
     return apiErrorResponse(500, 'An unexpected error occurred.', {
       route: 'POST /api/logout',
       code: 'INTERNAL_ERROR',
+      cause: error,
+      logMessage: 'Logout failed with an unexpected error',
+      metadata: {
+        logId,
+        endpoint: '/api/logout',
+        error: error instanceof Error ? error.message : 'Unknown logout error',
+      },
     });
   }
 }

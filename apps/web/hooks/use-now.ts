@@ -63,11 +63,13 @@ function readZonedNow(timeZone: string | undefined): number {
 
 /** Schedules the next tick on the next interval boundary. */
 function scheduleTick(): void {
+  if (tickTimeout !== null) return;
   const delay = NOW_TICK_INTERVAL_MS - (Date.now() % NOW_TICK_INTERVAL_MS);
   tickTimeout = setTimeout(() => {
+    tickTimeout = null;
     nowSnapshot = Date.now();
     listeners.forEach((listener) => listener());
-    scheduleTick();
+    if (listeners.size > 0 && tickTimeout === null) scheduleTick();
   }, delay);
 }
 

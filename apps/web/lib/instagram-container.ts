@@ -31,6 +31,7 @@ function axiosMessage(axiosError: AxiosError<Record<string, unknown>>): string {
 }
 
 export function throwInstagramApiError(error: unknown, context: string, { log }: { log: boolean } = { log: true }): never {
+  if (error instanceof InstagramApiError) throw error;
   const asError = error instanceof Error ? error : new Error(String(error));
   if (axios.isAxiosError(error)) {
     const axiosError = error as AxiosError<Record<string, unknown>>;
@@ -49,9 +50,7 @@ export function throwInstagramApiError(error: unknown, context: string, { log }:
   if (log) {
     logger.error('[instagram] NON-AXIOS ERROR', asError, { context, message: asError.message });
   }
-  throw new InstagramApiError(asError.message, 500, asError, undefined, undefined, {
-    remoteTerminal: error instanceof InstagramApiError && error.remoteTerminal === true,
-  });
+  throw new InstagramApiError(asError.message, 500, asError);
 }
 
 function requestConfig(params: Record<string, unknown>, signal: AbortSignal | undefined): Record<string, unknown> {

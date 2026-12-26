@@ -12,7 +12,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 import { I18nProvider } from '@/lib/i18n/provider';
-import { ProviderAccountsSection } from '../provider-accounts-section';
+import { ProviderAccountsSection, storedLabelOrigin, storedName } from '../provider-accounts-section';
 
 const refetch = vi.fn();
 
@@ -36,6 +36,20 @@ function renderSection(locale: 'en' | 'pt', error: { message: string } | null) {
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+});
+
+describe('stored account name fallback', () => {
+  it('uses provider_account_id when accountName is empty', () => {
+    const account = { recordId: 'r1', providerAccountId: 'UC-1', accountName: '' };
+    expect(storedName(account)).toBe('UC-1');
+    expect(storedLabelOrigin(account)).toBe('provider_id');
+  });
+
+  it('keeps a non-empty stored name', () => {
+    const account = { recordId: 'r1', providerAccountId: 'UC-1', accountName: 'Channel One' };
+    expect(storedName(account)).toBe('Channel One');
+    expect(storedLabelOrigin(account)).toBe('stored');
+  });
 });
 
 describe('ProviderAccountsSection load error', () => {

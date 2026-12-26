@@ -75,9 +75,9 @@ describe('POST /api/logout — auth required', () => {
     expect(body.code).toBe('INTERNAL_ERROR');
     expect(JSON.stringify(body)).not.toContain('internal supabase failure detail');
     expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('[POST /api/logout] 500 Failed to sign out.'),
-      undefined,
-      expect.objectContaining({ route: 'POST /api/logout', code: 'INTERNAL_ERROR' }),
+      expect.stringContaining('[POST /api/logout] 500 Logout failed during sign-out'),
+      { message: 'internal supabase failure detail' },
+      expect.objectContaining({ route: 'POST /api/logout', code: 'INTERNAL_ERROR', logId: 'test-log-id', endpoint: '/api/logout' }),
     );
   });
 
@@ -93,9 +93,9 @@ describe('POST /api/logout — auth required', () => {
     expect(body.code).toBe('INTERNAL_ERROR');
     expect(JSON.stringify(body)).not.toContain('db connection string exploded');
     expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('[POST /api/logout] 500 An unexpected error occurred.'),
-      undefined,
-      expect.objectContaining({ route: 'POST /api/logout', code: 'INTERNAL_ERROR' }),
+      expect.stringContaining('[POST /api/logout] 500 Logout failed with an unexpected error'),
+      expect.objectContaining({ message: 'db connection string exploded' }),
+      expect.objectContaining({ route: 'POST /api/logout', code: 'INTERNAL_ERROR', logId: 'test-log-id', endpoint: '/api/logout' }),
     );
   });
 });

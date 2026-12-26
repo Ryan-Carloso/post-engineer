@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { DevtoError } from '@/lib/errors';
 import {
   createDevtoArticle,
@@ -108,7 +109,13 @@ async function publishDevtoAccount(input: PublishDevtoAccountInput): Promise<Dev
       mainImageUrl: uploaded.url,
       ...(signal === undefined ? {} : { signal }),
     });
-    await touchSocialAccount(supabase, ownerUserId, 'devto', accountId);
+    await touchSocialAccountAfterPublish(
+      '[publish-devto] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      'devto',
+      accountId,
+    );
     return {
       accountId,
       success: true,

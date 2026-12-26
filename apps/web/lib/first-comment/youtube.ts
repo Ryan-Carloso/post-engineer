@@ -1,4 +1,4 @@
-import { commentRequest, jsonBody } from './http';
+import { commentRequest, jsonBody, requireId } from './http';
 
 const YOUTUBE_COMMENT_THREADS = 'https://www.googleapis.com/youtube/v3/commentThreads?part=snippet';
 
@@ -17,5 +17,5 @@ export async function postYouTubeFirstComment(input: {
     ),
     input.signal,
   );
-  return typeof body.id === 'string' ? body.id : '';
+  return requireId('YOUTUBE_COMMENT_FAILED', body);
 }

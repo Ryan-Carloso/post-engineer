@@ -104,7 +104,6 @@ export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKi
   if (fields.mediaKind === 'upload' || fields.mediaKind === 'video') {
     const contentType = fields.mediaContentType ?? null;
     const kind = kindFromContentType(contentType) ?? (fields.mediaKind === 'video' ? 'video' : null);
-    if (kind === null && fields.mediaContentType === undefined) return null;
     return { kind, contentType, sizeBytes: fields.mediaSizeBytes ?? null };
   }
   if (typeof fields.mediaKind === 'string' && fields.mediaKind.trim() !== '') {
@@ -149,7 +148,6 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
   );
   if (
     isUploadMediaKind(fields.mediaKind) &&
-    fields.mediaContentType !== undefined &&
     (typeof fields.mediaContentType !== 'string' || fields.mediaContentType.trim() === '')
   ) {
     throw new PublishPlanError('upload media is missing its content type');
@@ -158,14 +156,10 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
 
 function validateMastodonUploadFacts(fields: RequiredPublishFields): void {
   if (fields.mastodonAccountLimits === undefined || !fields.schedule.providers.includes('mastodon')) return;
-  const hasContentType = typeof fields.mediaContentType === 'string' && fields.mediaContentType !== '';
+  const hasContentType = typeof fields.mediaContentType === 'string' && fields.mediaContentType.trim() !== '';
   const hasSize =
     typeof fields.mediaSizeBytes === 'number' && Number.isFinite(fields.mediaSizeBytes) && fields.mediaSizeBytes >= 0;
-  if (
-    fields.mediaKind === 'upload' &&
-    (fields.mediaContentType === null || fields.mediaSizeBytes === null) &&
-    (!hasContentType || !hasSize)
-  ) {
+  if (fields.mediaKind === 'upload' && (!hasContentType || !hasSize)) {
     throw new PublishPlanError('mastodon publish media type or size could not be confirmed');
   }
   if (hasContentType && hasSize) {

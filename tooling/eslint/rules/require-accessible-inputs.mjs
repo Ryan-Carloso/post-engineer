@@ -44,7 +44,37 @@ function isAsChild(opening) {
   const attr = getJsxAttribute(opening, 'asChild');
   if (attr === null) return false;
   if (attr.value === null) return true;
-  return stringFromNode(attr.value) === 'true' || attr.value.type === 'JSXExpressionContainer';
+  if (attr.value.type === 'Literal') return attr.value.value === true || attr.value.value === 'true';
+  if (attr.value.type === 'JSXExpressionContainer') {
+    const expr = attr.value.expression;
+    if (expr.type === 'Literal') {
+      if (typeof expr.value === 'string') return expr.value !== '' && expr.value !== 'false';
+      return Boolean(expr.value);
+    }
+    return true;
+  }
+  return false;
+}
+
+function isAriaHidden(opening) {
+  const attr = getJsxAttribute(opening, 'aria-hidden');
+  if (attr === null) return false;
+  if (attr.value === null) return true;
+  if (attr.value.type === 'Literal') {
+    return attr.value.value === true || attr.value.value === 'true' || attr.value.value === 1 || attr.value.value === '1';
+  }
+  if (attr.value.type === 'JSXExpressionContainer') {
+    const expr = attr.value.expression;
+    if (expr.type === 'Literal') {
+      return expr.value === true || expr.value === 'true' || expr.value === 1 || expr.value === '1';
+    }
+    if (expr.type === 'TemplateLiteral' && expr.expressions.length === 0) {
+      const text = expr.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('');
+      return text === 'true' || text === '1';
+    }
+    return true;
+  }
+  return false;
 }
 
 function containsControl(element) {
@@ -208,7 +238,7 @@ export default {
           const ariaLabelledBy = hasNonEmptyAttr(opening, 'aria-labelledby');
           const title = hasNonEmptyAttr(opening, 'title');
           const hasVisibleLabel = hasLabelForId || wrappedLabel !== null;
-          const ariaHidden = hasNonEmptyAttr(opening, 'aria-hidden') || hasJsxAttribute(opening, 'aria-hidden');
+          const ariaHidden = isAriaHidden(opening);
           if (!hasVisibleLabel && !ariaLabel && !ariaLabelledBy && !title && !ariaHidden) {
             context.report({ node: opening, messageId: 'inputName' });
           }

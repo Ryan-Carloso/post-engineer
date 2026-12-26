@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyConsentRequest } from '@/lib/oauth/tokens';
+import { logger } from '@/lib/logger';
 import { resolveClient } from '@/lib/oauth/resolve-client';
 import { sanitizeClientName } from '@/lib/oauth/client-name';
 import { OAuthConsentCard } from './consent-card';
@@ -15,8 +16,14 @@ export default async function OAuthConsentPage({
   const { request: token } = await searchParams;
   const resume = `/oauth/consent?request=${encodeURIComponent(token ?? '')}`;
 
-  const keys = await getOAuthKeys().catch(() => null);
-  const claims = token && keys ? await verifyConsentRequest(keys, token).catch(() => null) : null;
+  let keys: Awaited<ReturnType<typeof getOAuthKeys>>;
+  try {
+    keys = await getOAuthKeys();
+  } catch (error) {
+    logger.error('[oauth/consent] OAuth signing keys unavailable', error);
+    throw new Error('OAuth signing keys unavailable');
+  }
+  const claims = token ? await verifyConsentRequest(keys, token).catch(() => null) : null;
   if (!claims || !token) {
     redirect('/landing');
   }

@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import {
   parseMp4DurationSeconds,
   publishThreespeakUploadedVideo,
@@ -87,7 +88,13 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
 
-    await touchSocialAccount(supabase, ownerUserId, '3speak', accountId);
+    await touchSocialAccountAfterPublish(
+      '[publish-threespeak] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      '3speak',
+      accountId,
+    );
     return {
       result: {
         accountId,

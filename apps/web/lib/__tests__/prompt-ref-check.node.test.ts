@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_SKILLS } from '@/lib/contracts/official-skills';
 import { checkOfficialPromptRef, legacyPromptVersionId } from '@/lib/prompt-ref-check';
-import { buildPromptRef } from '@/lib/contracts/prompt-ref';
+import { buildPromptRef, parsePromptRef, PromptRefSchema } from '@/lib/contracts/prompt-ref';
 
 describe('checkOfficialPromptRef', () => {
   it('accepts a promptRef that matches a bundled official skill', () => {
@@ -43,5 +43,30 @@ describe('buildPromptRef validation', () => {
     expect(() => buildPromptRef('local', 'Bad Slug', 'a'.repeat(64))).toThrow('prompt ref slug');
     expect(() => buildPromptRef('local', 'good-slug', 'not-a-hash')).toThrow('prompt ref hash');
     expect(buildPromptRef('local', 'good-slug', 'A'.repeat(64))).toBe(`local:good-slug@sha256:${'a'.repeat(64)}`);
+  });
+});
+
+describe('prompt ref schema agreement', () => {
+  const hash = 'a'.repeat(64);
+
+  it('bounds local and official slugs to 64 characters like buildPromptRef and parsePromptRef', () => {
+    const longest = `local:${'a'.repeat(64)}@sha256:${hash}`;
+    const tooLong = `local:${'a'.repeat(65)}@sha256:${hash}`;
+    expect(PromptRefSchema.safeParse(longest).success).toBe(true);
+    expect(parsePromptRef(longest)).not.toBeNull();
+    expect(PromptRefSchema.safeParse(tooLong).success).toBe(false);
+    expect(parsePromptRef(tooLong)).toBeNull();
+    expect(PromptRefSchema.safeParse(`official:${'a'.repeat(65)}@sha256:${hash}`).success).toBe(false);
+  });
+
+  it('accepts an uppercase legacy UUID and normalizes it', () => {
+    const ref = 'legacy:AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE';
+    expect(PromptRefSchema.safeParse(ref).success).toBe(true);
+    expect(parsePromptRef(ref)).toEqual({
+      kind: 'legacy',
+      slug: null,
+      hash: null,
+      legacyVersionId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    });
   });
 });

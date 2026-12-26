@@ -43,6 +43,7 @@ describe('GET /.well-known/oauth-authorization-server', () => {
     delete process.env[ENV_KEY];
     const response = await GET();
     expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'OAuth is not configured.' });
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('metadata failed'),
       expect.anything(),

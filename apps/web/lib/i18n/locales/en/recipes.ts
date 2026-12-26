@@ -3,6 +3,7 @@ export const recipesI18nEn = {
   copyFullPrompt: 'Copy this prompt',
   copyTitle: 'Full prompt',
   copiedPrompt: 'Copied!',
+  copyFailed: "Couldn't copy. Select the text and copy it.",
   copyExplanation:
       'Copying puts the full prompt on your clipboard. Paste it into your agent — Cursor, Claude, Muse, OpenCode, or any agent — and it asks you what it needs, then runs with the Post Engineer MCP server.',
   copyNext:

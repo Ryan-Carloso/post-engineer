@@ -75,7 +75,7 @@ describe('contracts typecheck', () => {
       success: true,
       slot: {
         id: 'slot-1', scheduleId: 'sched-1', slotAt: '2026-11-07T00:00:00Z', status: 'published', title: 'Gym',
-        error: null, publishedAt: '2026-11-07T00:01:00Z', publishLinks: [], userNotices: [], providerFailures: [], firstComment: null, commentWarnings: [], postUrl: null,
+        description: null, error: null, publishedAt: '2026-11-07T00:01:00Z', publishLinks: [], userNotices: [], providerFailures: [], firstComment: null, commentWarnings: [], postUrl: null,
         retry: null,
       },
       schedule: {
@@ -85,6 +85,7 @@ describe('contracts typecheck', () => {
         wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], devtoAccountIds: [], hashnodeAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
+      prompt: null,
       script: null,
       metrics: [],
     };
@@ -234,7 +235,7 @@ describe('contracts typecheck', () => {
       success: true,
       slot: {
         id: 'slot-1', scheduleId: 'sched-1', slotAt: '2026-10-10T20:00:00Z', status: 'ready',
-        title: 'T', error: null, publishedAt: null,
+        title: 'T', description: null, error: null, publishedAt: null,
         postUrl: null, publishLinks: [], userNotices: [], providerFailures: [], firstComment: null, commentWarnings: [], retry: 'available',
       },
       schedule: {
@@ -244,6 +245,7 @@ describe('contracts typecheck', () => {
         pinterestBoardId: null, threespeakAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], tumblrAccountIds: [], ghostAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], devtoAccountIds: [], hashnodeAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
+      prompt: null,
       script: null,
       metrics: [],
     };

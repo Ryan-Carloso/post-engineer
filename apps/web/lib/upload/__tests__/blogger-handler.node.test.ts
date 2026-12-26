@@ -208,8 +208,20 @@ describe('handleBloggerUpload publishing', () => {
     h.refreshAccountTokenNow.mockResolvedValueOnce(refreshed);
     const result = await handleBloggerUpload(formData(), USER_ID);
     expect(result.success).toBe(false);
-    expect(result.results[0]).toMatchObject({ success: false, errorCode: code });
+    expect(result.results[0]).toMatchObject({ accountId: BLOG_ID, success: false, errorCode: code });
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the published post successful when last_used_at bookkeeping fails', async () => {
+    h.touchSocialAccount.mockRejectedValueOnce(new Error('db down'));
+    const result = await handleBloggerUpload(formData(), USER_ID);
+    expect(result.success).toBe(true);
+    expect(result.results[0]).toMatchObject({
+      accountId: BLOG_ID,
+      success: true,
+      postId: 'post-42',
+      permalink: POST.url,
+    });
   });
 
   it('returns token_missing when no stored access token exists', async () => {

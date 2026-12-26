@@ -94,6 +94,7 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
   const writing = usePersonaBibleWriting(personaId);
   const [status, setStatus] = useState<BibleStatus>({ kind: 'idle' });
   const [draftDirty, setDraftDirty] = useState(false);
+  const [editorVersion, setEditorVersion] = useState(0);
   const notice = saveFirstNotice(personaId, t('personaBible.saveFirst'), 'persona-bible-save-first', t('personaBible.loading'), query.isPending);
   return (
     <PersonaSection
@@ -109,13 +110,14 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
     >
       {personaId !== null && query.isSuccess ? (
         <PersonaBibleMarkdownEditor
-          key={query.dataUpdatedAt}
+          key={`${personaId}:${editorVersion}`}
           stored={query.data}
           mutation={mutation}
           writing={writing}
           status={status}
           onStatus={setStatus}
           onDirtyChange={setDraftDirty}
+          onSaved={() => setEditorVersion((version) => version + 1)}
         />
       ) : null}
       {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
@@ -132,9 +134,10 @@ interface PersonaBibleMarkdownEditorProps {
   status: BibleStatus;
   onStatus: (status: BibleStatus) => void;
   onDirtyChange: (dirty: boolean) => void;
+  onSaved: () => void;
 }
 
-function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange }: PersonaBibleMarkdownEditorProps) {
+function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange, onSaved }: PersonaBibleMarkdownEditorProps) {
   const { t, locale } = useI18n();
   const [initial] = useState<string>(() => renderPersonaPersonalityMarkdown(stored.bible));
   const [text, setText] = useState<string>(initial);
@@ -155,7 +158,10 @@ function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatu
     }
     onStatus({ kind: 'idle' });
     mutation.mutate(parsed.value, {
-      onSuccess: () => onStatus({ kind: 'saved' }),
+      onSuccess: () => {
+        onSaved();
+        onStatus({ kind: 'saved' });
+      },
       onError: (error) => {
         const detail = error instanceof PersonaBibleSaveError && error.status === 400 ? error.detail : null;
         onStatus({ kind: 'error', message: detail === null ? t('personaBible.errSave') : t('personaBible.errInvalid', { detail }) });

@@ -405,7 +405,7 @@ interface PendingSeriesChange {
   /** Whether the question is on screen. A details change waits without it */
   isAsking: boolean;
   /** What leaving the event was about to do, run after Save or Discard */
-  onLeave: (() => void) | null;
+  onLeave: ((remappedId?: string | null) => void) | null;
 }
 
 /**
@@ -1449,7 +1449,7 @@ function CalendarStateProvider({
         scope,
         newSeriesId: crypto.randomUUID(),
       });
-      if (changes.length === 0) return;
+      if (changes.length === 0) return null;
       commitChanges(changes);
       // An action that waited for this answer runs next: it reads the result
       eventsRef.current = applyEventChanges(eventsRef.current, changes);
@@ -1474,6 +1474,7 @@ function CalendarStateProvider({
       );
       if (message) announce(message);
       openNotice({ message: "Event updated" }, null);
+      return occurrenceId;
     },
     [commitChanges, hourCycle, locale, announce, openNotice, displayTimeZone],
   );
@@ -1563,9 +1564,8 @@ function CalendarStateProvider({
         ? null
         : findEventOrOccurrence(current, updatedEvent.id);
       const previous = stored ?? generated ?? undefined;
-      const next = previous
-        ? applyRecurringEdit(current, previous, updatedEvent)
-        : updatedEvent;
+      if (!previous) return;
+      const next = applyRecurringEdit(current, previous, updatedEvent);
 
       if (generated) {
         // Its first edit stores it as an event of its own, standing for its
@@ -1579,15 +1579,12 @@ function CalendarStateProvider({
       } else {
         setEvents((prev) => prev.map((e) => (e.id === next.id ? next : e)));
         onEventUpdate?.(next);
-        if (previous) {
-          recordHistory("edit", [{ before: previous, after: next, index }]);
-        }
+        recordHistory("edit", [{ before: previous, after: next, index }]);
       }
 
       // Moves and resizes (drag, keyboard, or the details) are announced,
       // on the calendar's clock; edits that keep the time, like the title,
       // are not
-      if (!previous) return;
       const message = describeEventChange(
         toDisplayEvent(previous, displayTimeZone),
         toDisplayEvent(next, displayTimeZone),
@@ -2793,8 +2790,12 @@ function CalendarStateProvider({
 
   const closeEventPopover = React.useCallback(
     (eventId: string) => {
-      const close = () =>
-        setSelectedEventId((prev) => (prev === eventId ? null : prev));
+      const close = (remappedId?: string | null) =>
+        setSelectedEventId((prev) =>
+          prev === eventId || (remappedId !== undefined && remappedId !== null && prev === remappedId)
+            ? null
+            : prev,
+        );
       // Closing the details of the date a change waits for leaves it
       if (isWaitingDate(eventId)) {
         afterSeriesChange(close);
@@ -2824,11 +2825,12 @@ function CalendarStateProvider({
         return;
       }
       if (answer.action === "cancel") return;
+      let remappedId: string | null = null;
       if (answer.action === "save") {
-        applySeriesEdit(pending.before, pending.after, answer.scope);
+        remappedId = applySeriesEdit(pending.before, pending.after, answer.scope);
       }
       // Save or Discard: what leaving the event was about to do goes on
-      pending.onLeave?.();
+      pending.onLeave?.(remappedId);
     },
     [setPending, onEventSelect, applySeriesEdit, applySeriesDelete],
   );

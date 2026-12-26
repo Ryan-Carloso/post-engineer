@@ -380,6 +380,7 @@ describe('PostEngineerClient', () => {
         slotAt: '2026-10-10T20:00:00Z',
         status: 'ready',
         title: 'Hello',
+        description: null,
         error: null,
         publishedAt: null,
         postUrl: null,
@@ -412,6 +413,7 @@ describe('PostEngineerClient', () => {
         publishMode: 'scheduled',
       },
       persona: null,
+      prompt: null,
       script: null,
       metrics: [],
     };

@@ -170,7 +170,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   };
 
   const mustSelectError = isDraft
-    ? submitResult !== null && !submitResult.success && submitResult.error === t('publishing.mustSelectAccount')
+    ? submitResult !== null && !submitResult.success && submitResult.code === 'PERSONA_ACCOUNT_REQUIRED'
     : !loading && loadError === null && totalBoundAccounts(selection) === 0;
 
   const connectedByProvider: Record<PublishingProvider, CardAccount[]> = {

@@ -75,12 +75,25 @@ describe('readSlotThumbnail', () => {
     });
   });
 
-  it('refuses an upload that is still pending', async () => {
+  it('refuses an upload that is still pending as not ready', async () => {
     store.getUpload.mockResolvedValue({ ...READY_ROW, status: 'pending' });
 
     expect(await readSlotThumbnail({} as SupabaseClient, USER_ID, UPLOAD_ID)).toMatchObject({
       ok: false,
       status: 409,
+      error: 'That thumbnail upload is not ready yet.',
+      code: 'VIDEO_UPLOAD_NOT_READY',
+    });
+  });
+
+  it('refuses an upload that was already consumed', async () => {
+    store.getUpload.mockResolvedValue({ ...READY_ROW, status: 'consumed' });
+
+    expect(await readSlotThumbnail({} as SupabaseClient, USER_ID, UPLOAD_ID)).toMatchObject({
+      ok: false,
+      status: 409,
+      error: 'That thumbnail upload was already used.',
+      code: 'VIDEO_UPLOAD_CONSUMED',
     });
   });
 

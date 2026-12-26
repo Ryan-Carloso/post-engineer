@@ -294,7 +294,7 @@ describe('every provider handler hands the invocation deadline to its network ca
       if (url.includes('uploadBlob')) {
         return new Response(JSON.stringify({ blob: { $type: 'blob', ref: { $link: 'bafk' }, mimeType: 'image/png', size: 9 } }), { status: 200 });
       }
-      return new Response(JSON.stringify({ uri: 'at://did:plc:abc/app.bsky.feed.post/1' }), { status: 200 });
+      return new Response(JSON.stringify({ uri: 'at://did:plc:abc/app.bsky.feed.post/1', cid: 'cid-1' }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
     const { signal, abort } = shotSignal();
