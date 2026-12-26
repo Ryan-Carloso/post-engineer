@@ -8,7 +8,7 @@ import type { LiveProvider } from '@/lib/contracts/live';
 
 export async function liveAccessToken(
   userId: string,
-  provider: Exclude<LiveProvider, 'rumble'>,
+  provider: LiveProvider,
   accountId: string,
 ): Promise<string> {
   if (provider === 'youtube') {

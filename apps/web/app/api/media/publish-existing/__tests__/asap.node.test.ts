@@ -89,7 +89,6 @@ function imageCtx(): PublishExistingContext {
     facebook: [],
     pinterest: [],
     '3speak': [],
-    rumble: [],
     fanvue: [],
     telegram: ['tg-1'],
     tumblr: [],

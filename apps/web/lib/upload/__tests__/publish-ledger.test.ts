@@ -577,7 +577,6 @@ describe('publish account fields stay in sync with the handlers', () => {
     ['pinterest', 'apps/web/lib/upload/pinterest-handler.ts'],
     ['fanvue', 'apps/web/lib/upload/fanvue-handler.ts'],
     ['3speak', 'apps/web/lib/upload/threespeak-handler.ts'],
-    ['rumble', 'apps/web/lib/upload/rumble-handler.ts'],
   ];
 
   it('each single-handler provider reads the field the ledger map names', () => {

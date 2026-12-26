@@ -1,7 +1,7 @@
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
-  pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [],
+  pinterest: [], '3speak': [], fanvue: [], telegram: [], tumblr: [], ghost: [],
   wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [], kick: [],
 };
 

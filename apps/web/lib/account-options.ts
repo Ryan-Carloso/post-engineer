@@ -12,7 +12,6 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   facebook: 'Facebook',
   pinterest: 'Pinterest',
   '3speak': '3Speak',
-  rumble: 'Rumble',
   fanvue: 'Fanvue',
   telegram: 'Telegram',
   tumblr: 'Tumblr',
@@ -89,10 +88,6 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   '3speak': (account) => {
     if (account.provider !== '3speak') throw new Error(`accountOption: 3speak builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: '3speak', label: account.accountName ?? account.providerAccountId };
-  },
-  rumble: (account) => {
-    if (account.provider !== 'rumble') throw new Error(`accountOption: rumble builder got a ${account.provider} account`);
-    return { id: account.providerAccountId, provider: 'rumble', label: account.accountName ?? account.providerAccountId };
   },
   fanvue: (account) => {
     if (account.provider !== 'fanvue') throw new Error(`accountOption: fanvue builder got a ${account.provider} account`);

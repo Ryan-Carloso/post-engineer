@@ -38,7 +38,6 @@
   "apps/web/lib/publisher/account-results.ts": 18,
   "apps/web/lib/publisher/publish-accounts.ts": 23,
   "apps/web/lib/request-auth.ts": 16,
-  "apps/web/lib/rumble.ts": 16,
   "apps/web/lib/schema-drift.ts": 23,
   "apps/web/lib/ssrf/public-ip.ts": 23,
   "apps/web/lib/threespeak.ts": 30,
@@ -46,6 +45,5 @@
   "apps/web/lib/upload/handlers.ts": 17,
   "apps/web/lib/upload/linkedin-handler.ts": 23,
   "apps/web/lib/upload/pinterest-handler.ts": 21,
-  "apps/web/lib/upload/rumble-handler.ts": 19,
   "apps/web/lib/upload/telegram-handler.ts": 21
 }

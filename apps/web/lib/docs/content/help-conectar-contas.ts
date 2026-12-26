@@ -9,8 +9,8 @@ export const helpConnectAccounts: DocPage = {
     pt: 'Ligue suas contas sociais para publicar vídeos nelas automaticamente.',
     en: 'Connect your social accounts to publish videos to them automatically.',
   },
-  updatedAt: '2026-12-25',
-  contentHash: '6cc2fd6f703f3a9ab0b4038c4f5f417e54d5df9e87f8dbec27a74d4326531af2',
+  updatedAt: '2026-12-26',
+  contentHash: 'c53c728d791854741a660e316c9ba0280ac568232e26aecb31513a2cdc1d63e2',
   blocks: [
     {
       kind: 'paragraph',
@@ -24,22 +24,22 @@ export const helpConnectAccounts: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        pt: 'Ligue cada conta em Canais. Se um token expirar, desligue a conta e ligue de novo.',
-        en: 'Connect each account on Channels. If a token expires, disconnect the account and connect it again.',
+        pt: 'Ligue cada conta na aba Contas. Se um token expirar, desligue a conta e ligue de novo.',
+        en: 'Connect each account on the Accounts tab. If a token expires, disconnect the account and connect it again.',
       },
     },
     {
       kind: 'paragraph',
       text: {
-        pt: 'O Hashnode exige os dois: um Personal Access Token e a escolha de uma publicação com plano Hashnode Pro ativo. Só publicações Pro aparecem na lista de seleção; sem publicação escolhida, a conta não fica ligada e não publica. O Dev.to liga com uma chave de API pessoal (Dev.to Settings → Extensions), colada em Canais.',
-        en: 'Hashnode requires both a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan. Only Pro publications appear in the selection list; without a publication the account is not connected and cannot publish. Dev.to connects with a personal API key (Dev.to Settings → Extensions), pasted on Channels.',
+        pt: 'O Hashnode exige os dois: um Personal Access Token e a escolha de uma publicação com plano Hashnode Pro ativo. Só publicações Pro aparecem na lista de seleção; sem publicação escolhida, a conta não fica ligada e não publica. O Dev.to liga com uma chave de API pessoal (Dev.to Settings → Extensions), colada na aba Contas.',
+        en: 'Hashnode requires both a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan. Only Pro publications appear in the selection list; without a publication the account is not connected and cannot publish. Dev.to connects with a personal API key (Dev.to Settings → Extensions), pasted on the Accounts tab.',
       },
     },
     {
       kind: 'paragraph',
       text: {
-        pt: 'O Mastodon liga por instância em Canais: informe o host da sua instância e autorize o Post Engineer nela.',
-        en: 'Mastodon connects per instance on Channels: enter your instance host and authorize Post Engineer there.',
+        pt: 'O Mastodon liga por instância na aba Contas: informe o host da sua instância e autorize o Post Engineer nela.',
+        en: 'Mastodon connects per instance on the Accounts tab: enter your instance host and authorize Post Engineer there.',
       },
     },
   ],

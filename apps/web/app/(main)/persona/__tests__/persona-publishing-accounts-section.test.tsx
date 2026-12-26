@@ -55,7 +55,6 @@ const mockQueries = vi.hoisted(() => ({
   facebook: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   pinterest: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   threespeak: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
-  rumble: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   fanvue: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   telegram: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   tumblr: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
@@ -86,7 +85,6 @@ vi.mock('@/lib/fanvue-accounts', () => ({
 }));
 
 vi.mock('@/lib/social-accounts-queries', () => ({
-  useRumbleAccountsQuery: () => mockQueries.rumble,
   useTelegramAccountsQuery: () => mockQueries.telegram,
   useTumblrAccountsQuery: () => mockQueries.tumblr,
   useGhostAccountsQuery: () => mockQueries.ghost,
@@ -167,7 +165,6 @@ function setConnectedAccounts() {
   mockQueries.facebook = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.threespeak = { ...connectedAccounts.threespeak };
   mockQueries.pinterest = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
-  mockQueries.rumble = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.fanvue = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.ghost = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.wordpress = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
@@ -425,7 +422,7 @@ describe('PersonaPublishingAccountsSection', () => {
 
     const missing = within(screen.getByTestId('persona-missing-networks'));
     const names = missing.getAllByRole('listitem').map((item) => item.getAttribute('title'));
-    expect(names).toEqual(expect.arrayContaining(['LinkedIn', 'Threads', 'Facebook', 'Rumble']));
+    expect(names).toEqual(expect.arrayContaining(['LinkedIn', 'Threads', 'Facebook']));
     expect(names).not.toContain('YouTube');
     expect(screen.getAllByRole('link', { name: 'Connect accounts' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Connect accounts' })).toHaveAttribute('href', '/accounts');
@@ -615,44 +612,6 @@ describe('PersonaPublishingAccountsSection', () => {
 
     fireEvent.click(checkboxes()[1]);
     expect(usePersonaStore.getState().publishingAccounts.fanvue).toEqual(['fv-1', 'fv-2']);
-  });
-
-  it('renders rumble channels, preselects saved ones and toggles the selection in the store', async () => {
-    mockFetchOnce({
-      success: true,
-      defaults: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], rumble: ['chan-1'] },
-    });
-    mockQueries.youtube = { data: { accounts: [] }, isLoading: false };
-    mockQueries.instagram = { data: { accounts: [] }, isLoading: false };
-    mockQueries.bluesky = { data: { accounts: [] }, isLoading: false };
-    mockQueries.threespeak = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
-    mockQueries.rumble = {
-      data: {
-        authenticated: true,
-        accounts: [
-          { provider: 'rumble', providerAccountId: 'chan-1', accountName: 'My Channel' },
-          { provider: 'rumble', providerAccountId: 'chan-2' },
-        ],
-      },
-      isLoading: false,
-      error: null,
-    };
-    render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
-    await screen.findAllByTestId('account-card-select');
-
-    const checkboxes = () => screen.getAllByTestId('account-card-select') as HTMLInputElement[];
-    expect(checkboxes()).toHaveLength(2);
-    expect(checkboxes()[0].checked).toBe(true);
-    expect(checkboxes()[1].checked).toBe(false);
-    expect(screen.getByText('My Channel')).toBeInTheDocument();
-    expect(reportAccountCardDisplay).toHaveBeenCalledWith(expect.objectContaining({
-      provider: 'rumble',
-      shownLabel: 'chan-2',
-      labelOrigin: 'provider_id',
-    }));
-
-    fireEvent.click(checkboxes()[1]);
-    expect(usePersonaStore.getState().publishingAccounts.rumble).toEqual(['chan-1', 'chan-2']);
   });
 
   it('ignores non-string ids in the server defaults', async () => {

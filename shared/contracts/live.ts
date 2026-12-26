@@ -95,27 +95,6 @@ export interface ExchangePairingResponse {
   connections: Array<{ provider: LiveProvider; streamUrl: string; streamKey: string }>;
 }
 
-export const SetRumbleLiveKeyBodySchema = z
-  .object({
-    accountId: z.string().min(1).max(200),
-    streamUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .refine((value) => value.startsWith('rtmp://') || value.startsWith('rtmps://'), {
-        message: 'streamUrl must start with rtmp:// or rtmps://',
-      }),
-    streamKey: z.string().trim().min(1).max(500),
-  })
-  .strict();
-export type SetRumbleLiveKeyBody = z.infer<typeof SetRumbleLiveKeyBodySchema>;
-
-export interface SetRumbleLiveKeyResponse {
-  success: true;
-  accountId: string;
-  configured: true;
-}
-
 export const createLive = defineEndpoint({
   method: 'POST',
   path: '/api/live',

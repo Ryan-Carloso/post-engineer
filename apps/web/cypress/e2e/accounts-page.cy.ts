@@ -18,7 +18,7 @@ describe('Accounts — UI', () => {
     cy.wait('@getAccounts');
 
     cy.contains('h2', 'Redes conectadas').scrollIntoView().should('be.visible');
-    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 19);
+    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 18);
   });
 
   it('mostra o badge de RC a regenerar numa conta 3Speak pausada', () => {

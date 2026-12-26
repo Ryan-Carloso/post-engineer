@@ -13,7 +13,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -50,7 +50,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const facebook = useFacebookAccountsQuery();
   const pinterest = usePinterestAccountsQuery();
   const threespeak = useThreespeakAccountsQuery();
-  const rumble = useRumbleAccountsQuery();
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
   const tumblr = useTumblrAccountsQuery();
@@ -125,7 +124,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       facebook: facebook.data?.accounts.map((account) => account.providerAccountId),
       pinterest: pinterest.data?.accounts.map((account) => account.providerAccountId),
       '3speak': threespeak.data?.accounts.map((account) => account.providerAccountId),
-      rumble: rumble.data?.accounts.map((account) => account.providerAccountId),
       fanvue: fanvue.data?.accounts.map((account) => account.providerAccountId),
       telegram: telegram.data?.accounts.map((account) => account.providerAccountId),
       tumblr: tumblr.data?.accounts.map((account) => account.providerAccountId),
@@ -152,7 +150,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     facebook.data,
     pinterest.data,
     threespeak.data,
-    rumble.data,
     fanvue.data,
     telegram.data,
     tumblr.data,
@@ -284,19 +281,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           labelOrigin={account.accountName ? 'stored' : 'provider_id'}
           selected={selection['3speak'].includes(account.providerAccountId)}
           onSelect={() => toggle('3speak', account.providerAccountId)}
-        />
-      ),
-    })),
-    rumble: accountsOrEmpty(rumble.data).map((account) => ({
-      id: account.providerAccountId,
-      card: (
-        <AccountCard
-          key={`rumble:${account.providerAccountId}`}
-          type="rumble"
-          name={account.accountName ?? account.providerAccountId}
-          labelOrigin={account.accountName ? 'stored' : 'provider_id'}
-          selected={selection.rumble.includes(account.providerAccountId)}
-          onSelect={() => toggle('rumble', account.providerAccountId)}
         />
       ),
     })),

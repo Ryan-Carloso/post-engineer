@@ -962,7 +962,7 @@ describe('CalendarView fallbacks', () => {
     const options = screen
       .getAllByRole('option')
       .map((option) => option.textContent);
-    expect(options).toEqual(['posts.allProviders', 'YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', '3Speak', 'Rumble', 'Fanvue', 'Telegram', 'Tumblr', 'Ghost', 'WordPress', 'Blogger', 'Mastodon', 'Dev.to', 'Hashnode']);
+    expect(options).toEqual(['posts.allProviders', 'YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', '3Speak', 'Fanvue', 'Telegram', 'Tumblr', 'Ghost', 'WordPress', 'Blogger', 'Mastodon', 'Dev.to', 'Hashnode']);
   });
 });
 
