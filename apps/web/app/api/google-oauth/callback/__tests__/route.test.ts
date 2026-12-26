@@ -259,7 +259,7 @@ describe('/api/google-oauth/callback', () => {
     await GET(makeRequest('?code=c&state=s'));
     expect(upsertSocialAccount).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith('[youtube-oauth] channel read failed', failure, {
-      userId: 'user-1',
+      user_id: 'user-1',
       grantedScopes: FULL_GRANTED_SCOPE.split(' '),
     });
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('youtube', 'connect', failure, 'user-1');
@@ -279,7 +279,7 @@ describe('/api/google-oauth/callback', () => {
     expect(upsertSocialAccount).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('[youtube-oauth] YouTube permission not granted', {
-      userId: 'user-1',
+      user_id: 'user-1',
       grantedScopes: granted,
       missingScopes: YOUTUBE_SCOPES,
     });
@@ -310,7 +310,7 @@ describe('/api/google-oauth/callback', () => {
     expect(upsertSocialAccount).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('[youtube-oauth] YouTube permission not granted', {
-      userId: 'user-1',
+      user_id: 'user-1',
       grantedScopes: null,
       missingScopes: YOUTUBE_SCOPES,
     });

@@ -224,7 +224,7 @@ export async function fetchCoverage(
   }
   if (payload.rows.length >= COVERAGE_ROWS_LIMIT) {
     logger.warn('[metrics-coverage] rows read hit its cap; coverage may overstate missing snapshots', {
-      userId,
+      user_id: userId,
       window: query.window,
     });
   }

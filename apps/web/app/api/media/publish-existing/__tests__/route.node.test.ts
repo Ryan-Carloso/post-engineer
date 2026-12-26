@@ -1295,7 +1295,7 @@ describe('POST /api/media/publish-existing', () => {
     expect(response.status).toBe(500);
     const body = await response.json();
     expect(body.code).toBe('INTERNAL_ERROR');
-    expect(logger.error).toHaveBeenCalledWith('[publish-existing] persona lookup failed', dbError, { userId: USER_ID });
+    expect(logger.error).toHaveBeenCalledWith('[publish-existing] persona lookup failed', dbError, { user_id: USER_ID });
   });
 
   it('answers 404 PERSONA_NOT_FOUND when the persona is gone by the binding read', async () => {
@@ -1330,7 +1330,7 @@ describe('POST /api/media/publish-existing', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[publish-existing] persona lookup failed',
       expect.objectContaining({ message: 'Failed to load persona: connection reset' }),
-      { userId: USER_ID },
+      { user_id: USER_ID },
     );
   });
 
@@ -1446,7 +1446,7 @@ describe('POST /api/media/publish-existing', () => {
       expect(response.status).toBe(500);
       const body = await response.json();
       expect(body.code).toBe('INTERNAL_ERROR');
-      expect(logger.error).toHaveBeenCalledWith('[publish-existing] persona ai_label lookup failed', dbError, { userId: USER_ID });
+      expect(logger.error).toHaveBeenCalledWith('[publish-existing] persona ai_label lookup failed', dbError, { user_id: USER_ID });
       expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
       const releases = client.__rpcCalls.filter(
         (call) => call.fn === 'record_publish_ledger' && call.args.p_status === 'failed',

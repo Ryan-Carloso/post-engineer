@@ -205,7 +205,7 @@ export async function cancelNativeOnAccountDisconnect(
         route,
         slotId: slot.id,
         provider,
-        accountId,
+        account_id: accountId,
         reason: result.refusal.message,
       });
       continue;

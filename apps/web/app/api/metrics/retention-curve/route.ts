@@ -51,7 +51,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const videoInfo = await getYouTubeVideoInfo(client, parsed.video);
     const snippet = videoSnippet(videoInfo);
     if (snippet.channelId !== parsed.account) {
-      logger.warn('[api/metrics/retention-curve] video is not on the account channel', { accountId: parsed.account });
+      logger.warn('[api/metrics/retention-curve] video is not on the account channel', { account_id: parsed.account });
       return apiErrorResponse(404, 'Video not found.', { route: ROUTE });
     }
     const publishedAt = typeof snippet.publishedAt === 'string' ? new Date(snippet.publishedAt) : null;

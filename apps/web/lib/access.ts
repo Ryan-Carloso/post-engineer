@@ -69,7 +69,7 @@ export async function assertMonthlyPostLimit(
   try {
     published = await readMonthlyPublishedPosts(supabase, userId);
   } catch (error) {
-    logger.error('[access] could not count the posts of this month; blocking the action', error, { userId });
+    logger.error('[access] could not count the posts of this month; blocking the action', error, { user_id: userId });
     return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route,
       code: ERROR_CODES.INTERNAL_ERROR,
@@ -97,7 +97,7 @@ export async function assertAccessActive(
     if (error instanceof AccountGoneError) {
       return apiErrorResponse(401, 'This account no longer exists.', { route: options.route });
     }
-    logger.error('[access] could not read the access window; blocking the action', error, { userId });
+    logger.error('[access] could not read the access window; blocking the action', error, { user_id: userId });
     return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route: options.route,
       code: ERROR_CODES.INTERNAL_ERROR,

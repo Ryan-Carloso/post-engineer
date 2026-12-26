@@ -68,7 +68,7 @@ async function removeUploadObject(
   now: Date,
 ): Promise<boolean> {
   if (!isUuid(uploadId)) {
-    logger.warn('[scheduler/slot-media-sweep] upload ref is not an upload id; stored object not removed', { uploadId });
+    logger.warn('[scheduler/slot-media-sweep] upload ref is not an upload id; stored object not removed', { upload_id: uploadId });
     return true;
   }
   const { data, error } = await supabase
@@ -77,7 +77,7 @@ async function removeUploadObject(
     .eq('id', uploadId)
     .maybeSingle();
   if (error !== null) {
-    logger.error('[scheduler/slot-media-sweep] upload lookup failed', error, { uploadId });
+    logger.error('[scheduler/slot-media-sweep] upload lookup failed', error, { upload_id: uploadId });
     return false;
   }
   if (typeof data !== 'object' || data === null) return true;
@@ -89,7 +89,7 @@ async function removeUploadObject(
   if (used !== false) return used === true;
   const { error: removeError } = await createVideoUploadStorage(supabase).remove([path]);
   if (removeError === null) return true;
-  logger.error('[scheduler/slot-media-sweep] stored upload could not be removed', removeError, { uploadId });
+  logger.error('[scheduler/slot-media-sweep] stored upload could not be removed', removeError, { upload_id: uploadId });
   return false;
 }
 

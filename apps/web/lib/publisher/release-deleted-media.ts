@@ -41,11 +41,11 @@ async function unusedRefs(service: ServiceClient, userId: string, kind: RefKind,
     : owned.in('media_ref', refs)
   ).limit(LOOKUP_ROW_CAP);
   if (error !== null) {
-    logger.error('[persona-media] shared media check failed; stored files kept', error, { userId, refs });
+    logger.error('[persona-media] shared media check failed; stored files kept', error, { user_id: userId, refs });
     return [];
   }
   if (data.length >= LOOKUP_ROW_CAP) {
-    logger.warn('[persona-media] too many posts share these files; stored files kept', { userId, refs });
+    logger.warn('[persona-media] too many posts share these files; stored files kept', { user_id: userId, refs });
     return [];
   }
   const held = new Set(data.flatMap((row) => [row.media_ref, row.thumbnail_upload_id]));
@@ -62,7 +62,7 @@ async function expireConsumedUploads(service: ServiceClient, userId: string, upl
     .eq('status', 'consumed')
     .select('id');
   if (error !== null) {
-    logger.error('[persona-media] stored uploads could not be set to expire', error, { userId, uploadIds });
+    logger.error('[persona-media] stored uploads could not be set to expire', error, { user_id: userId, uploadIds });
     return;
   }
   await Promise.all(data.map((row) => syncMediaExpiry('video_upload', row.id, expiresAt)));
@@ -70,7 +70,7 @@ async function expireConsumedUploads(service: ServiceClient, userId: string, upl
 
 async function removeImages(service: ServiceClient, userId: string, paths: string[]): Promise<void> {
   const { error } = await removeMedia('uploads', paths, service);
-  if (error !== null) logger.error('[persona-media] stored images could not be removed', error, { userId, paths });
+  if (error !== null) logger.error('[persona-media] stored images could not be removed', error, { user_id: userId, paths });
 }
 
 export async function releaseDeletedSlotMedia(

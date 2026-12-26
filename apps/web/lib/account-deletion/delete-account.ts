@@ -49,7 +49,7 @@ async function restoreAccess(supabase: Service, userId: string, accessUntil: str
     const { error } = await supabase.from('user_profiles').update({ access_until: accessUntil }).eq('id', userId);
     if (error === null) return;
     if (attempt === RESTORE_ATTEMPTS) {
-      logger.error('[account-delete] publishing access could not be restored', error, { userId, accessUntil });
+      logger.error('[account-delete] publishing access could not be restored', error, { user_id: userId, access_until: accessUntil });
       throw new Error(`access restore failed: ${error.message}`);
     }
     await sleep(RESTORE_DELAY_MS * attempt);
@@ -125,7 +125,7 @@ async function sweepLateRows(supabase: Service, userId: string): Promise<void> {
   try {
     await deleteAccountRows(supabase, userId);
   } catch (error) {
-    logger.error('[account-delete] rows written during the deletion could not be swept', error, { userId });
+    logger.error('[account-delete] rows written during the deletion could not be swept', error, { user_id: userId });
   }
 }
 

@@ -62,7 +62,7 @@ export async function attemptThumbnail(
     const code = classifyThumbnailError(error);
     logger.warn('upload-content: thumbnail failed, the video stays published', {
       provider: 'youtube',
-      accountId,
+      account_id: accountId,
       videoId,
       code,
       error: redactCredentialFragments(error instanceof Error ? error.message : String(error)),

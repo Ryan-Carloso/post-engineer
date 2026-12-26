@@ -121,7 +121,7 @@ async function publishGhostAccount(
       await touchSocialAccount(supabase, ownerUserId, 'ghost', accountId);
     } catch (error) {
       logger.warn('[publish-ghost] last_used_at touch failed after publishing', {
-        accountId,
+        account_id: accountId,
         error,
       });
     }

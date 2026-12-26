@@ -417,7 +417,7 @@ describe('persona file cleanup failures', () => {
     expect(h.removedFiles).toEqual([IMAGE]);
     expect(logger.warn).toHaveBeenCalledWith(
       '[api/persona] some deleted posts were not returned; their stored files stay',
-      { personaId: PERSONA, slotsDeleted: 2, returned: 1 },
+      { persona_id: PERSONA, slotsDeleted: 2, returned: 1 },
     );
   });
 });

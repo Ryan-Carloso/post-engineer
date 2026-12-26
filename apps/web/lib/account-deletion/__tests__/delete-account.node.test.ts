@@ -355,7 +355,7 @@ describe('restoring access', () => {
     expect(logger.error).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('could not be restored'),
       expect.anything(),
-      { userId: ANA, accessUntil: ACCESS_UNTIL },
+      { user_id: ANA, access_until: ACCESS_UNTIL },
     );
   });
 });
@@ -430,7 +430,7 @@ describe('failures and reruns', () => {
       if (call === 'deleteUser') backend.failures.set('delete personas', { message: 'down' });
     };
     await expect(wipe()).resolves.toEqual({ status: 'deleted' });
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('could not be swept'), expect.any(Error), { userId: ANA });
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('could not be swept'), expect.any(Error), { user_id: ANA });
   });
 
   it('pauses when time runs out while deleting, and the next call finishes', async () => {

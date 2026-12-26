@@ -56,7 +56,7 @@ async function getHandler(request: NextRequest) {
   } catch (error) {
     if (error instanceof BloggerError && error.code === 'insufficient_permissions') {
       logger.warn('[blogger-connect/callback] Blogger permission not granted', {
-        userId: callbackAuth.userId,
+        user_id: callbackAuth.userId,
         grantedScopes: grantedScopesOf(error),
       });
       await reportProfileFetchFailed('blogger', 'connect', error, callbackAuth.userId);

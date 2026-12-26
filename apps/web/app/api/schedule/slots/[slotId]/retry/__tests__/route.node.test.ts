@@ -247,7 +247,7 @@ describe('POST /api/schedule/slots/[slotId]/retry', () => {
     const response = await retry();
     expect(response.status).toBe(500);
     expect(((await response.json()) as { code?: string }).code).toBe('INTERNAL_ERROR');
-    expect(logger.error).toHaveBeenCalledWith('[api/schedule/slots] retry failed', rpcError, { slotId: SLOT_ID, userId: USER_ID });
+    expect(logger.error).toHaveBeenCalledWith('[api/schedule/slots] retry failed', rpcError, { slotId: SLOT_ID, user_id: USER_ID });
   });
 
   it('returns a logged 500 on an unknown RPC result', async () => {

@@ -74,7 +74,7 @@ export async function scheduleAsapQueue(ctx: PublishExistingContext, scheduleId:
   const slotId = String(first?.id ?? '');
   await seedNativeSlot(slotId);
   await syncSlotDispatch(slotId);
-  trackApiEvent('publish_existing_queued', { userId, mediaKind: input.media.kind, providers: input.publishing.providers });
+  trackApiEvent('publish_existing_queued', { user_id: userId, mediaKind: input.media.kind, providers: input.publishing.providers });
   const response = queuedResponse(
     { id: slotId, slotAt: String(first?.slot_at ?? slotAtISO), status: 'ready' },
     false,

@@ -116,7 +116,7 @@ describe('rememberTestResult', () => {
     const { supabase, calls, logger } = setup({ count: { count: PERSONA_MEMORY_MAX_PER_PERSONA } });
     await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('memory_full');
     expect(inserted(calls)).toBeUndefined();
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('memory is full'), { userId: 'user-1', personaId: 'persona-1', experimentId: TEST.id });
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('memory is full'), { user_id: 'user-1', persona_id: 'persona-1', experimentId: TEST.id });
   });
 
   it('logs and never throws when the database fails', async () => {

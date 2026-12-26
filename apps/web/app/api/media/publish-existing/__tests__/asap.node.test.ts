@@ -352,8 +352,8 @@ describe('publishHeldMedia', () => {
 
         expect(mockUpdateUpload).not.toHaveBeenCalled();
         expect(logger.error).toHaveBeenCalledWith('[publish-existing] thumbnail cleanup failed', expect.any(Error), {
-          uploadId: 'thumb-1',
-          userId: 'user-1',
+          upload_id: 'thumb-1',
+          user_id: 'user-1',
         });
       });
 
