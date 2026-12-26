@@ -329,7 +329,6 @@ body {
   [data-event-id], [data-event-id] * {
     cursor: var(--cursor, default);
   }
-  [data-posts-calendar-month] [data-date] button { min-height: 0; }
 }
 
 @media (max-width: 767px) {
@@ -400,39 +399,6 @@ input {
   .calendar-loading-bar {
     width: 33.333%;
     animation: calendar-loading-slide 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-[data-posts-calendar-month] [data-date]:has(> div button.bg-primary) {
-  background-color: var(--brand-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 30%, transparent);
-}
-
-[data-posts-calendar-month] [data-date] button.bg-primary {
-  min-width: 1.6rem;
-  border-radius: 9999px;
-  padding-inline: 0.35rem;
-  background-color: var(--brand);
-  color: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 2px 8px color-mix(in oklab, var(--brand) 40%, transparent);
-}
-
-[data-posts-calendar-month] [data-date] button.bg-primary:hover {
-  background-color: var(--brand-hover);
-  color: #ffffff;
-}
-
-@media (max-width: 639px) {
-  [data-posts-calendar-month] div.relative.border-b > div {
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  [data-posts-calendar-month] [data-date] button.font-bold {
-    font-size: 11px;
-    white-space: nowrap;
-  }
 }
 
 @utility motion-menu {

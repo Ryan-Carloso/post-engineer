@@ -1,129 +1,62 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useI18n } from '@/lib/i18n/provider';
-import type { TranslationKey } from '@/lib/i18n';
-import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery, type ScheduleRange } from '@/lib/schedule-range';
+import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react';
 import type { ScheduledSlot } from '@/lib/api';
 import { useAccessQuery } from '@/lib/access-query';
-import { cn } from '@/lib/utils';
-import { slotToCalendarEvent } from './calendar-adapter';
+import { useApiKeysQuery } from '@/lib/api-keys-client';
+import { useI18n } from '@/lib/i18n/provider';
+import type { Locale } from '@/lib/i18n';
+import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
+import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
+import { SpinnerIcon } from '@/lib/ui';
+import { useUrlState, type UrlState } from '@/hooks/use-url-state';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AttentionSection } from './attention-section';
 import {
   FIRST_WEEKDAY,
   INTL_TAG,
+  WEEK_LENGTH,
+  addDays,
   bucketByDay,
   buildMonthGrid,
   countMonthPosts,
   dateFromKey,
   dayKey,
-  defaultDayForMonth,
   gridRange,
+  isDayKey,
   monthKey,
+  monthWeeks,
+  weekFrom,
 } from './calendar-days';
-import { AccountEmptyState, DayEmptyState } from './day-section';
-import { DayPosts } from './day-posts';
-import { postsLoadingState } from './loading-state';
-import { PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins } from './post-joins';
-import { PostsCalendar } from './calendar-provider';
+import { attentionSlots, homeRange } from './home-days';
+import { MonthGrid } from './month-grid';
+import { PersonaChips, PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins, type PostFilters, type PostJoins } from './post-joins';
+import { StartSteps, type StartProgress } from './start-steps';
 import { useMonthPrefetch } from './use-month-prefetch';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Button } from '@/components/ui/button';
-import { TriangleAlert } from 'lucide-react';
-import { DeferredLoading } from '@/components/ui/deferred-loading';
-import { SidePanel } from '@/components/ui/side-panel';
-import { Card } from '@/components/ui/card';
-const MOBILE_QUERY = '(max-width: 767px)';
+import { WeekColumns, WeekDayPicker } from './week-view';
 
-function isEmptyStatePending(
-  monthIsEmpty: boolean,
-  joinsReady: boolean,
-  askHasAnyPost: boolean,
-  hasAnyPostResolved: boolean,
-): boolean {
-  return monthIsEmpty && (!joinsReady || (askHasAnyPost && !hasAnyPostResolved));
-}
+const COMPACT_QUERY = '(max-width: 1023px)';
+const NO_SLOTS: ScheduledSlot[] = [];
 
-function monthEmptyNoteKey(state: {
-  isMobile: boolean;
-  isAccountEmpty: boolean;
-  showingPreviousMonth: boolean;
-  isLoading: boolean;
-  emptyStatePending: boolean;
-  monthIsEmpty: boolean;
-  hasActiveFilter: boolean;
-}): TranslationKey | null {
-  if (
-    state.isMobile ||
-    state.isAccountEmpty ||
-    state.showingPreviousMonth ||
-    state.isLoading ||
-    state.emptyStatePending ||
-    !state.monthIsEmpty
-  ) {
-    return null;
-  }
-  return state.hasActiveFilter ? 'posts.filterMonthEmptyTitle' : 'posts.calendarMonthEmptyTitle';
-}
+type CalendarMode = 'week' | 'month';
 
-function shouldAskHasAnyPost(state: {
-  joinsReady: boolean;
-  showingPreviousMonth: boolean;
-  scheduleCount: number;
-  showsTodayMonth: boolean;
-  rangeSlotCount: number | undefined;
-}): boolean {
-  return (
-    state.joinsReady &&
-    !state.showingPreviousMonth &&
-    state.scheduleCount > 0 &&
-    state.showsTodayMonth &&
-    state.rangeSlotCount === 0
-  );
-}
-
-function awayFromToday(showsTodayMonth: boolean, selectedKey: string | null, todayKey: string): boolean {
-  return !showsTodayMonth || (selectedKey !== null && selectedKey !== todayKey);
-}
-
-function monthIsEmptyFor(joinsLoading: boolean, monthPostCount: number): boolean {
-  return !joinsLoading && monthPostCount === 0;
-}
-
-function filterNeedsJoinsToEvaluate(joinsLoading: boolean, hasActiveFilter: boolean): boolean {
-  return joinsLoading && hasActiveFilter;
-}
-
-function visibleSlotsByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(
-  slots: T[],
-  joinsLoading: boolean,
-  hasActiveFilter: boolean,
-  passes: (slot: T) => boolean,
-) {
-  if (filterNeedsJoinsToEvaluate(joinsLoading, hasActiveFilter)) return bucketByDay<T>([]);
-  if (joinsLoading) return bucketByDay(slots);
-  return bucketByDay(slots.filter(passes));
-}
-
-function emptyReasonFor(hasActiveFilter: boolean, monthIsEmpty: boolean): 'filter' | 'day' | 'month' {
-  if (hasActiveFilter) return 'filter';
-  return monthIsEmpty ? 'month' : 'day';
-}
-
-function dayCountLabel(t: (key: TranslationKey, values?: Record<string, string | number>) => string, count: number): string {
-  return count === 1 ? t('posts.calendarDayPostCountOne') : t('posts.calendarDayPostCountMany', { count });
-}
-
-function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = useState(false);
+function useIsCompact(): boolean {
+  const [isCompact, setIsCompact] = useState(false);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(MOBILE_QUERY);
-    const update = () => setIsMobile(media.matches);
+    const media = window.matchMedia(COMPACT_QUERY);
+    const update = () => setIsCompact(media.matches);
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
-  return isMobile;
+  return isCompact;
 }
 
 function useRefetchOnAccessLoss(active: boolean | undefined, refetch: () => Promise<unknown>): void {
@@ -135,284 +68,214 @@ function useRefetchOnAccessLoss(active: boolean | undefined, refetch: () => Prom
   }, [active, refetch]);
 }
 
-function shownSlots(range: ScheduleRange | undefined, isPlaceholder: boolean): ScheduledSlot[] {
-  return range === undefined || isPlaceholder ? [] : range.slots;
+function useStartProgress(joins: PostJoins, enabled: boolean): StartProgress | null {
+  const keysQuery = useApiKeysQuery(enabled);
+  const accountsQuery = useSocialAccountsQueryWhenEnabled(enabled);
+  if (!enabled || accountsQuery.isError) return null;
+  return {
+    network: (accountsQuery.data?.accounts.length ?? 0) > 0,
+    persona: joins.personaNameById.size > 0,
+    agent: keysQuery.data?.some((key) => key.revokedAt === null) === true,
+  };
 }
 
-function slotsOfDay(slotsByDay: ReadonlyMap<string, ScheduledSlot[]>, key: string | null): ScheduledSlot[] {
-  const slots = key === null ? undefined : slotsByDay.get(key);
-  return slots === undefined ? [] : [...slots].sort((a, b) => a.slotAt.localeCompare(b.slotAt));
+interface CalendarPeriod {
+  mode: CalendarMode;
+  startKey: string;
+  todayKey: string;
+  year: number;
+  month: number;
+  showsToday: boolean;
+  setMode: (mode: CalendarMode) => void;
+  openDay: (key: string) => void;
+  move: (delta: number) => void;
+  goToToday: () => void;
 }
 
-function loadErrorKeyFor(rangeFailed: boolean): TranslationKey {
-  return rangeFailed ? 'posts.loadErrorCalendar' : 'posts.loadErrorSupporting';
+function useCalendarPeriod(url: UrlState): CalendarPeriod {
+  const todayKey = dayKey(new Date());
+  const mode: CalendarMode = url.get('view') === 'month' ? 'month' : 'week';
+  const dayParam = url.get('day');
+  const startKey = isDayKey(dayParam) ? dayParam : todayKey;
+  const start = dateFromKey(startKey);
+  const year = start.getFullYear();
+  const month = start.getMonth();
+  const dayValue = (key: string): string | null => (key === todayKey ? null : key);
+  const move = (delta: number): void => {
+    if (mode === 'week') {
+      url.setParam('day', dayValue(dayKey(addDays(start, delta * WEEK_LENGTH))));
+      return;
+    }
+    const first = dayKey(new Date(year, month + delta, 1));
+    url.setParam('day', todayKey.startsWith(first.slice(0, 7)) ? null : first);
+  };
+  return {
+    mode,
+    startKey,
+    todayKey,
+    year,
+    month,
+    showsToday: mode === 'week' ? startKey === todayKey : todayKey.startsWith(`${monthKey(year, month)}-`),
+    setMode: (next) => url.setParam('view', next === 'month' ? next : null),
+    openDay: (key) => url.setParams({ view: null, day: dayValue(key) }),
+    move,
+    goToToday: () => url.setParam('day', null),
+  };
 }
 
-function inlineSectionClass(isMobile: boolean): string {
-  return cn('min-w-0 scroll-mt-4', isMobile ? 'order-2 mt-4 pb-24' : '-order-1 mb-4');
+function periodLabel(period: CalendarPeriod, locale: Locale): string {
+  const tag = INTL_TAG[locale];
+  if (period.mode === 'week') {
+    const start = dateFromKey(period.startKey);
+    const day = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short' });
+    return `${day.format(start)} – ${day.format(addDays(start, WEEK_LENGTH - 1))}`;
+  }
+  const label = new Intl.DateTimeFormat(tag, { month: 'long', year: 'numeric' }).format(new Date(period.year, period.month, 1));
+  return label.charAt(0).toLocaleUpperCase(tag) + label.slice(1);
 }
 
-function CalendarLoadError({ titleKey, onRetry }: { titleKey: TranslationKey; onRetry: () => void }) {
+function usePeriodSlots(period: CalendarPeriod, joins: PostJoins, filters: PostFilters) {
+  const { locale } = useI18n();
+  const { mode, startKey, year, month } = period;
+  const weeks = useMemo(
+    () => (mode === 'week' ? [weekFrom(startKey)] : buildMonthGrid(year, month, FIRST_WEEKDAY[locale])),
+    [mode, startKey, year, month, locale],
+  );
+  const range = useMemo(() => gridRange(weeks), [weeks]);
+  const query = useScheduleRangeQuery(mode === 'week' ? `week-${startKey}` : monthKey(year, month), range.from, range.to, true, false);
+  const slots = query.isPlaceholderData ? undefined : query.data?.slots;
+  useJoinsCoverSlots(slots, joins);
+  const { passes } = filters;
+  const ready = slots !== undefined && !joins.isLoading;
+  const slotsByDay = useMemo(() => bucketByDay(ready ? slots.filter(passes) : NO_SLOTS), [ready, slots, passes]);
+  const count = mode === 'week'
+    ? [...slotsByDay.values()].reduce((total, day) => total + day.length, 0)
+    : countMonthPosts(slotsByDay, year, month);
+  return { weeks, query, ready, slotsByDay, count };
+}
+
+function LoadError({ onRetry, title }: { onRetry: () => void; title: string }) {
   const { t } = useI18n();
   return (
-    <Card padding="none" data-calendar-card className="relative max-w-full min-w-0 rounded-xl p-2 sm:p-3">
-      <div
-        data-calendar-unavailable-frame
-        data-calendar-load-error
-        className="flex w-full flex-col items-center justify-center px-4 py-10 text-center sm:px-6"
-      >
-        <EmptyState
-          tone="error"
-          icon={TriangleAlert}
-          title={t(titleKey)}
-          data-calendar-load-error-empty
-          className="w-full max-w-lg"
-          action={(
-            <Button
-              type="button"
-              variant="default"
-              data-load-error-retry
-              className="min-h-10 px-6 font-semibold"
-              onClick={onRetry}
-            >
-              {t('posts.loadErrorRetry')}
-            </Button>
-          )}
-        />
-      </div>
-    </Card>
+    <EmptyState
+      tone="error"
+      icon={TriangleAlert}
+      title={title}
+      data-calendar-load-error
+      action={<Button type="button" data-load-error-retry onClick={onRetry}>{t('posts.loadErrorRetry')}</Button>}
+    />
   );
 }
 
-function InlineHeading({ monthLabel, dayHeading, dayCount }: { monthLabel: string; dayHeading: string | null; dayCount: string | null }) {
+function PeriodTabs({ period }: { period: CalendarPeriod }) {
   const { t } = useI18n();
   return (
-    <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-tight text-primary">
-      <span>{dayHeading ?? t('posts.calendarMonthHeading', { month: monthLabel })}</span>
-      {dayHeading !== null && dayCount !== null && <span className="text-sm font-semibold text-muted-foreground">{dayCount}</span>}
-    </h2>
+    <Tabs value={period.mode} onValueChange={(next) => period.setMode(next === 'month' ? 'month' : 'week')} className="w-full sm:w-auto">
+      <TabsList aria-label={t('home.viewLabel')} className="flex h-12 w-full sm:w-52">
+        <TabsTrigger value="week" className="h-full flex-1">{t('home.viewWeek')}</TabsTrigger>
+        <TabsTrigger value="month" className="h-full flex-1">{t('home.viewMonth')}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  );
+}
+
+function PeriodNav({ period, label, ready }: { period: CalendarPeriod; label: string; ready: boolean }) {
+  const { t } = useI18n();
+  const week = period.mode === 'week';
+  return (
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-1">
+        <Button type="button" variant="ghost" size="icon" aria-label={t(week ? 'home.prevWeek' : 'posts.calendarPrevMonth')} onClick={() => period.move(-1)}>
+          <ChevronLeft aria-hidden />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" aria-label={t(week ? 'home.nextWeek' : 'posts.calendarNextMonth')} onClick={() => period.move(1)}>
+          <ChevronRight aria-hidden />
+        </Button>
+        <h2 aria-live="polite" className="truncate text-lg font-semibold tracking-tight text-ink">{label}</h2>
+        {!ready && <span className="ml-1 text-muted-text"><SpinnerIcon /></span>}
+      </div>
+      {!period.showsToday && (
+        <Button type="button" variant="outline" size="sm" onClick={period.goToToday}>{t('posts.calendarGoToToday')}</Button>
+      )}
+    </div>
   );
 }
 
 export function CalendarView() {
   const { t, locale } = useI18n();
-  const todayKey = dayKey(new Date());
-  const [cursor, setCursor] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
-  const [pickedKey, setPickedKey] = useState<string | null>(todayKey);
-  const isMobile = useIsMobile();
-  const [dayPanelOpen, setDayPanelOpen] = useState(false);
-  const daySectionRef = useRef<HTMLElement>(null);
-  const joins = usePostJoins({ withAccounts: isMobile || dayPanelOpen });
-  const accessQuery = useAccessQuery();
+  const url = useUrlState();
+  const period = useCalendarPeriod(url);
+  const isCompact = useIsCompact();
+  const joins = usePostJoins();
   const filters = usePostFilters(joins);
+  const { weeks, query, ready, slotsByDay, count } = usePeriodSlots(period, joins, filters);
+  const { refetch } = query;
+  useRefetchOnAccessLoss(useAccessQuery().data?.active, refetch);
 
-  const firstWeekday = FIRST_WEEKDAY[locale];
-  const gridDays = useMemo(() => buildMonthGrid(cursor.year, cursor.month, firstWeekday), [cursor, firstWeekday]);
-  const monthRange = useMemo(() => gridRange(gridDays), [gridDays]);
-  const rangeQuery = useScheduleRangeQuery(monthKey(cursor.year, cursor.month), monthRange.from, monthRange.to, true, false);
-  const rangeRefetch = rangeQuery.refetch;
-  useRefetchOnAccessLoss(accessQuery.data?.active, rangeRefetch);
-  const showingPreviousMonth = rangeQuery.isPlaceholderData === true;
-  useJoinsCoverSlots(showingPreviousMonth ? undefined : rangeQuery.data?.slots, joins);
-  const passes = filters.passes;
-  const hasActiveFilter = filters.hasActiveFilter;
-  const rangeIsPlaceholder = rangeQuery.isPlaceholderData === true;
-  const slotsByDay = useMemo(
-    () =>
-      visibleSlotsByDay(
-        shownSlots(rangeQuery.data, rangeIsPlaceholder),
-        joins.isLoading,
-        hasActiveFilter,
-        passes,
-      ),
-    [rangeQuery.data, rangeIsPlaceholder, passes, joins.isLoading, hasActiveFilter],
-  );
-  const monthPostCount = countMonthPosts(slotsByDay, cursor.year, cursor.month);
-  const monthIsEmpty = monthIsEmptyFor(joins.isLoading, monthPostCount);
-  const selectedKey = monthIsEmpty
-    ? null
-    : (pickedKey ?? defaultDayForMonth(cursor.year, cursor.month, todayKey, slotsByDay.keys()));
-  const selectedSlots = useMemo(
-    () => slotsOfDay(slotsByDay, selectedKey),
-    [slotsByDay, selectedKey],
+  const [now] = useState(() => new Date());
+  const recentRange = useMemo(() => homeRange(now), [now]);
+  const recentQuery = useScheduleRangeQuery(recentRange.key, recentRange.from, recentRange.to, true);
+  const recentSlots = recentQuery.data?.slots;
+  const attention = useMemo(
+    () => (recentSlots === undefined || joins.isLoading ? NO_SLOTS : attentionSlots(recentSlots.filter(filters.passes), now)),
+    [recentSlots, joins.isLoading, filters.passes, now],
   );
 
-  const showsTodayMonth = todayKey.startsWith(`${monthKey(cursor.year, cursor.month)}-`);
-  const joinsReady = !joins.isLoading && !joins.isError;
-  const askHasAnyPost = shouldAskHasAnyPost({
-    joinsReady,
-    showingPreviousMonth,
-    scheduleCount: joins.scheduleById.size,
-    showsTodayMonth,
-    rangeSlotCount: rangeQuery.data?.slots.length,
-  });
-  const hasAnyPostQuery = useHasAnyPostQuery(askHasAnyPost);
-  const neverPosted = askHasAnyPost && hasAnyPostQuery.data === false;
+  const failed = query.isError || recentQuery.isError || joins.isError;
+  const loading = !failed && (query.isLoading || recentQuery.isLoading || joins.isLoading);
+  const nothingRecent = !loading && !failed && recentSlots !== undefined && recentSlots.length === 0;
+  const hasAnyPostQuery = useHasAnyPostQuery(nothingRecent);
+  const progress = useStartProgress(joins, nothingRecent && hasAnyPostQuery.data === false);
+  useMonthPrefetch(period.year, period.month, locale, period.mode === 'month' && !loading && !failed);
 
-  const isLoading = rangeQuery.isLoading || joins.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
-  const isError = rangeQuery.isError || joins.isError;
-  const { pageLoading, rangePending, dayCardsPending } = postsLoadingState({
-    rangeIsLoading: rangeQuery.isLoading,
-    rangeIsPlaceholder,
-    joinsIsLoading: joins.isLoading,
-    checkAnyPost: askHasAnyPost,
-    anyPostQueryIsLoading: hasAnyPostQuery.isLoading,
-    accountsLoading: joins.accountsLoading,
-    selectedSlotCount: selectedSlots.length,
-  });
-  useMonthPrefetch(cursor.year, cursor.month, locale, !pageLoading && !isError);
-  const isAccountEmpty = joinsReady && !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
-  const loadErrorKey = loadErrorKeyFor(rangeQuery.isError);
-  const handleSelect = useCallback((key: string) => {
-    setPickedKey(key);
-    const date = dateFromKey(key);
-    setCursor({ year: date.getFullYear(), month: date.getMonth() });
-    if (typeof window.matchMedia !== 'function' || !window.matchMedia(MOBILE_QUERY).matches) return;
-    requestAnimationFrame(() => {
-      const section = daySectionRef.current;
-      if (section !== null) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, []);
-  const handlePickDay = useCallback(
-    (key: string) => {
-      handleSelect(key);
-      if (!isMobile) setDayPanelOpen(true);
-    },
-    [handleSelect, isMobile],
-  );
-  const handleMonthNavigate = useCallback((year: number, month: number) => {
-    setCursor({ year, month });
-    setPickedKey(null);
-  }, []);
-  const handleGoToToday = useCallback(() => handleSelect(todayKey), [handleSelect, todayKey]);
-  const handleCalendarDateChange = useCallback(
-    (date: Date) => {
-      if (date.getFullYear() === cursor.year && date.getMonth() === cursor.month) return;
-      setCursor({ year: date.getFullYear(), month: date.getMonth() });
-      setPickedKey(null);
-    },
-    [cursor],
-  );
-  const calendarEvents = useMemo(
-    () =>
-      [...slotsByDay.values()].flatMap((slots) =>
-        slots.map((slot) =>
-          slotToCalendarEvent(slot, t('posts.unknownTitle')),
-        ),
-      ),
-    [slotsByDay, t],
-  );
-  const handleRefresh = () => {
-    void rangeQuery.refetch();
+  const retryAll = useCallback((): void => {
+    void refetch();
+    void recentQuery.refetch();
     joins.refetch();
-  };
-  const dayFormat = new Intl.DateTimeFormat(INTL_TAG[locale], { weekday: 'short', day: 'numeric', month: 'short' });
-  const monthLabel = new Intl.DateTimeFormat(INTL_TAG[locale], { month: 'long', year: 'numeric' }).format(
-    new Date(cursor.year, cursor.month, 1),
-  );
-  const handleClearFilters = filters.clear;
-  const emptyReason = emptyReasonFor(hasActiveFilter, monthIsEmpty);
-  const dayCount = selectedSlots.length > 0 ? dayCountLabel(t, selectedSlots.length) : null;
-  const showInlineSection = isMobile || isAccountEmpty;
-  const emptyStatePending = isEmptyStatePending(monthIsEmpty, joinsReady, askHasAnyPost, hasAnyPostQuery.data !== undefined || hasAnyPostQuery.isError);
-  const monthNoteKey = monthEmptyNoteKey({
-    isMobile,
-    isAccountEmpty,
-    showingPreviousMonth: rangePending,
-    isLoading,
-    emptyStatePending,
-    monthIsEmpty,
-    hasActiveFilter,
-  });
-  const selectedDayHeading =
-    selectedKey === null ? null : t('posts.calendarDayHeading', { date: dayFormat.format(dateFromKey(selectedKey)) });
-  const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
-  const dayCards = (
-    <DayPosts
-      isLoading={dayCardsPending || emptyStatePending}
-      slots={selectedSlots}
-      joins={joins}
-      empty={dayEmptyState}
-      accountsError={joins.accountsError}
-      onRetryAccounts={joins.refetch}
-    />
-  );
+  }, [refetch, recentQuery, joins]);
+
+  if (progress !== null) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-8">
+        <PageHeader title={t('home.startTitle')} />
+        <StartSteps progress={progress} />
+      </div>
+    );
+  }
+
+  const label = periodLabel(period, locale);
+  const viewProps = { slotsByDay, joins, todayKey: period.todayKey, ready };
+  const weekProps = { ...viewProps, days: weeks[0], foldPublished: filters.status === 'all' };
+  const WeekBody = isCompact ? WeekDayPicker : WeekColumns;
+  const emptyKey = period.mode === 'week' ? 'home.weekEmpty' : 'posts.calendarMonthEmptyTitle';
+  const emptyNote = filters.hasActiveFilter ? t('posts.noResultsForFilter') : t(emptyKey, { month: label });
+
   return (
     <div>
-      <PostFiltersBar
-        filters={{ ...filters, clear: handleClearFilters, hasActiveFilter }}
-        disabled={pageLoading || isAccountEmpty || isError || !joinsReady}
-        unavailable={isError}
-      />
-
-      <div className="mt-3">
-        <div className="min-w-0 flex-1">
-          <DeferredLoading loading={rangeQuery.isLoading} label={t('posts.loadingPosts')}>
-            <div className="flex flex-col">
-              <div className="min-w-0">
-                {rangeQuery.data?.truncated === true && (
-                  <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
-                )}
-                {isError ? (
-                  <CalendarLoadError titleKey={loadErrorKey} onRetry={handleRefresh} />
-                ) : (
-                  <PostsCalendar
-                    events={calendarEvents}
-                    date={new Date(cursor.year, cursor.month, 1)}
-                    weekStartsOn={firstWeekday}
-                    locale={locale}
-                    loading={rangeQuery.isFetching}
-                    muted={isAccountEmpty}
-                    showGoToToday={awayFromToday(showsTodayMonth, selectedKey, todayKey)}
-                    onDateChange={handleCalendarDateChange}
-                    onSelectDay={handlePickDay}
-                    onMonthNavigate={handleMonthNavigate}
-                    onGoToToday={handleGoToToday}
-                  />
-                )}
-              </div>
-              {!isError && monthNoteKey !== null && (
-                <p role="status" className="-order-1 mb-3 text-sm font-medium text-muted-foreground">
-                  {t(monthNoteKey, { month: monthLabel })}
-                </p>
-              )}
-              {!isError && showInlineSection ? (
-                <section
-                  ref={daySectionRef}
-                  aria-live="polite"
-                  className={inlineSectionClass(isMobile)}
-                >
-                  {isAccountEmpty ? (
-                    <>
-                      <InlineHeading monthLabel={monthLabel} dayHeading={null} dayCount={null} />
-                      <div className="mt-3"><AccountEmptyState /></div>
-                    </>
-                  ) : (
-                    <>
-                      <InlineHeading monthLabel={monthLabel} dayHeading={selectedDayHeading} dayCount={dayCount} />
-                      <div className="mt-3">{dayCards}</div>
-                    </>
-                  )}
-                </section>
-              ) : null}
-            </div>
-          </DeferredLoading>
-        </div>
+      <PageHeader title={t('home.viewCalendar')} actions={<PeriodTabs period={period} />} className="[&>div:last-child]:w-full sm:[&>div:last-child]:w-auto" />
+      {!failed && <AttentionSection slots={attention} joins={joins} />}
+      <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <PersonaChips joins={joins} selected={filters.persona} onSelect={filters.setPersona} />
+        <PostFiltersBar filters={filters} disabled={loading} unavailable={failed} />
       </div>
-      {!isMobile && !isError && selectedDayHeading !== null && (
-        <SidePanel
-          open={dayPanelOpen}
-          onClose={() => setDayPanelOpen(false)}
-          title={selectedDayHeading}
-          description={dayCount ?? undefined}
-          closeLabel={t('posts.calendarDayPanelClose')}
-        >
-          {dayCards}
-        </SidePanel>
-      )}
+      <Card padding="none" data-calendar-card className="mt-4 min-w-0 rounded-2xl p-3 sm:p-4">
+        {failed ? (
+          <LoadError title={t(query.isError ? 'posts.loadErrorCalendar' : 'posts.loadErrorSupporting')} onRetry={retryAll} />
+        ) : (
+          <DeferredLoading loading={loading} label={t('posts.loadingPosts')} className="py-24">
+            <PeriodNav period={period} label={label} ready={ready} />
+            {query.data?.truncated === true && (
+              <p className="mb-3 text-sm text-muted-text">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
+            )}
+            {ready && count === 0 && <p role="status" className="mb-3 text-sm text-muted-text">{emptyNote}</p>}
+            {period.mode === 'week' ? (
+              <WeekBody key={period.startKey} {...weekProps} />
+            ) : (
+              <MonthGrid {...viewProps} weeks={monthWeeks(weeks)} label={label} onPickDay={period.openDay} />
+            )}
+          </DeferredLoading>
+        )}
+      </Card>
     </div>
   );
 }

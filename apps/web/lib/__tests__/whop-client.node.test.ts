@@ -67,7 +67,7 @@ describe('whop client', () => {
     await expect(whopApi('access-1', 'POST', '/products', { title: 'Alerts' }, 'key-1')).resolves.toEqual({ id: 'prod_1' });
     const headers = seen[0].init.headers as Record<string, string>;
     expect(headers.authorization).toBe('Bearer access-1');
-    expect(headers['Api-Version-Date']).toBe('2026-12-25');
+    expect(headers['Api-Version-Date']).toBe('2026-12-23');
     expect(headers['Idempotency-Key']).toBe('key-1');
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ detail: 'secret provider text' }, 422)));
     await expect(whopApi('access-1', 'GET', '/products')).rejects.toThrow('status 422');
