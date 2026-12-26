@@ -21,11 +21,11 @@ export function LandingHowItWorks(): ReactNode {
           title={t('landing.howTitle')}
           description={t('landing.howSubtitle')}
         />
-        <div className="mt-12 grid gap-6 sm:grid-cols-3">
+        <div className="-mx-5 mt-12 flex snap-x snap-mandatory scrollbar-none gap-2 overflow-x-auto px-16 pb-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0">
           {HOW_STEPS.map((step, index) => (
             <div
               key={step.title}
-              className="rounded-3xl bg-card p-7 shadow-[0_4px_20px_rgba(20,32,51,0.05)] ring-1 ring-hairline"
+              className="w-full shrink-0 snap-center rounded-3xl bg-card p-7 shadow-[0_4px_20px_rgba(20,32,51,0.05)] ring-1 ring-hairline max-sm:motion-carousel-item"
             >
               <div className="flex items-start justify-between">
                 <span className="flex size-10 items-center justify-center rounded-full bg-destructive-soft text-lg font-bold text-destructive">

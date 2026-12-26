@@ -116,6 +116,12 @@ function fakeClient(rows: Row[], options: Options = {}) {
       return { data: match ?? null, error: options.uploadError ?? null };
     },
   };
+  const sharedChain = {
+    eq: () => sharedChain,
+    neq: () => sharedChain,
+    or: () => sharedChain,
+    limit: async () => ({ data: [], error: null }),
+  };
   const updates: Array<Record<string, unknown>> = [];
   const updateChain = (patch: Record<string, unknown>) => {
     const chain = {
@@ -130,7 +136,10 @@ function fakeClient(rows: Row[], options: Options = {}) {
   };
   const client = {
     from: vi.fn((table: string) => ({
-      select: vi.fn(() => (table === 'video_uploads' ? uploadChain : selectChain)),
+      select: vi.fn((columns: string) => {
+        if (table === 'video_uploads') return uploadChain;
+        return columns === 'id' ? sharedChain : selectChain;
+      }),
       update: vi.fn(updateChain),
     })),
   };
@@ -201,7 +210,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(updates).toEqual([CLEARED]);
     expect(logger.warn).toHaveBeenCalledWith(
       '[scheduler/slot-media-sweep] upload ref is not an upload id; stored object not removed',
-      { uploadId: 'review-demo/1.mp4' },
+      { upload_id: 'review-demo/1.mp4' },
     );
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -242,7 +251,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[scheduler/slot-media-sweep] upload lookup failed',
       { message: 'db down' },
-      { uploadId: UPLOAD_ID },
+      { upload_id: UPLOAD_ID },
     );
   });
 
@@ -277,7 +286,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[scheduler/slot-media-sweep] stored upload could not be removed',
       { message: 'bucket busy' },
-      { uploadId: UPLOAD_ID },
+      { upload_id: UPLOAD_ID },
     );
   });
 
@@ -293,7 +302,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[scheduler/slot-media-sweep] stored upload could not be removed',
       { message: 'bucket busy' },
-      { uploadId: THUMBNAIL_ID },
+      { upload_id: THUMBNAIL_ID },
     );
   });
 

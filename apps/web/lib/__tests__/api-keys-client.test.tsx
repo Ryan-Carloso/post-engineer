@@ -42,7 +42,6 @@ const apiKeyItem: ApiKeyItem = {
   id: 'k-1',
   name: 'CI key',
   keyPrefix: 'pe_live_abc...',
-  personaIds: null,
   createdAt: '2026-11-05T00:00:00.000Z',
   lastUsedAt: null,
   revokedAt: null,
@@ -53,7 +52,6 @@ const createdKey = {
   name: 'CI key',
   key: 'pe_live_raw',
   keyPrefix: 'pe_live_abc...',
-  personaIds: null,
   createdAt: '2026-11-05T00:00:00.000Z',
 };
 
@@ -82,12 +80,12 @@ describe('api-keys-client — fetchers', () => {
 
   it('createApiKey posts the JSON payload and returns the created key', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(200, createdKey)));
-    const created = await createApiKey({ name: 'CI key', personaIds: null });
+    const created = await createApiKey({ name: 'CI key' });
     expect(created.id).toBe('k-1');
     expect(fetch).toHaveBeenCalledWith('/api/api-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'CI key', personaIds: null}),
+      body: JSON.stringify({ name: 'CI key' }),
     });
   });
 
@@ -114,30 +112,22 @@ describe('api-keys-client — update', () => {
     vi.unstubAllGlobals();
   });
 
-  it('updateApiKey patches the mode and persona scope and returns the key', async () => {
-    const updated = { ...apiKeyItem, personaIds: ['p-1'] };
+  it('updateApiKey patches the name and returns the key', async () => {
+    const updated = { ...apiKeyItem, name: 'Renamed' };
     vi.stubGlobal('fetch', vi.fn(async () => response(200, { success: true, key: updated })));
     await expect(
-      updateApiKey({ id: 'k-1', personaIds: ['p-1'] }),
+      updateApiKey({ id: 'k-1', name: 'Renamed' }),
     ).resolves.toEqual(updated);
     expect(fetch).toHaveBeenCalledWith('/api/api-keys/k-1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personaIds: ['p-1'] }),
+      body: JSON.stringify({ name: 'Renamed' }),
     });
-  });
-
-  it('updateApiKey sends personaIds null to remove the scope', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response(200, { success: true, key: apiKeyItem })));
-    await updateApiKey({ id: 'k-1', personaIds: null });
-    expect(vi.mocked(fetch).mock.calls[0][1]?.body).toBe(
-      JSON.stringify({ personaIds: null }),
-    );
   });
 
   it.each([400, 404, 409, 500])('updateApiKey throws an HttpStatusError carrying HTTP %i', async (status) => {
     vi.stubGlobal('fetch', vi.fn(async () => response(status)));
-    const error = await updateApiKey({ id: 'k-1', personaIds: null }).catch(
+    const error = await updateApiKey({ id: 'k-1', name: 'Renamed' }).catch(
       (caught: unknown) => caught,
     );
     expect(error).toBeInstanceOf(HttpStatusError);
@@ -146,7 +136,7 @@ describe('api-keys-client — update', () => {
 
   it('updateApiKey throws when a 200 body carries no key', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => { throw new Error('html'); } }) as unknown as Response));
-    await expect(updateApiKey({ id: 'k-1', personaIds: null })).rejects.toBeInstanceOf(
+    await expect(updateApiKey({ id: 'k-1', name: 'Renamed' })).rejects.toBeInstanceOf(
       HttpStatusError,
     );
   });
@@ -160,13 +150,13 @@ describe('api-keys-client — update', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(409)));
     const failing = renderHook(() => useUpdateApiKeyMutation(), { wrapper: wrap });
     await expect(
-      failing.result.current.mutateAsync({ id: 'k-1', personaIds: null }),
+      failing.result.current.mutateAsync({ id: 'k-1', name: 'Renamed' }),
     ).rejects.toBeInstanceOf(HttpStatusError);
     expect(invalidate).not.toHaveBeenCalled();
 
     vi.stubGlobal('fetch', vi.fn(async () => response(200, { success: true, key: apiKeyItem })));
     const ok = renderHook(() => useUpdateApiKeyMutation(), { wrapper: wrap });
-    await ok.result.current.mutateAsync({ id: 'k-1', personaIds: null });
+    await ok.result.current.mutateAsync({ id: 'k-1', name: 'Renamed' });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['user-api-keys'] }));
   });
 });

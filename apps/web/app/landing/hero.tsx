@@ -13,7 +13,7 @@ export function LandingHero(): ReactNode {
   const { t } = useI18n();
   return (
     <section className="relative overflow-hidden bg-surface">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 lg:grid-cols-2 lg:py-24">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 py-10 sm:py-16 lg:grid-cols-2 lg:py-24">
         <div>
           <LandingEyebrow>{t('landing.badge')}</LandingEyebrow>
           <h1 className="leading-1.1 mt-5 text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">

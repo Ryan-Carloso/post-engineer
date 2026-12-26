@@ -168,7 +168,7 @@ describe('GET /api/metrics', () => {
     expect(calls).toContainEqual(['eq', 'post_id', postId]);
     expect(rpc).toHaveBeenCalledWith('get_metrics_coverage', expect.objectContaining({ p_post_id: postId }));
     expect(liveCountsFor).toHaveBeenCalledWith(
-      expect.anything(), 'user-1', { personaId: null, personaIds: null, postId }, { provider: null, accountId: null },
+      expect.anything(), 'user-1', { personaId: null, postId }, { provider: null, accountId: null },
       { refresh: 'background' },
     );
   });
@@ -191,7 +191,7 @@ describe('GET /api/metrics', () => {
     expect(body.live).toEqual(live);
     expect(MetricsResponseSchema.safeParse(body).success).toBe(true);
     expect(liveCountsFor).toHaveBeenCalledWith(
-      expect.anything(), 'user-1', { personaId: PERSONA, personaIds: null }, { provider: 'youtube', accountId: 'yt' },
+      expect.anything(), 'user-1', { personaId: PERSONA }, { provider: 'youtube', accountId: 'yt' },
       { refresh: 'background' },
     );
   });
@@ -255,35 +255,9 @@ describe('GET /api/metrics', () => {
     expect(second.calls).toContainEqual(['is', 'persona_id', null]);
   });
 
-  it('limits a persona-scoped API key to its personas plus persona-less rows', async () => {
+  it('includes every persona of the owner plus persona-less posts in API key coverage', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
-    } as never);
-    const { calls } = mockQuery({ data: [], error: null });
-    await get('?window=3d');
-    expect(calls).toContainEqual(['or', `persona_id.in.(${PERSONA}),persona_id.is.null`]);
-
-    const other = '22222222-3333-4444-8555-666666666666';
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA, other] }, error: null,
-    } as never);
-    const second = mockQuery({ data: [], error: null });
-    await get('?window=3d');
-    expect(second.calls).toContainEqual(['or', `persona_id.in.(${PERSONA},${other}),persona_id.is.null`]);
-  });
-
-  it('limits a persona-scoped API key with no personas to persona-less rows', async () => {
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [] }, error: null,
-    } as never);
-    const { calls } = mockQuery({ data: [], error: null });
-    await get('?window=3d');
-    expect(calls).toContainEqual(['is', 'persona_id', null]);
-  });
-
-  it('limits a persona-scoped API key coverage to its personas plus persona-less posts', async () => {
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
+      auth: { userId: 'user-1', isApiKey: true, keyId: 'key-1' }, error: null,
     } as never);
     const publishedAt = new Date(Date.now() - 73 * 60 * 60 * 1000).toISOString();
     const youtube = { provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/v2' };
@@ -306,23 +280,7 @@ describe('GET /api/metrics', () => {
       },
     );
     const body = await (await get('?window=3d')).json();
-    expect(body.coverage.map((item: { postId: string }) => item.postId).sort()).toEqual(['post-own']);
-  });
-
-  it('drops malformed stored persona ids before building the scope filter', async () => {
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: ['bad,id)', PERSONA] }, error: null,
-    } as never);
-    const { calls } = mockQuery({ data: [], error: null });
-    await get('?window=3d');
-    expect(calls).toContainEqual(['or', `persona_id.in.(${PERSONA}),persona_id.is.null`]);
-
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: ['bad,id)'] }, error: null,
-    } as never);
-    const second = mockQuery({ data: [], error: null });
-    await get('?window=3d');
-    expect(second.calls).toContainEqual(['is', 'persona_id', null]);
+    expect(body.coverage.map((item: { postId: string }) => item.postId).sort()).toEqual(['post-orphan', 'post-other', 'post-own']);
   });
 
   it('returns the rate-limit response before parsing or querying', async () => {
@@ -462,11 +420,11 @@ describe('GET /api/metrics', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it('exposes no out-of-scope publish date to a persona-scoped API key', async () => {
+  it('reads publish dates only for the returned rows, scoped to the owner', async () => {
     const ownPublishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     const otherPublishedAt = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
+      auth: { userId: 'user-1', isApiKey: true, keyId: 'key-1' }, error: null,
     } as never);
     const { invocations } = mockQuery(
       { data: [row({ post_id: 'post-own' })], error: null },
@@ -490,11 +448,11 @@ describe('GET /api/metrics', () => {
     expect(publishDateRead?.calls).toContainEqual(['eq', 'user_id', 'user-1']);
   });
 
-  it('keeps another persona out of coverageByNetwork for a scoped key', async () => {
+  it('includes every persona of the owner in coverageByNetwork for an API key', async () => {
     const publishedAt = new Date(Date.now() - 73 * 60 * 60 * 1000).toISOString();
     const other = '99999999-8888-4777-8666-555555555555';
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
+      auth: { userId: 'user-1', isApiKey: true, keyId: 'key-1' }, error: null,
     } as never);
     mockQuery(
       { data: [row({ post_id: 'post-own', external_id: 'measured' })], error: null },
@@ -524,11 +482,11 @@ describe('GET /api/metrics', () => {
       },
     );
     const body = await (await get('?window=3d')).json();
-    expect(body.coverage.map((item: { postId: string }) => item.postId)).toEqual(['post-own']);
-    expect(body.coverageByNetwork).toEqual([{
+    expect(body.coverage.map((item: { postId: string }) => item.postId).sort()).toEqual(['post-other', 'post-own']);
+    expect(body.coverageByNetwork).toContainEqual({
       provider: 'youtube', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
-    }]);
-    expect(JSON.stringify(body.coverageByNetwork)).not.toContain('instagram');
+    });
+    expect(JSON.stringify(body.coverageByNetwork)).toContain('instagram');
   });
 
   it('returns a logged 500 when the publish-date lookup fails', async () => {

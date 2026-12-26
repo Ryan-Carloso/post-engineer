@@ -58,7 +58,7 @@ function inPeriod(slotAt: string, period: { start: string; end: string }): boole
   return time >= start && time <= end;
 }
 
-export function scopedFailureSources(
+export function filteredFailureSources(
   rows: readonly FailureSource[],
   period: { start: string; end: string },
   personaIds: readonly string[] | null,

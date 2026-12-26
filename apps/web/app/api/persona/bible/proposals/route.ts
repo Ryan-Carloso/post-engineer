@@ -5,7 +5,7 @@ import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ProposePersonaBibleBodySchema } from '@/lib/contracts/persona-bible';
 import { firstIssue } from '@/lib/contracts/persona-memory';
-import { checkPersonaScope, personaNotFound, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
+import { validatePersonaId, personaNotFound, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { ownerOnlyMessage } from '@/lib/owner-only-message';
 import { requireSupabaseSession } from '@/lib/request-auth';
@@ -53,7 +53,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (raw instanceof NextResponse) return raw;
   const body = ProposePersonaBibleBodySchema.safeParse(raw);
   if (!body.success) return personaValidationError(POST_ROUTE, firstIssue(body.error, ''), 'body');
-  const personaId = checkPersonaScope(auth.personaIds, body.data.personaId, POST_ROUTE);
+  const personaId = validatePersonaId(body.data.personaId, POST_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   let result: ProposeResult;
   try {

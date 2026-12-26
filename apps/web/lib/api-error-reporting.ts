@@ -129,7 +129,7 @@ function withUserProperties(
   properties: Record<string, unknown>,
   user: ReportingUser,
 ): Record<string, unknown> {
-  properties.userId = user.userId;
+  properties.user_id = user.userId;
   if (user.displayName !== undefined) {
     properties.$set = { name: user.displayName };
   }

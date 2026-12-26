@@ -9,7 +9,6 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Note, type NoteSize, type NoteTone } from '@/components/ui/note';
 import { PageHeader } from '@/components/ui/page-header';
-import { StatTile } from '@/components/ui/stat-tile';
 import { ThemeToggle, type ThemeChoice } from '@/components/ui/theme-toggle';
 
 const meta = {
@@ -105,23 +104,6 @@ export const AvatarStory: StoryObj = {
   ),
 };
 
-type StatTileArgs = { label: string; value: string; hint: string; withSeries: boolean };
-export const StatTileStory: StoryObj<StatTileArgs> = {
-  name: 'StatTile',
-  args: { label: 'Posts publicados', value: '128', hint: 'últimos 30 dias', withSeries: false },
-  argTypes: {
-    label: { control: 'text' },
-    value: { control: 'text' },
-    hint: { control: 'text' },
-    withSeries: { control: 'boolean' },
-  },
-  render: ({ label, value, hint, withSeries }) => (
-    <div style={{ maxWidth: 280 }}>
-      <StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} />
-    </div>
-  ),
-};
-
 export const EmptyStateStory: StoryObj = {
   name: 'EmptyState',
   render: () => (
@@ -165,18 +147,11 @@ function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
 export const PageHeaderStory: StoryObj = {
   name: 'PageHeader',
   render: () => (
-    <div className="space-y-8">
-      {(['plain', 'dark', 'accent', 'simple'] as const).map((variant) => (
-        <PageHeader
-          key={variant}
-          variant={variant}
-          icon={<Inbox />}
-          title="Posts"
-          description="Tudo que está agendado, em revisão ou publicado."
-          actions={<Button>Novo post</Button>}
-        />
-      ))}
-    </div>
+    <PageHeader
+      title="Posts"
+      description="Tudo que está agendado, em revisão ou publicado."
+      actions={<Button>Novo post</Button>}
+    />
   ),
 };
 

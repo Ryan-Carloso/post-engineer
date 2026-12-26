@@ -20,6 +20,12 @@ function errorPopup(code: ErrorCode): NextResponse {
   return oauthPopupResponse('blogger-oauth-error', { error: errorMessage(code), code });
 }
 
+function grantedScopesOf(error: BloggerError): string[] {
+  const detail = error.detail;
+  if (detail === undefined || !detail.startsWith('granted_scopes=')) return [];
+  return detail.slice('granted_scopes='.length).split(/\s+/).filter((entry) => entry !== '');
+}
+
 async function overlayAvatar(accessToken: string, blogs: BloggerBlog[]): Promise<BloggerBlog[]> {
   if (blogs.every((blog) => blog.avatarUrl !== null)) return blogs;
   try {
@@ -48,6 +54,14 @@ async function getHandler(request: NextRequest) {
   try {
     token = await exchangeBloggerCode(callbackAuth.code, callbackAuth.redirectUri);
   } catch (error) {
+    if (error instanceof BloggerError && error.code === 'insufficient_permissions') {
+      logger.warn('[blogger-connect/callback] Blogger permission not granted', {
+        user_id: callbackAuth.userId,
+        grantedScopes: grantedScopesOf(error),
+      });
+      await reportProfileFetchFailed('blogger', 'connect', error, callbackAuth.userId);
+      return errorPopup(ERROR_CODES.BLOGGER_SCOPE_NOT_GRANTED);
+    }
     logger.error('[blogger-connect/callback] token exchange failed', error);
     await reportProfileFetchFailed('blogger', 'connect', error, callbackAuth.userId);
     return errorPopup(ERROR_CODES.BLOGGER_AUTHORIZATION_FAILED);

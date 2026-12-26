@@ -30,7 +30,6 @@ const KEY_A: ApiKeyItem = {
   id: 'k1',
   name: 'One',
   keyPrefix: 'pe_live_one',
-  personaIds: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   lastUsedAt: null,
   revokedAt: null,
@@ -39,7 +38,6 @@ const KEY_B: ApiKeyItem = {
   id: 'k2',
   name: 'Two',
   keyPrefix: 'pe_live_two',
-  personaIds: ['11111111-1111-4111-8111-111111111111'],
   createdAt: '2026-01-02T00:00:00.000Z',
   lastUsedAt: '2026-01-03T00:00:00.000Z',
   revokedAt: null,
@@ -71,7 +69,7 @@ describe('api key optimistic builders', () => {
     expect(temp?.id).toMatch(/^temp-/);
     expect(temp?.name).toBe('Fresh');
     expect(temp?.keyPrefix).toBe('…');
-    expect(temp?.personaIds).toBeNull();
+    expect(temp).not.toHaveProperty('personaIds');
     expect(temp?.lastUsedAt).toBeNull();
     expect(temp?.revokedAt).toBeNull();
     expect(typeof temp?.createdAt).toBe('string');
@@ -84,29 +82,11 @@ describe('api key optimistic builders', () => {
         name: 'Fresh',
         key: 'pe_live_raw',
         keyPrefix: 'pe_live_fresh',
-        personaIds: null,
         createdAt: '2026-02-01T00:00:00.000Z',
       }),
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['user-api-keys'] });
-  });
-
-  it('create keeps the requested persona scope on the temp key', async () => {
-    const pending = deferred<Response>();
-    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
-    const client = newClient();
-    client.setQueryData(['user-api-keys'], []);
-    const { useCreateApiKeyMutation } = await import('@/lib/api-keys-client');
-    const { result } = renderHook(() => useCreateApiKeyMutation(), { wrapper: wrapper(client) });
-
-    result.current.mutate({ name: 'Scoped', personaIds: ['p1'] });
-    await waitFor(() => expect(cached(client)).toHaveLength(1));
-    expect(cached(client)?.[0]?.personaIds).toEqual(['p1']);
-
-    pending.resolve(jsonResponse({ code: 'X' }, false, 500));
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(cached(client)).toEqual([]);
   });
 
   it('create does not seed a temp key when the list was never loaded', async () => {
@@ -172,7 +152,6 @@ describe('api key optimistic builders', () => {
 
     result.current.mutate({ id: 'k2', name: 'Renamed' });
     await waitFor(() => expect(cached(client)?.[1]?.name).toBe('Renamed'));
-    expect(cached(client)?.[1]?.personaIds).toEqual(KEY_B.personaIds);
     expect(cached(client)?.[0]).toEqual(KEY_A);
     expect(cancel).toHaveBeenCalledWith({ queryKey: ['user-api-keys'] });
 
@@ -180,21 +159,4 @@ describe('api key optimistic builders', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
-  it('update patches only the persona scope when only the scope is sent, and restores on failure', async () => {
-    const pending = deferred<Response>();
-    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
-    const client = newClient();
-    const seeded = [KEY_A, KEY_B];
-    client.setQueryData(['user-api-keys'], seeded);
-    const { useUpdateApiKeyMutation } = await import('@/lib/api-keys-client');
-    const { result } = renderHook(() => useUpdateApiKeyMutation(), { wrapper: wrapper(client) });
-
-    result.current.mutate({ id: 'k2', personaIds: null });
-    await waitFor(() => expect(cached(client)?.[1]?.personaIds).toBeNull());
-    expect(cached(client)?.[1]?.name).toBe('Two');
-
-    pending.resolve(jsonResponse({ error: 'nope' }, false, 500));
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(cached(client)).toEqual(seeded);
-  });
 });

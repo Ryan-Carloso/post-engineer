@@ -48,11 +48,6 @@ vi.mock('@/lib/api-slot-retry', () => ({
   RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
 
-const thumbnailTagsState = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false }));
-vi.mock('@/lib/api-thumbnail-tags', () => ({
-  useSaveThumbnailTagsMutation: () => thumbnailTagsState,
-}));
-
 vi.mock('@/lib/api-replace-media', () => ({
   useReplaceSlotMediaMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
 }));
@@ -69,7 +64,6 @@ vi.mock('@/lib/api-native-resync', () => ({
 }));
 
 vi.mock('@/lib/social-accounts-queries', () => ({
-  useRumbleAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
 }));
 
 vi.mock('@/lib/pinterest-accounts', () => ({
@@ -281,8 +275,8 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Viva Leve' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Upcoming topic' })).toBeInTheDocument();
+    expect(screen.getByTestId('detail-rail')).toHaveTextContent('Viva Leve');
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
 
     await user.click(screen.getByTestId('detail-header-edit'));
@@ -330,25 +324,6 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
     expect(screen.getByText(/Line one/)).toBeInTheDocument();
     expect(screen.getByText(/Line two with links/)).toBeInTheDocument();
-  });
-
-  it('shows the thumbnail tags in the main column of a YouTube post only', () => {
-    const { unmount } = render(<DetailPage />);
-    const section = screen.getByRole('region', { name: 'posts.thumbnailTagsTitle' });
-    expect(within(screen.getByTestId('detail-main-column')).getByRole('region', { name: 'posts.thumbnailTagsTitle' })).toBe(section);
-    unmount();
-    mockQueries({ slot: slotPayload({}, { schedule: { ...SLOT_SCHEDULE, providers: ['instagram'] } }) });
-    const { unmount: unmountInstagram } = render(<DetailPage />);
-    expect(screen.queryByRole('region', { name: 'posts.thumbnailTagsTitle' })).not.toBeInTheDocument();
-    unmountInstagram();
-    mockQueries({
-      slot: slotPayload(
-        { status: 'published', publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }] },
-        { schedule: { ...SLOT_SCHEDULE, providers: ['instagram'] } },
-      ),
-    });
-    render(<DetailPage />);
-    expect(screen.getByRole('region', { name: 'posts.thumbnailTagsTitle' })).toBeInTheDocument();
   });
 
   it('uses the YouTube thumbnail as the video cover until play is pressed', async () => {
@@ -638,12 +613,11 @@ describe('PostDetailPage', () => {
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
-    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<DetailPage />);
 
     expect(screen.getByText('Upload failed')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'posts.delete' }));
-    await user.click(screen.getByRole('button', { name: 'posts.deleteConfirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.delete' }));
 
     const mutate = vi.mocked(useDeleteSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).toHaveBeenCalledWith('r2', expect.anything());
@@ -799,11 +773,10 @@ describe('PostDetailPage', () => {
   it('redirects back to /posts after a successful deletion', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
-    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.delete' }));
-    await user.click(screen.getByRole('button', { name: 'posts.deleteConfirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.delete' }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/posts'));
   });
@@ -841,7 +814,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
-  it('lays out title, description and first comment under the media, rail cards on the side', () => {
+  it('lays out the description and first comment under the media, rail cards on the side', () => {
     mockQueries({
       slot: slotPayload({ id: 'r1', status: 'published', publishedAt: '2020-01-01T10:05:00.000Z', firstComment: 'Link in bio' }),
     });
@@ -849,7 +822,7 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
 
     const main = screen.getByTestId('detail-main-column');
-    expect(main).toHaveTextContent('Upcoming topic');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Upcoming topic');
     expect(main).toHaveTextContent('Line one');
     expect(main).toHaveTextContent('Link in bio');
     expect(screen.getByTestId('detail-rail')).toBeInTheDocument();

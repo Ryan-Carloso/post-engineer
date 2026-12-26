@@ -24,14 +24,14 @@ export async function takeUploadedPhoto(
     const taken = await takePersonaPhotoUpload(deps, userId, personaId, uploadId, new Date());
     await runAfterResponse('persona photo upload cleanup', async () => {
       const { error } = await deps.storage.remove([taken.sourcePath]);
-      if (error) logger.warn('[api/persona] photo upload cleanup failed', { uploadId });
+      if (error) logger.warn('[api/persona] photo upload cleanup failed', { upload_id: uploadId });
     });
     return { ok: true, photoPath: taken.photoPath };
   } catch (error) {
     if (error instanceof VideoUploadError) {
       return { ok: false, response: apiErrorResponse(error.status, error.message, { route, code: error.code, field: 'photoUploadId' }) };
     }
-    logger.error('[api/persona] photo upload failed', error, { uploadId });
+    logger.error('[api/persona] photo upload failed', error, { upload_id: uploadId });
     return { ok: false, response: apiErrorResponse(500, 'Failed to upload photo.', { route }) };
   }
 }

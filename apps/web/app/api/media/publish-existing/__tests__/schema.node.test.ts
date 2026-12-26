@@ -249,7 +249,7 @@ describe('checkPublishExistingSemantics', () => {
   });
 
   it('imageProvidersIssue names every video-only network and accepts Ghost images', () => {
-    expect(imageProvidersIssue(['instagram', 'rumble', '3speak'])?.message).toContain('rumble, 3speak take video');
+    expect(imageProvidersIssue(['instagram', 'youtube', '3speak'])?.message).toContain('youtube, 3speak take video');
     expect(imageProvidersIssue(['youtube'])?.message).toContain('youtube takes video');
     expect(imageProvidersIssue(['youtube', 'ghost'])?.message).toContain('youtube takes video');
     expect(imageProvidersIssue(['ghost'])).toBeNull();
@@ -361,7 +361,7 @@ describe('first comment', () => {
   it('rejects one comment network among networks that take none', () => {
     const parsed = parsePublishExistingBody({
       ...ASAP_BODY,
-      publishing: { mode: 'asap', providers: ['rumble', 'telegram'], accounts: { rumble: ['rb-1'], telegram: ['tg-1'] } },
+      publishing: { mode: 'asap', providers: ['fanvue', 'telegram'], accounts: { fanvue: ['rb-1'], telegram: ['tg-1'] } },
       firstComment: '   ',
     });
     expect(parsed.ok).toBe(true);
@@ -375,12 +375,11 @@ describe('first comment', () => {
   it.each([
     { providers: ['pinterest'], accounts: { pinterest: ['pin-1'] }, extra: { pinterestBoardId: 'b1' } },
     { providers: ['3speak'], accounts: { '3speak': ['sp-1'] }, extra: {} },
-    { providers: ['rumble'], accounts: { rumble: ['rb-1'] }, extra: {} },
     { providers: ['fanvue'], accounts: { fanvue: ['fv-1'] }, extra: {} },
     { providers: ['facebook'], accounts: { facebook: ['fb-1'] }, extra: {} },
     {
-      providers: ['pinterest', '3speak', 'rumble', 'fanvue'],
-      accounts: { pinterest: ['pin-1'], '3speak': ['sp-1'], rumble: ['rb-1'], fanvue: ['fv-1'] },
+      providers: ['pinterest', '3speak', 'fanvue'],
+      accounts: { pinterest: ['pin-1'], '3speak': ['sp-1'], fanvue: ['fv-1'] },
       extra: { pinterestBoardId: 'b1' },
     },
   ])('accepts $providers without a first comment: those networks take none', ({ providers, accounts, extra }) => {

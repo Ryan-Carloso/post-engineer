@@ -56,13 +56,6 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     className: 'text-foreground',
     path: 'M8 5.5v13l11-6.5-11-6.5Z',
   },
-  rumble: {
-    label: 'rumble',
-    className: 'text-provider-rumble',
-    fillRule: 'evenodd',
-    path:
-      'M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3ZM10 8.2v7.6L16.8 12 10 8.2Z',
-  },
   fanvue: {
     label: 'fanvue',
     className: 'text-foreground',
@@ -129,7 +122,6 @@ export const PROVIDER_LABEL_KEYS = {
   facebook: 'accounts.facebookLabel',
   pinterest: 'accounts.pinterestLabel',
   '3speak': 'accounts.threespeakLabel',
-  rumble: 'accounts.rumbleLabel',
   fanvue: 'accounts.fanvueLabel',
   telegram: 'accounts.telegramLabel',
   tumblr: 'accounts.tumblrLabel',

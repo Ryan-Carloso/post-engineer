@@ -15,7 +15,6 @@ import { logger } from '@/lib/logger';
 
 const KEY_ID = '33333333-3333-4333-8333-333333333333';
 const PERSONA_A = '11111111-1111-4111-8111-111111111111';
-const PERSONA_B = '22222222-2222-4222-8222-222222222222';
 
 interface Fixture {
   existing: { id: string; revoked_at: string | null } | null;
@@ -101,7 +100,6 @@ function updatedRow(overrides: Record<string, unknown> = {}): Record<string, unk
     id: KEY_ID,
     name: 'Agent',
     key_prefix: 'pe_live_12345678...',
-    persona_ids: null,
     created_at: '2026-09-18T10:00:00.000Z',
     last_used_at: null,
     revoked_at: null,
@@ -162,101 +160,28 @@ describe('PATCH /api/api-keys/[id]', () => {
     );
   });
 
-  it('changes the persona scope and returns the serialized key', async () => {
-    const { update, updateChain } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A],
-      updated: updatedRow({ persona_ids: [PERSONA_A] }),
-    });
-    const response = await call({ personaIds: [PERSONA_A] });
-    expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith({ persona_ids: [PERSONA_A] });
-    expect(updateChain.is).toHaveBeenCalledWith('revoked_at', null);
-    const data = await response.json();
-    expect(data.success).toBe(true);
-    expect(data.key).toEqual({
-      id: KEY_ID,
-      name: 'Agent',
-      keyPrefix: 'pe_live_12345678...',
-      personaIds: [PERSONA_A],
-      createdAt: '2026-09-18T10:00:00.000Z',
-      lastUsedAt: null,
-      revokedAt: null,
-    });
-  });
-
   it('rejects the removed personas payload with 400 and never touches the database', async () => {
     const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
     const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] });
     expect(response.status).toBe(400);
     const body = await response.json();
-    expect(body.error).toBe('Send personaIds instead of personas.');
+    expect(body.error).toBe('personaIds is no longer supported; API keys access all of your personas.');
     expect(body.field).toBe('personaIds');
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('[PATCH /api/api-keys/[id]] 400 Send personaIds instead of personas.'),
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 400 personaIds is no longer supported; API keys access all of your personas.'),
       expect.objectContaining({ route: 'PATCH /api/api-keys/[id]', field: 'personaIds' }),
     );
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('scopes the key to owned personas', async () => {
-    const { update, personaIn } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A],
-      updated: updatedRow({ persona_ids: [PERSONA_A] }),
-    });
-    const response = await call({ personaIds: [PERSONA_A] });
-    expect(response.status).toBe(200);
-    expect(personaIn).toHaveBeenCalledWith('id', [PERSONA_A]);
-    expect(update).toHaveBeenCalledWith({ persona_ids: [PERSONA_A] });
-    expect((await response.json()).key.personaIds).toEqual([PERSONA_A]);
-  });
-
-  it('widens the key to every persona when personaIds is null, without checking personas', async () => {
-    const { update, personaIn } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      updated: updatedRow({ persona_ids: null }),
-    });
-    const response = await call({ personaIds: null });
-    expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith({ persona_ids: null });
-    expect(personaIn).not.toHaveBeenCalled();
-    expect((await response.json()).key.personaIds).toBeNull();
-  });
-
-  it('rejects personas that belong to another user with 400 and never updates', async () => {
-    const { update } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A],
-    });
-    const response = await call({ personaIds: [PERSONA_A, PERSONA_B] });
-    expect(response.status).toBe(400);
-    expect((await response.json()).error).toContain('only your own personas');
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('answers 500 and logs when the persona ownership query fails', async () => {
-    const personaError = { message: 'db down' };
-    const { update } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      personaError,
-    });
-    const response = await call({ personaIds: [PERSONA_A] });
-    expect(response.status).toBe(500);
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('persona ownership'), personaError);
-    expect(update).not.toHaveBeenCalled();
-  });
-
   it.each([
     ['a non-string name', { name: 42 }, 'name is required.', 'name'],
     ['a blank name', { name: '   ' }, 'name is required.', 'name'],
-    ['a non-array personaIds', { personaIds: PERSONA_A }, 'personaIds must be an array of persona IDs.', 'personaIds'],
-    ['malformed persona ids', { personaIds: ['not-a-uuid'] }, 'personaIds must contain only valid persona IDs.', 'personaIds'],
-    ['an empty personaIds array', { personaIds: [] }, 'Select at least one persona or leave the key unrestricted.', 'personaIds'],
-    ['duplicate persona ids', { personaIds: [PERSONA_A, PERSONA_A] }, 'personaIds must contain only valid persona IDs.', 'personaIds'],
-    ['an empty object', {}, 'Send name and/or personaIds to change.', 'body'],
-    ['only an unknown field', { nickname: 'renamed' }, 'Send name and/or personaIds to change.', 'body'],
+    ['a personaIds selection', { personaIds: [PERSONA_A] }, 'personaIds is no longer supported; API keys access all of your personas.', 'personaIds'],
+    ['a null personaIds', { personaIds: null }, 'personaIds is no longer supported; API keys access all of your personas.', 'personaIds'],
+    ['an empty object', {}, 'Send name to change.', 'body'],
+    ['only an unknown field', { nickname: 'renamed' }, 'Send name to change.', 'body'],
     ['a JSON array body', [], 'Body must be a JSON object.', 'body'],
     ['a JSON null body', null, 'Body must be a JSON object.', 'body'],
   ])('rejects %s with 400 and never touches the database', async (_label, body, expectedError, expectedField) => {
@@ -380,18 +305,18 @@ describe('PATCH /api/api-keys/[id]', () => {
 
   it.each([
     [
-      'a persona-scoped API key',
-      { userId: 'user-1', accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-scoped', personaIds: [PERSONA_A] },
+      'a API key',
+      { userId: 'user-1', accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-scoped' },
     ],
     [
-      'an unrestricted API key',
-      { userId: 'user-1', accessToken: 'pe_live_full', isApiKey: true, keyId: 'key-full', personaIds: null },
+      'another API key',
+      { userId: 'user-1', accessToken: 'pe_live_full', isApiKey: true, keyId: 'key-full' },
     ],
     ['an OAuth token', { userId: 'user-1', accessToken: 'header.payload.signature', isOAuth: true }],
-  ])('rejects %s with 403 so a key can never widen its own scope', async (_label, auth) => {
+  ])('rejects %s with 403 so a key can never edit keys', async (_label, auth) => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { ...auth, userId: nextUserId() }, error: null });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const response = await call({ personaIds: null });
+    const response = await call({ name: 'Renamed' });
     expect(response.status).toBe(403);
     const data = await response.json();
     expect(data.success).toBe(false);
@@ -404,18 +329,6 @@ describe('PATCH /api/api-keys/[id]', () => {
     warn.mockRestore();
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
-  it('scopes the key to several personas and checks them all at once', async () => {
-    const { update, personaIn } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A, PERSONA_B],
-      updated: updatedRow({ persona_ids: [PERSONA_A, PERSONA_B] }),
-    });
-    const response = await call({ personaIds: [PERSONA_A, PERSONA_B] });
-    expect(response.status).toBe(200);
-    expect(personaIn).toHaveBeenCalledWith('id', [PERSONA_A, PERSONA_B]);
-    expect(update).toHaveBeenCalledWith({ persona_ids: [PERSONA_A, PERSONA_B] });
-  });
-
   it('trims the name before saving', async () => {
     const { update } = installSupabase({
       existing: { id: KEY_ID, revoked_at: null },
@@ -426,42 +339,6 @@ describe('PATCH /api/api-keys/[id]', () => {
     expect(update).toHaveBeenCalledWith({ name: 'Renamed Agent' });
   });
 
-  it('keeps the stored scope when only the name changes', async () => {
-    const { update, personaIn } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      updated: updatedRow({ name: 'Only Name' }),
-    });
-    const response = await call({ name: 'Only Name' });
-    expect(response.status).toBe(200);
-    expect(personaIn).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledWith({ name: 'Only Name' });
-  });
-
-  it('answers 409 and never checks personas when the key is revoked', async () => {
-    const { update, personaIn } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: '2026-09-19T10:00:00.000Z' },
-    });
-    const response = await call({ personaIds: [PERSONA_A] });
-    expect(response.status).toBe(409);
-    expect(personaIn).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('answers 404 without checking personas when a scope change targets a missing key', async () => {
-    const { update, personaIn } = installSupabase({ existing: null });
-    const response = await call({ personaIds: [PERSONA_A] });
-    expect(response.status).toBe(404);
-    expect(personaIn).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('rejects a personaIds array mixing a valid id and a blank string', async () => {
-    const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
-    const response = await call({ personaIds: [PERSONA_A, ''] });
-    expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe('personaIds must contain only valid persona IDs.');
-    expect(update).not.toHaveBeenCalled();
-  });
 });
 
 describe('PATCH /api/api-keys/[id] rate limiting', () => {
@@ -510,17 +387,7 @@ describe('PATCH /api/api-keys/[id] error bodies', () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({
       success: false,
-      error: 'Send personaIds instead of personas.',
-      field: 'personaIds',
-    });
-  });
-
-  it('rejects a non-array personaIds on the personaIds field', async () => {
-    const response = await call({ personaIds: 'everyone' });
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({
-      success: false,
-      error: 'personaIds must be an array of persona IDs.',
+      error: 'personaIds is no longer supported; API keys access all of your personas.',
       field: 'personaIds',
     });
   });
@@ -546,7 +413,7 @@ describe('PATCH /api/api-keys/[id] error bodies', () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({
       success: false,
-      error: 'Send name and/or personaIds to change.',
+      error: 'Send name to change.',
     });
   });
 
@@ -605,10 +472,10 @@ describe('PATCH /api/api-keys/[id] error bodies', () => {
 
   it('rejects an API-key caller with the edit sentence', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: nextUserId(), accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'k1', personaIds: [PERSONA_A] },
+      auth: { userId: nextUserId(), accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'k1' },
       error: null,
     });
-    const response = await call({ personaIds: null });
+    const response = await call({ name: 'Renamed' });
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({
       success: false,
@@ -618,7 +485,7 @@ describe('PATCH /api/api-keys/[id] error bodies', () => {
 
   it('rejects an API-key caller on delete with the manage sentence', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
-      auth: { userId: nextUserId(), accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'k1', personaIds: [PERSONA_A] },
+      auth: { userId: nextUserId(), accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'k1' },
       error: null,
     });
     const response = await DELETE(new Request(`http://localhost:3434/api/api-keys/${KEY_ID}`, { method: 'DELETE' }), {

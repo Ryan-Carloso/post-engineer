@@ -92,7 +92,6 @@ const SlotScheduleSchema = z.object({
   pinterestAccountIds: z.array(z.string()),
   pinterestBoardId: z.string().nullable(),
   threespeakAccountIds: z.array(z.string()),
-  rumbleAccountIds: z.array(z.string()),
   fanvueAccountIds: z.array(z.string()),
   telegramAccountIds: z.array(z.string()),
   tumblrAccountIds: z.array(z.string()),

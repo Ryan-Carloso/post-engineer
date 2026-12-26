@@ -43,7 +43,7 @@ export const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 export async function fetchBinding(personaId: string, loadError: string): Promise<PublishingBinding> {
   if (!UUID_SHAPE.test(personaId)) {
     logger.warn('[persona-publishing-accounts] non-uuid personaId; skipping binding fetch', {
-      personaId,
+      persona_id: personaId,
     });
     return emptyPersonaDefaultAccounts();
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState, type FormEvent, type ReactElement } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { logClientError } from '@/lib/client-logger';
 import { safeNext } from '@/lib/login-redirect';
@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { shake } from '@/lib/motion';
 import { INPUT_CLASS } from '@/lib/ui';
 
 export function PasswordLogin(): ReactElement {
@@ -17,6 +18,7 @@ export function PasswordLogin(): ReactElement {
   const supabase = useMemo(() => createSupabaseClient(), []);
   const emailId = useId();
   const passwordId = useId();
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +37,7 @@ export function PasswordLogin(): ReactElement {
       logClientError('password sign-in failed');
       setError(t('login.passwordError'));
       setPending(false);
+      shake(passwordRef.current);
       return;
     }
     router.push(next ?? '/');
@@ -59,6 +62,7 @@ export function PasswordLogin(): ReactElement {
         {t('login.passwordLabel')}
       </FieldLabel>
       <input
+        ref={passwordRef}
         id={passwordId}
         type="password"
         autoComplete="current-password"
@@ -73,7 +77,7 @@ export function PasswordLogin(): ReactElement {
       <Button
         type="submit"
         disabled={pending}
-        className="mt-1 w-full rounded-2xl px-4 py-3.5 text-sm font-semibold sm:text-base"
+        className="mt-1 h-12 w-full"
       >
         {pending ? t('login.passwordPending') : t('login.passwordButton')}
       </Button>

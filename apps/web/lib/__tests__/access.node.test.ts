@@ -106,7 +106,7 @@ describe('assertAccessActive', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[access] could not count the posts of this month; blocking the action',
       expect.objectContaining({ message: 'monthly post count failed: rpc down' }),
-      { userId: 'user-1' },
+      { user_id: 'user-1' },
     );
   });
 
@@ -132,7 +132,7 @@ describe('assertAccessActive', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[access] could not read the access window; blocking the action',
       expect.objectContaining({ message: 'access profile upsert failed: upsert down' }),
-      { userId: 'user-1' },
+      { user_id: 'user-1' },
     );
   });
 
@@ -168,7 +168,7 @@ describe('assertAccessActive', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[access] could not read the access window; blocking the action',
       expect.objectContaining({ message: 'access lookup failed: select down' }),
-      { userId: 'user-1' },
+      { user_id: 'user-1' },
     );
   });
 });

@@ -64,7 +64,7 @@ function put(body: unknown, id = POST_ID): Promise<Response> {
   );
 }
 
-const SCOPED_KEY = { userId: USER_ID, isApiKey: true, personaIds: [PERSONA_ID] };
+const API_KEY = { userId: USER_ID, isApiKey: true, keyId: 'key-1' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,7 +82,7 @@ describe('PUT /api/posts/[id]/thumbnail-tags', () => {
   });
 
   it.each([
-    ['an API key', { userId: USER_ID, isApiKey: true, personaIds: null }],
+    ['an API key', { userId: USER_ID, isApiKey: true, keyId: 'key-1' }],
     ['an OAuth client', { userId: USER_ID, isOAuth: true }],
   ])('writes as the agent for %s', async (_label, auth) => {
     const { rpc } = setup({ auth, rpc: { data: [{ tags: TAGS, source: 'agent', updated_at: '2026-12-20T10:00:00Z' }], error: null } });
@@ -92,7 +92,7 @@ describe('PUT /api/posts/[id]/thumbnail-tags', () => {
   });
 
   it('answers 409 with the owner tags when an agent writes over them', async () => {
-    setup({ auth: SCOPED_KEY, rpc: { data: [], error: null } });
+    setup({ auth: API_KEY, rpc: { data: [], error: null } });
     const res = await put({ tags: TAGS });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({
@@ -102,19 +102,25 @@ describe('PUT /api/posts/[id]/thumbnail-tags', () => {
     });
   });
 
-  it('lets a scoped key tag a post of a persona in its scope', async () => {
-    const { calls } = setup({ auth: SCOPED_KEY });
+  it('lets an API key tag a post of any persona of its owner', async () => {
+    const { calls } = setup({ auth: API_KEY });
     expect((await put({ tags: TAGS })).status).toBe(200);
     const schedule = calls.find((call) => call.table === 'schedules') as FakeCall;
     expect(opArgs(schedule, 'eq')).toEqual([['id', 'schedule-1'], ['user_id', USER_ID]]);
   });
 
   it.each([
-    ['a persona outside its scope', { data: { persona_id: OTHER_PERSONA, providers: ['youtube'] } }],
+    ['another persona of the owner', { data: { persona_id: OTHER_PERSONA, providers: ['youtube'] } }],
     ['a schedule with no persona', { data: { persona_id: null, providers: ['youtube'] } }],
-    ['a missing schedule', { data: null }],
-  ])('hides the post from a scoped key for %s', async (_label, schedule) => {
-    const { rpc } = setup({ auth: SCOPED_KEY, schedule });
+  ])('lets an API key tag a post for %s', async (_label, schedule) => {
+    const { rpc } = setup({ auth: API_KEY, schedule });
+    const res = await put({ tags: TAGS });
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalled();
+  });
+
+  it('hides the post when the schedule is missing', async () => {
+    const { rpc } = setup({ auth: API_KEY, schedule: { data: null } });
     const res = await put({ tags: TAGS });
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ code: ERROR_CODES.POST_NOT_FOUND });
@@ -131,7 +137,7 @@ describe('PUT /api/posts/[id]/thumbnail-tags', () => {
   });
 
   it.each([
-    ['an API key', SCOPED_KEY],
+    ['an API key', API_KEY],
     ['a browser session', { userId: USER_ID, accessToken: 'token' }],
   ])('answers 400 for a post with no YouTube target or outcome from %s', async (_label, auth) => {
     const { rpc } = setup({

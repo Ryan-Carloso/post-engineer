@@ -1,9 +1,8 @@
 describe('Login — UI', () => {
-  it('renderiza título, subtítulo e botão de entrar com GitHub', () => {
+  it('renderiza título e botão de entrar com GitHub', () => {
     cy.visit('/login');
 
-    cy.contains('h2', 'Bem-vindo de volta').should('be.visible');
-    cy.contains('Conecte suas contas e continue agendando e publicando').should('be.visible');
+    cy.contains('h1', 'Entre ou crie sua conta').should('be.visible');
     cy.contains('button', 'Continuar com GitHub').should('be.visible');
   });
 

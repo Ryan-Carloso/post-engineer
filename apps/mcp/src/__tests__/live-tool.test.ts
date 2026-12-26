@@ -124,7 +124,6 @@ describe('CreateLiveSchema', () => {
       destinations: [
         { provider: 'youtube', accountId: 'channel-1' },
         { provider: 'facebook', accountId: 'page-1' },
-        { provider: 'rumble', accountId: 'rumble-1' },
         { provider: 'kick', accountId: '12345', categoryId: 15 },
       ],
     });

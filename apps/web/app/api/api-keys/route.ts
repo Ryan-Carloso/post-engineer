@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { generateRawApiKey, hashApiKey, extractKeyPrefix, storedPersonaIds } from '@/lib/api-keys';
-import { parsePersonaScope, rejectUnownedPersonas, serializeKey } from './key-input';
+import { generateRawApiKey, hashApiKey, extractKeyPrefix } from '@/lib/api-keys';
+import { serializeKey } from './key-input';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -11,12 +11,10 @@ import { z } from 'zod';
 
 interface CreateKeyBody {
   name?: unknown;
-  personaIds?: unknown;
 }
 
 const createApiKeyBodySchema = z.object({
   name: z.string().optional(),
-  personaIds: z.union([z.null(), z.array(z.string())]).optional(),
 });
 
 function parseCreateApiKeyBody(
@@ -25,15 +23,11 @@ function parseCreateApiKeyBody(
   if (typeof rawBody !== 'object' || rawBody === null || Array.isArray(rawBody)) {
     return { ok: false, error: 'Body must be a JSON object.', field: 'body' };
   }
-  if ('personas' in rawBody) {
-    return { ok: false, error: 'Send personaIds instead of personas.', field: 'personaIds' };
+  if ('personas' in rawBody || 'personaIds' in rawBody) {
+    return { ok: false, error: 'personaIds is no longer supported; API keys access all of your personas.', field: 'personaIds' };
   }
   const parsed = createApiKeyBodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    const field = parsed.error.issues[0]?.path[0];
-    if (field === 'personaIds') {
-      return { ok: false, error: 'personaIds must be an array of persona IDs.', field: 'personaIds' };
-    }
     return { ok: false, error: 'name must be text.', field: 'name' };
   }
   return { ok: true, body: parsed.data as CreateKeyBody };
@@ -68,7 +62,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const supabase = createSupabaseServiceClient();
   const { data, error } = await supabase
     .from('user_api_keys')
-    .select('id, name, key_prefix, persona_ids, created_at, last_used_at, revoked_at')
+    .select('id, name, key_prefix, created_at, last_used_at, revoked_at')
     .eq('user_id', auth.userId)
     .order('created_at', { ascending: false });
 
@@ -111,18 +105,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return apiErrorResponse(400, 'name is too long.', { route: 'POST /api/api-keys', field: 'name' });
   }
 
-  const scope = parsePersonaScope(body.personaIds);
-  if (!scope.ok) {
-    return apiErrorResponse(400, scope.error, { route: 'POST /api/api-keys', field: 'personaIds' });
-  }
-
   const supabase = createSupabaseServiceClient();
-
-  if (scope.value !== null) {
-    const rejection = await rejectUnownedPersonas(supabase, auth.userId, scope.value, 'POST /api/api-keys');
-    if (rejection) return rejection;
-  }
-
   const rawKey = generateRawApiKey();
 
   const { data, error } = await supabase
@@ -132,9 +115,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       name,
       key_hash: hashApiKey(rawKey),
       key_prefix: extractKeyPrefix(rawKey),
-      persona_ids: scope.value,
     })
-    .select('id, name, key_prefix, persona_ids, created_at')
+    .select('id, name, key_prefix, created_at')
     .single();
 
   if (error || !data) {
@@ -152,7 +134,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
       id: data.id,
       name: data.name,
       keyPrefix: data.key_prefix,
-      personaIds: storedPersonaIds(data.persona_ids),
       createdAt: data.created_at,
     },
     { status: 201 },

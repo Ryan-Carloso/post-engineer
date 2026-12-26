@@ -8,6 +8,7 @@ import { TrashIcon } from '@/lib/ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import type { AccountProvider } from '@/lib/providers/registry';
+import { Hint } from '@/components/motion/hint';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
@@ -69,16 +70,17 @@ function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconn
   }
   if (!showDisconnect || !onDisconnect) return null;
   return (
-    <Button variant="ghost"
-      type="button"
-      data-testid={`${type}-disconnect-button`}
-      aria-label={disconnectLabel}
-      title={disconnectLabel}
-      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-destructive-soft hover:text-destructive"
-      onClick={onDisconnect}
-    >
-      <span className="[&>svg]:size-4"><TrashIcon /></span>
-    </Button>
+    <Hint label={disconnectLabel}>
+      <Button variant="ghost"
+        type="button"
+        data-testid={`${type}-disconnect-button`}
+        aria-label={disconnectLabel}
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-destructive-soft hover:text-destructive"
+        onClick={onDisconnect}
+      >
+        <span className="[&>svg]:size-4"><TrashIcon /></span>
+      </Button>
+    </Hint>
   );
 }
 
