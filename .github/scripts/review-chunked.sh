@@ -19,7 +19,7 @@ if [ "$count" -eq 0 ]; then
   echo "$model" > attempt-winner.txt
   exit 0
 fi
-limit=30m
+limit=15m
 echo "Reviewing $count chunk(s) in parallel with $model (timeout $limit each)."
 
 pids=()
@@ -59,6 +59,7 @@ run_chunk() {
       --file "chunk-$i.diff" \
       --file "$context_file" \
       --file "$checklist_file" \
+      --file ".github/REVIEW_RUBRIC.md" \
       --title "$title chunk $((i + 1))" \
       "$(cat "chunk-$i-prompt.md")" < /dev/null > "chunk-$i.md" 2> "chunk-$i.stderr.txt"
     echo $? > "chunk-$i.rc"
@@ -100,17 +101,13 @@ for i in $(seq 0 $((count - 1))); do
   fi
 done
 
-for attempt in 1 2; do
+for attempt in 1; do
   [ "${#retry_chunks[@]}" -gt 0 ] || break
   echo "Retrying ${#retry_chunks[@]} chunk(s) tool-free (attempt $attempt) with a tighter budget." >&2
-  if [ "$attempt" -eq 1 ]; then
-    extra="Retry: the previous attempt produced no Verdict line. Do not open .github/review/ files; the prompt is this message and the checklist is attached. This retry overrides every tool instruction above: no tools are available on this retry, so do not attempt any tool call. Review only the attached chunk diff, context and checklist, quote diff lines verbatim, and write only the findings (if any) and the Verdict line."
-  else
-    extra="Second retry: the previous tool-free attempt returned empty output with no Verdict line. Do not open .github/review/ files; no tools are available on this retry, so do not attempt any tool call. Write the review as plain text now, from the attached chunk diff, context and checklist only: findings first (if any), quote diff lines verbatim, and always end with exactly one Verdict line."
-  fi
+  extra="Retry: the previous attempt produced no Verdict line. Do not open .github/review/ files; the prompt is this message and the checklist is attached. This retry overrides every tool instruction above: no tools are available on this retry, so do not attempt any tool call. Review only the attached chunk diff, context and checklist, quote diff lines verbatim, and write only the findings (if any) and the Verdict line."
   pids=()
   for i in "${retry_chunks[@]}"; do
-    run_chunk "$i" "-retry$attempt" "$extra" "15m" "0" "reviewer-notools" "$notools_prompt"
+    run_chunk "$i" "-retry$attempt" "$extra" "10m" "0" "reviewer-notools" "$notools_prompt"
   done
   still_failed=()
   retry_index=0

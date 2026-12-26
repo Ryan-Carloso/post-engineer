@@ -14,6 +14,12 @@ Guards the design decisions of the OpenCode review workflow:
 - a new PR comment per push, never updated in place (header carries head SHA)
 - least-privilege permissions, superseded-run cancellation
 - .env* cleanup before the agent runs (real secrets are gitignored and never committed)
+- the checklist carries only classes no deterministic check proves (no
+  type/MCP-parity or migration/workflow sections); a CRITICAL/MAJOR needs
+  double proof (call-site quote plus callee/contract definition quote) or
+  the grounding verifier demotes it to MINOR and it does not block; the
+  grading rubric is attached to every review run; chunk timeout 15m with
+  one 10m tool-free retry, job timeout 40m
 """
 from __future__ import annotations
 
@@ -194,7 +200,8 @@ def main() -> int:
           'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in race_section
           and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in race_section
           and all(v not in race_section for v in ("diff_bytes", "diff_lines", "diff_files"))
-          and "--target-bytes 25000 --max-chunks 6" in chunked and "limit=30m" in chunked and "limit=12m" not in chunked and "at most $budget tool calls" in chunked and "Retry: the previous attempt produced no Verdict line" in chunked
+          and "--target-bytes 25000 --max-chunks 6" in chunked and "limit=15m" in chunked and "limit=30m" not in chunked and "limit=12m" not in chunked and "at most $budget tool calls" in chunked and "Retry: the previous attempt produced no Verdict line" in chunked
+          and "for attempt in 1; do" in chunked and '"10m" "0" "reviewer-notools"' in chunked
           and "no partial verdict will be posted" in chunked and '"reviewer-notools"' in chunked and "no tools are available on this retry" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
     check("test diffs are summarized before the model diff is measured or reviewed",
@@ -206,13 +213,13 @@ def main() -> int:
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
     )
-    required_minutes = 30 + 15 + 15 + 12 + 5
+    required_minutes = 15 + 10 + 12 + 3
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
     check(
-        "job timeout covers the review race",
+        "job timeout covers the chunked review plus the race fallback",
         timeout_minutes >= required_minutes,
-        f"timeout-minutes is {timeout_minutes}; the review race needs at least {required_minutes}m",
+        f"timeout-minutes is {timeout_minutes}; chunk 15m + retry 10m + race 12m + overhead needs at least {required_minutes}m",
     )
     check(
         "review is not skipped when paid keys are missing",
@@ -242,12 +249,33 @@ def main() -> int:
         "prompt verdict is APPROVE or REQUEST_CHANGES only",
         "Verdict: APPROVE | REQUEST_CHANGES" in prompt
         and "APPROVE_WITH_NITS" not in prompt,
-        "Ryan: any posted finding is REQUEST_CHANGES; there is no NITS verdict",
+        "Ryan: there is no NITS verdict",
     )
     check(
-        "APPROVE requires zero severity ### headings",
-        "zero `### CRITICAL|MAJOR|MINOR` finding headings" in prompt
+        "only a proven CRITICAL or MAJOR blocks merge",
+        "Only a proven CRITICAL or MAJOR blocks merge." in prompt
+        and "never blocks merge on its own" in prompt
         and "No material findings." in prompt,
+        "Ryan 2026-12-26: a MINOR is advisory; an unproven CRITICAL/MAJOR is demoted to MINOR and does not block",
+    )
+    checklist = (REVIEW_DIR / "review-checklist.md").read_text()
+    check(
+        "checklist carries no sections CI already proves",
+        "## 7." not in checklist and "## 8." not in checklist,
+        "type/MCP-parity and migration/workflow classes are decided by CI and the policy lints, not the LLM",
+    )
+    check(
+        "both prompts require double proof for CRITICAL and MAJOR",
+        "Double proof for CRITICAL and MAJOR" in prompt
+        and "Double proof for CRITICAL and MAJOR" in notools_prompt
+        and "sem prova dupla" in (Path(__file__).resolve().parent / "verify-review-grounding.py").read_text(),
+        "a CRITICAL/MAJOR without a call-site quote plus a definition quote is demoted to MINOR by the grounding verifier",
+    )
+    check(
+        "the grading rubric is attached to every review run",
+        '--file ".github/REVIEW_RUBRIC.md"' in chunked
+        and ".github/review/review-checklist.md .github/REVIEW_RUBRIC.md" in text,
+        "chunked chunks and the free race both receive REVIEW_RUBRIC.md",
     )
     english = "Write the entire review in English."
     for name in (
