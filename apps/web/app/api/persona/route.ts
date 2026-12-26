@@ -26,6 +26,7 @@ import { personaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { idBatches, readAllIds } from '@/lib/supabase/id-batches';
 import { runAfterResponse } from '@/lib/after-response';
 import { releaseDeletedSlotMedia } from '@/lib/publisher/release-deleted-media';
 
@@ -194,6 +195,50 @@ function deletedSlotIds(rows: unknown): string[] {
   });
 }
 
+async function deletePersonaSlots(
+  service: ReturnType<typeof createSupabaseServiceClient>,
+  userId: string,
+  personaId: string,
+  scheduleIds: string[],
+  fail: (step: string, error: unknown, slotsDeleted: number) => NextResponse,
+): Promise<{ slotsDeleted: number } | { failure: NextResponse }> {
+  let slotsDeleted = 0;
+  for (const batch of idBatches(scheduleIds)) {
+    let slotIds: string[];
+    try {
+      slotIds = await readAllIds(() =>
+        service
+          .from('scheduled_posts')
+          .select('id', { count: 'exact' })
+          .in('schedule_id', batch)
+          .eq('user_id', userId),
+      );
+    } catch (error) {
+      return { failure: fail('scheduled_posts-select', error, slotsDeleted) };
+    }
+    for (const slotBatch of idBatches(slotIds)) {
+      const { data: deletedSlots, error: slotsError, count: slotsCount } = await service
+        .from('scheduled_posts')
+        .delete({ count: 'exact' })
+        .in('id', slotBatch)
+        .eq('user_id', userId)
+        .select('id, status, media_kind, media_ref, thumbnail_upload_id');
+      if (slotsError) return { failure: fail('scheduled_posts', slotsError, slotsDeleted) };
+      slotsDeleted += slotsCount ?? 0;
+      if ((slotsCount ?? 0) > deletedSlots.length) {
+        logger.warn('[api/persona] some deleted posts were not returned; their stored files stay', {
+          persona_id: personaId,
+          slotsDeleted,
+          returned: deletedSlots.length,
+        });
+      }
+      await runAfterResponse('deleted persona media cleanup', () => releaseDeletedSlotMedia(service, userId, deletedSlots));
+      await syncSlotsDispatch(deletedSlotIds(deletedSlots));
+    }
+  }
+  return { slotsDeleted };
+}
+
 async function deleteHandler(request: Request): Promise<NextResponse> {
   const ROUTE = 'DELETE /api/persona';
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -233,10 +278,12 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   const service = createSupabaseServiceClient();
   const completedSteps: string[] = [];
-  const cascadeFail = (step: string, error: unknown): NextResponse => {
+  let slotsDeleted = 0;
+  const cascadeFail = (step: string, error: unknown, deletedSoFar: number = slotsDeleted): NextResponse => {
     logger.error(`[api/persona] cascade delete failed at ${step}`, error, {
       persona_id: personaId,
       completedSteps,
+      slotsDeleted: deletedSoFar,
     });
     return apiErrorResponse(500, 'Failed to delete persona.', {
       route: ROUTE,
@@ -244,40 +291,25 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     });
   };
 
-  const { data: scheduleRows, error: schedulesError } = await supabase
-    .from('schedules')
-    .select('id')
-    .eq('persona_id', personaId)
-    .eq('user_id', user.id);
-  if (schedulesError) return cascadeFail('schedules-select', schedulesError);
-  const scheduleIds = (scheduleRows ?? [])
-    .map((row) => (typeof row === 'object' && row !== null ? (row as { id: unknown }).id : null))
-    .filter((id): id is string => typeof id === 'string');
-
-  const nativeFailure = await cancelNativeOnSchedules(ROUTE, scheduleIds, user.id);
-  if (nativeFailure !== null) return nativeFailure;
-
-  let slotsDeleted = 0;
-  if (scheduleIds.length > 0) {
-    const { data: deletedSlots, error: slotsError, count: slotsCount } = await service
-      .from('scheduled_posts')
-      .delete({ count: 'exact' })
-      .in('schedule_id', scheduleIds)
-      .eq('user_id', user.id)
-      .select('id, status, media_kind, media_ref, thumbnail_upload_id');
-    if (slotsError) return cascadeFail('scheduled_posts', slotsError);
-    slotsDeleted = slotsCount ?? 0;
-    if (slotsDeleted > deletedSlots.length) {
-      logger.warn('[api/persona] some deleted posts were not returned; their stored files stay', {
-        persona_id: personaId,
-        slotsDeleted,
-        returned: deletedSlots.length,
-      });
-    }
-    await runAfterResponse('deleted persona media cleanup', () => releaseDeletedSlotMedia(service, user.id, deletedSlots));
-    completedSteps.push('scheduled_posts');
-    await syncSlotsDispatch(deletedSlotIds(deletedSlots));
+  let scheduleIds: string[];
+  try {
+    scheduleIds = await readAllIds(() =>
+      supabase.from('schedules').select('id', { count: 'exact' }).eq('persona_id', personaId).eq('user_id', user.id),
+    );
+  } catch (error) {
+    return cascadeFail('schedules-select', error);
   }
+
+  try {
+    const nativeFailure = await cancelNativeOnSchedules(ROUTE, scheduleIds, user.id);
+    if (nativeFailure !== null) return nativeFailure;
+  } catch (error) {
+    return cascadeFail('native-cancel', error);
+  }
+  const slots = await deletePersonaSlots(service, user.id, personaId, scheduleIds, cascadeFail);
+  if ('failure' in slots) return slots.failure;
+  slotsDeleted = slots.slotsDeleted;
+  completedSteps.push('scheduled_posts');
 
   const { error: schedulesDeleteError, count: schedulesCount } = await service
     .from('schedules')

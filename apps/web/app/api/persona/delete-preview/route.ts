@@ -7,6 +7,8 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import type { SlotStatus } from '@/lib/contracts/slot-lifecycle';
+import { mapIdBatches, readAllIds } from '@/lib/supabase/id-batches';
 import { personaIdQuery } from '../persona-id-query';
 
 const ROUTE = 'GET /api/persona/delete-preview';
@@ -46,60 +48,38 @@ async function getHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  const schedulesRes = await supabase
-    .from('schedules')
-    .select('id')
-    .eq('persona_id', personaId)
-    .eq('user_id', auth.userId);
-  if (schedulesRes.error) {
-    logger.error('[api/persona/delete-preview] count lookup failed', { schedules: schedulesRes.error });
+  const countSlots = async (scheduleIds: readonly string[], statuses: readonly SlotStatus[]): Promise<number> => {
+    const counts = await mapIdBatches(scheduleIds, async (batch) => {
+      const { count, error } = await supabase
+        .from('scheduled_posts')
+        .select('id', { head: true, count: 'exact' })
+        .in('schedule_id', batch)
+        .in('status', statuses)
+        .eq('user_id', auth.userId);
+      if (error) throw new Error(`slot count failed: ${error.message}`, { cause: error });
+      if (count === null) throw new Error('slot count came back without a total');
+      return count;
+    });
+    return counts.reduce((total, count) => total + count, 0);
+  };
+
+  let counts: { schedules: number; upcomingSlots: number; publishedSlots: number; failedSlots: number };
+  try {
+    const scheduleIds = await readAllIds(() =>
+      supabase.from('schedules').select('id', { count: 'exact' }).eq('persona_id', personaId).eq('user_id', auth.userId),
+    );
+    const [upcomingSlots, publishedSlots, failedSlots] = await Promise.all([
+      countSlots(scheduleIds, UPCOMING_SLOT_STATUSES),
+      countSlots(scheduleIds, ['published']),
+      countSlots(scheduleIds, ['failed']),
+    ]);
+    counts = { schedules: scheduleIds.length, upcomingSlots, publishedSlots, failedSlots };
+  } catch (error) {
+    logger.error('[api/persona/delete-preview] count lookup failed', error);
     return apiErrorResponse(500, 'Failed to load delete preview.', {
       route: ROUTE,
       code: ERROR_CODES.INTERNAL_ERROR,
     });
-  }
-
-  const scheduleIds = (schedulesRes.data ?? [])
-    .map((row) => (typeof row === 'object' && row !== null ? (row as { id: unknown }).id : null))
-    .filter((id): id is string => typeof id === 'string');
-  let upcomingSlots = 0;
-  let publishedSlots = 0;
-  let failedSlots = 0;
-  if (scheduleIds.length > 0) {
-    const [upcomingRes, publishedRes, failedRes] = await Promise.all([
-      supabase
-        .from('scheduled_posts')
-        .select('id', { head: true, count: 'exact' })
-        .in('schedule_id', scheduleIds)
-        .in('status', UPCOMING_SLOT_STATUSES)
-        .eq('user_id', auth.userId),
-      supabase
-        .from('scheduled_posts')
-        .select('id', { head: true, count: 'exact' })
-        .in('schedule_id', scheduleIds)
-        .eq('status', 'published')
-        .eq('user_id', auth.userId),
-      supabase
-        .from('scheduled_posts')
-        .select('id', { head: true, count: 'exact' })
-        .in('schedule_id', scheduleIds)
-        .eq('status', 'failed')
-        .eq('user_id', auth.userId),
-    ]);
-    if (upcomingRes.error || publishedRes.error || failedRes.error) {
-      logger.error('[api/persona/delete-preview] slot lookup failed', {
-        upcoming: upcomingRes.error,
-        published: publishedRes.error,
-        failed: failedRes.error,
-      });
-      return apiErrorResponse(500, 'Failed to load delete preview.', {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    upcomingSlots = upcomingRes.count ?? 0;
-    publishedSlots = publishedRes.count ?? 0;
-    failedSlots = failedRes.count ?? 0;
   }
 
   return NextResponse.json({
@@ -108,12 +88,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
       id: typeof persona.id === 'string' ? persona.id : '',
       name: typeof persona.name === 'string' ? persona.name : '',
     },
-    counts: {
-      schedules: scheduleIds.length,
-      upcomingSlots,
-      publishedSlots,
-      failedSlots,
-    },
+    counts,
   });
 }
 

@@ -113,6 +113,7 @@ function holds(row: Row, column: string, condition: string): boolean {
   const actual = row[column];
   if (actual === null || actual === undefined) return false;
   if (condition.startsWith('eq.')) return actual === condition.slice(3);
+  if (condition.startsWith('gt.')) return actual > condition.slice(3);
   if (condition.startsWith('lte.')) return actual <= condition.slice(4);
   if (condition.startsWith('in.')) return inList(condition).includes(actual);
   throw new Error(`unexpected condition ${condition}`);
@@ -133,11 +134,13 @@ interface Setup {
   posts: Row[];
   uploads?: Row[];
   fail?: string;
+  failSkip?: number;
+  failOnce?: { request: string; occurrence: number };
   returned?: number;
   lookupRows?: Row[];
 }
 
-function setup({ posts, uploads = [], fail, returned, lookupRows }: Setup) {
+function setup({ posts, uploads = [], fail, failSkip = 0, failOnce, returned, lookupRows }: Setup) {
   const tables: Record<string, Row[]> = {
     personas: [{ id: PERSONA, name: 'Ava', user_id: USER, photo_path: null }],
     schedules: [
@@ -148,21 +151,35 @@ function setup({ posts, uploads = [], fail, returned, lookupRows }: Setup) {
     video_uploads: uploads,
   };
   const requests: string[] = [];
+  const seen = new Map<string, number>();
   const answer: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
     const table = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
     const request = `${init?.method} ${table}`;
     requests.push(request);
-    if (request === fail) return Response.json({ message: 'db down' }, { status: 400 });
-    const rows = tables[table].filter((row) => selected(row, url.searchParams));
-    if (init?.method === 'PATCH') {
-      for (const row of rows) Object.assign(row, JSON.parse(String(init.body)));
+    const occurrence = (seen.get(request) ?? 0) + 1;
+    seen.set(request, occurrence);
+    if (request === fail && occurrence > failSkip) return Response.json({ message: 'db down' }, { status: 400 });
+    if (failOnce !== undefined && request === failOnce.request && occurrence === failOnce.occurrence) {
+      return Response.json({ message: 'db down' }, { status: 400 });
     }
-    if (init?.method === 'DELETE') tables[table] = tables[table].filter((row) => !rows.includes(row));
-    if (request === 'GET scheduled_posts' && lookupRows !== undefined) return Response.json(lookupRows);
+    const matched = tables[table].filter((row) => selected(row, url.searchParams));
+    const total = matched.length;
+    const ordered = url.searchParams.get('order')?.startsWith('id.')
+      ? [...matched].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+      : matched;
+    const limit = url.searchParams.get('limit');
+    const rows = limit === null ? ordered.slice(0, 1000) : ordered.slice(0, Number(limit));
+    if (init?.method === 'PATCH') {
+      for (const row of matched) Object.assign(row, JSON.parse(String(init.body)));
+    }
+    if (init?.method === 'DELETE') tables[table] = tables[table].filter((row) => !matched.includes(row));
+    if (request === 'GET scheduled_posts' && lookupRows !== undefined && occurrence > 1) {
+      return Response.json(lookupRows);
+    }
     if (new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object')) return Response.json(rows[0]);
-    return Response.json(init?.method === 'DELETE' ? rows.slice(0, returned) : rows, {
-      headers: { 'content-range': `0-0/${rows.length}` },
+    return Response.json(init?.method === 'DELETE' ? matched.slice(0, returned ?? 1000) : rows, {
+      headers: { 'content-range': `0-0/${total}` },
     });
   };
   const client = createClient('http://localhost', 'key', { global: { fetch: answer } });
@@ -235,13 +252,14 @@ describe('stored files of a deleted persona', () => {
     expect(h.removedFiles).toEqual([fileOf(VIDEO)]);
   });
 
-  it('answers before any file work starts and adds no database trip to the response', async () => {
+  it('answers before any file work starts', async () => {
     const { requests } = setup({ posts: [videoPost('a'), imagePost('b')], uploads: [upload(VIDEO)] });
 
     expect((await deletePersona()).status).toBe(200);
     expect(requests).toEqual([
       'GET personas',
       'GET schedules',
+      'GET scheduled_posts',
       'DELETE scheduled_posts',
       'DELETE schedules',
       'DELETE personas',
@@ -279,8 +297,34 @@ describe('stored files of a deleted persona', () => {
 
     expect(tables.video_uploads.filter((row) => row.status === 'consumed').map((row) => row.id)).toEqual([ids[119]]);
     expect(h.removedFiles).toEqual(images.filter((_, index) => index !== 60));
-    expect(requests.filter((request) => request === 'GET scheduled_posts')).toHaveLength(6);
-    expect(requests.filter((request) => request === 'PATCH video_uploads')).toHaveLength(3);
+    expect(requests.filter((request) => request === 'GET scheduled_posts')).toHaveLength(10);
+    expect(requests.filter((request) => request === 'PATCH video_uploads')).toHaveLength(7);
+  });
+
+  it('releases media per batch, keeps a shared file while a later batch remains, and a retry finishes', async () => {
+    const shared = `scheduled-media/${USER}/shared.jpg`;
+    const unique = Array.from({ length: 99 }, (_, index) => `scheduled-media/${USER}/unique-${index}.jpg`);
+    const { tables } = setup({
+      posts: [
+        imagePost('p000', { media_ref: shared }),
+        ...unique.map((path, index) => imagePost(`p${String(index + 1).padStart(3, '0')}`, { media_ref: path })),
+        imagePost('p100', { media_ref: shared }),
+      ],
+      failOnce: { request: 'DELETE scheduled_posts', occurrence: 2 },
+    });
+
+    expect((await deletePersona()).status).toBe(500);
+    await runBackground();
+    expect(h.removedFiles).toEqual(unique);
+    expect(tables.scheduled_posts.map((row) => row.id)).toEqual(['p100']);
+    expect(tables.personas).toHaveLength(1);
+    expect(tables.schedules).toHaveLength(2);
+
+    expect((await deletePersona()).status).toBe(200);
+    await runBackground();
+    expect(h.removedFiles).toEqual([...unique, shared]);
+    expect(tables.scheduled_posts).toEqual([]);
+    expect(tables.personas).toEqual([]);
   });
 });
 
@@ -344,6 +388,7 @@ describe('stored files a persona delete must keep', () => {
       posts: [videoPost('a'), imagePost('b')],
       uploads: [upload(VIDEO)],
       fail: 'GET scheduled_posts',
+      failSkip: 1,
     });
     expect((await deletePersona()).status).toBe(200);
     await runBackground();
