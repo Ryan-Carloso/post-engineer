@@ -36,7 +36,6 @@ export function httpStatusOf(error: unknown): number | undefined {
 const NAMED_UNAUTHORIZED_CODES: ReadonlyArray<readonly [string, string]> = [
   ['BlueskyError', 'invalid_credentials'],
   ['ThreespeakError', 'invalid_credentials'],
-  ['RumbleError', 'invalid_token'],
   ['WordpressError', 'invalid_credential'],
   ['MastodonError', 'unauthorized'],
   ['DevtoError', 'invalid_credentials'],

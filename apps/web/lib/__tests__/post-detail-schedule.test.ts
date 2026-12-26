@@ -16,7 +16,6 @@ function scheduleRow(overrides: Partial<ScheduleDetailRow> = {}): ScheduleDetail
     pinterest_account_ids: [],
     pinterest_board_id: null,
     threespeak_account_ids: [],
-    rumble_account_ids: [],
     fanvue_account_ids: [],
     telegram_account_ids: [],
     tumblr_account_ids: [],

@@ -47,7 +47,6 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/social-accounts-queries', () => {
   const empty = () => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null });
   return {
-    useRumbleAccountsQuery: vi.fn(empty),
     useTelegramAccountsQuery: vi.fn(empty),
     useTumblrAccountsQuery: vi.fn(empty),
     useGhostAccountsQuery: vi.fn(empty),

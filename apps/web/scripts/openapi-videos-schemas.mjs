@@ -47,7 +47,7 @@ export function videoOperationSchemas({ success, object, str }) {
     },
     'POST /api/videos/publish-by-id': {
       description:
-        'Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Rumble/Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption.',
+        'Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption.',
       request: object(
         {
           uploadId: str,

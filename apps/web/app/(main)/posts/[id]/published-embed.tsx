@@ -16,7 +16,6 @@ const EMBED_FRAME_CLASS: Record<EmbedProvider, string> = {
   facebook: 'mx-auto aspect-video w-full max-w-2xl',
   threads: 'mx-auto aspect-[4/5] w-full max-w-md',
   telegram: 'mx-auto aspect-[4/5] w-full max-w-md',
-  rumble: 'mx-auto aspect-video w-full max-w-2xl',
   '3speak': 'mx-auto aspect-video w-full max-w-2xl',
   pinterest: 'mx-auto aspect-[2/3] w-full max-w-sm',
   linkedin: 'mx-auto aspect-video w-full max-w-2xl',

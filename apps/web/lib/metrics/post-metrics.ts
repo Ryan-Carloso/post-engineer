@@ -136,7 +136,6 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   facebook: (record) => readString(record, 'postId'),
   pinterest: (record) => readString(record, 'postId'),
   '3speak': (record) => readString(record, 'postId'),
-  rumble: (record) => readString(record, 'postId'),
   fanvue: (record) => readString(record, 'postId'),
   telegram: (record) => readString(record, 'postId'),
   tumblr: (record) => readString(record, 'postId'),

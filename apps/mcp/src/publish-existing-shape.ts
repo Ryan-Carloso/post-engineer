@@ -30,7 +30,7 @@ export const PublishExistingShape = {
     .string({ error: 'title is required: the post title every network shows' })
     .min(1, 'title is required')
     .max(100, 'title must be at most 100 characters')
-    .describe('The title (required; YouTube/Rumble/Fanvue/WordPress/Blogger/Ghost/Pinterest show it).'),
+    .describe('The title (required; YouTube/Fanvue/WordPress/Blogger/Ghost/Pinterest show it).'),
   description: z
     .string({ error: 'description is required: the post text. It is also the caption; caption only overrides the caption networks' })
     .min(1, 'description is required')

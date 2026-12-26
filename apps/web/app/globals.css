@@ -87,7 +87,6 @@
   --provider-linkedin: #0a66c2;
   --provider-facebook: #0866ff;
   --provider-pinterest: #e60023;
-  --provider-rumble: #85c742;
   --provider-telegram: #229ed9;
   --provider-tumblr: #36465d;
   --provider-wordpress: #21759b;
@@ -251,7 +250,6 @@
   --color-provider-linkedin: var(--provider-linkedin);
   --color-provider-facebook: var(--provider-facebook);
   --color-provider-pinterest: var(--provider-pinterest);
-  --color-provider-rumble: var(--provider-rumble);
   --color-provider-telegram: var(--provider-telegram);
   --color-provider-tumblr: var(--provider-tumblr);
   --color-provider-wordpress: var(--provider-wordpress);

@@ -146,7 +146,7 @@ export interface Database {
         id: string;
         session_id: string;
         user_id: string;
-        provider: 'youtube' | 'facebook' | 'rumble' | 'kick';
+        provider: 'youtube' | 'facebook' | 'kick';
         provider_account_id: string;
         external_id: string | null;
         external_stream_id: string | null;
@@ -162,7 +162,7 @@ export interface Database {
         id?: string;
         session_id: string;
         user_id: string;
-        provider: 'youtube' | 'facebook' | 'rumble' | 'kick';
+        provider: 'youtube' | 'facebook' | 'kick';
         provider_account_id: string;
         external_id?: string | null;
         external_stream_id?: string | null;
@@ -178,7 +178,7 @@ export interface Database {
         id?: string;
         session_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'facebook' | 'rumble' | 'kick';
+        provider?: 'youtube' | 'facebook' | 'kick';
         provider_account_id?: string;
         external_id?: string | null;
         external_stream_id?: string | null;
@@ -614,7 +614,7 @@ export interface Database {
         id: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         account_id: string;
         external_id: string;
         metrics_window: '24h' | '3d' | '7d' | '28d';
@@ -640,7 +640,7 @@ export interface Database {
         id?: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         account_id: string;
         external_id: string;
         metrics_window: '24h' | '3d' | '7d' | '28d';
@@ -666,7 +666,7 @@ export interface Database {
         id?: string;
         post_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         account_id?: string;
         external_id?: string;
         metrics_window?: '24h' | '3d' | '7d' | '28d';
@@ -695,7 +695,7 @@ export interface Database {
         id: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         external_id: string;
         snapshot_date: string;
         views: number | null;
@@ -708,7 +708,7 @@ export interface Database {
         id?: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         external_id: string;
         snapshot_date: string;
         views?: number | null;
@@ -721,7 +721,7 @@ export interface Database {
         id?: string;
         post_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode';
         external_id?: string;
         snapshot_date?: string;
         views?: number | null;
@@ -1112,7 +1112,6 @@ export interface Database {
         pinterest_account_ids: string[];
         pinterest_board_id: string | null;
         threespeak_account_ids: string[];
-        rumble_account_ids: string[];
         fanvue_account_ids: string[];
         telegram_account_ids: string[];
         wordpress_account_ids: string[];
@@ -1148,7 +1147,6 @@ export interface Database {
         pinterest_account_ids?: string[];
         pinterest_board_id?: string | null;
         threespeak_account_ids?: string[];
-        rumble_account_ids?: string[];
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
@@ -1184,7 +1182,6 @@ export interface Database {
         pinterest_account_ids?: string[];
         pinterest_board_id?: string | null;
         threespeak_account_ids?: string[];
-        rumble_account_ids?: string[];
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
@@ -1201,7 +1198,7 @@ export interface Database {
         Row: {
         id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
         provider_account_id: string;
         account_name: string | null;
         account_metadata: Json;
@@ -1211,12 +1208,11 @@ export interface Database {
         updated_at: string;
         last_used_at: string | null;
         needs_reconnect: boolean;
-        encrypted_rumble_live_connection: string | null;
         };
         Insert: {
         id?: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
         provider_account_id: string;
         account_name?: string | null;
         account_metadata: Json;
@@ -1226,12 +1222,11 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
-        encrypted_rumble_live_connection?: string | null;
         };
         Update: {
         id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick';
         provider_account_id?: string;
         account_name?: string | null;
         account_metadata?: Json;
@@ -1241,7 +1236,6 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
-        encrypted_rumble_live_connection?: string | null;
         };
         Relationships: [];
       };
