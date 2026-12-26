@@ -18,24 +18,21 @@ vi.mock('@/lib/i18n/provider', () => ({
   }),
 }));
 
+import { WHATSAPP_GROUP_URL } from '@/lib/public-links';
 import { BetaUsageCard, type BetaUsageState } from '../beta-usage-card';
 
-const WHATSAPP_GROUP = 'https://chat.whatsapp.com/test';
-const GITHUB = 'https://github.com/test/test';
-const WHATSAPP = 'https://wa.me/000';
 const RESET = new Date('2026-12-01T00:00:00.000Z');
 
 function renderCard(state: BetaUsageState, locale: 'en' | 'pt' = 'en') {
   localeRef.current = locale;
-  return render(<BetaUsageCard state={state} whatsappUrl={WHATSAPP} whatsappGroupUrl={WHATSAPP_GROUP} githubUrl={GITHUB} />);
+  return render(<BetaUsageCard state={state} />);
 }
 
 describe('BetaUsageCard', () => {
-  it('shows the month count against the limit and the reset date, in English', () => {
+  it('shows the month count against the limit on one line, in English', () => {
     renderCard({ kind: 'admitted', published: 37, limit: 200, resetsAt: RESET });
     expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/200');
-    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('Free beta');
-    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('37 of 200 posts this monthResets on Dec 1');
+    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('Free beta posts37/200');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '37');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '200');
     expect(screen.getByTestId('beta-usage-bar')).toHaveStyle({ width: '19%' });
@@ -43,13 +40,15 @@ describe('BetaUsageCard', () => {
 
   it('shows the undecided limit as x in Portuguese', () => {
     renderCard({ kind: 'admitted', published: 37, limit: null, resetsAt: RESET }, 'pt');
-    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('37 de x posts este mês');
+    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('Posts no beta grátis37/x');
   });
 
-  it('shows the month count and reset date in Portuguese', () => {
-    renderCard({ kind: 'admitted', published: 37, limit: 200, resetsAt: RESET }, 'pt');
-    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('Beta grátis');
-    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('37 de 200 posts este mêsRenova em 1 de dez.');
+  it('shows the reset date only when the limit is near', () => {
+    const { unmount } = renderCard({ kind: 'admitted', published: 37, limit: 200, resetsAt: RESET }, 'pt');
+    expect(screen.getByTestId('beta-usage-card')).not.toHaveTextContent('Renova');
+    unmount();
+    renderCard({ kind: 'admitted', published: 190, limit: 200, resetsAt: RESET }, 'pt');
+    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('Renova em 1 de dez.');
   });
 
   it('turns the bar amber from 90% of the limit', () => {
@@ -85,26 +84,16 @@ describe('BetaUsageCard', () => {
   it('shows the undecided beta limit as x, with no progress bar', () => {
     renderCard({ kind: 'admitted', published: 37, limit: null, resetsAt: RESET });
     expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/x');
-    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('37 of x posts this month');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.getByTestId('community-whatsapp-group')).toBeInTheDocument();
-    expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
-    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 
 
-  it('sends questions to WhatsApp or the WhatsApp group and asks for a GitHub star, each in a new tab', () => {
-    renderCard({ kind: 'admitted', published: 0, limit: 200, resetsAt: RESET }, 'pt');
-    expect(screen.getByTestId('community-links')).toHaveTextContent('Dúvidas? Fale com a gente');
-    expect(screen.getByTestId('community-whatsapp')).toHaveAttribute('href', WHATSAPP);
-    expect(screen.getByTestId('community-whatsapp-group')).toHaveAttribute('href', WHATSAPP_GROUP);
-    expect(screen.getByTestId('community-whatsapp-group')).toHaveTextContent('Grupo WhatsApp');
-    expect(screen.getByTestId('community-whatsapp-group')).toHaveClass('border', 'border-line', 'bg-card');
-    expect(screen.getByTestId('community-github-star')).toHaveAttribute('href', GITHUB);
-    expect(screen.getByTestId('community-github-star')).toHaveTextContent('Dar estrela no GitHub');
-    for (const id of ['community-whatsapp', 'community-whatsapp-group', 'community-github-star']) {
-      expect(screen.getByTestId(id)).toHaveAttribute('target', '_blank');
-      expect(screen.getByTestId(id)).toHaveAttribute('rel', 'noreferrer');
-    }
+  it('sends an account waiting for a seat to the WhatsApp group in a new tab', () => {
+    renderCard({ kind: 'waiting' }, 'pt');
+    const link = screen.getByTestId('beta-waiting-group');
+    expect(link).toHaveAttribute('href', WHATSAPP_GROUP_URL);
+    expect(link).toHaveTextContent('Grupo WhatsApp');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer');
   });
 });

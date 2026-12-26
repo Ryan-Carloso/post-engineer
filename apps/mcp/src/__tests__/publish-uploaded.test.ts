@@ -91,7 +91,7 @@ describe('signed-upload schemas are JSON-only', () => {
 
   it('requires title and description for uploads to title providers', () => {
     const base = {
-      provider: 'rumble' as const,
+      provider: 'fanvue' as const,
       personaId: PERSONA_ID,
       uploadId: '11111111-1111-4111-8111-111111111111',
       accountIds: ['r-1'],

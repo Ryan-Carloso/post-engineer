@@ -8,8 +8,8 @@ export const helpFirstSteps: DocPage = {
     pt: 'Crie sua persona, envie seu primeiro vídeo e publique nas suas contas.',
     en: 'Create your persona, upload your first video and publish to your accounts.',
   },
-  updatedAt: '2026-11-26',
-  contentHash: '7d88c1cbec0d8d76721ba7f7370d24f86a95f2b1aec0c6cdd80976eb4fb935d6',
+  updatedAt: '2026-12-25',
+  contentHash: 'acb4956b6fbb4ce2eb22fa932827c76baf19fc1d47b090a323ab9333d7cb832d',
   blocks: [
     {
       kind: 'paragraph',
@@ -38,8 +38,8 @@ export const helpFirstSteps: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        pt: 'Escolha a data e a hora e o vídeo sai sozinho nas contas ligadas à persona. Você acompanha tudo em Publicações.',
-        en: 'Pick the date and time and the video goes out on its own to the accounts linked to the persona. You follow everything in Posts.',
+        pt: 'Escolha a data e a hora e o vídeo sai sozinho nas contas ligadas à persona. Você acompanha tudo no Início.',
+        en: 'Pick the date and time and the video goes out on its own to the accounts linked to the persona. You follow everything on Home.',
       },
     },
   ],

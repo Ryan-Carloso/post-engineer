@@ -111,7 +111,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       await reportProfileFetchFailed('telegram', 'connect', upsertError ?? new Error('Could not save the Telegram account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Telegram account.', 'POST /api/telegram-connect', {
         cause: upsertError,
-        metadata: { userId: auth.userId },
+        metadata: { user_id: auth.userId },
       });
     }
 
@@ -131,13 +131,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
         return routeErrorResponse(status, errorMessage(code), 'POST /api/telegram-connect', {
           cause: error,
           code,
-          metadata: { userId: auth.userId },
+          metadata: { user_id: auth.userId },
         });
       }
     }
     return routeErrorResponse(500, 'Could not connect the Telegram account.', 'POST /api/telegram-connect', {
       cause: error,
-      metadata: { userId: auth.userId },
+      metadata: { user_id: auth.userId },
       logMessage: 'Telegram connection failed.',
     });
   }

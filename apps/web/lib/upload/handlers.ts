@@ -164,7 +164,8 @@ export async function handleYoutubeUpload(
       const message = error instanceof Error ? error.message : 'Unknown upload error';
       logger.warn('upload-content/youtube: one account failed (continuing with the rest)', {
         logId,
-        metadata: { accountId, error: message },
+        account_id: accountId,
+        error: message,
       });
       reportAccountUnauthorized('youtube', accountId, ownerUserId, error);
       results.push({ accountId, success: false, ...classifyUploadAccountError(error) });

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData, DevtoAccountData, HashnodeAccountData } from '@/lib/providers/registry';
+import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData, DevtoAccountData, HashnodeAccountData } from '@/lib/providers/registry';
 import type { AccountResponse, AccountData, InstagramAccountResponse, InstagramAccountData } from '@/lib/types';
 import { logger } from '@/lib/logger';
 import { TIMEOUT_CONFIG } from '@/lib/timeout';
@@ -95,7 +95,6 @@ const selectLinkedinAccounts = selectProviderAccounts<LinkedinAccountData>('link
 const selectThreadsAccounts = selectProviderAccounts<ThreadsAccountData>('threads');
 const selectFacebookAccounts = selectProviderAccounts<FacebookAccountData>('facebook');
 const selectThreespeakAccounts = selectProviderAccounts<ThreespeakAccountData>('3speak');
-const selectRumbleAccounts = selectProviderAccounts<RumbleAccountData>('rumble');
 const selectTelegramAccounts = selectProviderAccounts<TelegramAccountData>('telegram');
 const selectTumblrAccounts = selectProviderAccounts<TumblrAccountData>('tumblr');
 const selectGhostAccounts = selectProviderAccounts<GhostAccountData>('ghost');
@@ -134,9 +133,6 @@ export function useThreespeakAccountsQuery(): UseQueryResult<ProviderAccountsRes
   return useSocialAccountsQuery(selectThreespeakAccounts);
 }
 
-export function useRumbleAccountsQuery(): UseQueryResult<ProviderAccountsResponse<RumbleAccountData>, Error> {
-  return useSocialAccountsQuery(selectRumbleAccounts);
-}
 
 export function useTelegramAccountsQuery(): UseQueryResult<ProviderAccountsResponse<TelegramAccountData>, Error> {
   return useSocialAccountsQuery(selectTelegramAccounts);

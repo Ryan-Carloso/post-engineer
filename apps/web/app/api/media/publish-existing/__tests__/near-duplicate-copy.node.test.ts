@@ -61,7 +61,7 @@ describe('nearDuplicateCopyWarning', () => {
       },
     });
 
-    const warning = await nearDuplicateCopyWarning(client, { isApiKey: false }, { userId: USER_ID, personaId: PERSONA, ...COPY });
+    const warning = await nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY });
 
     expect(warning).toEqual({ code: 'NEAR_DUPLICATE_COPY', similarPost: { id: 'slot-dup', title: COPY.title, similarity: 1 } });
     expect(NearDuplicateCopyWarningSchema.safeParse(warning).success).toBe(true);
@@ -90,7 +90,7 @@ describe('nearDuplicateCopyWarning', () => {
       scheduled_posts: { data: [post('slot-1', 'A lighthouse tour at sunrise in Portugal', 'Lighthouse')], error: null },
     });
     await expect(
-      nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY }),
+      nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY }),
     ).resolves.toBeNull();
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -98,7 +98,7 @@ describe('nearDuplicateCopyWarning', () => {
 
   it('compares only with schedules of the named persona', async () => {
     const { client, calls } = fakeSupabase({ schedules: { data: [], error: null } });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(calls.schedules).toContainEqual(['eq', 'persona_id', PERSONA]);
     expect(calls.schedules).toContainEqual(['eq', 'user_id', USER_ID]);
     expect(calls.schedules).toContainEqual(['select', 'id']);
@@ -115,38 +115,33 @@ describe('nearDuplicateCopyWarning', () => {
       schedules: { data: [{ id: 'sch-1' }], error: null },
       scheduled_posts: { data: [...unrelated, post('slot-oldest', COPY.description, COPY.title)], error: null },
     });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
   });
 
   it('considers only the newest N schedules even when the read returns N + 1', async () => {
     const schedules = Array.from({ length: NEAR_DUPLICATE_COPY_RECENT_POSTS + 1 }, (_, index) => ({ id: `sch-${index}` }));
     const { client, calls } = fakeSupabase({ schedules: { data: schedules, error: null } });
-    await nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY });
+    await nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY });
     const scheduleFilter = calls.scheduled_posts.find((call) => call[0] === 'in' && call[1] === 'schedule_id');
     expect(scheduleFilter?.[2]).toHaveLength(NEAR_DUPLICATE_COPY_RECENT_POSTS);
     expect(scheduleFilter?.[2]).not.toContain(`sch-${NEAR_DUPLICATE_COPY_RECENT_POSTS}`);
   });
 
-  it('lets a persona-scoped API key compare only within its own personas', async () => {
-    const scoped = { isApiKey: true, personaIds: [PERSONA, 'not-a-uuid'] };
-    const allowed = fakeSupabase({
+  it('compares within any persona of the owner', async () => {
+    const other = fakeSupabase({
       schedules: { data: [{ id: 'sch-1' }], error: null },
       scheduled_posts: { data: [post('slot-dup', COPY.description, COPY.title)], error: null },
     });
     await expect(
-      nearDuplicateCopyWarning(allowed.client, scoped, { userId: USER_ID, personaId: PERSONA, ...COPY }),
+      nearDuplicateCopyWarning(other.client, { userId: USER_ID, personaId: OTHER_PERSONA, ...COPY }),
     ).resolves.toMatchObject({ similarPost: { id: 'slot-dup' } });
-
-    const foreign = fakeSupabase({});
-    await expect(
-      nearDuplicateCopyWarning(foreign.client, scoped, { userId: USER_ID, personaId: OTHER_PERSONA, ...COPY }),
-    ).resolves.toBeNull();
-    expect(foreign.from).not.toHaveBeenCalled();
+    expect(other.calls.schedules).toContainEqual(['eq', 'user_id', USER_ID]);
+    expect(other.calls.schedules).toContainEqual(['eq', 'persona_id', OTHER_PERSONA]);
   });
 
   it('never reads with a persona id that is not a uuid', async () => {
     const { from, client } = fakeSupabase({});
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: 'nope', ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: 'nope', ...COPY })).resolves.toBeNull();
     expect(from).not.toHaveBeenCalled();
   });
 
@@ -158,16 +153,16 @@ describe('nearDuplicateCopyWarning', () => {
         error: null,
       },
     });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
   });
 
   it('logs a failed schedules read with the original error and continues without a warning', async () => {
     const readError = { message: 'schedules down', code: '57014' };
     const { client } = fakeSupabase({ schedules: { data: null, error: readError } });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(logger.error).toHaveBeenCalledWith('[publish-existing] near-duplicate copy read failed', readError, {
-      userId: USER_ID,
-      personaId: PERSONA,
+      user_id: USER_ID,
+      persona_id: PERSONA,
     });
   });
 
@@ -177,20 +172,20 @@ describe('nearDuplicateCopyWarning', () => {
       schedules: { data: [{ id: 'sch-1' }], error: null },
       scheduled_posts: { data: null, error: readError },
     });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(logger.error).toHaveBeenCalledWith('[publish-existing] near-duplicate copy read failed', readError, {
-      userId: USER_ID,
-      personaId: PERSONA,
+      user_id: USER_ID,
+      persona_id: PERSONA,
     });
   });
 
   it('logs a thrown read and continues without a warning', async () => {
     const { client } = fakeSupabase({ throwOn: 'schedules' });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(logger.error).toHaveBeenCalledWith(
       '[publish-existing] near-duplicate copy read failed',
       expect.objectContaining({ message: 'schedules exploded' }),
-      { userId: USER_ID, personaId: PERSONA },
+      { user_id: USER_ID, persona_id: PERSONA },
     );
   });
 
@@ -201,7 +196,7 @@ describe('nearDuplicateCopyWarning', () => {
     });
 
     await expect(
-      nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, excludeScheduleId: 'sch-own', ...COPY }),
+      nearDuplicateCopyWarning(client, { userId: USER_ID, personaId: PERSONA, excludeScheduleId: 'sch-own', ...COPY }),
     ).resolves.toBeNull();
     expect(calls.scheduled_posts).toEqual([]);
   });
@@ -212,7 +207,7 @@ describe('nearDuplicateCopyWarning', () => {
       scheduled_posts: { data: [post('slot-dup', COPY.description, COPY.title)], error: null },
     });
 
-    const warning = await nearDuplicateCopyWarning(client, {}, {
+    const warning = await nearDuplicateCopyWarning(client, {
       userId: USER_ID,
       personaId: PERSONA,
       excludeScheduleId: 'sch-own',

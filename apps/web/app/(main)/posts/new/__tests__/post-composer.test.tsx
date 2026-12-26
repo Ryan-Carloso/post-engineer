@@ -151,7 +151,10 @@ beforeEach(() => {
   bound.instagram = ['ig-1'];
   bound.pinterest = ['pin-1'];
   vi.mocked(usePersonaListQuery).mockReturnValue({
-    data: [{ id: 'persona-1', name: 'Ana', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, boundAccounts: bound }],
+    data: [
+      { id: 'persona-1', name: 'Ana', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, boundAccounts: bound },
+      { id: 'persona-2', name: 'Beto', createdAt: '2026-01-02T00:00:00Z', aiLabel: false, boundAccounts: emptyPersonaDefaultAccounts() },
+    ],
     isLoading: false,
   } as never);
   vi.mocked(usePinterestBoardsQuery).mockReturnValue({
@@ -289,6 +292,30 @@ describe('PostComposer', () => {
     render(<PostComposer />, { wrapper: wrapper() });
     await chooseOption('composer.personaLabel', 'Ana');
     expect(screen.getByTestId('account-card-select')).toBeChecked();
+  });
+
+  it('starts with the only persona and its accounts already chosen', () => {
+    const bound = emptyPersonaDefaultAccounts();
+    bound.youtube = ['ch-1'];
+    vi.mocked(usePersonaListQuery).mockReturnValue({
+      data: [{ id: 'persona-1', name: 'Ana', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, boundAccounts: bound }],
+      isLoading: false,
+    } as never);
+    render(<PostComposer />, { wrapper: wrapper() });
+    expect(screen.getByLabelText('composer.personaLabel')).toHaveTextContent('Ana');
+    expect(screen.getByTestId('account-card-select')).toBeChecked();
+  });
+
+  it('leaves the choice open when the only persona has no account or there are several', () => {
+    const { unmount } = render(<PostComposer />, { wrapper: wrapper() });
+    expect(screen.getByLabelText('composer.personaLabel')).toHaveTextContent('composer.personaNone');
+    unmount();
+    vi.mocked(usePersonaListQuery).mockReturnValue({
+      data: [{ id: 'persona-2', name: 'Beto', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, boundAccounts: emptyPersonaDefaultAccounts() }],
+      isLoading: false,
+    } as never);
+    render(<PostComposer />, { wrapper: wrapper() });
+    expect(screen.getByLabelText('composer.personaLabel')).toHaveTextContent('composer.personaNone');
   });
 
   it('drops the video-only accounts when the media becomes an image', () => {

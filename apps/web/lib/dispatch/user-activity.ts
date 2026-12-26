@@ -52,7 +52,7 @@ export async function runUserActivity(userId: string): Promise<void> {
     deps = activityDeps(userId);
   } catch (error) {
     logger.warn('[activity] activity hook skipped: wake-up dispatch is not configured', {
-      userId,
+      user_id: userId,
       error: error instanceof Error ? error.message : 'unknown error',
     });
     return;

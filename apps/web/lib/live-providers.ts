@@ -309,12 +309,11 @@ export async function createKickLive(input: CreateKickLiveInput): Promise<Create
 export const LIVE_PROVIDER_LABEL: Record<LiveProvider, string> = {
   youtube: 'YouTube',
   facebook: 'Facebook',
-  rumble: 'Rumble',
   kick: 'Kick',
 };
 
 export async function createOAuthProviderLive(
-  provider: Exclude<LiveProvider, 'rumble'>,
+  provider: LiveProvider,
   input: CreateProviderLiveInput,
   categoryId?: number,
 ): Promise<CreatedProviderLive> {

@@ -51,28 +51,28 @@ export function syncTokenAlarmWith(
   expiresAt: AlarmTime,
   provider: string,
 ): Promise<AlarmSyncResult> {
-  return guardAlarm(deps, FAILURE_MESSAGE, { accountId }, () => setTokenAlarm(deps, accountId, expiresAt, null, provider));
+  return guardAlarm(deps, FAILURE_MESSAGE, { account_id: accountId }, () => setTokenAlarm(deps, accountId, expiresAt, null, provider));
 }
 
 export function resyncTokenAlarmWith(deps: AlarmDeps, accountId: string, after: Date): Promise<AlarmSyncResult> {
-  return guardAlarm(deps, FAILURE_MESSAGE, { accountId }, () => readTokenAlarm(deps, accountId, after));
+  return guardAlarm(deps, FAILURE_MESSAGE, { account_id: accountId }, () => readTokenAlarm(deps, accountId, after));
 }
 
 export function cancelTokenAlarmWith(deps: AlarmDeps, accountId: string): Promise<AlarmSyncResult> {
-  return guardAlarm(deps, FAILURE_MESSAGE, { accountId }, async () => {
+  return guardAlarm(deps, FAILURE_MESSAGE, { account_id: accountId }, async () => {
     await deps.wakeup.cancel(tokenWakeupKey(accountId), GONE_ACCOUNT_CANCEL_VERSION);
     return 'none';
   });
 }
 
 export function syncTokenAlarm(accountId: string, expiresAt: AlarmTime, provider: string): Promise<AlarmSyncResult> {
-  return withWakeupAlarms({ accountId }, (deps) => syncTokenAlarmWith(deps, accountId, expiresAt, provider));
+  return withWakeupAlarms({ account_id: accountId }, (deps) => syncTokenAlarmWith(deps, accountId, expiresAt, provider));
 }
 
 export function resyncTokenAlarm(accountId: string, after: Date): Promise<AlarmSyncResult> {
-  return withWakeupAlarms({ accountId }, (deps) => resyncTokenAlarmWith(deps, accountId, after));
+  return withWakeupAlarms({ account_id: accountId }, (deps) => resyncTokenAlarmWith(deps, accountId, after));
 }
 
 export function cancelTokenAlarm(accountId: string): Promise<AlarmSyncResult> {
-  return withWakeupAlarms({ accountId }, (deps) => cancelTokenAlarmWith(deps, accountId));
+  return withWakeupAlarms({ account_id: accountId }, (deps) => cancelTokenAlarmWith(deps, accountId));
 }

@@ -14,8 +14,16 @@ const ScheduleRowsSchema = z.array(
     .catchall(z.unknown()),
 );
 
-function accountIdsOf(row: Record<string, unknown>): string[] {
-  return ACCOUNT_COLUMNS.flatMap((column) => IdsSchema.parse(row[column]));
+function accountIdsOf(row: Record<string, unknown>): string[] | Error {
+  const accountIds: string[] = [];
+  for (const column of ACCOUNT_COLUMNS) {
+    const parsed = IdsSchema.safeParse(row[column]);
+    if (!parsed.success) {
+      return new Error('slot schedules read failed: unexpected schedule row shape', { cause: parsed.error });
+    }
+    accountIds.push(...parsed.data);
+  }
+  return accountIds;
 }
 
 export async function readSlotSchedules(
@@ -36,8 +44,14 @@ export async function readSlotSchedules(
   const schedules = new Map<string, SlotSchedule>();
   for (const { data, error } of reads) {
     if (error) return new Error(`slot schedules read failed: ${error.message}`, { cause: error });
-    for (const row of ScheduleRowsSchema.parse(data)) {
-      schedules.set(row.id, { personaId: row.persona_id, providers: row.providers, accountIds: accountIdsOf(row) });
+    const parsed = ScheduleRowsSchema.safeParse(data);
+    if (!parsed.success) {
+      return new Error('slot schedules read failed: unexpected schedule row shape', { cause: parsed.error });
+    }
+    for (const row of parsed.data) {
+      const accountIds = accountIdsOf(row);
+      if (accountIds instanceof Error) return accountIds;
+      schedules.set(row.id, { personaId: row.persona_id, providers: row.providers, accountIds });
     }
   }
   return schedules;

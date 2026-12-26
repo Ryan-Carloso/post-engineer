@@ -10,9 +10,9 @@ describe('failureSummary', () => {
       { code: 'upload_limit', notice: '' },
       { code: 'upload_limit', notice: 3 },
       { code: 'upload_limit', notice: 'YouTube hit an upload limit.' },
-      { notice: 'Rumble did not publish.' },
+      { notice: 'Provider did not publish.' },
     ]);
-    expect(text).toBe(' YouTube hit an upload limit. [code=upload_limit] Rumble did not publish.');
+    expect(text).toBe(' YouTube hit an upload limit. [code=upload_limit] Provider did not publish.');
   });
 
   it('skips a publish_unknown failure that already reached the account notices', () => {

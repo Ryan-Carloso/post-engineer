@@ -94,7 +94,6 @@ describe('personaBoundAccounts', () => {
         { provider: 'youtube', provider_account_id: 'yt-2' },
         { provider: 'bluesky', provider_account_id: '' },
         { provider: 7, provider_account_id: 'x' },
-        { provider: 'rumble', provider_account_id: null },
       ],
       error: null,
     });

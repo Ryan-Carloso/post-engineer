@@ -54,6 +54,18 @@ describe('readSlotSchedules', () => {
     expect(reads.flatMap((read) => read.ids)).toEqual(slotsOf(1000).map((slot) => slot.schedule_id));
   });
 
+  it('reports an unexpected schedule shape instead of throwing', async () => {
+    const badRow = fakeClient(() => ({ data: [scheduleRow('s0', { providers: 'youtube' })], error: null }));
+    const badRowResult = await readSlotSchedules(badRow.client, 'user-1', slotsOf(1));
+    expect(badRowResult).toBeInstanceOf(Error);
+    expect(badRowResult).toHaveProperty('message', 'slot schedules read failed: unexpected schedule row shape');
+
+    const nullAccounts = fakeClient(() => ({ data: [scheduleRow('s0', { [COLUMNS[0] as string]: null })], error: null }));
+    const nullResult = await readSlotSchedules(nullAccounts.client, 'user-1', slotsOf(1));
+    expect(nullResult).toBeInstanceOf(Error);
+    expect(nullResult).toHaveProperty('message', 'slot schedules read failed: unexpected schedule row shape');
+  });
+
   it('reports a failed batch instead of a partial answer', async () => {
     const { client } = fakeClient((ids) =>
       ids.includes('s200') ? { data: null, error: { message: 'boom' } } : { data: ids.map((id) => scheduleRow(id)), error: null },

@@ -33,7 +33,6 @@ export const ScheduleRowSchema = z.object({
   pinterest_account_ids: z.array(z.string()),
   pinterest_board_id: z.string().nullable(),
   threespeak_account_ids: z.array(z.string()),
-  rumble_account_ids: z.array(z.string()),
   fanvue_account_ids: z.array(z.string()),
   telegram_account_ids: z.array(z.string()),
   tumblr_account_ids: z.array(z.string()),
@@ -188,6 +187,14 @@ const StatusSlotSchema = z.object({
   error: z.string().nullable(),
   published_at: z.string().nullable(),
   schedule_id: z.string(),
+  schedule: z
+    .object({
+      personaId: z.string().nullable(),
+      providers: z.array(z.string()),
+      accountIds: z.array(z.string()),
+    })
+    .nullable()
+    .optional(),
   postUrl: z.string().nullable(),
   media: SlotMediaSchema.nullable().optional(),
   userNotices: z.array(PublishUserNoticeSchema).optional(),

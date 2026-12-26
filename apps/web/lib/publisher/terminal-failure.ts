@@ -28,6 +28,15 @@ function terminalError(message: string): Error {
   return error;
 }
 
+function nativeConfirmProps(outcome: AccountOutcome): Record<string, unknown> {
+  const nativeCode = outcome.native?.confirmFailureCode;
+  const nativeChecks = outcome.native?.checks;
+  return {
+    ...(typeof nativeCode === 'string' ? { native_confirm_code: nativeCode } : {}),
+    ...(typeof nativeChecks === 'number' ? { native_confirm_checks: nativeChecks } : {}),
+  };
+}
+
 export function reportTerminalProviderFailures(slotId: string, outcomes: readonly AccountOutcome[]): void {
   const reported = new Set<string>();
   for (const outcome of outcomes) {
@@ -49,6 +58,7 @@ export function reportTerminalProviderFailures(slotId: string, outcomes: readonl
       $exception_fingerprint: fingerprint,
       requiresUser: outcome.requiresUser,
       attempts: attemptsOf(outcome),
+      ...nativeConfirmProps(outcome),
       ...(detail === undefined ? {} : { detail }),
     });
   }

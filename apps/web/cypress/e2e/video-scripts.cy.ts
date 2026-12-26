@@ -40,11 +40,7 @@ function scriptsPayload(scripts: ReturnType<typeof script>[]) {
 }
 
 function visitScripts() {
-  cy.visit('/posts/scripts', {
-    onBeforeLoad(win) {
-      win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
-    },
-  });
+  cy.visit('/posts/scripts');
 }
 
 describe('video scripts queue', () => {

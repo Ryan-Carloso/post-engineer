@@ -18,16 +18,14 @@ import {
   type LiveTarget,
 } from './live-counts';
 import { METRICS_NONE, numericOrNull, type LiveCountView } from './metrics-query';
-import { postInPersonaScope } from './post-scope';
 import { fetchLiveCounters } from './provider-counters';
 import { parseDailySeries, readYouTubeSeries, type SeriesDeps, type TargetSeries } from './youtube-series';
 import { resolveYouTubeMetricsTarget } from './youtube-account-resolution';
 
 const LIVE_POST_SCAN = 200;
 
-export interface LivePostScope {
+export interface LivePostFilter {
   personaId: string | null;
-  personaIds: ReadonlyArray<string> | null;
   postId?: string;
 }
 
@@ -90,7 +88,7 @@ function toLivePost(record: Record<string, unknown>, personaBySchedule: Map<stri
 export async function loadLivePosts(
   supabase: SupabaseClient,
   userId: string,
-  scope: LivePostScope,
+  filter: LivePostFilter,
 ): Promise<LivePost[]> {
   let select = supabase
     .from('scheduled_posts')
@@ -98,7 +96,7 @@ export async function loadLivePosts(
     .eq('user_id', userId)
     .eq('status', 'published')
     .not('published_at', 'is', null);
-  if (scope.postId !== undefined) select = select.eq('id', scope.postId);
+  if (filter.postId !== undefined) select = select.eq('id', filter.postId);
   const { data, error } = await select
     .order('published_at', { ascending: false })
     .order('id', { ascending: true })
@@ -109,8 +107,7 @@ export async function loadLivePosts(
   return records
     .map((record) => toLivePost(record, personaBySchedule))
     .filter((post): post is LivePost => post !== null
-      && personaMatches(scope.personaId, post.personaId)
-      && postInPersonaScope(post.personaId, scope.personaIds));
+      && personaMatches(filter.personaId, post.personaId));
 }
 
 function claimFor(supabase: SupabaseClient, series: boolean): LiveCountsDeps['claim'] {
@@ -264,13 +261,13 @@ export async function liveCountsForPosts(
 export async function liveCountsFor(
   supabase: SupabaseClient,
   userId: string,
-  scope: LivePostScope,
+  postFilter: LivePostFilter,
   filter: LiveFilter,
   options: LiveCountsOptions = {},
 ): Promise<LiveCountView[]> {
   let posts: LivePost[];
   try {
-    posts = await loadLivePosts(supabase, userId, scope);
+    posts = await loadLivePosts(supabase, userId, postFilter);
   } catch (error) {
     logger.warn('[metrics-live] live posts unavailable', {
       error: error instanceof Error ? error.message : String(error),

@@ -18,7 +18,6 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   facebook: TOKEN_REFRESH_WINDOW_MS,
   pinterest: TOKEN_REFRESH_WINDOW_MS,
   '3speak': TOKEN_REFRESH_WINDOW_MS,
-  rumble: TOKEN_REFRESH_WINDOW_MS,
   fanvue: SHORT_TOKEN_REFRESH_WINDOW_MS,
   telegram: TOKEN_REFRESH_WINDOW_MS,
   tumblr: TUMBLR_TOKEN_REFRESH_WINDOW_MS,
@@ -171,7 +170,7 @@ async function refreshCandidateOnce(
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {
       provider: candidate.provider,
-      accountId: candidate.providerAccountId,
+      account_id: candidate.providerAccountId,
     });
     return outcome('skipped');
   }
@@ -191,7 +190,7 @@ async function refreshCandidateOnce(
     if (saved === 'row_changed') {
       deps.logger.info('[token-refresh] account changed during refresh, kept the newer row', {
         provider: candidate.provider,
-        accountId: candidate.providerAccountId,
+        account_id: candidate.providerAccountId,
       });
       return outcome('row_changed');
     }
@@ -201,7 +200,7 @@ async function refreshCandidateOnce(
     const unauthorized = deps.isUnauthorized(error);
     deps.logger.error('[token-refresh] refresh failed', error, {
       provider: candidate.provider,
-      accountId: candidate.providerAccountId,
+      account_id: candidate.providerAccountId,
       unauthorized,
     });
     deps.track(TOKEN_REFRESH_FAILED_EVENT, {
@@ -218,7 +217,7 @@ async function refreshCandidateOnce(
 function alreadyRefreshed(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): TokenRefreshResult {
   deps.logger.info('[token-refresh] another run already refreshed the account', {
     provider: candidate.provider,
-    accountId: candidate.providerAccountId,
+    account_id: candidate.providerAccountId,
   });
   return 'skipped';
 }
@@ -233,7 +232,7 @@ async function releaseLeaseQuietly(
   } catch (releaseError) {
     deps.logger.error('[token-refresh] lease release failed', releaseError, {
       provider: initial.provider,
-      accountId: initial.providerAccountId,
+      account_id: initial.providerAccountId,
     });
   }
 }
@@ -330,7 +329,7 @@ async function refreshCandidate(
   }
   deps.logger.info('[token-refresh] account is being refreshed by another run', {
     provider: initial.provider,
-    accountId: initial.providerAccountId,
+    account_id: initial.providerAccountId,
   });
   return 'skipped';
 }

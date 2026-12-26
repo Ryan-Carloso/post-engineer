@@ -132,7 +132,7 @@ export async function runActivityHookWith(deps: ActivityHookDeps, userId: string
     now = deps.clock();
     report.claimed = await deps.store.claim(userId, now);
   } catch (error) {
-    deps.logger.warn(FAILED_MESSAGE, { userId, error: describe(error) });
+    deps.logger.warn(FAILED_MESSAGE, { user_id: userId, error: describe(error) });
     return report;
   }
   if (!report.claimed) return report;
@@ -142,9 +142,9 @@ export async function runActivityHookWith(deps: ActivityHookDeps, userId: string
   const failures = [...state.failures];
   if (!finished) {
     report.budgetSpent = true;
-    deps.logger.warn(BUDGET_MESSAGE, { userId, failures });
+    deps.logger.warn(BUDGET_MESSAGE, { user_id: userId, failures });
   } else if (failures.length > 0) {
-    deps.logger.warn(FAILED_MESSAGE, { userId, error: failures.join('; ') });
+    deps.logger.warn(FAILED_MESSAGE, { user_id: userId, error: failures.join('; ') });
   }
   return { ...report };
 }

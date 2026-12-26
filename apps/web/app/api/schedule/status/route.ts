@@ -4,7 +4,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import { scrubTextLeaves } from '@/lib/scrub-error-text';
 import { resolveSlotMediaBatch } from '@/lib/post-detail-media';
@@ -77,33 +76,24 @@ async function withMedia(
   });
 }
 
-type StatusAuth = NonNullable<Awaited<ReturnType<typeof requireSupabaseSession>>['auth']>;
-
 type VisibleSchedules = { kind: 'all' } | { kind: 'only'; scheduleIds: string[] } | { kind: 'error' };
 
 async function visibleSchedules(
   supabase: SupabaseClient,
-  auth: StatusAuth,
   userId: string,
   personaId: string | null,
 ): Promise<VisibleSchedules> {
-  if (!isScopedApiKey(auth) && personaId === null) return { kind: 'all' };
+  if (personaId === null) return { kind: 'all' };
   const { data, error } = await supabase
     .from('schedules')
     .select('id, persona_id')
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .eq('persona_id', personaId);
   if (error) {
-    logger.error('[api/schedule/status] scope lookup failed', error);
+    logger.error('[api/schedule/status] schedule lookup failed', error);
     return { kind: 'error' };
   }
-  const allowed = isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
-  const scheduleIds = (data ?? [])
-    .filter(
-      (row: { persona_id: string | null }) =>
-        (allowed === null || row.persona_id === null || allowed.includes(row.persona_id)) &&
-        (personaId === null || row.persona_id === personaId),
-    )
-    .map((row: { id: string }) => row.id);
+  const scheduleIds = (data ?? []).map((row: { id: string }) => row.id);
   return { kind: 'only', scheduleIds };
 }
 
@@ -205,7 +195,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const visible = await visibleSchedules(
     supabase,
-    auth,
     userId,
     persona.kind === 'persona' ? persona.personaId : null,
   );

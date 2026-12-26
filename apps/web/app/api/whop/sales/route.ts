@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { scopedPersona, whopCaller, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { whopCaller, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
 import { SalesQuerySchema } from '@/lib/whop/whop-schemas';
 
 const ROUTE = 'GET /api/whop/sales';
@@ -18,8 +18,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     days: params.get('days') ?? undefined,
   });
   if (!parsed.success) return NextResponse.json({ success: false, error: 'personaId is required.' }, { status: 400 });
-  const personaId = scopedPersona(auth, parsed.data.personaId, ROUTE);
-  if (personaId instanceof NextResponse) return personaId;
+  const personaId = parsed.data.personaId;
   try {
     const status = await whopService().status(auth.userId, personaId);
     const sales = await whopService().sales({

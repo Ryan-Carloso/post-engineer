@@ -19,7 +19,6 @@ describe('classifyAccountBreak', () => {
     expect(classifyAccountBreak({ response: { status: 401 } })).toBe('unauthorized');
     expect(classifyAccountBreak(new Error('Unauthorized'))).toBe('unauthorized');
     expect(classifyAccountBreak({ name: 'BlueskyError', code: 'invalid_credentials' })).toBe('unauthorized');
-    expect(classifyAccountBreak({ name: 'RumbleError', code: 'invalid_token' })).toBe('unauthorized');
   });
 
   it('classifies Ghost failures by their typed code', () => {

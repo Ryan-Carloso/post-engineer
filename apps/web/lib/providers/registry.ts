@@ -26,7 +26,7 @@ export interface DevtoAccountData {
   status?: AccountSyncStatus;
 }
 
-export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
 import type { PublicAccountItem as RegistryPublicAccountItem } from '@/lib/providers/registry-account-data';
 
 export type PublicAccountItem = RegistryPublicAccountItem | DevtoAccountData;
@@ -167,20 +167,6 @@ const threespeakDef: ProviderDef<false> = {
   toPublicAccount(record) {
     return {
       provider: '3speak',
-      recordId: record.id,
-      providerAccountId: record.providerAccountId,
-      accountName: record.accountName,
-      connectedAt: createdAtTimestamp(record),
-      lastUsed: lastUsedTimestamp(record),
-    };
-  },
-};
-
-const rumbleDef: ProviderDef<false> = {
-  supportsOAuthCallback: false,
-  toPublicAccount(record) {
-    return {
-      provider: 'rumble',
       recordId: record.id,
       providerAccountId: record.providerAccountId,
       accountName: record.accountName,
@@ -420,7 +406,6 @@ export const PROVIDER_REGISTRY = {
   facebook: facebookDef,
   pinterest: pinterestDef,
   '3speak': threespeakDef,
-  rumble: rumbleDef,
   fanvue: fanvueDef,
   telegram: telegramDef,
   tumblr: tumblrDef,

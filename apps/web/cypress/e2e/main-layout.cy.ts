@@ -46,71 +46,62 @@ function seedUserMetadata(userMetadata: Record<string, unknown>): void {
 
 const TALL_VIEWPORT: [number, number] = [1280, 1440];
 
-function visitHomeAsReturningUser(): void {
-  cy.visit('/', {
-    onBeforeLoad(win) {
-      win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
-    },
-  });
+function openAccountMenu(): void {
+  cy.get('[data-testid=account-menu-trigger]', { timeout: 10_000 }).click();
 }
 
-describe('Main Layout — Sidebar', () => {
+function visitHome(): void {
+  cy.visit('/');
+}
+
+describe('Main Layout — navegação', () => {
   beforeEach(() => {
     cy.viewport(...TALL_VIEWPORT);
     cy.loginE2EUser();
     interceptShellData();
   });
 
-  it('navega entre as páginas clicando nas abas da sidebar', () => {
-    visitHomeAsReturningUser();
+  it('navega entre as três áreas pela barra do topo', () => {
+    visitHome();
     cy.location('pathname', { timeout: 15_000 }).should('eq', '/posts');
     cy.get('[data-testid=nav-brand]').should('be.visible');
     cy.wait('@getScheduleStatus');
 
-    cy.get('a[href="/accounts"]:visible').first().should('contain', 'Redes').click();
-    cy.url({ timeout: 60_000 }).should('include', '/accounts');
-    cy.wait('@getAccounts');
+    cy.get('[data-testid=top-bar] nav a').should('have.length', 3);
+    cy.get('[data-testid=top-bar] nav').contains('a', 'Canais').click();
+    cy.location('pathname', { timeout: 60_000 }).should('eq', '/personas');
+    cy.get('[data-testid=top-bar] nav').contains('a', 'Canais').should('have.attr', 'aria-current', 'page');
+    cy.get('[data-testid=top-bar] nav').contains('a', 'Início').should('not.have.attr', 'aria-current');
 
-    cy.get('a[href="/posts"]:visible').first().should('contain', 'Publicações').click();
-    cy.url({ timeout: 60_000 }).should('include', '/posts');
+    cy.get('[data-testid=top-bar] nav').contains('a', 'Início').click();
+    cy.location('pathname', { timeout: 60_000 }).should('eq', '/posts');
   });
 
-  it('destaca a aba ativa conforme a rota atual', () => {
+  it('leva os endereços antigos de redes e prompts às páginas novas', () => {
     cy.visit('/accounts');
-    cy.wait('@getAccounts');
-
-    cy.contains('a', 'Redes')
-      .should('have.attr', 'class')
-      .and('contain', 'bg-brand-soft');
-
-    cy.contains('a', 'Publicações')
-      .should('have.attr', 'class')
-      .and('not.contain', 'bg-brand-soft');
+    cy.location('pathname').should('eq', '/personas');
+    cy.location('hash').should('eq', '#networks');
+    cy.visit('/prompts');
+    cy.location('pathname').should('eq', '/recipes');
+    cy.location('hash').should('eq', '#prompts');
   });
 
-  it('exibe o avatar do utilizador no rodapé da sidebar', () => {
+  it('exibe o avatar do utilizador no botão da conta', () => {
     seedUserMetadata({ name: 'Cypress', avatar_url: '/cypress-avatar.png' });
-    visitHomeAsReturningUser();
-    cy.get('aside img[alt="Cypress"]', { timeout: 10_000 }).should('exist');
+    visitHome();
+    cy.get('[data-testid=account-menu-trigger] img[alt="Cypress"]', { timeout: 10_000 }).should('exist');
   });
 
-  it('exibe o nome do usuário autenticado no rodapé da sidebar', () => {
+  it('mostra o nome no menu da conta e permite sair por ele', () => {
     seedUserMetadata({ name: 'Cypress' });
-    visitHomeAsReturningUser();
-    cy.contains('p', 'Cypress', { timeout: 10_000 }).scrollIntoView().should('be.visible');
-  });
-
-  it('permite sair da conta pelo rodapé da sidebar', () => {
-    seedUserMetadata({ name: 'Cypress' });
-    visitHomeAsReturningUser();
-    cy.contains('p', 'Cypress', { timeout: 10_000 }).scrollIntoView().should('be.visible');
-
+    visitHome();
     cy.intercept('POST', '**/auth/v1/logout*', { statusCode: 204 });
 
-    cy.get('button[title="Sair"]').click();
+    openAccountMenu();
+    cy.get('[data-testid=account-menu]').should('contain', 'Cypress');
+    cy.get('[data-testid=account-menu] button[title="Sair"]').click();
     cy.url().should('match', /\/login$/);
   });
-
 });
 
 describe('Sign out everywhere — /account page', () => {
@@ -224,7 +215,7 @@ describe('Sign out everywhere — /account page', () => {
   });
 });
 
-describe('Main Layout — Sidebar user name fallbacks', () => {
+describe('Main Layout — nome da conta', () => {
   beforeEach(() => {
     cy.viewport(...TALL_VIEWPORT);
     cy.loginE2EUser();
@@ -233,20 +224,23 @@ describe('Main Layout — Sidebar user name fallbacks', () => {
 
   it('exibe user_name quando o user_metadata não tem name', () => {
     seedUserMetadata({ user_name: 'ghuser' });
-    visitHomeAsReturningUser();
-    cy.contains('p', 'ghuser', { timeout: 10_000 }).scrollIntoView().should('be.visible');
+    visitHome();
+    openAccountMenu();
+    cy.get('[data-testid=account-menu]').should('contain', 'ghuser');
   });
 
   it('exibe o provider_id como último fallback de nome', () => {
     seedUserMetadata({ provider_id: 'pid123' });
-    visitHomeAsReturningUser();
-    cy.contains('p', 'pid123', { timeout: 10_000 }).scrollIntoView().should('be.visible');
+    visitHome();
+    openAccountMenu();
+    cy.get('[data-testid=account-menu]').should('contain', 'pid123');
   });
 
   it('exibe nome padrão quando o user_metadata está vazio', () => {
     seedUserMetadata({});
-    visitHomeAsReturningUser();
-    cy.contains('p', 'GitHub User', { timeout: 10_000 }).scrollIntoView().should('be.visible');
+    visitHome();
+    openAccountMenu();
+    cy.get('[data-testid=account-menu]').should('contain', 'Sua conta');
   });
 });
 

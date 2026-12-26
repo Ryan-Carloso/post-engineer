@@ -8,7 +8,6 @@ import { liveCaller, liveOutcomeResponse, liveService, liveSessionId, readLiveBo
 import { LiveService } from '@/lib/live-service';
 
 const SESSION_ID = '22222222-2222-4222-8222-222222222222';
-const PERSONA_ID = '11111111-2222-4333-8444-555555555555';
 
 function post(body: string): Request {
   return new Request('https://post-engineer.test/api/live', {
@@ -23,23 +22,10 @@ describe('liveService and liveCaller', () => {
     expect(liveService()).toBeInstanceOf(LiveService);
   });
 
-  it('maps an unscoped session to a null persona scope', () => {
-    expect(liveCaller({ userId: 'user-1' } as never)).toEqual({ userId: 'user-1', scopedPersonaIds: null });
-    expect(liveCaller({ userId: 'user-1', isApiKey: true, personaIds: null } as never)).toEqual({
-      userId: 'user-1',
-      scopedPersonaIds: null,
-    });
-  });
-
-  it('maps a scoped key to its persona list, empty list included', () => {
-    expect(liveCaller({ userId: 'user-1', isApiKey: true, personaIds: [PERSONA_ID] } as never)).toEqual({
-      userId: 'user-1',
-      scopedPersonaIds: [PERSONA_ID],
-    });
-    expect(liveCaller({ userId: 'user-1', isApiKey: true, personaIds: [] } as never)).toEqual({
-      userId: 'user-1',
-      scopedPersonaIds: [],
-    });
+  it('maps every caller type to its user only', () => {
+    expect(liveCaller({ userId: 'user-1' } as never)).toEqual({ userId: 'user-1' });
+    expect(liveCaller({ userId: 'user-1', isApiKey: true, keyId: 'key-1' } as never)).toEqual({ userId: 'user-1' });
+    expect(liveCaller({ userId: 'user-1', isOAuth: true } as never)).toEqual({ userId: 'user-1' });
   });
 });
 

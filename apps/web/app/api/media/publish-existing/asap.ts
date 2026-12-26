@@ -104,7 +104,7 @@ function asapResponse(
   const derived = publishes.map((publish) => ({ ...publish, success: publish.results.some((result) => result.success) }));
   const success = derived.every((publish) => publish.success);
   trackApiEvent('publish_existing_asap', {
-    userId,
+    user_id: userId,
     mediaKind: input.media.kind,
     providers: input.publishing.providers,
     success,
@@ -162,7 +162,7 @@ async function publishToProvider(
     try {
       response = await dispatchPublish(provider, form, ctx.userId, ctx.logId, ctx.startTime);
     } catch (error) {
-      logger.error('[publish-existing] provider publish threw', error, { provider, logId: ctx.logId, userId: ctx.userId });
+      logger.error('[publish-existing] provider publish threw', error, { provider, logId: ctx.logId, user_id: ctx.userId });
       if (ledger !== null && partition !== null) await releaseGrantedClaims(ledger.client, partition, error);
       const failures = accountIds.length > 0 ? accountIds.map((accountId) => accountFailure(accountId, error)) : [accountFailure('', error)];
       return { provider, success: false, results: partition !== null ? mergePartitionResults(partition, failures) : failures };
@@ -244,7 +244,7 @@ async function publishHeldUpload(
     if (!keep) {
       const { error: removeError } = await storage.remove([claimed.row.storage_path]);
       if (removeError) {
-        logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: uploadRow.id, userId });
+        logger.error('[publish-existing] claimed upload cleanup failed', removeError, { upload_id: uploadRow.id, user_id: userId });
       }
       if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
     }

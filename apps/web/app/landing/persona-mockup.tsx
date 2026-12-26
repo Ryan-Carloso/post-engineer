@@ -1,90 +1,45 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { CalendarDays } from 'lucide-react';
-import AppLogo from '@/components/ui/app-logo';
+import Image from 'next/image';
 import { ProviderIcon } from '@/components/provider-icon';
 import { useI18n } from '@/lib/i18n/provider';
+import type { TranslationKey } from '@/lib/i18n';
 import type { SocialProvider } from '@/lib/contracts/providers';
 
-const PERSONA_SAMPLES: Array<{
-  name: string;
-  tone: string;
+const POST_SAMPLES: readonly {
+  persona: string;
+  photo: string;
+  title: TranslationKey;
+  time: string;
   networks: readonly SocialProvider[];
-}> = [
-  { name: 'Luna', tone: 'bg-brand', networks: ['fanvue', 'youtube'] },
-  { name: 'Atlas', tone: 'bg-info', networks: ['youtube', 'linkedin'] },
-  { name: 'Nina', tone: 'bg-success', networks: ['bluesky', 'pinterest'] },
-];
-
-const POST_SAMPLES: Array<{ persona: string; network: string }> = [
-  { persona: 'Luna', network: 'Fanvue' },
-  { persona: 'Atlas', network: 'YouTube' },
+}[] = [
+  { persona: 'Luna', photo: '/caracter-samples/file-3.png', title: 'landing.mockPost1', time: '09:00', networks: ['fanvue', 'youtube'] },
+  { persona: 'Atlas', photo: '/caracter-samples/file-2.png', title: 'landing.mockPost2', time: '12:30', networks: ['youtube', 'linkedin'] },
+  { persona: 'Nina', photo: '/caracter-samples/file-5.png', title: 'landing.mockPost3', time: '18:00', networks: ['bluesky', 'pinterest'] },
 ];
 
 export function PersonaMockup(): ReactNode {
   const { t } = useI18n();
   return (
-    <div className="relative mx-auto hidden w-full max-w-lg lg:block">
-      <div className="rounded-3xl bg-card p-5 shadow-[0_24px_64px_rgba(20,32,51,0.12)] ring-1 ring-hairline">
-        <div className="flex items-center gap-2">
-          <AppLogo size={28} className="rounded-lg" />
-          <span className="text-sm font-bold text-ink">PostEngineer</span>
-        </div>
-
-        <p className="mt-4 text-xs font-semibold text-ink">{t('landing.mockPersonas')}</p>
-        <div className="mt-2 space-y-2">
-          {PERSONA_SAMPLES.map((persona) => (
-            <div
-              key={persona.name}
-              className="flex items-center justify-between rounded-xl bg-surface px-3 py-2.5 ring-1 ring-hairline"
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className={`flex size-7 items-center justify-center rounded-full text-xs font-bold text-on-ink ${persona.tone}`}
-                >
-                  {persona.name.slice(0, 1)}
-                </span>
-                <p className="text-xs font-semibold text-ink">{persona.name}</p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {persona.networks.map((provider) => (
-                  <ProviderIcon key={provider} provider={provider} />
-                ))}
-              </div>
+    <div className="mx-auto w-full max-w-lg rounded-3xl bg-card p-6 shadow-xl ring-1 ring-hairline sm:p-8">
+      <p className="text-3xl font-semibold tracking-tight text-ink">{t('landing.mockHeadline')}</p>
+      <p className="mt-6 text-base font-semibold text-ink">{t('landing.mockToday')}</p>
+      <ul className="mt-3 space-y-4">
+        {POST_SAMPLES.map((post) => (
+          <li key={post.persona} className="flex items-center gap-4">
+            <Image src={post.photo} alt="" width={64} height={64} className="size-16 shrink-0 rounded-xl object-cover" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-base font-medium text-ink">{t(post.title)}</p>
+              <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-text [&_svg]:size-4">
+                {post.networks.map((provider) => <ProviderIcon key={provider} provider={provider} />)}
+                {post.persona}
+              </p>
             </div>
-          ))}
-        </div>
-
-        <p className="mt-4 text-xs font-semibold text-ink">{t('landing.mockUpcoming')}</p>
-        <div className="mt-2 space-y-2">
-          {POST_SAMPLES.map((post) => (
-            <div
-              key={post.persona}
-              className="flex items-center gap-2.5 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-hairline"
-            >
-              <span className="size-8 shrink-0 rounded-lg bg-ink-soft" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-ink">{post.persona}</p>
-                <p className="text-xxs text-faint">{post.network}</p>
-              </div>
-              <span className="rounded-full bg-success-soft px-2 py-0.5 text-xxs font-semibold text-success">
-                {t('landing.mockScheduled')}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="absolute -right-2 -bottom-5 z-10 flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 shadow-[0_12px_32px_rgba(20,32,51,0.14)] ring-1 ring-hairline">
-        <span className="flex size-9 items-center justify-center rounded-full bg-success-soft">
-          <CalendarDays className="size-4 text-success" />
-        </span>
-        <div>
-          <p className="text-xs font-bold text-ink">{t('landing.mockScheduleTitle')}</p>
-          <p className="text-xs text-faint">{t('landing.mockScheduleHint')}</p>
-        </div>
-      </div>
+            <span className="text-sm text-muted-text tabular-nums">{post.time}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

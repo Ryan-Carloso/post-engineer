@@ -15,7 +15,6 @@ import {
 } from '../../../shared/contracts/experiment-tests-limits.ts';
 import { THUMBNAIL_TAG_KEYS } from '../../../shared/contracts/thumbnail-tags-vocabulary.ts';
 
-const scopeDenied = { 403: 'A persona-scoped API key that does not include this persona.' };
 const unbound = 'accountId is not a YouTube publishing account of the persona (VALIDATION_FAILED).';
 
 export function experimentTestOperationSchemas({ success, object, str }) {
@@ -101,7 +100,6 @@ export function experimentTestOperationSchemas({ success, object, str }) {
       description: 'Lists the A/B tests of a persona, newest first (at most 50): queued, running, finished with their result, and stopped.',
       query: [{ name: 'personaId', required: true, format: 'uuid' }],
       response: success({ tests: { type: 'array', items: test } }),
-      extraResponses: scopeDenied,
     },
     'POST /api/experiments/tests': {
       description:
@@ -127,19 +125,19 @@ export function experimentTestOperationSchemas({ success, object, str }) {
         additionalProperties: false,
       },
       response: success({ test }),
-      extraResponses: { 201: 'Test queued.', ...scopeDenied, 400: `Invalid input, or ${unbound}`, 404: 'Persona not found.', 409: 'The test queue of this persona and account is full (EXPERIMENT_QUEUE_FULL).' },
+      extraResponses: { 201: 'Test queued.', 400: `Invalid input, or ${unbound}`, 404: 'Persona not found.', 409: 'The test queue of this persona and account is full (EXPERIMENT_QUEUE_FULL).' },
     },
     'POST /api/experiments/tests/next-variant': {
       description:
         'Picks the variant of the next post of the persona on that account. The server alternates the variants so both stay balanced and holds the assignment for 48 hours; make the post as the variant says and schedule it with experimentAssignmentId.',
       request: { ...object(personaAccount, ['personaId', 'accountId']), additionalProperties: false },
       response: success({ assignment }),
-      extraResponses: { ...scopeDenied, 400: `Invalid input, or ${unbound}`, 404: 'Persona not found.' },
+      extraResponses: { 400: `Invalid input, or ${unbound}`, 404: 'Persona not found.' },
     },
     'POST /api/experiments/tests/[id]/stop': {
       description: 'Stops a queued or running test; the next queued test of that persona and account starts. A browser session stops it as the owner, an API key or OAuth caller as the agent.',
       response: success({ test }),
-      extraResponses: { 404: 'No such test, or a persona-scoped API key whose scope does not hold the test persona.', 409: 'The test already ended (EXPERIMENT_ENDED).' },
+      extraResponses: { 404: 'No such test.', 409: 'The test already ended (EXPERIMENT_ENDED).' },
     },
   };
 }
