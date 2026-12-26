@@ -9,11 +9,17 @@ const REMOTE_FIRST_POLL_MS = 15_000;
 const REMOTE_FIRST_POLL_INTERVAL_MS = 3_000;
 export const PUBLISH_PROCESSING_CODE = 'publish_processing';
 
+const isoDateTime = z.string().refine((value) => !Number.isNaN(Date.parse(value)));
+
 const pendingRemoteSchema = z.object({
   id: z.string().min(1).max(500),
   checks: z.number().int().min(0),
-  firstCheckAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
-  stage: z.literal('finishing').optional(),
+  firstCheckAt: isoDateTime,
+  stage: z.enum(['finishing', 'reconciling']).optional(),
+  publishAttemptedAt: isoDateTime.optional(),
+  lastPublishAttemptedAt: isoDateTime.optional(),
+  captionHash: z.string().min(1).max(128).optional(),
+  nextCheckAt: isoDateTime.optional(),
 });
 
 export type PendingRemote = z.infer<typeof pendingRemoteSchema>;
@@ -28,6 +34,10 @@ function nextRemoteCheckSeconds(checks: number): number {
 }
 
 export function nextRemoteCheckAt(remote: PendingRemote, now: Date): Date {
+  if (remote.nextCheckAt !== undefined) {
+    const scheduled = Date.parse(remote.nextCheckAt);
+    if (!Number.isNaN(scheduled) && scheduled > now.getTime()) return new Date(scheduled);
+  }
   return new Date(now.getTime() + nextRemoteCheckSeconds(remote.checks) * 1000);
 }
 
@@ -36,23 +46,28 @@ function remoteCapReached(remote: PendingRemote, now: Date): boolean {
   return now.getTime() - Date.parse(remote.firstCheckAt) >= REMOTE_CHECK_MAX_MS;
 }
 
-class RemotePendingError extends Error {
+export class RemotePendingError extends Error {
   readonly remote: PendingRemote;
 
-  constructor(label: string, remote: PendingRemote) {
-    super(`${label} is still processing`);
+  constructor(label: string, remote: PendingRemote, message?: string) {
+    super(message ?? `${label} is still processing`);
     this.name = 'RemotePendingError';
     this.remote = remote;
   }
 }
 
-class RemoteUnknownError extends Error {
-  constructor(label: string) {
+export class RemoteUnknownError extends Error {
+  readonly remote?: PendingRemote;
+  readonly detail?: string;
+
+  constructor(label: string, remote?: PendingRemote, detail?: string) {
     super(
       `${label} may already have been published by an attempt that stopped before recording it. ` +
         'Check the network before posting again.',
     );
     this.name = 'RemoteUnknownError';
+    if (remote !== undefined) this.remote = remote;
+    if (detail !== undefined) this.detail = detail;
   }
 }
 
@@ -108,7 +123,7 @@ async function settleCheck<R, D>(
 
 async function resumeRemote<R, D>(call: RemoteCall, steps: RemoteSteps<R, D>, resume: PendingRemote, now: Date): Promise<R> {
   if (resume.stage === 'finishing' && steps.recovered === undefined) throw new RemoteUnknownError(steps.label);
-  const remote: PendingRemote = { id: resume.id, checks: resume.checks + 1, firstCheckAt: resume.firstCheckAt };
+  const remote: PendingRemote = { ...resume, checks: resume.checks + 1 };
   const done = await settleCheck(call, steps, remote, await steps.check(remote.id));
   if (done !== null) return done;
   if (remoteCapReached(remote, now)) throw new RemoteTimeoutError(steps.label, remote);
@@ -166,13 +181,30 @@ export function remoteCallFor(call: PublishCall, accountId: string): RemoteCall 
   };
 }
 
+export interface UnknownAccountResult {
+  accountId: string;
+  success: false;
+  error: string;
+  errorCode: 'publish_unknown';
+  detail?: string;
+  pendingRemote?: PendingRemote;
+}
+
 export function remoteAccountResult(
   accountId: string,
   error: unknown,
-): PendingAccountResult | ReturnType<typeof accountFailure> | null {
+): PendingAccountResult | UnknownAccountResult | ReturnType<typeof accountFailure> | null {
   if (error instanceof RemotePendingError) {
     return { accountId, success: false, error: error.message, errorCode: PUBLISH_PROCESSING_CODE, pendingRemote: error.remote };
   }
-  if (error instanceof RemoteUnknownError) return accountFailure(accountId, error, 'publish_unknown');
+  if (error instanceof RemoteUnknownError) {
+    const failure = accountFailure(accountId, error, 'publish_unknown');
+    return {
+      ...failure,
+      errorCode: 'publish_unknown',
+      ...(error.detail === undefined ? {} : { detail: error.detail }),
+      ...(error.remote === undefined ? {} : { pendingRemote: error.remote }),
+    };
+  }
   return null;
 }

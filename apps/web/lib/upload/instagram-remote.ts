@@ -1,15 +1,33 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
 import { InstagramApiError } from '@/lib/errors';
 import { InstagramService } from '@/lib/instagram';
 import {
   createInstagramContainer,
+  isAmbiguousInstagramError,
   publishInstagramContainer,
   readInstagramContainer,
+  readRecentInstagramMedia,
   throwInstagramApiError,
   type InstagramPublishResult,
+  type InstagramRecentMedia,
 } from '@/lib/instagram-container';
-import { remoteCallFor, runRemoteSteps, type PublishCall } from '@/lib/upload/remote-work';
+import { logger } from '@/lib/logger';
+import {
+  RemotePendingError,
+  RemoteUnknownError,
+  type PendingRemote,
+  type PublishCall,
+} from '@/lib/upload/remote-work';
+
+export const INSTAGRAM_AUTO_PUBLISH_WINDOW_MS = 6 * 60 * 60 * 1000;
+const INSTAGRAM_RECONCILE_DEADLINE_MS = 23 * 60 * 60 * 1000;
+const INSTAGRAM_REPUBLISH_GRACE_MS = 5 * 60 * 1000;
+const INSTAGRAM_BACKOFF_SECONDS = [60, 120, 300, 600, 900, 1800, 3600] as const;
+const FIRST_POLL_MS = 15_000;
+const FIRST_POLL_INTERVAL_MS = 3_000;
+const LABEL = 'Instagram container';
 
 export interface InstagramAccountPublish {
   igUserId: string;
@@ -20,12 +38,219 @@ export interface InstagramAccountPublish {
   aiLabel: boolean;
 }
 
+interface Flow {
+  call: PublishCall;
+  input: InstagramAccountPublish;
+  apiVersion: string;
+  captionHash: string;
+}
+
+const inFlight = new Set<string>();
+
 async function guarded<T>(context: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (error instanceof InstagramApiError) throw error;
     throwInstagramApiError(error, context);
+  }
+}
+
+function nowOf(flow: Flow): Date {
+  return flow.call.clock === undefined ? new Date() : flow.call.clock();
+}
+
+function captionHashOf(caption: string): string {
+  return createHash('sha256').update(caption.trim()).digest('hex');
+}
+
+function backoffSeconds(checks: number): number {
+  const index = Math.min(Math.max(checks, 1) - 1, INSTAGRAM_BACKOFF_SECONDS.length - 1);
+  return INSTAGRAM_BACKOFF_SECONDS[index] ?? 3600;
+}
+
+function parked(flow: Flow, remote: PendingRemote, delaySeconds?: number, message?: string): RemotePendingError {
+  const now = nowOf(flow);
+  const checks = remote.checks + 1;
+  const next: PendingRemote = {
+    ...remote,
+    checks,
+    captionHash: remote.captionHash ?? flow.captionHash,
+    nextCheckAt: new Date(now.getTime() + (delaySeconds ?? backoffSeconds(checks)) * 1000).toISOString(),
+    ...(remote.publishAttemptedAt === undefined ? {} : { stage: 'reconciling' as const }),
+  };
+  logger.warn('[instagram] publish reconciling', {
+    creation_id: remote.id,
+    checks,
+    next_check_at: next.nextCheckAt,
+  });
+  return new RemotePendingError(LABEL, next, message ?? `${LABEL} is reconciling after an ambiguous publish attempt`);
+}
+
+function unknown(remote: PendingRemote): RemoteUnknownError {
+  const detail =
+    `container ${remote.id} first seen ${remote.firstCheckAt}` +
+    (remote.publishAttemptedAt === undefined ? '' : `, publish attempted ${remote.publishAttemptedAt}`) +
+    ', no matching live post found before the reconcile deadline';
+  return new RemoteUnknownError(LABEL, remote, detail);
+}
+
+function normalizeCaption(caption: string): string {
+  return caption.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function captionMatches(expected: string, actual: string | undefined): boolean {
+  if (actual === undefined) return false;
+  const wanted = normalizeCaption(expected);
+  const found = normalizeCaption(actual);
+  if (wanted === '' || found === '') return false;
+  return found === wanted || found.startsWith(wanted) || wanted.startsWith(found);
+}
+
+function mediaTypeMatches(flow: Flow, media: InstagramRecentMedia): boolean {
+  if (media.mediaType === undefined) return true;
+  return flow.input.isVideo
+    ? media.mediaType === 'VIDEO' || media.mediaType === 'REELS'
+    : media.mediaType === 'IMAGE' || media.mediaType === 'CAROUSEL_ALBUM';
+}
+
+async function findLivePost(flow: Flow, remote: PendingRemote): Promise<InstagramPublishResult | null> {
+  const recent = await guarded('readRecentMedia', () =>
+    readRecentInstagramMedia(flow.apiVersion, flow.input.igUserId, flow.input.accessToken, flow.call.signal),
+  );
+  const attemptedAt =
+    remote.publishAttemptedAt === undefined ? Date.parse(remote.firstCheckAt) : Date.parse(remote.publishAttemptedAt);
+  const earliest = attemptedAt - INSTAGRAM_REPUBLISH_GRACE_MS;
+  const match = recent.find((media) => {
+    if (!captionMatches(flow.input.caption, media.caption)) return false;
+    if (!mediaTypeMatches(flow, media)) return false;
+    if (media.timestamp === undefined) return true;
+    const postedAt = Date.parse(media.timestamp);
+    return Number.isNaN(postedAt) || postedAt >= earliest;
+  });
+  if (match === undefined) return null;
+  return {
+    mediaId: remote.id,
+    postId: match.id,
+    ...(match.permalink === undefined ? {} : { permalink: match.permalink }),
+  };
+}
+
+async function publishOnce(flow: Flow, remote: PendingRemote): Promise<InstagramPublishResult> {
+  const attempted: PendingRemote = {
+    ...remote,
+    stage: 'reconciling',
+    publishAttemptedAt: remote.publishAttemptedAt ?? nowOf(flow).toISOString(),
+    lastPublishAttemptedAt: nowOf(flow).toISOString(),
+    captionHash: flow.captionHash,
+  };
+  try {
+    await flow.call.remember(flow.input.igUserId, attempted);
+  } catch {
+    throw parked(flow, remote);
+  }
+  try {
+    return await guarded('publishContainer', () =>
+      publishInstagramContainer(
+        flow.apiVersion,
+        flow.input.igUserId,
+        flow.input.accessToken,
+        remote.id,
+        flow.call.signal,
+      ),
+    );
+  } catch (error) {
+    if (!isAmbiguousInstagramError(error)) throw error;
+    const live = await findLivePost(flow, attempted).catch(() => null);
+    if (live !== null) return live;
+    throw parked(flow, attempted);
+  }
+}
+
+async function readState(
+  flow: Flow,
+  remote: PendingRemote,
+  deadlinePassed: boolean,
+): Promise<Awaited<ReturnType<typeof readInstagramContainer>>> {
+  try {
+    return await guarded('readContainer', () =>
+      readInstagramContainer(flow.apiVersion, remote.id, flow.input.accessToken, flow.call.signal),
+    );
+  } catch (error) {
+    if (error instanceof InstagramApiError && error.remoteTerminal === true) throw error;
+    if (!isAmbiguousInstagramError(error)) throw error;
+    if (deadlinePassed) throw unknown(remote);
+    throw parked(flow, remote);
+  }
+}
+
+async function publishReady(flow: Flow, remote: PendingRemote, deadlinePassed: boolean): Promise<InstagramPublishResult> {
+  if (remote.publishAttemptedAt === undefined) return publishOnce(flow, remote);
+  const now = nowOf(flow);
+  const attemptedAt = Date.parse(remote.publishAttemptedAt);
+  const lastAttemptedAt = Date.parse(remote.lastPublishAttemptedAt ?? remote.publishAttemptedAt);
+  const graceLeftMs = lastAttemptedAt + INSTAGRAM_REPUBLISH_GRACE_MS - now.getTime();
+  if (graceLeftMs > 0) throw parked(flow, remote, Math.ceil(graceLeftMs / 1000));
+  if (now.getTime() - attemptedAt > INSTAGRAM_AUTO_PUBLISH_WINDOW_MS) {
+    if (deadlinePassed) throw unknown(remote);
+    throw parked(flow, remote);
+  }
+  const secondLook = await findLivePost(flow, remote).catch(() => null);
+  if (secondLook !== null) return secondLook;
+  return publishOnce(flow, remote);
+}
+
+async function reconcile(flow: Flow, remote: PendingRemote): Promise<InstagramPublishResult> {
+  const deadlinePassed =
+    nowOf(flow).getTime() - Date.parse(remote.firstCheckAt) >= INSTAGRAM_RECONCILE_DEADLINE_MS;
+  const state = await readState(flow, remote, deadlinePassed);
+
+  if (state === 'published' || remote.publishAttemptedAt !== undefined) {
+    const live = await findLivePost(flow, remote).catch(() => null);
+    if (live !== null) return live;
+    if (state === 'published') {
+      if (deadlinePassed) throw unknown(remote);
+      throw parked(flow, remote);
+    }
+  }
+
+  if (state === 'processing') {
+    if (deadlinePassed) throw unknown(remote);
+    throw parked(flow, remote, undefined, `${LABEL} is still processing`);
+  }
+  return publishReady(flow, remote, deadlinePassed);
+}
+
+async function runFlow(flow: Flow): Promise<InstagramPublishResult> {
+  const resume = flow.call.resumeFor(flow.input.igUserId);
+  if (resume !== null) return reconcile(flow, resume);
+
+  const creationId = await guarded('createContainer', () =>
+    createInstagramContainer({ ...flow.input, apiVersion: flow.apiVersion, signal: flow.call.signal }),
+  );
+  const startedAt = nowOf(flow);
+  const remote: PendingRemote = {
+    id: creationId,
+    checks: 0,
+    firstCheckAt: startedAt.toISOString(),
+    captionHash: flow.captionHash,
+  };
+  try {
+    await flow.call.remember(flow.input.igUserId, remote);
+  } catch {
+    throw parked(flow, remote);
+  }
+  const sleep = flow.call.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  for (let poll = 0; ; poll += 1) {
+    try {
+      return await reconcile(flow, remote);
+    } catch (error) {
+      const waitedMs = nowOf(flow).getTime() - startedAt.getTime();
+      const stillProcessing =
+        error instanceof RemotePendingError && error.message === `${LABEL} is still processing`;
+      if (!stillProcessing || poll >= 5 || waitedMs >= FIRST_POLL_MS || flow.call.signal.aborted) throw error;
+      await sleep(Math.min(FIRST_POLL_INTERVAL_MS, FIRST_POLL_MS - waitedMs));
+    }
   }
 }
 
@@ -37,17 +262,28 @@ export async function publishInstagramAccount(
     const instagram = new InstagramService();
     return instagram.publishMedia(input.igUserId, input.accessToken, input.caption, input.mediaUrl, input.isVideo, input.aiLabel);
   }
-  const apiVersion = InstagramService.getApiVersion();
-  const { igUserId, accessToken } = input;
-  const signal = call.signal;
-  return runRemoteSteps(remoteCallFor(call, igUserId), {
-    label: 'Instagram container',
-    create: () => guarded('createContainer', () => createInstagramContainer({ ...input, apiVersion, signal })),
-    check: async (id) => {
-      const state = await guarded('readContainer', () => readInstagramContainer(apiVersion, id, accessToken, signal));
-      return state === 'ready' ? { state, data: null } : { state };
-    },
-    finish: (id) => guarded('publishContainer', () => publishInstagramContainer(apiVersion, igUserId, accessToken, id, signal)),
-    recovered: () => null,
-  });
+  const flow: Flow = {
+    call,
+    input,
+    apiVersion: InstagramService.getApiVersion(),
+    captionHash: captionHashOf(input.caption),
+  };
+  const resume = call.resumeFor(input.igUserId);
+  const flightKey = `${input.igUserId}\u0000${resume === null ? flow.captionHash : resume.id}`;
+  if (inFlight.has(flightKey)) {
+    const remote: PendingRemote =
+      resume ?? {
+        id: flow.captionHash,
+        checks: 0,
+        firstCheckAt: nowOf(flow).toISOString(),
+        captionHash: flow.captionHash,
+      };
+    throw parked(flow, remote, 60);
+  }
+  inFlight.add(flightKey);
+  try {
+    return await runFlow(flow);
+  } finally {
+    inFlight.delete(flightKey);
+  }
 }

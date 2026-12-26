@@ -441,6 +441,27 @@ describe('nextEventAt stamping for retry waits', () => {
     expect(continued.nextEventAt).toBe(NOW.toISOString());
   });
 
+  it('parks reconciliation at its scheduled check without burning an attempt and keeps evidence on publish_unknown', () => {
+    const nextCheckAt = new Date(NOW.getTime() + 30 * 60_000).toISOString();
+    const remote = {
+      id: 'container-1',
+      checks: 8,
+      firstCheckAt: NOW.toISOString(),
+      stage: 'reconciling' as const,
+      publishAttemptedAt: NOW.toISOString(),
+      nextCheckAt,
+    };
+    const processing = outcome({ attempts: 3 });
+    processingOutcome(processing, remote, NOW);
+    expect(processing).toMatchObject({ status: 'retrying', code: 'publish_processing', attempts: 2, retryAt: nextCheckAt });
+    expect(processing.pendingRemote).toEqual(remote);
+
+    const unknown = outcome({ attempts: 1, pendingRemote: remote });
+    failOutcome(unknown, 'may already have published', 'publish_unknown', NOW, 'container container-1');
+    expect(unknown).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true });
+    expect(unknown.pendingRemote).toEqual(remote);
+  });
+
   it('clears a stale nextEventAt when the outcome turns terminal', () => {
     const failed = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z' });
     failOutcome(failed, 'token revoked', 'token_expired', NOW);

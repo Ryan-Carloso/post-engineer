@@ -22,7 +22,7 @@ import { notePublishRejection, publishFailureMeta } from '@/lib/publisher/provid
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type { AccountPublishResult, NativeUploadTarget, PersistOutcomes, PublishFn, PublishWait, SlotMedia } from '@/lib/publisher/publish-accounts';
-import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import { parsePendingRemote, PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
 import { accountIdsFor, addOutcomeWarning, buildForm, processingRemote } from '@/lib/publisher/provider-round-form';
 export { providerOrder, URL_INGEST_PROVIDERS } from '@/lib/publisher/provider-round-form';
 import type { PendingUpload } from '@/lib/upload/resumable/hop';
@@ -112,6 +112,8 @@ function finishOutcome(
     return;
   }
   const source = target === undefined ? {} : target.source;
+  const sourceRemote = parsePendingRemote(source.pendingRemote);
+  if (sourceRemote !== null) outcome.pendingRemote = sourceRemote;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
   failOutcome(
     outcome,
