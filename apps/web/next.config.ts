@@ -16,7 +16,22 @@ function readPlatformVersion(): string {
 
 const SERVER_ONLY_PACKAGES = ['posthog-node'];
 
-function storageRemotePatterns(): NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]> {
+type RemotePatterns = NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]>;
+
+function personaPhotoPatterns(): RemotePatterns {
+  const patterns: RemotePatterns = [];
+  const accountId = process.env.R2_ACCOUNT_ID?.trim();
+  if (r2EndpointOrigin(process.env.R2_ENDPOINT) === null && accountId) {
+    patterns.push({ protocol: "https", hostname: `${accountId}.r2.cloudflarestorage.com`, pathname: "/videos/personas/**" });
+  }
+  const supabase = r2EndpointOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  if (supabase?.startsWith("https://")) {
+    patterns.push({ protocol: "https", hostname: new URL(supabase).hostname, pathname: "/storage/v1/object/sign/personas/**" });
+  }
+  return patterns;
+}
+
+function storageRemotePatterns(): RemotePatterns {
   const origin = r2EndpointOrigin(process.env.R2_ENDPOINT);
   if (origin === null) return [];
   const url = new URL(origin);
@@ -145,6 +160,7 @@ const nextConfig: NextConfig = {
         hostname: 'cdn.hashnode.com',
       },
       ...storageRemotePatterns(),
+      ...personaPhotoPatterns(),
     ],
   },
   async redirects() {
