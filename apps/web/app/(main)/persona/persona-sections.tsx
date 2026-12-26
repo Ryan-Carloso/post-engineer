@@ -144,16 +144,15 @@ function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatu
   const disabled = writing;
   const dirty = text !== initial;
 
-  // Adopt an external bible change (a rollback, or the server state after a
-  // rollback that may have gone through) only while the draft is clean: a
-  // dirty draft is the user's unsaved work and is never overwritten.
-  useEffect(() => {
-    const next = renderPersonaPersonalityMarkdown(stored.bible);
-    if (next !== initial && text === initial) {
+  const [adoptedBible, setAdoptedBible] = useState(stored.bible);
+  if (stored.bible !== adoptedBible) {
+    setAdoptedBible(stored.bible);
+    if (text === initial) {
+      const next = renderPersonaPersonalityMarkdown(stored.bible);
       setInitial(next);
       setText(next);
     }
-  }, [stored.bible, initial, text]);
+  }
 
   useEffect(() => {
     onDirtyChange(dirty);
