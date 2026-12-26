@@ -1,6 +1,7 @@
 import { runAfterResponse } from '../after-response';
 import { trackApiEvent } from '../analytics';
 import { classifyAccountBreak, httpStatusOf, isUnauthorizedError } from '../account-break';
+import { recordAccountBreakReason } from '../account-break-reason';
 import { markAccountNeedsReconnect } from '../account-needs-reconnect';
 import { logger } from '../logger';
 import { notifyAccountBreak } from '../owner-alert-mail';
@@ -48,7 +49,10 @@ export function reportAccountUnauthorized(
   if (breakClass === null) return;
   void runAfterResponse('account break alert', async () => {
     try {
-      await notifyAccountBreak({ userId: ownerUserId, provider, accountId, error });
+      await Promise.all([
+        notifyAccountBreak({ userId: ownerUserId, provider, accountId, error }),
+        recordAccountBreakReason(ownerUserId, provider, accountId, error),
+      ]);
     } catch (notifyError) {
       logger.error('[ACCOUNT] Owner alert failed', new Error(errorName(notifyError)));
     }

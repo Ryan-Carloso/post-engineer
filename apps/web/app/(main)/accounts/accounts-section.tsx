@@ -1,17 +1,18 @@
 'use client';
 
 import { useMemo, type ReactNode } from 'react';
-import type { AccountOption } from '@/lib/account-options';
+import { accountOption, type AccountOption } from '@/lib/account-options';
 import { AccountTileContext } from '@/components/account-tile';
 import { Card } from '@/components/ui/card';
-import { isSocialProvider } from '@/lib/providers/registry';
+import { isSocialProvider, type PublicAccountItem } from '@/lib/providers/registry';
+import { AccountIssues } from './account-issues';
 import { AccountsFrame } from './accounts-frame';
 import { accountKey, NetworkSlotContext } from './persona-network-slot';
 import { PROVIDER_SECTIONS } from './provider-section-list';
 
 const SHARED_TILE = { removeLabel: null };
 
-export function AccountsSection({ accounts }: { accounts: readonly AccountOption[] }): ReactNode {
+export function AccountsSection({ accounts, connected }: { accounts: readonly AccountOption[]; connected: readonly PublicAccountItem[] }): ReactNode {
   const slot = useMemo(() => ({
     kind: 'shared' as const,
     accountIds: new Set(accounts.map((account) => accountKey(account.provider, account.id))),
@@ -23,6 +24,7 @@ export function AccountsSection({ accounts }: { accounts: readonly AccountOption
       <NetworkSlotContext.Provider value={slot}>
         <AccountTileContext.Provider value={SHARED_TILE}>
           <Card className="space-y-6">
+            <AccountIssues accounts={connected.filter((account) => slot.accountIds.has(accountKey(account.provider, accountOption(account).id)))} />
             {sections.map(({ provider, Section }) => <Section key={provider} />)}
           </Card>
         </AccountTileContext.Provider>

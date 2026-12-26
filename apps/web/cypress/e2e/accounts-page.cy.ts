@@ -383,6 +383,7 @@ describe('Accounts — UI', () => {
             connectedAt: 1_700_000_000_000,
             lastUsed: 1_700_000_000_000,
             status: 'error',
+            statusReason: 'unauthorized',
           },
           {
             provider: 'instagram',
@@ -401,6 +402,7 @@ describe('Accounts — UI', () => {
     cy.wait('@getAccounts');
 
     cy.contains('Canal Partido').should('be.visible');
+    cy.contains('[data-testid=account-issues]', 'o YouTube recusou o acesso').should('be.visible');
     cy.get('[data-testid=youtube-reconnect-button]').should('be.visible');
     cy.get('[data-testid=youtube-disconnect-button]').should('not.exist');
     cy.contains('1 conta com problema').should('be.visible');

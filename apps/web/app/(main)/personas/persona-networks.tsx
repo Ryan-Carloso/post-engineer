@@ -6,6 +6,7 @@ import { accountOption, type AccountOption } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { totalBoundAccounts, type PersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import { isSocialProvider, type PublicAccountItem, type SocialProvider } from '@/lib/providers/registry';
+import { AccountIssues } from '../accounts/account-issues';
 import { NetworkSlotContext, type PersonaNetworkSlot } from '../accounts/persona-network-slot';
 import { PROVIDER_SECTIONS } from '../accounts/provider-section-list';
 
@@ -52,6 +53,9 @@ export function PersonaNetworks({ ownerId, name, accounts, channels, keepOne, on
   ));
   const boundNetworks = networks.filter(({ bound }) => bound);
   const missingNetworks = networks.filter(({ bound }) => !bound);
+  const boundAccounts = connected.filter((account) => (
+    isSocialProvider(account.provider) && accounts[account.provider].includes(accountOption(account).id)
+  ));
   const canUnbind = !keepOne || totalBoundAccounts(accounts) > 1;
   const waitingFor = own === null ? null : own.provider;
   const accountsSlot = useMemo<PersonaNetworkSlot>(() => ({
@@ -70,6 +74,7 @@ export function PersonaNetworks({ ownerId, name, accounts, channels, keepOne, on
 
   return (
     <>
+      <AccountIssues accounts={boundAccounts} />
       {boundNetworks.length === 0 ? null : (
         <NetworkSlotContext.Provider value={accountsSlot}>
           <div className={ACCOUNT_GRID_CLASS} data-testid="persona-networks">

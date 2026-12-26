@@ -81,7 +81,7 @@ function Channels({ personas, creating, onNewPersonaClose }: { personas: Persona
           : null}
         <PersonasList personas={personas} channels={channels} />
       </div>
-      {channels === null ? null : <AccountsSection accounts={channels.unassigned} />}
+      {channels === null ? null : <AccountsSection accounts={channels.unassigned} connected={channels.connected} />}
     </>
   );
 }

@@ -180,6 +180,36 @@ describe('Channels page — one block per persona', () => {
     expect(saved).toEqual([]);
   });
 
+  it.each([
+    ['unauthorized', /o YouTube recusou o acesso/],
+    ['token_undecryptable', /não conseguimos mais ler o acesso salvo/],
+    ['email_not_verified', /o email desta conta não está verificado/],
+    ['account_suspended', /o YouTube informa que esta conta está suspensa/],
+    ['insufficient_scopes', /faltam permissões para publicar/],
+    ['invalid_site_url', /o endereço do site salvo está errado/],
+    [undefined, /o acesso a esta conta deixou de funcionar/],
+  ])('explains at the top of the persona why its account broke (%s)', async (statusReason, text) => {
+    server.accounts = [youtube('UC1', 'Canal Ana', { status: 'error', statusReason }), bluesky('did:1', 'ana.bsky.social')];
+    renderPage();
+    const issues = await within(await card('Ana')).findByTestId('account-issues');
+    expect(issues).toHaveTextContent('YouTube (Canal Ana):');
+    expect(issues).toHaveTextContent(text);
+    expect(screen.getAllByTestId('account-issues')).toHaveLength(1);
+    expect(issues.compareDocumentPosition(screen.getAllByTestId('persona-networks')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('explains a broken account that has no persona under the other accounts', async () => {
+    server.accounts = [...server.accounts, { ...kick, status: 'error', statusReason: 'unauthorized' }];
+    renderPage();
+    expect(await screen.findByTestId('account-issues')).toHaveTextContent('Kick (Canal Kick): o Kick recusou o acesso');
+  });
+
+  it('explains a paused account that needs no action', async () => {
+    server.accounts = [...server.accounts, { provider: '3speak', recordId: 'r-3s', providerAccountId: 's1', accountName: 'Projeto Europa', pausedReason: 'rc_quota', connectedAt: 0, lastUsed: 0 }];
+    renderPage();
+    expect(await screen.findByTestId('account-issues')).toHaveTextContent('3Speak (Projeto Europa): Pausado — RC a regenerar, retoma sozinho');
+  });
+
   it('offers reconnect on a broken account', async () => {
     server.accounts = [youtube('UC1', 'Canal Ana', { status: 'error' }), bluesky('did:1', 'ana.bsky.social')];
     renderPage();
