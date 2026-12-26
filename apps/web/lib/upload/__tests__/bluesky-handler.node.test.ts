@@ -238,11 +238,13 @@ describe('handleBlueskyUpload', () => {
     const jpeg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'p.jpg', { type: 'image/jpeg' });
     const res = await handleBlueskyUpload(formData({ video: jpeg }), USER_ID);
     expect(res.success).toBe(false);
-    expect(res.results[0].error).toContain('Bluesky image upload failed (413)');
+    expect(res.results[0].error).toBe('Bluesky image upload failed (413)');
+    expect(res.results[0].errorCode).toBe('publish_rejected');
+    expect(res.results[0].detail).toBe('image upload: HTTP 413');
   });
 
 
-  it('uploadVideo 401 includes the error name and the account id, never the jwt or app password', async () => {
+  it('uploadVideo 401 carries the error name in detail, never the jwt or app password', async () => {
     mockSession();
     mockFetch.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -256,9 +258,13 @@ describe('handleBlueskyUpload', () => {
     const result = res.results[0];
     expect(result?.success).toBe(false);
     expect(result?.accountId).toBe(DID);
-    expect(result?.error).toContain('InvalidToken');
+    expect(result?.error).toBe('Bluesky video upload failed (401)');
+    expect(result?.errorCode).toBe('token_expired');
+    expect(result?.detail).toBe('video upload: HTTP 401 InvalidToken');
     expect(result?.error).not.toContain('jwt-1');
     expect(result?.error).not.toContain('app-pass-1');
+    expect(result?.detail).not.toContain('jwt-1');
+    expect(result?.detail).not.toContain('app-pass-1');
   });
 
   it('uploadVideo 401 without an error name reports only the status, never the jwt or app password', async () => {
@@ -276,6 +282,8 @@ describe('handleBlueskyUpload', () => {
     expect(result?.success).toBe(false);
     expect(result?.accountId).toBe(DID);
     expect(result?.error).toBe('Bluesky video upload failed (401)');
+    expect(result?.errorCode).toBe('token_expired');
+    expect(result?.detail).toBe('video upload: HTTP 401');
     expect(result?.error).not.toContain('jwt-1');
     expect(result?.error).not.toContain('app-pass-1');
   });
@@ -318,7 +326,7 @@ describe('handleBlueskyUpload', () => {
   });
 
   it('does not emit publish_account_unauthorized when the Bluesky failure is not a credential failure', async () => {
-    mockBlueskyLogin.mockRejectedValueOnce(new BlueskyError('unknown', 'Bluesky login failed: socket hang up'));
+    mockBlueskyLogin.mockRejectedValueOnce(new BlueskyError('unknown', 'Bluesky login failed.', { detail: 'login: socket hang up' }));
     await handleBlueskyUpload(formData(), USER_ID);
     expect(trackApiEvent).not.toHaveBeenCalled();
   });
@@ -345,6 +353,178 @@ describe('handleBlueskyUpload', () => {
     expect(results[0]).toMatchObject({ success: false, errorCode: 'token_missing' });
     expect(markAccountNeedsReconnect).toHaveBeenCalledWith(USER_ID, 'bluesky', DID);
     expect(mockBlueskyLogin).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleBlueskyUpload upstream failure detail', () => {
+  function failStep(step: string, failure: () => Response) {
+    mockSession();
+    mockFetch.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      return url.includes(step) ? failure() : responseFor(url);
+    });
+  }
+
+  function xrpc(status: number, error: string, message: string, headers: Record<string, string> = {}): Response {
+    return new Response(JSON.stringify({ error, message }), { status, headers });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    savedCalls.length = 0;
+    mockFetch.mockReset();
+    vi.mocked(getSocialAccountTokens).mockResolvedValue({
+      tokens: { access_token: 'app-pass-1', handle: 'eu.bsky.social', did: DID },
+      account: {} as never,
+    });
+  });
+
+  it('service auth 401 classifies as token_expired with scrubbed detail and reports unauthorized', async () => {
+    failStep('getServiceAuth', () => xrpc(401, 'AuthenticationRequired', 'Token has expired'));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0]).toMatchObject({
+      success: false,
+      error: 'Bluesky service auth failed (401)',
+      errorCode: 'token_expired',
+      detail: 'service auth: HTTP 401 AuthenticationRequired: Token has expired',
+    });
+    expect(trackApiEvent).toHaveBeenCalledWith('publish_account_unauthorized', {
+      provider: 'bluesky',
+      account_id: DID,
+      user_id: USER_ID,
+      status: 401,
+    });
+    expect(markAccountNeedsReconnect).toHaveBeenCalledWith(USER_ID, 'bluesky', DID);
+  });
+
+  it('video upload 429 classifies as upload_limit and carries Retry-After seconds', async () => {
+    failStep('uploadVideo', () => xrpc(429, 'RateLimitExceeded', 'Rate Limit Exceeded', { 'retry-after': '120' }));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0]).toMatchObject({
+      success: false,
+      error: 'Bluesky video upload failed (429)',
+      errorCode: 'upload_limit',
+      detail: 'video upload: HTTP 429 RateLimitExceeded: Rate Limit Exceeded',
+      retryAfterSeconds: 120,
+    });
+  });
+
+  it('video upload 429 parses an HTTP-date Retry-After', async () => {
+    const retryAt = new Date(Date.now() + 180_000).toUTCString();
+    failStep('uploadVideo', () => xrpc(429, 'RateLimitExceeded', 'Rate Limit Exceeded', { 'retry-after': retryAt }));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0].errorCode).toBe('upload_limit');
+    expect(res.results[0].retryAfterSeconds).toBeGreaterThanOrEqual(170);
+    expect(res.results[0].retryAfterSeconds).toBeLessThanOrEqual(180);
+  });
+
+  it('image upload 413 classifies as publish_rejected with the upstream error in detail', async () => {
+    failStep('uploadBlob', () => xrpc(413, 'BlobTooLarge', 'blob too large'));
+    const jpeg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'p.jpg', { type: 'image/jpeg' });
+    const res = await handleBlueskyUpload(formData({ video: jpeg }), USER_ID);
+    expect(res.results[0]).toMatchObject({
+      success: false,
+      error: 'Bluesky image upload failed (413)',
+      errorCode: 'publish_rejected',
+      detail: 'image upload: HTTP 413 BlobTooLarge: blob too large',
+    });
+  });
+
+  it('createRecord 400 classifies as publish_rejected with the upstream error in detail', async () => {
+    failStep('createRecord', () => xrpc(400, 'InvalidRequest', 'record is invalid'));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0]).toMatchObject({
+      success: false,
+      error: 'Bluesky post failed (400)',
+      errorCode: 'publish_rejected',
+      detail: 'post: HTTP 400 InvalidRequest: record is invalid',
+    });
+  });
+
+  it('createRecord 503 with an empty body still names the step and status in detail', async () => {
+    failStep('createRecord', () => new Response('{}', { status: 503 }));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0]).toMatchObject({
+      success: false,
+      error: 'Bluesky post failed (503)',
+      errorCode: 'transient',
+      detail: 'post: HTTP 503',
+    });
+  });
+
+  it('scrubs secrets from the upstream message and keeps them out of the error', async () => {
+    failStep('uploadVideo', () => xrpc(500, 'InternalServerError', 'boom Bearer super-secret-token token=abc123'));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0].error).toBe('Bluesky video upload failed (500)');
+    expect(res.results[0].errorCode).toBe('transient');
+    expect(res.results[0].detail).toBe('video upload: HTTP 500 InternalServerError: boom Bearer [redacted] token=[redacted]');
+    expect(res.results[0].detail).not.toContain('super-secret-token');
+    expect(res.results[0].detail).not.toContain('abc123');
+  });
+
+  it('caps a long upstream message in detail', async () => {
+    failStep('createRecord', () => xrpc(400, 'InvalidRequest', 'x'.repeat(1000)));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0].detail?.length).toBeLessThanOrEqual(300);
+    expect(res.results[0].detail?.startsWith('post: HTTP 400 InvalidRequest: ')).toBe(true);
+  });
+
+  it('caps a long upstream error name in detail', async () => {
+    failStep('createRecord', () => xrpc(400, 'E'.repeat(1000), 'record is invalid'));
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0].detail?.length).toBeLessThanOrEqual(300);
+    expect(res.results[0].detail?.startsWith('post: HTTP 400 ')).toBe(true);
+    expect(res.results[0].detail).toContain('record is invalid');
+  });
+
+  it('login 429 keeps the XRPC status and error in detail, out of the message', async () => {
+    mockBlueskyLogin.mockRejectedValueOnce(
+      Object.assign(new Error('Rate Limit Exceeded'), { status: 429, error: 'RateLimitExceeded' }),
+    );
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.results[0]).toMatchObject({
+      success: false,
+      error: 'Bluesky login failed.',
+      errorCode: 'upload_limit',
+      detail: 'login: HTTP 429 RateLimitExceeded: Rate Limit Exceeded',
+    });
+  });
+
+  it('video job timeout carries the last poll HTTP error in detail', async () => {
+    vi.useFakeTimers();
+    try {
+      failStep('getJobStatus', () => xrpc(503, 'InternalServerError', 'job store down'));
+      const pending = handleBlueskyUpload(formData(), USER_ID);
+      await vi.advanceTimersByTimeAsync(65_000);
+      const res = await pending;
+      expect(res.results[0]).toMatchObject({
+        success: false,
+        error: 'Bluesky video processing timed out',
+        errorCode: 'transient',
+        detail: 'video job status poll: HTTP 503 InternalServerError: job store down',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('video job timeout without a poll error still names the step in detail', async () => {
+    vi.useFakeTimers();
+    try {
+      failStep('getJobStatus', () =>
+        new Response(JSON.stringify({ jobStatus: { jobId: 'job-1', state: 'JOB_STATE_PROCESSING' } }), { status: 200 }));
+      const pending = handleBlueskyUpload(formData(), USER_ID);
+      await vi.advanceTimersByTimeAsync(65_000);
+      const res = await pending;
+      expect(res.results[0]).toMatchObject({
+        success: false,
+        error: 'Bluesky video processing timed out',
+        errorCode: 'transient',
+        detail: 'video job: still processing after 60 seconds',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -56,16 +56,30 @@ class RemoteUnknownError extends Error {
   }
 }
 
-class RemoteTimeoutError extends Error {
-  readonly status = 504;
+interface RemoteCheckFailure {
+  detail?: string;
+  status?: number;
+  retryAfterSeconds?: number;
+}
 
-  constructor(label: string, remote: PendingRemote) {
+class RemoteTimeoutError extends Error {
+  readonly status: number;
+  readonly detail?: string;
+  readonly retryAfterSeconds?: number;
+
+  constructor(label: string, remote: PendingRemote, lastCheck?: RemoteCheckFailure) {
     super(`${label} was still processing after ${remote.checks} checks`);
     this.name = 'RemoteTimeoutError';
+    this.status = lastCheck?.status ?? 504;
+    if (lastCheck?.detail !== undefined && lastCheck.detail.trim() !== '') this.detail = lastCheck.detail;
+    if (lastCheck?.retryAfterSeconds !== undefined) this.retryAfterSeconds = lastCheck.retryAfterSeconds;
   }
 }
 
-type RemoteCheck<D> = { state: 'processing' } | { state: 'ready'; data: D } | { state: 'published' };
+type RemoteCheck<D> =
+  | ({ state: 'processing' } & RemoteCheckFailure)
+  | { state: 'ready'; data: D }
+  | { state: 'published' };
 
 export interface RemoteCall {
   signal: AbortSignal;
@@ -109,9 +123,12 @@ async function settleCheck<R, D>(
 async function resumeRemote<R, D>(call: RemoteCall, steps: RemoteSteps<R, D>, resume: PendingRemote, now: Date): Promise<R> {
   if (resume.stage === 'finishing' && steps.recovered === undefined) throw new RemoteUnknownError(steps.label);
   const remote: PendingRemote = { id: resume.id, checks: resume.checks + 1, firstCheckAt: resume.firstCheckAt };
-  const done = await settleCheck(call, steps, remote, await steps.check(remote.id));
+  const checked = await steps.check(remote.id);
+  const done = await settleCheck(call, steps, remote, checked);
   if (done !== null) return done;
-  if (remoteCapReached(remote, now)) throw new RemoteTimeoutError(steps.label, remote);
+  if (remoteCapReached(remote, now)) {
+    throw new RemoteTimeoutError(steps.label, remote, checked.state === 'processing' ? checked : undefined);
+  }
   throw new RemotePendingError(steps.label, remote);
 }
 

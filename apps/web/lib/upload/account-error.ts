@@ -40,6 +40,10 @@ function providerCodeOf(error: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+function isRemoteTimeout(error: unknown): error is { detail?: unknown; retryAfterSeconds?: unknown } {
+  return error instanceof Error && error.name === 'RemoteTimeoutError';
+}
+
 function detailOf(error: unknown): string | undefined {
   if (
     !(error instanceof WordpressError)
@@ -47,12 +51,13 @@ function detailOf(error: unknown): string | undefined {
     && !(error instanceof HashnodeError)
     && !(error instanceof ThreespeakError)
     && !(error instanceof BlueskyError)
+    && !isRemoteTimeout(error)
   ) return undefined;
   return typeof error.detail === 'string' && error.detail.trim() !== '' ? error.detail : undefined;
 }
 
 function retryAfterOf(error: unknown): number | undefined {
-  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof DevtoError) && !(error instanceof HashnodeError) && !(error instanceof BlueskyError)) return undefined;
+  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof DevtoError) && !(error instanceof HashnodeError) && !(error instanceof BlueskyError) && !isRemoteTimeout(error)) return undefined;
   const seconds = error.retryAfterSeconds;
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
 }

@@ -90,6 +90,11 @@ describe('isUnauthorizedError', () => {
     expect(isUnauthorizedError({ name: 'BlueskyError', code: 'rate_limited' })).toBe(false);
   });
 
+  it('is true for a Bluesky upstream 401 carried on the status property', () => {
+    expect(isUnauthorizedError({ name: 'BlueskyError', code: 'upload_failed', status: 401 })).toBe(true);
+    expect(isUnauthorizedError({ name: 'BlueskyError', code: 'post_failed', status: 400 })).toBe(false);
+  });
+
   it('is true for a dead Ghost Admin API key and false for other Ghost failures', () => {
     expect(isUnauthorizedError({ name: 'GhostError', code: 'unauthorized' })).toBe(true);
     expect(isUnauthorizedError({ name: 'GhostError', code: 'invalid_key' })).toBe(true);

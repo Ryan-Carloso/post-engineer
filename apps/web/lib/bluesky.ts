@@ -1,3 +1,4 @@
+import { scrubErrorText } from './scrub-error-text';
 import { TIMEOUT_CONFIG, withTimeout } from './timeout';
 
 type AtpLoginResponse = {
@@ -80,18 +81,26 @@ export class BlueskyError extends Error {
     | 'unknown';
 
   readonly detail?: string;
+  readonly status?: number;
   readonly retryAfterSeconds?: number;
   readonly remoteTerminal?: boolean;
 
   constructor(
     code: BlueskyError['code'],
     message: string,
-    options?: { cause?: unknown; detail?: string; retryAfterSeconds?: number; remoteTerminal?: boolean },
+    options?: {
+      cause?: unknown;
+      detail?: string;
+      status?: number;
+      retryAfterSeconds?: number;
+      remoteTerminal?: boolean;
+    },
   ) {
     super(message);
     this.name = 'BlueskyError';
     this.code = code;
     if (options?.detail !== undefined && options.detail.trim() !== '') this.detail = options.detail;
+    if (options?.status !== undefined) this.status = options.status;
     if (options?.retryAfterSeconds !== undefined) this.retryAfterSeconds = options.retryAfterSeconds;
     if (options?.remoteTerminal === true) this.remoteTerminal = true;
     if (options?.cause !== undefined) {
@@ -143,6 +152,33 @@ export async function loginToBluesky(
   return { did: session.did, handle: session.handle };
 }
 
+export function blueskyUpstreamDetail(
+  step: string,
+  status: number | undefined,
+  errorName: string,
+  message: string,
+): string {
+  const cleanName = errorName.replace(/\s+/g, ' ').trim().slice(0, 80);
+  const parts = [`${step}:`];
+  if (status !== undefined) parts.push(`HTTP ${status}`);
+  if (cleanName !== '') parts.push(cleanName);
+  const head = parts.join(' ');
+  const separator = status === undefined && cleanName === '' ? ' ' : ': ';
+  const cappedMessage = message.replace(/\s+/g, ' ').trim().slice(0, Math.max(0, 300 - head.length - separator.length));
+  const detail = cappedMessage === '' ? head : `${head}${separator}${cappedMessage}`;
+  return scrubErrorText(detail, 300).slice(0, 300);
+}
+
+function loginUpstreamOf(error: unknown, message: string): { detail: string; status?: number } {
+  const record = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {};
+  const status = typeof record.status === 'number' && Number.isFinite(record.status) ? record.status : undefined;
+  const errorName = typeof record.error === 'string' ? record.error : '';
+  return {
+    detail: blueskyUpstreamDetail('login', status, errorName, message),
+    ...(status === undefined ? {} : { status }),
+  };
+}
+
 export async function loginToBlueskySession(
   handle: string,
   appPassword: string,
@@ -188,9 +224,14 @@ export async function loginToBlueskySession(
   } catch (error) {
     if (error instanceof BlueskyError) throw error;
     const message = error instanceof Error ? error.message : String(error);
+    const upstream = loginUpstreamOf(error, message);
     if (/invalid identifier or password|authentication/i.test(message)) {
-      throw new BlueskyError('invalid_credentials', 'Invalid Bluesky handle or app password.');
+      throw new BlueskyError('invalid_credentials', 'Invalid Bluesky handle or app password.', upstream);
     }
-    throw new BlueskyError('unknown', `Bluesky login failed: ${message}`, { cause: error });
+    throw new BlueskyError(
+      upstream.status === 429 ? 'rate_limited' : 'unknown',
+      'Bluesky login failed.',
+      { ...upstream, cause: error },
+    );
   }
 }
