@@ -79,7 +79,10 @@ export class WhopService {
       throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);
     }
     const tokens = await exchangeWhopCode(code, verifier, businessId);
-    const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me');
+    const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me', undefined, undefined, {
+      step: 'account_fetch',
+      businessId,
+    });
     let businessName: string | null = null;
     if (typeof account.title === 'string') businessName = account.title;
     else if (typeof account.name === 'string') businessName = account.name;
@@ -103,9 +106,10 @@ export class WhopService {
     if (connection.encrypted_tokens !== null) {
       try {
         await revokeWhopToken(decryptWhopTokens(connection.encrypted_tokens).refreshToken);
-      } catch {
+      } catch (error) {
         logger.warn('[whop] revoke failed during disconnect; local tokens deleted anyway', {
           persona_id: personaId,
+          detail: error instanceof Error ? error.message : 'unknown revoke error',
         });
       }
     }
@@ -160,7 +164,7 @@ export class WhopService {
         await this.store.markNeedsReconnect(connection.persona_id);
         throw error instanceof WhopServiceError
           ? error
-          : new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409);
+          : new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409, error);
       } finally {
         refreshInFlight.delete(connection.persona_id);
       }
@@ -172,7 +176,10 @@ export class WhopService {
   async listProducts(ownerId: string, personaId: string) {
     const connection = await this.requireConnection(ownerId, personaId);
     const token = await this.accessToken(connection);
-    const payload = await whopApi(token, 'GET', `/products?account_id=${encodeURIComponent(connection.business_id)}&first=50`);
+    const payload = await whopApi(token, 'GET', `/products?account_id=${encodeURIComponent(connection.business_id)}&first=50`, undefined, undefined, {
+      step: 'list_products',
+      businessId: connection.business_id,
+    });
     const rows = Array.isArray(payload.data) ? payload.data : [];
     return {
       businessId: connection.business_id,
@@ -233,6 +240,7 @@ export class WhopService {
           metadata: { persona_id: input.personaId, post_engineer_slug: slug },
         },
         `${intent.idempotency_key}-product`,
+        { step: 'create_product', businessId: connection.business_id },
       );
       productId = typeof product.id === 'string' ? product.id : null;
       if (productId === null) throw new WhopServiceError('WHOP_CREATE_FAILED', 'Whop did not return a product id.', 502);
@@ -267,6 +275,7 @@ export class WhopService {
         '/variants',
         variantRequestBody(connection.business_id, productId, input.personaId, variant),
         `${intent.idempotency_key}-variant-${index}`,
+        { step: 'create_variant', businessId: connection.business_id },
       );
       const variantId = typeof created.id === 'string' ? created.id : null;
       if (variantId === null) throw new WhopServiceError('WHOP_CREATE_FAILED', 'Whop did not return a variant id.', 502);
@@ -303,6 +312,7 @@ export class WhopService {
         metadata: { post_id: input.postId, persona_id: input.personaId },
       },
       `checkout-${input.postId}-${input.variantId}`,
+      { step: 'create_checkout_configuration', businessId: connection.business_id },
     );
     const checkoutId = typeof created.id === 'string' ? created.id : null;
     let url: string | null = null;
@@ -471,6 +481,9 @@ export class WhopService {
           token,
           'GET',
           `/payments?account_id=${encodeURIComponent(connection.business_id)}&created_after=${encodeURIComponent(since)}&first=100`,
+          undefined,
+          undefined,
+          { step: 'list_payments', businessId: connection.business_id },
         );
         const rows = Array.isArray(payload.data) ? payload.data : [];
         for (const row of rows) {

@@ -39,19 +39,20 @@ export async function parseWhopBody<T extends z.ZodType>(
 
 export function whopErrorResponse(error: unknown, route: string): NextResponse {
   if (error instanceof WhopServiceError) {
+    const options = { route, code: error.code, field: 'personaId', cause: error.cause };
     switch (error.status) {
       case 400:
-        return apiErrorResponse(400, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(400, error.message, options);
       case 403:
-        return apiErrorResponse(403, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(403, error.message, options);
       case 404:
-        return apiErrorResponse(404, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(404, error.message, options);
       case 409:
-        return apiErrorResponse(409, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(409, error.message, options);
       case 503:
-        return apiErrorResponse(503, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(503, error.message, options);
       default:
-        return apiErrorResponse(502, error.message, { route, code: error.code, field: 'personaId' });
+        return apiErrorResponse(502, error.message, options);
     }
   }
   return apiErrorResponse(502, 'Whop request failed. Please retry.', { route, code: 'WHOP_UPSTREAM_FAILED', cause: error });
