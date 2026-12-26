@@ -24,7 +24,6 @@ export const persona = {
   errServer: 'Could not connect to the server. Try again.',
   errCodeNotFound: 'This persona no longer exists or is not accessible.',
   errCodeAccessDenied: 'You do not have access to this persona.',
-  errCodeScopeDenied: 'This API key cannot access the selected persona.',
   errCodeAccountNotOwned: 'A selected account does not belong to your account. Unbind it and try again.',
   errCodeInvalidAccount: 'A selected account cannot be used with its network. Check the bound accounts.',
   errCodeAccountNotBound: 'A selected account is not bound to this persona. Bind it first.',

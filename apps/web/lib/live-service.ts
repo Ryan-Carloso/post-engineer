@@ -32,7 +32,6 @@ function hasStoredConnection(destination: LiveDestinationRow): boolean {
 
 export interface LiveCaller {
   userId: string;
-  scopedPersonaIds: string[] | null;
 }
 
 type LiveFailureCode =
@@ -42,7 +41,6 @@ type LiveFailureCode =
   | 'LIVE_SESSION_ENDED'
   | 'LIVE_DESTINATION_NOT_READY'
   | 'LIVE_ACCOUNT_NOT_FOUND'
-  | 'PERSONA_SCOPE_DENIED'
   | 'PERSONA_NOT_FOUND'
   | 'INTERNAL_ERROR';
 
@@ -106,11 +104,6 @@ function defaultDecrypt(encrypted: string): LiveConnection {
   return { streamUrl, streamKey };
 }
 
-function scopeAllowsSession(caller: LiveCaller, session: LiveSessionRow): boolean {
-  if (caller.scopedPersonaIds === null) return true;
-  return session.persona_id !== null && caller.scopedPersonaIds.includes(session.persona_id);
-}
-
 export class LiveService {
   private readonly deps: LiveServiceDeps;
 
@@ -134,27 +127,11 @@ export class LiveService {
       : this.deps.decryptConnection(encrypted);
   }
 
-  private async checkCreateScope(
+  private async checkCreatePersona(
     caller: LiveCaller,
-    body: CreateLiveBody,
     personaId: string | null,
   ): Promise<LiveOutcome<LiveSessionResponse> | null> {
     const store = this.deps.store;
-    if (caller.scopedPersonaIds !== null) {
-      if (personaId === null || !caller.scopedPersonaIds.includes(personaId)) {
-        return failure(403, 'This API key cannot access this persona.', 'PERSONA_SCOPE_DENIED');
-      }
-      for (const destination of body.destinations) {
-        const bound = await store.accountBoundToPersona(personaId, destination.provider, destination.accountId);
-        if (!bound) {
-          return failure(
-            403,
-            `The ${LIVE_PROVIDER_LABEL[destination.provider]} account is not bound to this persona.`,
-            'PERSONA_SCOPE_DENIED',
-          );
-        }
-      }
-    }
     if (personaId !== null && !(await store.personaExists(caller.userId, personaId))) {
       return failure(404, 'Persona not found.', 'PERSONA_NOT_FOUND');
     }
@@ -164,8 +141,8 @@ export class LiveService {
   async create(caller: LiveCaller, body: CreateLiveBody): Promise<LiveOutcome<LiveSessionResponse>> {
     const store = this.deps.store;
     const personaId = body.personaId === undefined ? null : body.personaId;
-    const scopeFailure = await this.checkCreateScope(caller, body, personaId);
-    if (scopeFailure !== null) return scopeFailure;
+    const personaFailure = await this.checkCreatePersona(caller, personaId);
+    if (personaFailure !== null) return personaFailure;
     const active = await store.findActiveSession(caller.userId);
     if (active !== null) {
       return failure(409, 'A live session is already active. End it before creating another.', 'LIVE_ALREADY_ACTIVE');
@@ -360,7 +337,7 @@ export class LiveService {
 
   async get(caller: LiveCaller, id: string): Promise<LiveOutcome<LiveSessionResponse>> {
     const found = await this.deps.store.getSession(caller.userId, id);
-    if (found === null || !scopeAllowsSession(caller, found.session)) {
+    if (found === null) {
       return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     return { ok: true, value: { success: true, session: sessionView(found) } };
@@ -368,7 +345,7 @@ export class LiveService {
 
   async mintPairing(caller: LiveCaller, id: string): Promise<LiveOutcome<PairingCodeResponse>> {
     const found = await this.deps.store.getSession(caller.userId, id);
-    if (found === null || !scopeAllowsSession(caller, found.session)) {
+    if (found === null) {
       return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     if (found.session.status !== 'created' && found.session.status !== 'live') {
@@ -430,7 +407,7 @@ export class LiveService {
   async end(caller: LiveCaller, id: string): Promise<LiveOutcome<LiveSessionResponse>> {
     const store = this.deps.store;
     const found = await store.getSession(caller.userId, id);
-    if (found === null || !scopeAllowsSession(caller, found.session)) {
+    if (found === null) {
       return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     if (found.session.status === 'ended') {

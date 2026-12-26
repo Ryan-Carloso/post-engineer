@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { attachCreationTotal } from '@/lib/creation-totals';
 import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/persona-publish-scope';
+import { gateFailureExtra, resolvePublishGate } from '@/lib/persona-publish-gate';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -118,7 +117,6 @@ async function promptVersionError(
   supabase: PublishExistingContext['supabase'],
   input: PublishExistingContext['input'],
   userId: string,
-  auth: Parameters<typeof checkPromptVersion>[1]['auth'],
 ): Promise<NextResponse | null> {
   if (input.promptRef !== undefined) {
     const problem = checkOfficialPromptRef(input.promptRef);
@@ -137,7 +135,6 @@ async function promptVersionError(
   const version = await checkPromptVersion(supabase, {
     versionId,
     userId,
-    auth,
   });
   if (version === 'error') {
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
@@ -201,21 +198,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const supabase = createSupabaseServiceClient();
   const { personaId } = input;
-  if (!isPersonaAllowed(auth.personaIds, personaId)) {
-    return apiErrorResponse(403, formatErrorMessage(ERROR_CODES.PERSONA_SCOPE_DENIED), {
-      route: ROUTE,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-      field: 'personaId',
-    });
-  }
-
-  const gate = await resolvePublishExistingGate(
-    supabase,
-    auth,
-    personaId,
-    input.publishing.providers,
-    input.publishing.accounts,
-  );
+  const gate = resolvePublishGate(auth);
   if (!gate.ok) {
     return apiErrorResponse(gate.failure.status, gate.failure.error, {
       route: ROUTE,
@@ -223,7 +206,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
-  const promptFailure = await promptVersionError(supabase, input, userId, auth);
+  const promptFailure = await promptVersionError(supabase, input, userId);
   if (promptFailure !== null) return promptFailure;
 
   if (input.scriptId !== undefined) {
@@ -241,7 +224,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   );
   const reconnectWarning = resolved instanceof NextResponse ? null : resolved.reconnectWarning;
   const idem = resolveIdempotency(userId, input.idempotencyKey, request, PUBLISH_EXISTING_NAMESPACE);
-  const copyWarning = await nearDuplicateCopyWarning(supabase, auth, {
+  const copyWarning = await nearDuplicateCopyWarning(supabase, {
     userId,
     personaId,
     title: input.title,

@@ -284,15 +284,14 @@ describe('GET /api/posts/[id] slot id normalization', () => {
       expect(createSupabaseServiceClient).not.toHaveBeenCalled();
     });
 
-    it('404s and never reads prompt_versions for a slot outside the API key persona scope', async () => {
-      const client = install({ slot: true, slotRow, promptVersion: publicPrompt });
+    it('returns the slot to an API key for any persona of its owner', async () => {
+      install({ slot: true, slotRow, promptVersion: publicPrompt });
       vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: USER_ID, isApiKey: true, isOAuth: false, personaIds: ['44444444-4444-4444-8444-444444444444'] },
+        auth: { userId: USER_ID, isApiKey: true, isOAuth: false, keyId: 'key-1' },
         error: null,
       } as never);
       const response = await get(SLOT_ID);
-      expect(response.status).toBe(404);
-      expect(client.calls.filter((call) => call.table === 'prompt_versions')).toEqual([]);
+      expect(response.status).toBe(200);
     });
 
     it('logs at error level and returns the slot with a null prompt when the service read fails', async () => {

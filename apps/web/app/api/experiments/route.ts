@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { parseComparisonWindow } from '@/lib/contracts/experiments';
@@ -35,8 +34,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
       field: 'window',
     });
   }
-  const allowed = isScopedApiKey(auth) ? auth.personaIds.filter((id) => UUID.test(id)) : null;
-  const personaIds = personaId === null ? allowed : [personaId].filter((id) => allowed === null || allowed.includes(id));
+  const personaIds = personaId === null ? null : [personaId];
   const outcome = await readPromptComparison(createSupabaseServiceClient(), { userId: auth.userId, window, personaIds });
   if (!outcome.ok) {
     return apiErrorResponse(500, 'Failed to load the prompt comparison.', {

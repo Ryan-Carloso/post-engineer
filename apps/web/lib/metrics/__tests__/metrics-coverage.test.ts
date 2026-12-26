@@ -175,36 +175,18 @@ describe('computeCoverage', () => {
     expect(twoPosts).toHaveLength(2);
   });
 
-  it('keeps only its own personas for a scoped caller and hides persona-less posts', () => {
-    const posts = [
-      post({ id: 'post-own', personaId: PERSONA }),
-      post({ id: 'post-other', personaId: 'other-persona' }),
-      post({ id: 'post-orphan', personaId: null }),
-    ];
-    const { items } = compute({ posts, personaIds: [PERSONA] });
-    expect(items.map((item) => item.postId)).toEqual(['post-own']);
-  });
-
-  it('shows nothing when the scope is empty', () => {
-    const posts = [
-      post({ id: 'post-own', personaId: PERSONA }),
-      post({ id: 'post-orphan', personaId: null }),
-    ];
-    const { items } = compute({ posts, personaIds: [] });
-    expect(items).toEqual([]);
-  });
-
-  it('keeps a persona-less post for an unrestricted caller', () => {
+  it('keeps a persona-less post', () => {
     const posts = [post({ id: 'post-orphan', personaId: null })];
     expect(compute({ posts }).items.map((item) => item.postId)).toEqual(['post-orphan']);
   });
 
-  it('is unrestricted without a scope', () => {
+  it('includes every persona and persona-less posts when no persona filter is requested', () => {
     const posts = [
       post({ id: 'post-own', personaId: PERSONA }),
       post({ id: 'post-other', personaId: 'other-persona' }),
+      post({ id: 'post-orphan', personaId: null }),
     ];
-    expect(compute({ posts }).items).toHaveLength(2);
+    expect(compute({ posts }).items.map((item) => item.postId).sort()).toEqual(['post-orphan', 'post-other', 'post-own']);
   });
 
   it('skips posts with an unparseable publish date', () => {
@@ -285,11 +267,10 @@ describe('computeCoverage', () => {
     expect(compute({ posts, rows, query: query({ accountId: 'ig1' }) }).networks).toEqual([
       { provider: 'instagram', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0 },
     ]);
-    expect(compute({ posts, rows, personaIds: [PERSONA] }).networks).toEqual([
+    expect(compute({ posts, rows, query: query({ personaId: PERSONA }) }).networks).toEqual([
       { provider: 'youtube', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0 },
       { provider: 'instagram', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0 },
     ]);
-    expect(compute({ posts, rows, personaIds: [] }).networks).toEqual([]);
   });
 
   it('respects the persona, provider and account filters', () => {
@@ -360,7 +341,7 @@ function rpcRow(overrides: Record<string, unknown> = {}): Record<string, unknown
 }
 
 describe('fetchCoverage', () => {
-  it('reads the coverage through one RPC scoped to the user, window and lookback', async () => {
+  it('reads the coverage through one RPC for the user, window and lookback', async () => {
     const { client, calls } = fakeRpc({
       data: rpcPayload({ posts: [rpcPost({ outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME] })] }),
       error: null,
@@ -400,29 +381,6 @@ describe('fetchCoverage', () => {
     expect((await fetchCoverage(missing.client, 'user-1', query(), NOW)).items[0]?.personaId).toBeNull();
     const malformed = fakeRpc({ data: rpcPayload({ posts: [rpcPost({ persona_id: 123 })] }), error: null });
     expect((await fetchCoverage(malformed.client, 'user-1', query(), NOW)).items[0]?.personaId).toBeNull();
-  });
-
-  it('drops out-of-scope personas when the caller passes a persona scope', async () => {
-    const { client } = fakeRpc({
-      data: rpcPayload({
-        posts: [
-          rpcPost({ id: 'post-own', persona_id: PERSONA }),
-          rpcPost({ id: 'post-other', persona_id: 'other-persona' }),
-        ],
-      }),
-      error: null,
-    });
-    const { items, networks } = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
-    expect(items.map((item) => item.postId)).toEqual(['post-own']);
-    expect(networks).toEqual([{
-      provider: 'youtube', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
-    }]);
-  });
-
-  it('hides a persona-less post from a scoped caller', async () => {
-    const { client } = fakeRpc({ data: rpcPayload({ posts: [rpcPost({ persona_id: null })] }), error: null });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
-    expect(items).toEqual([]);
   });
 
   it('reads a done mark as no-target for a closed window', async () => {
@@ -529,7 +487,7 @@ describe('fetchCoverage', () => {
     const rows = [rpcRow()];
     const done = ['post-2'];
     const { client } = fakeRpc({ data: rpcPayload({ posts, rows, done }), error: null });
-    const fetched = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
+    const fetched = await fetchCoverage(client, 'user-1', query(), NOW);
     const computed = computeCoverage({
       posts: [
         { id: 'post-1', personaId: PERSONA, publishedAt: '2026-10-19T12:00:00.000Z', outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME] },
@@ -539,7 +497,6 @@ describe('fetchCoverage', () => {
       donePostIds: new Set(['post-2']),
       query: query(),
       now: NOW,
-      personaIds: [PERSONA],
     });
     expect(fetched).toEqual({ items: computed.items, networks: computed.networks, truncated: computed.truncated });
   });

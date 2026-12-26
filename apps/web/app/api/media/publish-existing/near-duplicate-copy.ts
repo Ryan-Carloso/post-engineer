@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { isScopedApiKey, type PersonaScopeContext } from '@/lib/api-keys';
 import {
   NEAR_DUPLICATE_COPY_MIN_SIMILARITY,
   NEAR_DUPLICATE_COPY_RECENT_POSTS,
@@ -27,10 +26,8 @@ interface NearDuplicateCopyInput {
   excludeScheduleId?: string;
 }
 
-function readablePersona(auth: PersonaScopeContext, personaId: string): { personaId: string } | null {
-  if (!isUuid(personaId)) return null;
-  if (!isScopedApiKey(auth)) return { personaId };
-  return auth.personaIds.filter(isUuid).includes(personaId) ? { personaId } : null;
+function readablePersona(personaId: string): { personaId: string } | null {
+  return isUuid(personaId) ? { personaId } : null;
 }
 
 function toCandidate(row: unknown): CopyCandidate | null {
@@ -86,10 +83,9 @@ async function loadRecentCopy(
 
 export async function nearDuplicateCopyWarning(
   supabase: SupabaseClient,
-  auth: PersonaScopeContext,
   input: NearDuplicateCopyInput,
 ): Promise<NearDuplicateCopyWarning | null> {
-  const readable = readablePersona(auth, input.personaId);
+  const readable = readablePersona(input.personaId);
   if (readable === null) return null;
   let candidates: CopyCandidate[];
   try {

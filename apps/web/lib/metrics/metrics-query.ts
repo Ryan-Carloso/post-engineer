@@ -3,7 +3,6 @@ export {
   ANALYTICS_STATUSES,
   METRICS_FILTER_MAX_LENGTH,
   METRICS_NONE,
-  UUID,
   isAnalyticsStatus,
   isCoverageReason,
   isFailureCategory,

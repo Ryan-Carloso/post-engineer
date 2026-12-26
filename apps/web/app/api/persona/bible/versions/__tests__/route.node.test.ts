@@ -30,7 +30,6 @@ import {
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 const POST_ID = '33333333-3333-4333-8333-333333333333';
 
 function versionRow(version: number, overrides: Record<string, unknown> = {}) {
@@ -50,7 +49,7 @@ interface Setup {
   rows?: unknown[];
   listError?: { code: string; message: string } | null;
   persona?: { id: string } | null;
-  auth?: { isApiKey?: boolean; isOAuth?: boolean; personaIds?: string[] };
+  auth?: { isApiKey?: boolean; isOAuth?: boolean };
 }
 
 function setup(options: Setup = {}) {
@@ -119,7 +118,7 @@ describe('GET /api/persona/bible/versions', () => {
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(401);
   });
 
-  it('lists the versions newest first, scoped to the caller, through the session client', async () => {
+  it('lists the versions newest first for the caller, through the session client', async () => {
     const { calls, tables } = setup();
     const res = await GET(getRequest(`?personaId=${PERSONA_ID}`));
     const body = await json(res);
@@ -153,19 +152,17 @@ describe('GET /api/persona/bible/versions', () => {
     expect(body.nextBefore).toBe(2);
   });
 
-  it('reads with the service client and the machine budget for an API key in scope', async () => {
-    setup({ auth: { isApiKey: true, personaIds: [PERSONA_ID] } });
+  it('reads with the service client and the machine budget for an API key', async () => {
+    setup({ auth: { isApiKey: true } });
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(200);
     expect(createSupabaseServiceClient).toHaveBeenCalled();
     expect(vi.mocked(applyRateLimit).mock.calls[0]?.[1]).toBe(CALLER_RATE_LIMITS.personaBible.machine);
   });
 
-  it('answers 403 for a persona outside the API key scope and reads nothing', async () => {
-    const { tables } = setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
+  it('answers an API key for any persona of its owner', async () => {
+    setup({ auth: { isApiKey: true } });
     const res = await GET(getRequest(`?personaId=${PERSONA_ID}`));
-    expect(res.status).toBe(403);
-    expect(await json(res)).toMatchObject({ code: 'PERSONA_SCOPE_DENIED', field: 'personaId' });
-    expect(tables).toEqual([]);
+    expect(res.status).toBe(200);
   });
 
   it.each([

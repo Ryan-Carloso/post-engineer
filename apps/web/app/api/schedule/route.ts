@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId, attachApiErrorProperties } from '@/lib/api-error-reporting';
 import { logger } from '@/lib/logger';
@@ -24,31 +22,6 @@ function errorResponse(
   options?: { cause?: unknown; logMessage?: string; metadata?: Record<string, unknown> },
 ): NextResponse {
   return apiErrorResponse(status, error, { route, extra, ...options });
-}
-
-async function assertScheduleScope(
-  supabase: SupabaseClient,
-  personaScope: readonly string[] | null | undefined,
-  scheduleId: string,
-  userId: string,
-  method: string,
-): Promise<NextResponse | null> {
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('persona_id')
-    .eq('id', scheduleId)
-    .eq('user_id', userId)
-    .single();
-  if (error && error.code !== 'PGRST116') {
-    return errorResponse(500, 'Failed to fetch schedule.', `${method} /api/schedule`, undefined, {
-      cause: error,
-    });
-  }
-  if (!data) return errorResponse(404, 'Schedule not found.', `${method} /api/schedule`);
-  if (data.persona_id !== null && !isPersonaAllowed(personaScope, data.persona_id)) {
-    return errorResponse(403, 'This API key does not have access to this schedule.', `${method} /api/schedule`);
-  }
-  return null;
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -73,11 +46,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  const schedules = (data ?? []).filter(
-    (schedule) =>
-      schedule.persona_id === null ||
-      isPersonaAllowed(auth.personaIds, schedule.persona_id),
-  );
+  const schedules = data ?? [];
 
   return NextResponse.json({ success: true, schedules });
 }
@@ -121,11 +90,6 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   if (!isUuid(scheduleId)) {
     return errorResponse(404, 'Schedule not found.', 'DELETE /api/schedule');
-  }
-
-  if (auth.isApiKey === true && Array.isArray(auth.personaIds)) {
-    const scopeError = await assertScheduleScope(supabase, auth.personaIds, scheduleId, user.id, 'DELETE');
-    if (scopeError) return scopeError;
   }
 
   const { data: slotData, error: slotsError } = await supabase

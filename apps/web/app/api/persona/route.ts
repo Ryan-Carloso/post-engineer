@@ -5,7 +5,6 @@ import { NextResponse, after } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { parsePersonaForm } from '@/lib/persona-schema';
 import { rollbackStoragePath } from '@/lib/persona-photo';
 import { removeMedia } from '@/lib/storage/media-store';
@@ -17,14 +16,13 @@ import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 import { personaCheckViolationResponse } from './check-violation';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
-import { grantCreatorKey } from './grant-creator-key';
 import { takeUploadedPhoto } from './take-photo';
 import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { attachApiErrorProperties, resolveReportingUserId, withApiErrorReporting } from '@/lib/api-error-reporting';
 import { attachCreationTotal } from '@/lib/creation-totals';
-import { scopedPersonaIdQuery } from './persona-id-query';
+import { personaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
@@ -92,14 +90,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return routeErrorResponse(binding.status, binding.error, 'POST /api/persona', { code: binding.code, cause: binding.cause });
   }
 
-  const granted = await grantCreatorKey(supabase, auth, { userId: user.id, personaId: persona.id, photoPath });
-  if (!granted.ok) {
-    return routeErrorResponse(500, 'Failed to give the API key access to the new persona.', 'POST /api/persona', {
-      code: ERROR_CODES.INTERNAL_ERROR,
-      cause: granted.cause,
-    });
-  }
-
   const response = NextResponse.json({ success: true, personaId: persona.id });
   await attachCreationTotal(response, supabase, 'personas', 'personas_total', user.id);
   return response;
@@ -134,10 +124,6 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   const parsedPersonaId = parsePersonaIdQuery(request.url);
   if (!parsedPersonaId.ok) return personaValidationError(parsedPersonaId.error, 'PATCH /api/persona', { field: 'personaId' });
   const personaId = parsedPersonaId.query.personaId;
-  if (!isPersonaAllowed(auth.personaIds, personaId)) {
-    return routeErrorResponse(403, 'This API key does not have access to this persona.', 'PATCH /api/persona');
-  }
-
   const parsedPatch = await parsePatchBody(request);
   if (!parsedPatch.ok) {
     return personaValidationError(parsedPatch.error, 'PATCH /api/persona', {
@@ -219,7 +205,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     ? createSupabaseServiceClient()
     : await createSupabaseServerClient();
 
-  const requested = scopedPersonaIdQuery(request, auth.personaIds, ROUTE);
+  const requested = personaIdQuery(request, ROUTE);
   if ('error' in requested) return requested.error;
   const personaId = requested.personaId;
 

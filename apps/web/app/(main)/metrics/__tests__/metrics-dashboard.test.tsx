@@ -265,7 +265,7 @@ describe('MetricsDashboard', () => {
     expect(screen.queryByText('metrics.title')).toBeNull();
   });
 
-  it('keeps the persona scope after the network filter is cleared', async () => {
+  it('keeps the persona filter after the network filter is cleared', async () => {
     const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
     await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());

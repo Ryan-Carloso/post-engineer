@@ -30,7 +30,6 @@ import { fakeSupabase, hasOp, opArgs, type FakeCall, type FakeResult } from '../
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 const ROW = {
   id: '33333333-3333-4333-8333-333333333333',
   persona_id: PERSONA_ID,
@@ -47,7 +46,7 @@ interface Setup {
   list?: FakeResult;
   count?: FakeResult;
   insert?: FakeResult;
-  auth?: { isApiKey?: boolean; isOAuth?: boolean; personaIds?: string[] };
+  auth?: { isApiKey?: boolean; isOAuth?: boolean };
 }
 
 function setup(options: Setup = {}) {
@@ -151,11 +150,10 @@ describe('GET /api/persona/memory', () => {
     expect(vi.mocked(applyRateLimit).mock.calls[1]?.[1]).toBe(CALLER_RATE_LIMITS.personaMemory.machine);
   });
 
-  it('answers 403 for a persona-scoped key without this persona', async () => {
-    setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
+  it('answers an API key for any persona of its owner', async () => {
+    setup({ auth: { isApiKey: true } });
     const res = await GET(getRequest(`?personaId=${PERSONA_ID}`));
-    expect(res.status).toBe(403);
-    expect((await json(res)).code).toBe('PERSONA_SCOPE_DENIED');
+    expect(res.status).toBe(200);
   });
 
   it('answers 404 when the persona is not the caller', async () => {
@@ -238,9 +236,7 @@ describe('POST /api/persona/memory', () => {
     expect(memoryCall(calls, 'insert')).toBeUndefined();
   });
 
-  it('answers 403, 404 and 500 like the other persona routes', async () => {
-    setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
-    expect((await POST(postRequest(VALID))).status).toBe(403);
+  it('answers 404 and 500 like the other persona routes', async () => {
     setup({ persona: { data: null } });
     expect((await POST(postRequest(VALID))).status).toBe(404);
     setup({ persona: { error: { code: '57014', message: 'timeout' } } });
