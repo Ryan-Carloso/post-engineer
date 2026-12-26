@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createPersona } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ export function NewPersonaCard({ first, channels, onClose }: { first: boolean; c
   const [draft, setDraft] = useState(emptyPersonaDefaultAccounts);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const accounts = connectedBinding(draft, channels.connected);
+  const accounts = useMemo(() => connectedBinding(draft, channels.connected), [draft, channels.connected]);
 
   const change = useCallback((provider: SocialProvider, accountId: string, bound: boolean) => {
     setDraft((current) => changeBinding(current, { provider, accountId, bound }));

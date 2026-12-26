@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { AccountTileContext } from '@/components/account-tile';
 import { ProviderIcon } from '@/components/provider-icon';
@@ -48,8 +48,9 @@ function BoundAccounts<Account>({
   const removeLabel = slot.canUnbind
     ? t('personas.removeNetwork', { network: PROVIDER_LABELS[provider], name: slot.personaName })
     : null;
+  const tile = useMemo(() => ({ removeLabel }), [removeLabel]);
   return (
-    <AccountTileContext.Provider value={{ removeLabel }}>
+    <AccountTileContext.Provider value={tile}>
       {bound.map(({ account }) => renderAccount(account, (accountId, label) => {
         if (slot.canUnbind) slot.onUnbind(provider, accountId);
         else onDisconnect(accountId, label);

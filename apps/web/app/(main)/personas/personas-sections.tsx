@@ -1,6 +1,6 @@
 'use client';
 
-import { ViewTransition, useCallback, type ReactNode } from 'react';
+import { ViewTransition, useCallback, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import type { PersonaRecord } from '@/lib/api';
@@ -63,7 +63,10 @@ function NetworkCount({ persona, channels }: { persona: PersonaRecord; channels:
 function PersonaChannels({ persona, channels }: { persona: PersonaRecord; channels: ChannelAccounts }) {
   const { t } = useI18n();
   const { mutate, isError } = usePersonaBinding(persona.id);
-  const accounts = connectedBinding(persona.boundAccounts ?? emptyPersonaDefaultAccounts(), channels.connected);
+  const accounts = useMemo(
+    () => connectedBinding(persona.boundAccounts ?? emptyPersonaDefaultAccounts(), channels.connected),
+    [persona.boundAccounts, channels.connected],
+  );
   const onBind = useCallback((provider: SocialProvider, accountId: string) => mutate({ provider, accountId, bound: true }), [mutate]);
   const onUnbind = useCallback((provider: SocialProvider, accountId: string) => mutate({ provider, accountId, bound: false }), [mutate]);
   return (

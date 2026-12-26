@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { ACCOUNT_GRID_CLASS } from '@/components/account-tile';
 import { accountOption, type AccountOption } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
@@ -52,22 +52,26 @@ export function PersonaNetworks({ ownerId, name, accounts, channels, keepOne, on
   ));
   const boundNetworks = networks.filter(({ bound }) => bound);
   const missingNetworks = networks.filter(({ bound }) => !bound);
-  const slot: Omit<PersonaNetworkSlot, 'view'> = {
+  const canUnbind = !keepOne || totalBoundAccounts(accounts) > 1;
+  const waitingFor = own === null ? null : own.provider;
+  const accountsSlot = useMemo<PersonaNetworkSlot>(() => ({
     kind: 'persona',
+    view: 'accounts',
     personaName: name,
     accounts,
     unassigned,
-    canUnbind: !keepOne || totalBoundAccounts(accounts) > 1,
-    waitingFor: own === null ? null : own.provider,
+    canUnbind,
+    waitingFor,
     onBind,
     onUnbind,
     onConnect: (provider) => setPending({ ownerId, provider, knownIds: accountIdsOf(connected, provider) }),
-  };
+  }), [name, accounts, unassigned, canUnbind, waitingFor, onBind, onUnbind, setPending, ownerId, connected]);
+  const connectSlot = useMemo<PersonaNetworkSlot>(() => ({ ...accountsSlot, view: 'connect' }), [accountsSlot]);
 
   return (
     <>
       {boundNetworks.length === 0 ? null : (
-        <NetworkSlotContext.Provider value={{ ...slot, view: 'accounts' }}>
+        <NetworkSlotContext.Provider value={accountsSlot}>
           <div className={ACCOUNT_GRID_CLASS} data-testid="persona-networks">
             {boundNetworks.map(({ provider, Section }) => <Section key={provider} />)}
           </div>
@@ -78,7 +82,7 @@ export function PersonaNetworks({ ownerId, name, accounts, channels, keepOne, on
           <h3 className="text-sm font-semibold text-ink">
             {missingNetworks.length === 1 ? t('personas.missingNetwork') : t('personas.missingNetworks', { count: missingNetworks.length })}
           </h3>
-          <NetworkSlotContext.Provider value={{ ...slot, view: 'connect' }}>
+          <NetworkSlotContext.Provider value={connectSlot}>
             <div className="flex flex-wrap items-center gap-2" data-testid="persona-missing-networks">
               {missingNetworks.map(({ provider, Section }) => <Section key={provider} />)}
             </div>
