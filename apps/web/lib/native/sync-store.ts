@@ -10,6 +10,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 const SLOT_COLUMNS =
   'id, user_id, slot_at, publish_not_before, media_kind, title, description, youtube_tags, publish_outcomes';
 
+const USER_PAGE_SIZE = 200;
 const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'publishing', 'failed', 'expired'];
 
 interface SlotRow {
@@ -85,6 +86,19 @@ export async function loadNativeSyncSlotsOfSchedule(
     .select(SLOT_COLUMNS)
     .eq('schedule_id', scheduleId)
     .eq('user_id', userId);
+  if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
+  return slotsOf(data);
+}
+
+export async function loadNativeSyncSlotsOfUser(
+  supabase: SupabaseClient,
+  userId: string,
+  afterId: string | null,
+): Promise<NativeSyncSlot[]> {
+  const owned = supabase.from('scheduled_posts').select(SLOT_COLUMNS).eq('user_id', userId);
+  const { data, error } = await (afterId === null ? owned : owned.gt('id', afterId))
+    .order('id', { ascending: true })
+    .limit(USER_PAGE_SIZE);
   if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
   return slotsOf(data);
 }

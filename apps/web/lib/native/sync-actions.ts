@@ -8,6 +8,7 @@ import type { NativeRefusal } from '@/lib/native/sync-messages';
 import {
   cancelNativeAccount,
   cancelNativeForSlot,
+  cancellableNativeOutcomes,
   clearNativeForReupload,
   resyncNativeAccount,
   syncNativeEdit,
@@ -18,6 +19,7 @@ import {
   loadNativeSyncSlot,
   loadNativeSyncSlotsOfAccount,
   loadNativeSyncSlotsOfSchedule,
+  loadNativeSyncSlotsOfUser,
   nativeSyncDeps,
 } from '@/lib/native/sync-store';
 import type { NativeNetwork } from '@/lib/native/types';
@@ -117,6 +119,25 @@ async function cancelAll(route: string, slots: readonly NativeSyncSlot[]): Promi
     await dispatchAfterSync(slot.id);
   }
   return null;
+}
+
+export async function cancelNativeOfUser(userId: string, checkTime: () => void): Promise<NativeNetwork[]> {
+  const supabase = createSupabaseServiceClient();
+  const deps = nativeSyncDeps();
+  const refused = new Set<NativeNetwork>();
+  let afterId: string | null = null;
+  for (;;) {
+    const slots: NativeSyncSlot[] = await loadNativeSyncSlotsOfUser(supabase, userId, afterId);
+    if (slots.length === 0) return [...refused];
+    for (const slot of slots) {
+      afterId = slot.id;
+      if (cancellableNativeOutcomes(slot).length === 0) continue;
+      checkTime();
+      const result = await cancelNativeForSlot({ slot }, deps);
+      if (!result.ok) cancellableNativeOutcomes(slot).forEach((outcome) => refused.add(outcome.native.network));
+      await dispatchAfterSync(slot.id);
+    }
+  }
 }
 
 export async function clearNativeOnReupload(

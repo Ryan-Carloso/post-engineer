@@ -89,7 +89,7 @@ function editableNativeOutcomes(slot: NativeSyncSlot): NativeOutcome[] {
   return withStatus(slot, EDITABLE_STATUSES);
 }
 
-function cancellableNativeOutcomes(slot: NativeSyncSlot): NativeOutcome[] {
+export function cancellableNativeOutcomes(slot: NativeSyncSlot): NativeOutcome[] {
   return withStatus(slot, CANCELLABLE_STATUSES);
 }
 
