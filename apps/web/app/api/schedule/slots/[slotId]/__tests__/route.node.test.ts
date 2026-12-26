@@ -1031,7 +1031,6 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       status: 'ready',
       error: null,
       publish_attempts: 0,
-      media_claimed_at: null,
       media_expires_at: null,
       publish_not_before: null,
     });
