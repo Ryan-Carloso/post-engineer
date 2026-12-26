@@ -55,6 +55,8 @@ export const ScheduleRowSchema = z.object({
 export const ListSchedulesResponseSchema = z.object({
   success: z.literal(true),
   schedules: z.array(ScheduleRowSchema),
+  total: z.number().int().min(0).optional(),
+  nextBefore: z.string().nullable().optional(),
 });
 
 export function parseCancelScheduleQuery(params: URLSearchParams):
@@ -125,6 +127,45 @@ export function parseStatusPersonaId(params: URLSearchParams): PersonaParseResul
     return { kind: 'error', message: 'personaId must be a UUID.' };
   }
   return { kind: 'persona', personaId: personaId.toLowerCase() };
+}
+
+export const SCHEDULE_LIST_MAX_LIMIT = 100;
+
+export function scheduleCursor(row: { created_at: string; id: string }): string {
+  return `${row.created_at}_${row.id}`;
+}
+
+const BEFORE_MESSAGE = 'before must be the nextBefore of the previous page.';
+const LIMIT_MESSAGE = `limit must be a whole number from 1 to ${SCHEDULE_LIST_MAX_LIMIT}.`;
+
+const ScheduleCursorSchema = z
+  .string()
+  .transform((value) => {
+    const split = value.lastIndexOf('_');
+    return { createdAt: value.slice(0, split), id: value.slice(split + 1) };
+  })
+  .pipe(
+    z.object({
+      createdAt: z.iso.datetime({ offset: true, error: BEFORE_MESSAGE }),
+      id: z.string().regex(PERSONA_UUID, BEFORE_MESSAGE),
+    }),
+  );
+
+const ListSchedulesQuerySchema = z.object({
+  limit: z.coerce.number(LIMIT_MESSAGE).int(LIMIT_MESSAGE).min(1, LIMIT_MESSAGE).max(SCHEDULE_LIST_MAX_LIMIT, LIMIT_MESSAGE),
+  before: ScheduleCursorSchema.optional(),
+  personaId: z.string().regex(PERSONA_UUID, 'personaId must be a UUID.').optional(),
+});
+
+export type ListSchedulesQuery = z.output<typeof ListSchedulesQuerySchema>;
+
+export function parseListSchedulesQuery(params: URLSearchParams):
+  | { ok: true; query: ListSchedulesQuery | null }
+  | { ok: false; error: string } {
+  if (!['limit', 'before', 'personaId'].some((name) => params.has(name))) return { ok: true, query: null };
+  const parsed = ListSchedulesQuerySchema.safeParse(Object.fromEntries(params));
+  if (!parsed.success) return { ok: false, error: [...new Set(parsed.error.issues.map((issue) => issue.message))].join(' ') };
+  return { ok: true, query: parsed.data };
 }
 
 type MediaUrlsParseResult = { kind: 'media'; signed: boolean } | { kind: 'error'; message: string };
@@ -283,6 +324,7 @@ const ReplaceSlotMediaBodySchema = z.object({
 export const listSchedules = defineEndpoint({
   method: 'GET',
   path: '/api/schedule',
+  query: ListSchedulesQuerySchema,
   response: ListSchedulesResponseSchema,
 });
 

@@ -2894,6 +2894,16 @@
                           }
                         }
                       }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Paged answers only: how many schedules match, on every page together."
+                    },
+                    "nextBefore": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Paged answers only: pass as before for the next page; null on the last page."
                     }
                   },
                   "required": [
@@ -2943,7 +2953,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1 to 100. Required when before or personaId is sent.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "nextBefore of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": false,
+            "description": "Only the schedules of this persona.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Without query parameters it answers the schedules oldest first, cut at the 1000 rows one database request returns. With limit it answers one page, newest first, with total and nextBefore."
       },
       "delete": {
         "operationId": "delete_schedules_write_cancel",
