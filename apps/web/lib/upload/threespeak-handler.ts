@@ -38,6 +38,7 @@ interface ThreespeakAccountInput {
   caption: string;
   filename: string;
   contentType: string;
+  file: File;
   buffer: Buffer;
   hop: UploadHop | undefined;
   signal: AbortSignal | undefined;
@@ -69,7 +70,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       contentType: input.contentType,
     });
     const resumed = input.hop === undefined ? undefined : hopState(input.hop, accountId, 'threespeak');
-    const step = await stepUpload(upload, resumed, input.buffer, input.hop?.deadline);
+    const step = await stepUpload(upload, resumed, input.file, input.hop?.deadline);
     if (!step.done) {
       return {
         result: { accountId, success: false, error: 'upload paused at the deadline', errorCode: 'transient' },
@@ -151,6 +152,7 @@ export async function handleThreespeakUpload(
       caption,
       filename: rawFile.name,
       contentType,
+      file: rawFile,
       buffer,
       hop,
       signal,
