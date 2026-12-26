@@ -20,11 +20,6 @@ describe('i18n — troca de idioma via UI', () => {
       body: { id: 'user-1', user_metadata: { name: 'Cypress', avatar_url: '' } },
     }).as('getSession');
 
-    cy.intercept('GET', '/api/schedule', {
-      statusCode: 200,
-      body: { success: true, schedules: [] },
-    }).as('getSchedules');
-
     cy.intercept('GET', '/api/schedule/status**', {
       statusCode: 200,
       body: { success: true, upcoming: [], recent: [] },
@@ -32,7 +27,7 @@ describe('i18n — troca de idioma via UI', () => {
 
 
     visitHomeAsReturningUser();
-    cy.wait('@getSchedules');
+    cy.wait('@getScheduleStatus');
   });
 
   it('persiste o idioma escolhido no localStorage entre visitas', () => {
@@ -44,7 +39,7 @@ describe('i18n — troca de idioma via UI', () => {
     });
 
     cy.visit('/');
-    cy.wait('@getSchedules');
+    cy.wait('@getScheduleStatus');
     cy.contains('a', 'Networks').should('be.visible');
   });
 
@@ -75,7 +70,7 @@ describe('i18n — troca de idioma via UI', () => {
     });
 
     cy.visit('/');
-    cy.wait('@getSchedules');
+    cy.wait('@getScheduleStatus');
 
     cy.contains('a', 'Redes').should('be.visible');
   });

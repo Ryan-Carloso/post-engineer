@@ -39,7 +39,6 @@ describe('Onboarding wizard', () => {
       req.reply({ authenticated: true, accounts });
     }).as('accounts');
     cy.intercept('GET', '/api/api-keys', { success: true, keys: [] }).as('apiKeys');
-    cy.intercept('GET', '/api/schedule', { success: true, schedules: [] }).as('schedules');
     cy.intercept('GET', '/api/schedule/status*', { success: true, upcoming: [], recent: [], slots: [] }).as('status');
     stubAccount({});
   });

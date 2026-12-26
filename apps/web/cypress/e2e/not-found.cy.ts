@@ -32,10 +32,7 @@ function interceptShellData(): void {
     statusCode: 200,
     body: { authenticated: true, accounts: [], message: 'ok' },
   });
-  cy.intercept('GET', '/api/schedule', {
-    statusCode: 200,
-    body: { success: true, schedules: [] },
-  });
+
   cy.intercept('GET', '/api/schedule/status**', {
     statusCode: 200,
     body: { success: true, upcoming: [], recent: [] },
