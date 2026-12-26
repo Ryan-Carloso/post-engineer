@@ -79,7 +79,7 @@ describe('InstagramService single $exception per publish failure', () => {
     expect(vi.mocked(logger.error).mock.calls).toHaveLength(1);
   });
 
-  it('polling failure: logs twice, once per layer that saw it', async () => {
+  it('polling failure: logs exactly once through publishMedia, with the original cause', async () => {
     const pollingError = new Error('polling boom');
     mockPost.mockResolvedValueOnce({ data: { id: 'c1' } });
     mockGet.mockRejectedValueOnce(pollingError);
@@ -90,11 +90,10 @@ describe('InstagramService single $exception per publish failure', () => {
     ).rejects.toThrow(InstagramApiError);
 
     const calls = vi.mocked(logger.error).mock.calls;
-    expect(calls).toHaveLength(2);
-    expect(calls[0][0]).toBe('[instagram] waitForContainer polling failed');
-    expect(calls[0][1]).toBe(pollingError);
-    expect(calls[1][0]).toBe('[instagram] publishMedia failed');
-    expect(calls[1][1]).toBeInstanceOf(InstagramApiError);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toBe('[instagram] publishMedia failed');
+    expect(calls[0][1]).toBeInstanceOf(InstagramApiError);
+    expect((calls[0][1] as InstagramApiError).instagramError).toBe(pollingError);
   });
 
   it('container timeout: logs exactly once', async () => {
@@ -112,6 +111,7 @@ describe('InstagramService single $exception per publish failure', () => {
 
     expect(error).toBeInstanceOf(InstagramApiError);
     expect((error as InstagramApiError).message).toContain('Timed out');
+    expect((error as InstagramApiError).statusCode).toBe(408);
     expect(vi.mocked(logger.error).mock.calls).toHaveLength(1);
   });
 });

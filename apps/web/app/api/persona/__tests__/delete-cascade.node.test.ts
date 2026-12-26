@@ -63,8 +63,8 @@ import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-uuid-1';
 const OTHER_USER = 'user-uuid-2';
-const PERSONA_ID = 'persona-uuid-1';
-const OTHER_PERSONA = 'persona-uuid-2';
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_PERSONA = '22222222-2222-4222-8222-222222222222';
 
 type Row = Record<string, unknown>;
 

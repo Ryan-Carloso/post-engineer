@@ -76,10 +76,10 @@ function objectHasDangerousStatus(node, constants) {
   return node.properties.some((property) => {
     if (ts.isSpreadAssignment(property)) {
       const spread = property.expression;
-      if (!ts.isIdentifier(spread)) return false;
-      return resolveObjectLiterals(spread.text, spread, constants.objectDecls).some((literal) =>
-        objectHasDangerousStatus(literal, constants),
-      );
+      if (!ts.isIdentifier(spread)) return true;
+      const literals = resolveObjectLiterals(spread.text, spread, constants.objectDecls);
+      if (literals.length === 0) return true;
+      return literals.some((literal) => objectHasDangerousStatus(literal, constants));
     }
     if (!ts.isPropertyAssignment(property)) return false;
     const name = property.name;

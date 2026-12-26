@@ -30,6 +30,7 @@ const ACCOUNTS_LISTING = {
     { provider: 'instagram', recordId: 'rec-2', igUserId: 'ig-1', username: 'maria.cooks' },
     { provider: 'instagram', recordId: 'rec-3', igUserId: 'ig-2', username: 'maria.travels' },
     { provider: 'blogger', recordId: 'rec-4', providerAccountId: 'blog-1', name: 'Porto Notes' },
+    { provider: 'telegram', recordId: 'rec-5', providerAccountId: 'tg-1', name: 'Canal' },
   ],
 };
 
@@ -349,6 +350,31 @@ describe('publish_existing tool handler', () => {
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('firstComment is required');
     expect(request.mock.calls.some(([path]) => path === '/api/media/publish-existing')).toBe(false);
+  });
+
+  it('requires a first comment for a Telegram target too', async () => {
+    const { client, request } = fakeClient(async () => ASAP_REPLY);
+    const response = await handlePublishExisting(client, args({ accounts: ['tg-1'], firstComment: undefined }));
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('firstComment is required for telegram:');
+    expect(request.mock.calls.some(([path]) => path === '/api/media/publish-existing')).toBe(false);
+  });
+
+  it("surfaces a malformed publishing-accounts response instead of reporting no bound accounts", async () => {
+    const request = vi.fn(async (path: string) => {
+      if (path.startsWith('/api/persona/publishing-accounts')) return { success: true, defaults: { youtube: ['UC1'] } };
+      throw new Error(`unexpected request ${path}`);
+    });
+    const client = {
+      request,
+      getHeaders: () => ({ 'Content-Type': 'application/json' }),
+      listSocialAccounts: vi.fn(async () => ACCOUNTS_LISTING),
+      listPersonas: vi.fn(async () => ({ personas: [] })),
+    } as unknown as PostEngineerClient;
+    const response = await handlePublishExisting(client, args({ accounts: undefined, personaId: PERSONA_ID }));
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain("could not read the persona's publishing accounts: Malformed response from GET /api/persona/publishing-accounts");
+    expect(textOf(response)).not.toContain('no account bound to it');
   });
 
   it('stops before publishing when an account reference matches nothing', async () => {

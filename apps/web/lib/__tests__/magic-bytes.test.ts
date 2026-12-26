@@ -34,6 +34,12 @@ describe('detectMagicMimeType', () => {
     expect(detectMagicMimeType(buf)).toBe('video/quicktime');
   });
 
+  it('does not treat non-MP4 ISO-BMFF brands as video/mp4', () => {
+    for (const brand of ['heic', 'heix', 'mif1', 'avif', 'M4A ', '3gp4', '3g2a', 'f4a ', 'jp2 ']) {
+      expect(detectMagicMimeType(buildFtypBox(brand))).toBeNull();
+    }
+  });
+
   it('returns null for unknown header', () => {
     const buf = Buffer.from([0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B]);
     expect(detectMagicMimeType(buf)).toBeNull();

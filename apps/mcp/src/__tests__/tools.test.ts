@@ -89,6 +89,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     slotAt: '2026-10-10T20:00:00Z',
     status: 'ready',
     title: 'Launch day',
+    description: null,
     error: null,
     publishedAt: null,
     retry: null,
@@ -124,6 +125,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     publishMode: 'scheduled',
   },
   persona: { id: 'persona-1', name: 'Ava' },
+  prompt: null,
   script: null,
   metrics: [],
 };

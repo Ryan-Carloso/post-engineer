@@ -170,11 +170,11 @@ describe('InstagramService Meta code 190', () => {
       service.publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true),
     ).rejects.toThrow(InstagramApiError);
 
-    expect(logger.error).toHaveBeenCalledWith(
+    expect(logger.warn).toHaveBeenCalledWith(
       '[instagram] waitForContainer polling failed',
-      pollingError,
-      expect.objectContaining({ creationId: 'c1' }),
+      expect.objectContaining({ creationId: 'c1', error: 'polling boom' }),
     );
+    expect(logger.error).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the Meta provider code and subcode when getMediaInsights answers 400 + code 100 subcode 33 (deleted media)', async () => {

@@ -34,6 +34,8 @@ beforeEach(() => {
   afterCalls.length = 0;
 });
 
+import { logger } from '@/lib/logger';
+
 describe('POST /api/internal/publish-slot', () => {
   const body = JSON.stringify({ key: `slot:${SLOT_ID}`, at: 1, version: 4 });
 
@@ -70,6 +72,18 @@ describe('POST /api/internal/publish-slot', () => {
     answerFiredSlot.mockResolvedValue({ status: 503, outcome: 'locked' });
     expect((await POST(signedRequest(body))).status).toBe(503);
     answerFiredSlot.mockRejectedValue(new Error('db down'));
-    expect((await POST(signedRequest(body))).status).toBe(500);
+    const errorSpy = vi.spyOn(logger, 'error').mockReturnValue('log-id');
+    try {
+      const failed = await POST(signedRequest(body));
+      expect(failed.status).toBe(500);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[POST /api/internal/publish-slot] 500 wake-up could not be handled; the Worker retries it',
+        expect.objectContaining({ message: 'db down' }),
+        expect.objectContaining({ route: 'POST /api/internal/publish-slot', code: 'INTERNAL_ERROR', key: `slot:${SLOT_ID}` }),
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

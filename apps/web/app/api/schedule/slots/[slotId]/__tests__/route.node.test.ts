@@ -1103,6 +1103,7 @@ const SLOT_DETAIL_ROW = {
   slot_at: '2030-06-01T10:00:00.000Z',
   status: 'ready',
   title: 'Next big thing',
+  description: null,
   error: null,
   published_at: null,
   publish_outcomes: null,

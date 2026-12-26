@@ -244,6 +244,17 @@ describe('authenticateHttpRequest', () => {
     expect(context?.bearer).toBe(token);
   });
 
+  it('accepts a lowercase bearer scheme like the hosted web route', async () => {
+    const authenticator = createHttpAuthenticator(authConfig());
+    const token = await mint();
+    const context = await authenticateHttpRequest(
+      { headers: { authorization: `bearer ${token}` } } as never,
+      authenticator,
+    );
+    expect(context?.sub).toBe('user-123');
+    expect(context?.bearer).toBe(token);
+  });
+
   it('returns null for an invalid Bearer token, never throwing to the caller', async () => {
     const authenticator = createHttpAuthenticator(authConfig());
     expect(

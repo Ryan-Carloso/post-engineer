@@ -29,7 +29,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 
 const USER_ID = 'user-uuid-1';
-const PERSONA_ID = 'persona-uuid-1';
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 
 type TableData = Record<string, Array<Record<string, unknown>>>;
 
