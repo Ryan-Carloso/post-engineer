@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { reportAccountCardDisplay } from '@/lib/account-card-telemetry';
 import type { AccountLabelOrigin } from '@/lib/account-display-diagnostics';
@@ -8,6 +8,7 @@ import { TrashIcon } from '@/lib/ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import type { AccountProvider } from '@/lib/providers/registry';
+import { AccountTile, AccountTileContext } from '@/components/account-tile';
 import { Hint } from '@/components/motion/hint';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -108,8 +109,9 @@ export default function AccountCard({
   const secondaryRef = useRef<HTMLParagraphElement>(null);
 
   const { t } = useI18n();
+  const tile = useContext(AccountTileContext);
   const shownLabel = handle || name;
-  const secondaryLabel = email || customUrl || null;
+  const secondaryLabel = tile === null ? email || customUrl || null : null;
 
   useLayoutEffect(() => {
     if (compact) return;
@@ -135,6 +137,21 @@ export default function AccountCard({
     observer.observe(node);
     return () => observer.disconnect();
   }, [compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin]);
+
+  if (tile !== null) {
+    return (
+      <AccountTile
+        type={type}
+        label={shownLabel}
+        error={error}
+        removeLabel={tile.removeLabel}
+        onRemove={onDisconnect}
+        onReconnect={onReconnect}
+        cardRef={cardRef}
+        labelRef={labelRef}
+      />
+    );
+  }
 
   if (compact) {
     return (

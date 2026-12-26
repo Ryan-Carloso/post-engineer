@@ -19,6 +19,7 @@ import {
 } from '@/lib/api';
 import { useMastodonAccountsQuery } from '@/lib/social-accounts-queries';
 import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } from '@/lib/contracts/providers';
+import type { PublicAccountItem } from '@/lib/providers/registry';
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -111,7 +112,7 @@ interface StoredOAuthAccount extends StoredNameAccount {
   profilePictureUrl?: string;
 }
 
-function StoredOAuthAccountsSection<Account extends StoredOAuthAccount>({ provider, query, oauth }: { provider: OAuthConnectProvider; query: AccountListQuery<Account>; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean } }): ReactNode {
+function StoredOAuthAccountsSection<Account extends PublicAccountItem & StoredOAuthAccount>({ provider, query, oauth }: { provider: OAuthConnectProvider; query: AccountListQuery<Account>; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean } }): ReactNode {
   const connect = useOAuthConnect(provider, oauth);
   return (
     <ProviderAccountsSection
@@ -172,7 +173,7 @@ interface KeyConnectAccountsSectionProps<Account> {
   renderAccount: (account: Account, onDisconnect: (providerAccountId: string, label: string) => void, show: (handle?: string) => void) => ReactNode;
 }
 
-function KeyConnectAccountsSection<Account extends { status?: string }>(props: KeyConnectAccountsSectionProps<Account>): ReactNode {
+function KeyConnectAccountsSection<Account extends PublicAccountItem>(props: KeyConnectAccountsSectionProps<Account>): ReactNode {
   const { t } = useI18n();
   const keys = useKeyConnect({
     endpoint: `/api/${props.prefix}-connect`,

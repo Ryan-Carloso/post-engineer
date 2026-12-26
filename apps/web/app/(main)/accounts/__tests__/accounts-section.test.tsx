@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -187,13 +187,11 @@ vi.mock('@/components/account-card', () => ({
   ),
 }));
 
-import { AccountsSection } from '../accounts-section';
-import { ProviderAccountsSection } from '../provider-accounts-section';
+import { AccountsFrame } from '../accounts-frame';
+import { PROVIDER_SECTIONS } from '../provider-section-list';
 import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
 import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, type OAuthConnectProvider } from '@/lib/contracts/providers';
 import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
-import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
-import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
 import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
@@ -216,6 +214,14 @@ function pickAccounts<Broken, Healthy>(which: AccountPick, broken: Broken, healt
   return which === 'healthy' ? [healthy] : [broken, healthy];
 }
 
+function AccountsSection() {
+  return (
+    <AccountsFrame>
+      {PROVIDER_SECTIONS.map(({ provider, Section }) => <Section key={provider} />)}
+    </AccountsFrame>
+  );
+}
+
 function createWrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Wrapper({ children }: { children: ReactNode }) {
@@ -223,32 +229,6 @@ function createWrapper() {
   }
   Wrapper.displayName = 'AccountsWrapper';
   return Wrapper;
-}
-
-function failEveryAccountList(message: string): void {
-  const failed = { data: undefined, isLoading: false, error: new Error(message), refetch: vi.fn() } as never;
-  vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useInstagramAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useBlueskyAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useLinkedinAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useThreadsAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useFacebookAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(usePinterestAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useTumblrAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useGhostAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useDevtoAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useHashnodeAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
-}
-
-function listFailureEvents(): unknown[][] {
-  return vi.mocked(trackClientEvent).mock.calls.filter((call) => call[0] === ACCOUNT_LIST_FAILED_EVENT);
 }
 
 beforeEach(() => {
@@ -318,31 +298,6 @@ const tumblrOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as un
 
 describe('app/(main)/accounts/page — AccountsPage', () => {
 
-  it('keeps the header and Meta notice on screen while accounts load, without drawing a skeleton', () => {
-    vi.useFakeTimers();
-    try {
-      vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: undefined, isLoading: true, error: null, refetch: vi.fn() });
-      render(<AccountsSection />, { wrapper: createWrapper() });
-      expect(screen.getByTestId('accounts-refresh-profiles')).toBeInTheDocument();
-      expect(screen.getByTestId('meta-restricted-notice')).toBeInTheDocument();
-      expect(screen.queryByRole('status', { name: 'accounts.loading' })).toBeNull();
-      expect(screen.queryAllByText('accounts.connectFirst')).toHaveLength(0);
-      act(() => { vi.advanceTimersByTime(200); });
-      expect(screen.getByRole('status', { name: 'accounts.loading' })).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('fades the sections in once the accounts arrive', () => {
-    vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: undefined, isLoading: true, error: null, refetch: vi.fn() });
-    const { container, rerender } = render(<AccountsSection />, { wrapper: createWrapper() });
-    vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
-    rerender(<AccountsSection />);
-    expect(screen.getAllByRole('button', { name: 'accounts.connectFirst' })).toHaveLength(18);
-    expect(container.querySelector('#networks .animate-fade-in')).not.toBeNull();
-  });
-
   it('shows the Meta restricted-access notice with a WhatsApp link', () => {
     render(<AccountsSection />, { wrapper: createWrapper() });
     const notice = screen.getByTestId('meta-restricted-notice');
@@ -382,36 +337,6 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     render(<AccountsSection />, { wrapper: createWrapper() });
     expect(screen.getByText('@instauser')).toBeTruthy();
     expect(screen.queryByTestId('account-card-remove')).not.toBeInTheDocument();
-  });
-
-  it('lists the connected networks first and the others under their own heading', () => {
-    vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({
-      data: { authenticated: true, accounts: [{ provider: 'telegram', recordId: 't1', providerAccountId: '1', connectedAt: 0, lastUsed: 0 }] },
-      isLoading: false,
-      isError: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    const { container } = render(<AccountsSection />, { wrapper: createWrapper() });
-    const labels = Array.from(container.querySelectorAll('section[data-connected]'), (node) => node.textContent);
-    expect(labels).toHaveLength(18);
-    expect(labels[0]).toContain('accounts.telegramLabel');
-    expect(labels[1]).toContain('accounts.youtubeLabel');
-    const heading = screen.getByRole('heading', { name: 'accounts.availableTitle' });
-    const [connected, firstAvailable] = container.querySelectorAll('section[data-connected]');
-    expect(connected.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(firstAvailable.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
-  });
-
-  it('scrolls to the networks when the link asks for them', () => {
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
-    window.location.hash = '#networks';
-    onTestFinished(() => {
-      window.location.hash = '';
-      scrollIntoView.mockRestore();
-    });
-    render(<AccountsSection />, { wrapper: createWrapper() });
-    expect(scrollIntoView).toHaveBeenCalled();
   });
 
   it('YouTube connect button calls startOAuth', async () => {
@@ -550,71 +475,6 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     await waitFor(() => expect(screen.getByTestId('disconnect-error')).toBeInTheDocument());
     expect(screen.getByTestId('disconnect-error')).toHaveTextContent('accounts.disconnectError');
     expect(reportAccountDisconnectFailed).toHaveBeenCalledWith('youtube', 'threw');
-  });
-
-  it('emits one list-failure event when every section is mounted, and a second section adds none', () => {
-    failEveryAccountList('list failed');
-    const page = render(<AccountsSection />, { wrapper: createWrapper() });
-    expect(listFailureEvents()).toEqual([
-      [ACCOUNT_LIST_FAILED_EVENT, { message: 'list failed' }],
-    ]);
-    page.unmount();
-    render(<AccountsSection />, { wrapper: createWrapper() });
-    render(
-      <ProviderAccountsSection
-        provider="youtube"
-        icon={<span />}
-        labelKey="accounts.youtubeLabel"
-        descriptionKey="accounts.youtubeDescription"
-        query={{ data: undefined, isLoading: false, error: new Error('second section failed'), refetch: vi.fn() }}
-        renderAccount={() => null}
-        onConnect={() => {}}
-      />,
-    );
-    expect(listFailureEvents()).toEqual([
-      [ACCOUNT_LIST_FAILED_EVENT, { message: 'list failed' }],
-    ]);
-  });
-
-  it('reports no list failure when the account list loads', () => {
-    render(<AccountsSection />, { wrapper: createWrapper() });
-    expect(useSocialAccountsQuery).toHaveBeenCalled();
-    expect(listFailureEvents()).toEqual([]);
-  });
-
-  it('leaves list reporting to the page when only a section query carries an error', () => {
-    vi.mocked(useFacebookAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('section only failure'),
-      refetch: vi.fn(),
-    });
-    render(<AccountsSection />, { wrapper: createWrapper() });
-    expect(useFacebookAccountsQuery).toHaveBeenCalled();
-    expect(listFailureEvents()).toEqual([]);
-  });
-
-  it('reports a later failure with a different message as its own event', () => {
-    failEveryAccountList('first outage');
-    const page = render(<AccountsSection />, { wrapper: createWrapper() });
-    expect(listFailureEvents()).toHaveLength(1);
-    failEveryAccountList('second outage');
-    page.rerender(<AccountsSection />);
-    expect(listFailureEvents()).toEqual([
-      [ACCOUNT_LIST_FAILED_EVENT, { message: 'first outage' }],
-      [ACCOUNT_LIST_FAILED_EVENT, { message: 'second outage' }],
-    ]);
-  });
-
-  it('does not report the same failure again when the page is reopened', () => {
-    failEveryAccountList('reopened outage');
-    const page = render(<AccountsSection />, { wrapper: createWrapper() });
-    expect(listFailureEvents()).toHaveLength(1);
-    page.unmount();
-    render(<AccountsSection />, { wrapper: createWrapper() });
-    expect(listFailureEvents()).toEqual([
-      [ACCOUNT_LIST_FAILED_EVENT, { message: 'reopened outage' }],
-    ]);
   });
 
   it('selects an Instagram account with the instagram provider id', () => {

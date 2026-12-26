@@ -401,7 +401,7 @@ export function WordpressConnectDialog({
   );
 }
 
-function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }): ReactNode {
+export function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }): ReactNode {
   return (
     <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive-soft/50 p-5 text-center">
       <InlineFieldError className="mt-0" message={message} />

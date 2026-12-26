@@ -14,7 +14,7 @@ vi.mock('@/lib/session-expiry', async (importOriginal) => ({
 }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-import { AccountsHeader } from '../accounts-header';
+import { RefreshProfilesButton } from '../refresh-profiles-button';
 
 type FetchReply = { ok: boolean; status: number; json: () => Promise<unknown> };
 const fetchMock = vi.fn<(url: string) => Promise<FetchReply>>();
@@ -28,7 +28,7 @@ function renderHeader(): QueryClient {
   queryClient.setQueryData(['social-accounts'], { authenticated: true, accounts: [] });
   render(
     <QueryClientProvider client={queryClient}>
-      <AccountsHeader />
+      <RefreshProfilesButton />
     </QueryClientProvider>,
   );
   return queryClient;
@@ -38,7 +38,7 @@ function button(): HTMLElement {
   return screen.getByTestId('accounts-refresh-profiles');
 }
 
-describe('AccountsHeader refresh button', () => {
+describe('RefreshProfilesButton', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);

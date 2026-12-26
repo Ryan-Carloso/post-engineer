@@ -1,5 +1,5 @@
 export const accountsI18nEn = {
-  title: 'Connected networks',
+  title: 'Other accounts',
   metaRestrictedTitle: 'Instagram, Threads and Facebook are restricted for now',
   metaRestrictedHint: 'Meta has not approved this site for production yet, so these networks are not self-serve. Talk to us on WhatsApp and we enable access manually.',
   youtubeLabel: 'YouTube',
@@ -27,7 +27,6 @@ export const accountsI18nEn = {
   tokenInvalid: 'Invalid token — reconnect.',
   reconnect: 'Reconnect',
   connectAction: 'Connect',
-  availableTitle: 'Connect other networks',
   connectFirst: 'Connect an account',
   notConfigured: 'Not configured on this server',
   connectAnother: '+ Connect another account',

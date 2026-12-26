@@ -1,6 +1,9 @@
+import { missingNetwork, mockPersonaWithoutNetworks, otherAccounts } from '../support/persona-network';
+
 describe('Accounts — UI', () => {
   beforeEach(() => {
     cy.loginE2EUser();
+    mockPersonaWithoutNetworks();
 
     cy.intercept('GET', '**/auth/v1/user*', {
       statusCode: 200,
@@ -8,7 +11,7 @@ describe('Accounts — UI', () => {
     }).as('getSession');
   });
 
-  it('renderiza o mesmo slot de conexão para todas as redes', () => {
+  it('oferece à persona cada rede que falta e deixa o Kick nas outras contas', () => {
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
       body: { authenticated: true, accounts: [], message: 'ok' },
@@ -17,8 +20,9 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('h2', 'Redes conectadas').scrollIntoView().should('be.visible');
-    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 18);
+    cy.contains('Faltam 17 redes').should('be.visible');
+    cy.get('[data-testid="persona-missing-networks"] button').should('have.length', 17);
+    otherAccounts().find('button[aria-label="Conectar uma conta"]').should('have.length', 1);
   });
 
   it('mostra o badge de RC a regenerar numa conta 3Speak pausada', () => {
@@ -71,11 +75,7 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('section', 'Publique posts com imagens ou vídeos em sites WordPress auto-hospedados.')
-      .scrollIntoView()
-      .within(() => {
-        cy.get('button[aria-label="Conectar uma conta"]').click();
-      });
+    missingNetwork('WordPress').click();
     cy.contains('h2', 'Conectar WordPress').should('be.visible');
     cy.get('[data-testid="wordpress-connect-button"]').should('be.disabled');
     cy.get('[data-testid="wordpress-site-url-input"]').type('https://example.com/blog');
@@ -162,7 +162,7 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.get('button[aria-label="Conectar uma conta"]').first().click();
+    missingNetwork('YouTube').click();
     cy.contains('Não foi possível iniciar o OAuth.').should('be.visible');
   });
 
@@ -178,7 +178,7 @@ describe('Accounts — UI', () => {
 
     cy.visit('/accounts');
     cy.wait('@getAccounts');
-    cy.get('button[aria-label="Conectar uma conta"]').eq(2).click();
+    missingNetwork('Bluesky').click();
     cy.get('[role=dialog]').should('be.visible');
     cy.get('[data-testid=bluesky-handle-input]').type('meu.bsky.social');
     cy.get('[data-testid=bluesky-password-input]').type('xxxx-xxxx-xxxx');
@@ -290,8 +290,8 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('h2', 'Redes conectadas').scrollIntoView().should('be.visible');
-    cy.get('button[aria-label="Conectar uma conta"]').first().scrollIntoView().should('be.visible');
+    missingNetwork('YouTube').should('be.visible');
+    otherAccounts().should('be.visible');
     cy.window().then((browserWindow) => {
       expect(browserWindow.document.documentElement.scrollWidth).to.be.at.most(browserWindow.innerWidth);
     });
@@ -350,15 +350,15 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('section', 'LinkedIn').scrollIntoView().within(() => {
+    otherAccounts().contains('section', 'LinkedIn').scrollIntoView().within(() => {
       cy.contains('h3', 'Ada Lovelace').should('exist');
       cy.contains('h3', 'Acme').should('exist');
     });
-    cy.contains('section', 'LinkedIn').then(($section) => {
+    otherAccounts().contains('section', 'LinkedIn').then(($section) => {
       expect($section.text()).to.not.contain('Perfil');
       expect($section.text()).to.not.contain('Página');
     });
-    cy.contains('section', 'Threads').scrollIntoView().within(() => {
+    otherAccounts().contains('section', 'Threads').scrollIntoView().within(() => {
       cy.contains('h3', 'ana.threads').should('exist');
     });
 
