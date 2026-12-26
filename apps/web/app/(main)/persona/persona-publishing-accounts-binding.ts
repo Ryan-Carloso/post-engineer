@@ -64,3 +64,25 @@ export function connectedIdsByProvider(
   }
   return connected;
 }
+
+export async function savePublishingAccounts(
+  personaId: string,
+  accounts: PublishingBinding,
+  saveError: string,
+): Promise<void> {
+  const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ accounts }),
+  });
+  if (!res.ok) notifyIfSessionExpired(res);
+  let body: BindingResponse;
+  try {
+    body = (await res.json()) as BindingResponse;
+  } catch {
+    throw new Error(saveError);
+  }
+  if (!res.ok || body.success !== true) {
+    throw new Error(typeof body.error === 'string' && body.error !== '' ? body.error : saveError);
+  }
+}

@@ -14,12 +14,12 @@ function refreshStatus(mutation: ReturnType<typeof useRefreshAccountProfilesMuta
   return mutation.data.success ? 'done' : 'error';
 }
 
-export function AccountsHeader(): React.ReactElement {
+export function RefreshProfilesButton(): React.ReactElement {
   const { t } = useI18n();
   const mutation = useRefreshAccountProfilesMutation();
   const status = refreshStatus(mutation);
-  const refreshColumn = (
-    <div className="flex w-full flex-col items-start gap-1 sm:w-auto sm:items-end">
+  return (
+    <div className="flex flex-col items-start gap-1 sm:items-end">
       <Button
         type="button"
         variant="ghost"
@@ -41,11 +41,5 @@ export function AccountsHeader(): React.ReactElement {
         {status === 'error' && t('accounts.refreshProfilesError')}
       </p>
     </div>
-  );
-  return (
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-2xl font-semibold tracking-tight text-ink">{t('accounts.title')}</h2>
-      {refreshColumn}
-    </header>
   );
 }

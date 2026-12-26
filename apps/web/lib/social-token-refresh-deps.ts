@@ -16,6 +16,7 @@ import { refreshFanvueTokenFromPayload } from '@/lib/fanvue';
 import { refreshPinterestTokenFromPayload } from '@/lib/pinterest';
 import { refreshYoutubeTokenFromPayload } from '@/lib/youtube';
 import { refreshTumblrTokenFromPayload } from '@/lib/tumblr';
+import { recordAccountBreakReason } from '@/lib/account-break-reason';
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 
 export function createTokenRefreshDeps(now: () => Date = () => new Date()): TokenRefreshDeps {
@@ -43,6 +44,7 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
     reportBroken: async (candidate, error) => {
       try {
         await markAccountNeedsReconnect(candidate.userId, candidate.provider, candidate.providerAccountId);
+        await recordAccountBreakReason(candidate.userId, candidate.provider, candidate.providerAccountId, error);
         await notifyAccountBreak({
           userId: candidate.userId,
           provider: candidate.provider,

@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { NEW_POST_HREF } from './day-section';
+import { NEW_POST_HREF } from './new-post-href';
 
 export interface StartProgress {
   network: boolean;

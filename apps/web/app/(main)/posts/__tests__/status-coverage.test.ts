@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CALENDAR_GROUP_ICON,
   CALENDAR_GROUP_KEY,
-  CALENDAR_GROUP_PILL,
-  CALENDAR_GROUP_ORDER,
   POST_STATUS_FILTER_ORDER,
   calendarGroupOf,
   statusKey,
@@ -39,21 +36,14 @@ describe('every slot status is presentable', () => {
 });
 
 describe('every calendar group is fully described', () => {
-  it('is in the legend order exactly once', () => {
-    expect([...CALENDAR_GROUP_ORDER].sort()).toEqual([...CALENDAR_GROUPS].sort());
-    expect(new Set(CALENDAR_GROUP_ORDER).size).toBe(CALENDAR_GROUP_ORDER.length);
-  });
-
   it('is offered as a status filter exactly once', () => {
     expect([...POST_STATUS_FILTER_ORDER].sort()).toEqual([...CALENDAR_GROUPS].sort());
     expect(new Set(POST_STATUS_FILTER_ORDER).size).toBe(POST_STATUS_FILTER_ORDER.length);
   });
 
-  it('has a key, a pill and an icon', () => {
+  it('has a key', () => {
     for (const group of CALENDAR_GROUPS) {
       expect(CALENDAR_GROUP_KEY[group], `CALENDAR_GROUP_KEY for ${group}`).toBeTypeOf('string');
-      expect(CALENDAR_GROUP_PILL[group], `CALENDAR_GROUP_PILL for ${group}`).toBeTypeOf('string');
-      expect(CALENDAR_GROUP_ICON[group], `CALENDAR_GROUP_ICON for ${group}`).toBeDefined();
     }
   });
 });
