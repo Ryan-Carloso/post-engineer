@@ -73,7 +73,7 @@ function youtubeOrLinkedin(url: string, headers: Headers): Response | null {
     return json({ value: { video: 'urn:li:video:1', uploadToken: '', uploadInstructions } });
   }
   if (url.startsWith('https://li.example/')) return new Response(null, { status: 200, headers: { ETag: 'e' } });
-  if (url.includes('api.linkedin.com')) return json({ id: 'urn:li:share:1' }, 201, { 'x-restli-id': 'urn:li:share:1' });
+  if (new URL(url).hostname === 'api.linkedin.com') return json({ id: 'urn:li:share:1' }, 201, { 'x-restli-id': 'urn:li:share:1' });
   return null;
 }
 
@@ -82,9 +82,9 @@ function otherNetworks(url: string): Response {
   if (url.includes('uploadVideo')) return url.includes('rumble') ? json({ video_id: 'v' }) : json({ jobId: 'j' });
   if (url.includes('getJobStatus')) return json({ jobStatus: { state: 'JOB_STATE_COMPLETED', blob: { ref: 'b' } } });
   if (url.includes('createRecord')) return json({ uri: 'at://x/y/z', cid: 'c' });
-  if (url.includes('rumble.com')) return json({ success: true, video_id: 'v' });
-  if (url.includes('api.telegram.org')) return json({ ok: true, result: { message_id: 1, chat: { id: 1 } } });
-  if (url.includes('api.tumblr.com')) return json({ meta: { status: 201 }, response: { id: '7', id_string: '7' } }, 201);
+  if (new URL(url).hostname === 'rumble.com') return json({ success: true, video_id: 'v' });
+  if (new URL(url).hostname === 'api.telegram.org') return json({ ok: true, result: { message_id: 1, chat: { id: 1 } } });
+  if (new URL(url).hostname === 'api.tumblr.com') return json({ meta: { status: 201 }, response: { id: '7', id_string: '7' } }, 201);
   if (url.includes('/api/v2/instance')) {
     return json({
       domain: 'social.example',
