@@ -17,8 +17,8 @@ interface RangePayload {
   truncated?: boolean;
 }
 
-export async function fetchScheduleRange(from: string, to: string): Promise<ScheduleRange> {
-  const params = new URLSearchParams({ from, to });
+export async function fetchScheduleRange(from: string, to: string, mediaUrls = true): Promise<ScheduleRange> {
+  const params = new URLSearchParams({ from, to, mediaUrls: String(mediaUrls) });
   const response = await fetch(`/api/schedule/status?${params.toString()}`);
   const data: RangePayload | null = await response.json().catch(() => null);
   if (!response.ok || !data?.success || !Array.isArray(data.slots)) {
@@ -27,11 +27,11 @@ export async function fetchScheduleRange(from: string, to: string): Promise<Sche
   return { slots: data.slots.map(mapSlot), truncated: data.truncated === true };
 }
 
-export function scheduleRangeQueryOptions(monthKey: string, from: string, to: string) {
+export function scheduleRangeQueryOptions(monthKey: string, from: string, to: string, mediaUrls = true) {
   return {
-    queryKey: ['schedule-range', monthKey, from, to] as const,
+    queryKey: ['schedule-range', monthKey, from, to, mediaUrls] as const,
     queryFn: async ({ client }: { client: QueryClient }) => {
-      const range = await fetchScheduleRange(from, to);
+      const range = await fetchScheduleRange(from, to, mediaUrls);
       if (range.slots.length > 0) client.setQueryData(HAS_ANY_POST_KEY, true);
       return range;
     },
@@ -43,9 +43,9 @@ export function scheduleRangeQueryOptions(monthKey: string, from: string, to: st
   };
 }
 
-export function useScheduleRangeQuery(monthKey: string, from: string, to: string, enabled: boolean) {
+export function useScheduleRangeQuery(monthKey: string, from: string, to: string, enabled: boolean, mediaUrls = true) {
   return useQuery<ScheduleRange>({
-    ...scheduleRangeQueryOptions(monthKey, from, to),
+    ...scheduleRangeQueryOptions(monthKey, from, to, mediaUrls),
     enabled,
   });
 }

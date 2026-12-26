@@ -233,7 +233,7 @@ describe('api', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fetch).toHaveBeenCalledWith('/api/schedule/status?limit=200');
+    expect(fetch).toHaveBeenCalledWith('/api/schedule/status?mediaUrls=false&limit=200');
   });
 
   it('useScheduleStatusQuery omits the limit param when no limit is given', async () => {
@@ -243,7 +243,7 @@ describe('api', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fetch).toHaveBeenCalledWith('/api/schedule/status');
+    expect(fetch).toHaveBeenCalledWith('/api/schedule/status?mediaUrls=false');
   });
 
   it('useSessionQuery loads the session', async () => {
@@ -730,7 +730,7 @@ describe('api', () => {
       const { fetchScheduleStatus } = await import('@/lib/api');
       const result = await fetchScheduleStatus(1);
 
-      expect(fetch).toHaveBeenCalledWith('/api/schedule/status?limit=1');
+      expect(fetch).toHaveBeenCalledWith('/api/schedule/status?mediaUrls=false&limit=1');
       expect(result.hasAnyPost).toBe(true);
     });
 

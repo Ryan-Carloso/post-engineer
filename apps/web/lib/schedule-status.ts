@@ -74,8 +74,9 @@ export async function fetchScheduleStatus(limit?: number): Promise<{
   hasAnyPost: boolean;
   hasPublishing?: boolean;
 }> {
-  const url = typeof limit === 'number' ? `/api/schedule/status?limit=${limit}` : '/api/schedule/status';
-  const response = await fetch(url);
+  const params = new URLSearchParams({ mediaUrls: 'false' });
+  if (typeof limit === 'number') params.set('limit', String(limit));
+  const response = await fetch(`/api/schedule/status?${params.toString()}`);
   const data: ScheduleStatusPayload | null = await response.json().catch(() => null);
   if (!response.ok || !data?.success) throw new HttpStatusError('Failed to fetch schedule status', response.status);
   const upcoming = (data.upcoming ?? []).map(mapSlot);

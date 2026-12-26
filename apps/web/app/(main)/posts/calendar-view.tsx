@@ -142,7 +142,7 @@ function usePeriodSlots(period: CalendarPeriod, joins: PostJoins, filters: PostF
     [mode, startKey, year, month, locale],
   );
   const range = useMemo(() => gridRange(weeks), [weeks]);
-  const query = useScheduleRangeQuery(mode === 'week' ? `week-${startKey}` : monthKey(year, month), range.from, range.to, true);
+  const query = useScheduleRangeQuery(mode === 'week' ? `week-${startKey}` : monthKey(year, month), range.from, range.to, true, false);
   const slots = query.isPlaceholderData ? undefined : query.data?.slots;
   useJoinsCoverSlots(slots, joins);
   const { passes } = filters;
