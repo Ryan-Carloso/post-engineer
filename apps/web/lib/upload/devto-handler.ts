@@ -86,6 +86,59 @@ interface PublishDevtoAccountInput {
   signal: AbortSignal | undefined;
 }
 
+const DEVTO_WRITE_MAX_ATTEMPTS = 4;
+const DEVTO_WRITE_RETRY_FALLBACK_SECONDS = 1;
+const DEVTO_WRITE_RETRY_MAX_SECONDS = 5;
+const DEVTO_WRITE_RETRY_CUSHION_MS = 200;
+
+function devtoAbortError(signal: AbortSignal): Error {
+  if (signal.reason instanceof Error) return signal.reason;
+  return Object.assign(new Error('The operation was aborted'), { name: 'AbortError', code: 'ABORT_ERR' });
+}
+
+function shortDevtoRetryDelayMs(error: unknown): number | null {
+  if (!(error instanceof DevtoError) || error.code !== 'rate_limited') return null;
+  const retryAfter = error.retryAfterSeconds;
+  if (retryAfter !== undefined && retryAfter > DEVTO_WRITE_RETRY_MAX_SECONDS) return null;
+  const seconds = retryAfter !== undefined && retryAfter > 0 ? retryAfter : DEVTO_WRITE_RETRY_FALLBACK_SECONDS;
+  return Math.ceil(seconds * 1000) + DEVTO_WRITE_RETRY_CUSHION_MS;
+}
+
+function waitForDevtoRetry(delayMs: number, signal: AbortSignal | undefined): Promise<void> {
+  if (signal === undefined) {
+    return new Promise((resolve) => {
+      setTimeout(resolve, delayMs);
+    });
+  }
+  if (signal.aborted) return Promise.reject(devtoAbortError(signal));
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(devtoAbortError(signal));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function withShortDevtoRateLimitRetry<T>(
+  operation: () => Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const delayMs = shortDevtoRetryDelayMs(error);
+      if (delayMs === null || attempt >= DEVTO_WRITE_MAX_ATTEMPTS) throw error;
+      await waitForDevtoRetry(delayMs, signal);
+    }
+  }
+}
+
 async function publishDevtoAccount(input: PublishDevtoAccountInput): Promise<DevtoAccountResult> {
   const { supabase, ownerUserId, accountId, title, description, image, signal } = input;
   try {
@@ -95,19 +148,27 @@ async function publishDevtoAccount(input: PublishDevtoAccountInput): Promise<Dev
       rememberDeadCredential('devto', accountId, ownerUserId);
       return accountFailure(accountId, 'Dev.to API key not found', 'token_missing');
     }
-    const uploaded = await uploadDevtoImage({
-      apiKey,
-      file: new Blob([image.buffer], { type: image.contentType }),
-      filename: image.filename,
-      ...(signal === undefined ? {} : { signal }),
-    });
-    const article = await createDevtoArticle({
-      apiKey,
-      title,
-      description,
-      mainImageUrl: uploaded.url,
-      ...(signal === undefined ? {} : { signal }),
-    });
+    const uploaded = await withShortDevtoRateLimitRetry(
+      () =>
+        uploadDevtoImage({
+          apiKey,
+          file: new Blob([image.buffer], { type: image.contentType }),
+          filename: image.filename,
+          ...(signal === undefined ? {} : { signal }),
+        }),
+      signal,
+    );
+    const article = await withShortDevtoRateLimitRetry(
+      () =>
+        createDevtoArticle({
+          apiKey,
+          title,
+          description,
+          mainImageUrl: uploaded.url,
+          ...(signal === undefined ? {} : { signal }),
+        }),
+      signal,
+    );
     await touchSocialAccount(supabase, ownerUserId, 'devto', accountId);
     return {
       accountId,

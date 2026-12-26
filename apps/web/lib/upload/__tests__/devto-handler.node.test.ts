@@ -387,4 +387,114 @@ describe('handleDevtoUpload', () => {
     expect(res.success).toBe(false);
     expect(res.results[0]).toMatchObject({ accountId: 'acct-1', success: false });
   });
+
+  it('retries the article POST after a short 429 Retry-After and succeeds without re-uploading the image', async () => {
+    vi.useFakeTimers();
+    try {
+      let articleAttempts = 0;
+      recordFetch((url) => {
+        if (url === 'https://dev.to/api/images') {
+          return jsonResponse({ url: 'https://media2.dev.to/uploaded/cover.png' }, 201);
+        }
+        if (url === 'https://dev.to/api/articles') {
+          articleAttempts += 1;
+          if (articleAttempts === 1) return jsonResponse({ error: 'slow down' }, 429, { 'retry-after': '1' });
+          return jsonResponse(
+            { id: 987, url: 'https://dev.to/alice/my-devto-article-2j5', slug: 'my-devto-article-2j5' },
+            201,
+          );
+        }
+        return jsonResponse({ error: 'unexpected' }, 500);
+      });
+
+      const pending = handleDevtoUpload(formData(), USER_ID);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1200);
+      const res = await pending;
+
+      expect(res).toEqual({
+        success: true,
+        results: [
+          {
+            accountId: 'acct-1',
+            success: true,
+            postId: '987',
+            permalink: 'https://dev.to/alice/my-devto-article-2j5',
+          },
+        ],
+      });
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/images')).toHaveLength(1);
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/articles')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries a short 429 on the image upload and then creates the article', async () => {
+    vi.useFakeTimers();
+    try {
+      let uploadAttempts = 0;
+      recordFetch((url) => {
+        if (url === 'https://dev.to/api/images') {
+          uploadAttempts += 1;
+          if (uploadAttempts === 1) return jsonResponse({ error: 'slow down' }, 429, { 'retry-after': '1' });
+          return jsonResponse({ url: 'https://media2.dev.to/uploaded/cover.png' }, 201);
+        }
+        if (url === 'https://dev.to/api/articles') {
+          return jsonResponse(
+            { id: 987, url: 'https://dev.to/alice/my-devto-article-2j5', slug: 'my-devto-article-2j5' },
+            201,
+          );
+        }
+        return jsonResponse({ error: 'unexpected' }, 500);
+      });
+
+      const pending = handleDevtoUpload(formData(), USER_ID);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1200);
+      const res = await pending;
+
+      expect(res.success).toBe(true);
+      expect(calls.map((call) => call.url)).toEqual([
+        'https://dev.to/api/images',
+        'https://dev.to/api/images',
+        'https://dev.to/api/articles',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up with upload_limit after repeated short 429 responses on the article POST', async () => {
+    vi.useFakeTimers();
+    try {
+      recordFetch((url) => {
+        if (url === 'https://dev.to/api/images') return jsonResponse({ url: 'https://media2.dev.to/a.png' }, 201);
+        return jsonResponse({ error: 'slow down' }, 429, { 'retry-after': '1' });
+      });
+
+      const pending = handleDevtoUpload(formData(), USER_ID);
+      for (let wait = 0; wait < 3; wait += 1) {
+        await vi.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1200);
+      }
+      const res = await pending;
+
+      expect(res).toMatchObject({
+        success: false,
+        results: [
+          {
+            accountId: 'acct-1',
+            success: false,
+            errorCode: 'upload_limit',
+            retryAfterSeconds: 1,
+          },
+        ],
+      });
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/articles')).toHaveLength(4);
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/images')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
