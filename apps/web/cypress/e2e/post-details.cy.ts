@@ -147,7 +147,7 @@ describe('Post details page', () => {
   it('deletes the post after holding the button and goes back to the list', () => {
     cy.intercept('DELETE', '/api/schedule/slots/*', { success: true }).as('deleteSlot');
 
-    cy.contains('button', /Apagar|Delete/).trigger('pointerdown', { button: 0 });
+    cy.contains('button', /Segure para apagar|Hold to delete/).trigger('pointerdown', { button: 0 });
 
     cy.wait('@deleteSlot');
     cy.url().should('match', /\/posts$/);

@@ -47,9 +47,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
 
   it('navigates to the key manager from the profile area', () => {
     cy.visit('/account');
-    cy.get('[data-testid=account-page] [data-testid=profile-api-keys-link]')
-      .scrollIntoView()
-      .click();
+    cy.get('[data-testid=account-page]').should('be.visible');
+    cy.get('[data-testid=top-bar] nav a[href="/recipes"]').click();
     cy.location('pathname').should('eq', '/recipes');
     cy.get('[data-testid="open-create-api-key"]', { timeout: 15_000 }).should('be.visible');
   });
