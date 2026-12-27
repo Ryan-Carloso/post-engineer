@@ -1,13 +1,8 @@
 export const personaKitStrings = {
   personaKit: {
     back: 'Canais',
-    saved: 'Alterações salvas.',
     notFound: 'Persona não encontrada.',
-    edit: 'Editar',
-    viewResults: 'Ver resultados',
     otherNetworks: 'Outras redes ({count})',
-    profile: 'Perfil',
-    manageNetworks: 'Gerenciar',
     results: 'Resultados',
     metricLabel: 'Métrica',
     periodLabel: 'Período',
@@ -24,6 +19,5 @@ export const personaKitStrings = {
     dataThrough: 'dados até {date}',
     revenue: 'Receita',
     whop: 'Vendas no Whop',
-    unsaved: 'Você tem mudanças não salvas',
   },
 };

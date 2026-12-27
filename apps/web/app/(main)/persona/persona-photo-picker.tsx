@@ -13,7 +13,7 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_PHOTO_MB = MAX_PHOTO_BYTES / (1024 * 1024);
 const ACCEPT = ALLOWED_PHOTO_MIME_TYPES.join(',');
 
-function usePersonaPhoto() {
+export const PersonaPhotoPicker = () => {
   const photo = usePersonaStore((s) => s.photo);
   const storedPhotoUrl = usePersonaStore((s) => s.storedPhotoUrl);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -43,38 +43,6 @@ function usePersonaPhoto() {
   const shownUrl = preview ?? storedPhotoUrl;
   const input = <input ref={inputRef} type="file" accept={ACCEPT} onChange={handlePick} className="hidden" aria-hidden="true" tabIndex={-1} />;
 
-  return { t, photo, shownUrl, error, input, openPicker: () => inputRef.current?.click() };
-}
-
-export const PersonaPhotoRow = () => {
-  const { t, photo, shownUrl, error, input, openPicker } = usePersonaPhoto();
-  return (
-    <div data-error-field="avatar">
-      {input}
-      <div className="flex items-center gap-3">
-        {shownUrl === null ? (
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-muted-text [&_svg]:size-5"><ImageIcon /></span>
-        ) : (
-          <Image src={shownUrl} alt="" width={40} height={40} unoptimized className="size-10 shrink-0 rounded-lg object-cover" />
-        )}
-        <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{photo ? photo.name : t('persona.photoLabel')}</p>
-        <Button type="button" variant="outline" className="h-8 min-h-0 px-3 text-xs" onClick={openPicker}>
-          {t('persona.photoUpload')}
-        </Button>
-      </div>
-      {photo ? (
-        <Button type="button" variant="ghost" className="mt-2 h-8 min-h-0 px-3 text-xs text-muted-text" onClick={() => usePersonaStore.getState().setPhoto(null)}>
-          {t('persona.photoRemove')}
-        </Button>
-      ) : null}
-      {error ? <InlineFieldError message={error} /> : null}
-    </div>
-  );
-};
-
-export const PersonaPhotoPicker = () => {
-  const { t, photo, shownUrl, error, input, openPicker } = usePersonaPhoto();
-
   return (
     <div className="mt-4">
       {input}
@@ -98,7 +66,7 @@ export const PersonaPhotoPicker = () => {
           </div>
           <button
             type="button"
-            onClick={openPicker}
+            onClick={() => inputRef.current?.click()}
             className="text-xs font-medium text-accent hover:underline"
           >
             {t('persona.photoUpload')}
@@ -117,7 +85,7 @@ export const PersonaPhotoPicker = () => {
         <Button
           type="button"
           variant="ghost"
-          onClick={openPicker}
+          onClick={() => inputRef.current?.click()}
           className="group h-auto min-h-40 w-full flex-col gap-3 rounded-xl border-2 border-dashed border-line bg-card px-6 py-8 text-sm font-medium whitespace-normal text-ink-soft hover:border-accent/60 hover:bg-destructive-soft/30"
         >
           <span className="flex size-12 items-center justify-center rounded-full bg-sunken text-muted-text transition-colors group-hover:bg-destructive-soft group-hover:text-accent">

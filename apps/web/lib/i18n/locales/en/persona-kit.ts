@@ -1,13 +1,8 @@
 export const personaKitStrings = {
   personaKit: {
     back: 'Channels',
-    saved: 'Changes saved.',
     notFound: 'Persona not found.',
-    edit: 'Edit',
-    viewResults: 'View results',
     otherNetworks: 'Other networks ({count})',
-    profile: 'Profile',
-    manageNetworks: 'Manage',
     results: 'Results',
     metricLabel: 'Metric',
     periodLabel: 'Period',
@@ -24,6 +19,5 @@ export const personaKitStrings = {
     dataThrough: 'data up to {date}',
     revenue: 'Revenue',
     whop: 'Whop sales',
-    unsaved: 'You have unsaved changes',
   },
 };
