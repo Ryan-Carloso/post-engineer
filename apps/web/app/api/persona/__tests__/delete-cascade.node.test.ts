@@ -96,6 +96,7 @@ function makeClient(
   deleteErrorOn?: string,
   removeError: unknown = null,
   deleteNoopOn?: string,
+  deleteNullCountOn?: string,
 ) {
   const deletes: string[] = [];
   const from = (table: string) => {
@@ -146,6 +147,16 @@ function makeClient(
               resolve({ data: [], error: null, count: 0 });
               return;
             }
+            if (deleteNullCountOn === table) {
+              const doomedNull = (tables[table] ?? []).filter((row) =>
+                delPredicates.every((p) => p(row)),
+              );
+              tables[table] = (tables[table] ?? []).filter(
+                (row) => !delPredicates.every((p) => p(row)),
+              );
+              resolve({ data: doomedNull.slice(0, SERVER_ROW_CAP), error: null, count: null });
+              return;
+            }
             const doomed = (tables[table] ?? []).filter((row) =>
               delPredicates.every((p) => p(row)),
             );
@@ -186,9 +197,10 @@ function setup(
   isApiKey = false,
   removeError: unknown = null,
   deleteNoopOn?: string,
+  deleteNullCountOn?: string,
 ) {
   const t = tables ?? baseTables();
-  const { client, deletes, removed } = makeClient(t, deleteErrorOn, removeError, deleteNoopOn);
+  const { client, deletes, removed } = makeClient(t, deleteErrorOn, removeError, deleteNoopOn, deleteNullCountOn);
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
@@ -496,6 +508,20 @@ describe('DELETE /api/persona cascade', () => {
       expect.anything(),
     );
     expect(tables.scheduled_posts.some((r) => r.id === 'slot-1')).toBe(true);
+    expect(tables.personas.some((r) => r.id === PERSONA_ID)).toBe(true);
+  });
+
+  it('fails with the missing-total error when a post delete returns no count', async () => {
+    const { tables } = setup(undefined, undefined, false, null, undefined, 'scheduled_posts');
+
+    const response = await del(PERSONA_ID);
+
+    expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[api/persona] cascade delete failed at scheduled_posts',
+      expect.objectContaining({ message: 'post delete came back without a total' }),
+      expect.anything(),
+    );
     expect(tables.personas.some((r) => r.id === PERSONA_ID)).toBe(true);
   });
 

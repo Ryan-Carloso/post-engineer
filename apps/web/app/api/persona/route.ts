@@ -248,8 +248,11 @@ async function deleteSlotsByIds(
       .eq('user_id', userId)
       .select('id, status, media_kind, media_ref, thumbnail_upload_id');
     if (slotsError) return { failure: fail('scheduled_posts', slotsError, deleted) };
-    deleted += slotsCount ?? 0;
-    if ((slotsCount ?? 0) > deletedSlots.length) {
+    if (slotsCount === null) {
+      return { failure: fail('scheduled_posts', new Error('post delete came back without a total'), deleted) };
+    }
+    deleted += slotsCount;
+    if (slotsCount > deletedSlots.length) {
       logger.warn('[api/persona] some deleted posts were not returned; their stored files stay', {
         persona_id: personaId,
         slotsDeleted: deleted,
