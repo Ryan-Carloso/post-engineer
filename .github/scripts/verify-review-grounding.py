@@ -594,10 +594,7 @@ def main(argv: list[str] | None = None) -> int:
     if unverified:
         parts.append(render_unverified(unverified))
     if tail.strip():
-        if kept:
-            parts.append(double_proof.recompute_verdict(tail.strip(), blocking))
-        else:
-            parts.append(tail.strip())
+        parts.append(double_proof.recompute_verdict(tail.strip(), blocking) if kept else tail.strip())
     body = "\n\n".join(parts) + "\n"
     if not kept:
         _write_not_reviewed(dst, body)
