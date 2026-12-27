@@ -11,7 +11,7 @@ concurrency:
 env:
   REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
-  REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905,groq/minimaxai/minimax-m2.7,groq/openai/gpt-oss-120b
+  REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905
 
 jobs:
   review:
@@ -320,7 +320,7 @@ jobs:
           else
             echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
           fi
-          groq_models="${REVIEW_GROQ_MODELS:-groq/moonshotai/kimi-k2-instruct-0905,groq/minimaxai/minimax-m2.7,groq/openai/gpt-oss-120b}"
+          groq_models="${REVIEW_GROQ_MODELS:-groq/moonshotai/kimi-k2-instruct-0905}"
           if [ -n "${GROQ_API_KEY:-}" ]; then
             export REVIEW_MODELS="$REVIEW_MODELS,$groq_models"
             echo "GROQ_API_KEY is set; Groq models join the free race: $groq_models"

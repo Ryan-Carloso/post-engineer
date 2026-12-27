@@ -226,7 +226,7 @@ def test_no_head_start_and_no_go_claim_when_key_is_missing():
 
 
 GROQ_KEY = "groq-test-value"
-GROQ_MODELS = "groq/moonshotai/kimi-k2-instruct-0905,groq/minimaxai/minimax-m2.7,groq/openai/gpt-oss-120b"
+GROQ_MODELS = "groq/moonshotai/kimi-k2-instruct-0905"
 
 
 @pytest.mark.parametrize(
@@ -328,7 +328,6 @@ def test_groq_models_are_skipped_without_its_key_and_the_skip_is_logged():
     ("model", "expected"),
     [
         ("groq/moonshotai/kimi-k2-instruct-0905", "free"),
-        ("groq/openai/gpt-oss-120b", "free"),
         ("opencode/flint-v1.1-free", "free"),
         ("opencode-go/iceman-contributor-free", "free"),
         ("opencode-go/beam-contributor", "paid"),
