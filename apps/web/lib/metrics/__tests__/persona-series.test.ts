@@ -98,6 +98,7 @@ describe('aggregateWhopSales', () => {
     ], days, true);
     expect(result).toEqual({
       connected: true,
+      days: ['2026-12-09', '2026-12-10'],
       sales: [1, 2],
       totalSales: 3,
       revenue: [
@@ -108,7 +109,7 @@ describe('aggregateWhopSales', () => {
   });
 
   it('reports an honest zero when nothing was sold', () => {
-    expect(aggregateWhopSales([], days, false)).toEqual({ connected: false, sales: [0, 0], totalSales: 0, revenue: [] });
+    expect(aggregateWhopSales([], days, false)).toEqual({ connected: false, days: ['2026-12-09', '2026-12-10'], sales: [0, 0], totalSales: 0, revenue: [] });
   });
 });
 

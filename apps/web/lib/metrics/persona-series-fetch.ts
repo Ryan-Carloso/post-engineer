@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { WhopStore, type WhopLedgerRow } from '@/lib/whop/whop-store';
 import { PERSONA_SERIES_PERIOD_DAYS, type PersonaSeriesQuery, type PersonaSeriesResponse } from './metrics-query';
 import { loadLivePosts, youtubeSeriesFor } from './live-counts-store';
-import { aggregatePersonaSeries, aggregateWhopSales } from './persona-series';
+import { aggregatePersonaSeries, aggregateWhopSales, personaSeriesDays } from './persona-series';
 
 export type PersonaSeriesComputed = Omit<PersonaSeriesResponse, 'success' | 'period'>;
 
@@ -30,12 +30,13 @@ export async function fetchPersonaSeries(
   const today = new Date().toISOString().slice(0, 10);
   const computed = aggregatePersonaSeries(series, periodDays, today);
 
+  const whopDays = personaSeriesDays(periodDays, today);
   const store = new WhopStore();
   const owned = await store.personaIdsOwnedBy(userId, [query.personaId]);
   if (owned.length === 0) {
-    return { ...computed, whop: aggregateWhopSales([], computed.days, false) };
+    return { ...computed, whop: aggregateWhopSales([], whopDays, false) };
   }
   const connection = await store.connectionForPersona(query.personaId);
-  const rows = await allSalesRows(store, owned, `${computed.days[0]}T00:00:00.000Z`);
-  return { ...computed, whop: aggregateWhopSales(rows, computed.days, connection !== null) };
+  const rows = await allSalesRows(store, owned, `${whopDays[0]}T00:00:00.000Z`);
+  return { ...computed, whop: aggregateWhopSales(rows, whopDays, connection !== null) };
 }

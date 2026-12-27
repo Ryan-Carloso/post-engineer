@@ -75,6 +75,7 @@ export type PersonaSeriesPostView = z.infer<typeof PersonaSeriesPostSchema>;
 
 const PersonaSeriesWhopSchema = z.object({
   connected: z.boolean(),
+  days: z.array(z.string()),
   sales: z.array(z.number().int().nonnegative()),
   totalSales: z.number().int().nonnegative(),
   revenue: z.array(z.object({ currency: z.string(), gross: z.string() })),

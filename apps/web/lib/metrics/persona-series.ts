@@ -150,5 +150,5 @@ export function aggregateWhopSales(
   const revenue = [...amountsByCurrency.entries()]
     .map(([currency, amounts]) => ({ currency, gross: sumDecimalStrings(amounts) }))
     .sort((a, b) => a.currency.localeCompare(b.currency));
-  return { connected, sales, totalSales, revenue };
+  return { connected, days: [...days], sales, totalSales, revenue };
 }

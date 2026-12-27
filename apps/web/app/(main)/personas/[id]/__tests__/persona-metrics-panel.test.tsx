@@ -35,7 +35,7 @@ const BODY = {
     postId: 'post-1', provider: 'youtube', externalId: 'abc123',
     publishedAt: '2026-11-01T10:00:00.000Z', title: 'Old video', views: 159,
   }],
-  whop: { connected: true, sales: [2], totalSales: 2, revenue: [{ currency: 'usd', gross: '58.00' }] },
+  whop: { connected: true, days: ['2026-12-26'], sales: [2], totalSales: 2, revenue: [{ currency: 'usd', gross: '58.00' }] },
 };
 
 let failNext = false;
@@ -126,7 +126,7 @@ describe('PersonaMetricsPanel', () => {
   it('shows every revenue currency on the sales metric', async () => {
     body = {
       ...BODY,
-      whop: { connected: true, sales: [3], totalSales: 3, revenue: [{ currency: 'usd', gross: '58.00' }, { currency: 'eur', gross: '10.50' }] },
+      whop: { connected: true, days: ['2026-12-26'], sales: [3], totalSales: 3, revenue: [{ currency: 'usd', gross: '58.00' }, { currency: 'eur', gross: '10.50' }] },
     };
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Vendas Whop' }));

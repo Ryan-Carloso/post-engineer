@@ -35,7 +35,7 @@ function mockKit(): void {
       success: true, period: '24h', days: ['2026-12-26'],
       networks: [{ provider: 'youtube', views: [159], interactions: [64] }],
       posts: [],
-      whop: { connected: false, sales: [0], totalSales: 0, revenue: [] },
+      whop: { connected: false, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] },
     },
   });
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });

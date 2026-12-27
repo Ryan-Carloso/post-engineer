@@ -24,7 +24,7 @@ const RESULT = {
     postId: 'post-1', provider: 'youtube', externalId: 'abc123',
     publishedAt: '2026-11-01T10:00:00.000Z', title: 'Old video', views: 159,
   }],
-  whop: { connected: true, sales: [1], totalSales: 1, revenue: [{ currency: 'usd', gross: '29.00' }] },
+  whop: { connected: true, days: ['2026-12-10'], sales: [1], totalSales: 1, revenue: [{ currency: 'usd', gross: '29.00' }] },
 };
 
 function get(query = ''): Promise<Response> {
