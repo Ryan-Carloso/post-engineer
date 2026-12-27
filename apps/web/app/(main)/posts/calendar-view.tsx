@@ -17,8 +17,6 @@ import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AttentionSection } from './attention-section';
-import { CommentNoticesSection } from './comment-notices-section';
 import {
   FIRST_WEEKDAY,
   INTL_TAG,
@@ -35,7 +33,7 @@ import {
   monthWeeks,
   weekFrom,
 } from './calendar-days';
-import { attentionSlots, homeRange } from './home-days';
+import { homeRange } from './home-days';
 import { MonthGrid } from './month-grid';
 import { POSTS_NO_PERSONA, PersonaChips, PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins, type PostFilters, type PostJoins } from './post-joins';
 import { StartSteps, type StartProgress } from './start-steps';
@@ -221,11 +219,6 @@ export function CalendarView() {
   const recentRange = useMemo(() => homeRange(now), [now]);
   const recentQuery = useScheduleRangeQuery(recentRange.key, recentRange.from, recentRange.to, true);
   const recentSlots = recentQuery.data?.slots;
-  const attention = useMemo(() => {
-    if (recentSlots === undefined || joins.isLoading) return NO_SLOTS;
-    return attentionSlots(recentSlots, now, recentQuery.data?.dismissals).filter(filters.passes);
-  }, [recentSlots, recentQuery.data?.dismissals, joins.isLoading, filters.passes, now]);
-
   const failed = query.isError || recentQuery.isError || joins.isError;
   const loading = !failed && (query.isLoading || recentQuery.isLoading || joins.isLoading);
   const nothingRecent = !loading && !failed && recentSlots !== undefined && recentSlots.length === 0;
@@ -258,8 +251,6 @@ export function CalendarView() {
   return (
     <div>
       <PageHeader title={t('home.viewCalendar')} actions={<PeriodTabs period={period} />} className="[&>div:last-child]:w-full sm:[&>div:last-child]:w-auto" />
-      {!failed && <AttentionSection slots={attention} joins={joins} />}
-      <CommentNoticesSection />
       <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <PersonaChips joins={joins} hasNoPersona={hasNoPersona} selected={filters.persona} onSelect={filters.setPersona} />
         <PostFiltersBar filters={filters} disabled={loading} unavailable={failed} />

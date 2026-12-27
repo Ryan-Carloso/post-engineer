@@ -7,6 +7,7 @@ const route = vi.hoisted(() => ({ pathname: '/posts' }));
 vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
 vi.mock('@/lib/access-query', () => ({ useAccessQuery: () => ({ data: undefined }) }));
 vi.mock('@/components/ui/account-menu', () => ({ AccountMenu: () => null }));
+vi.mock('@/app/(main)/posts/notifications-panel', () => ({ NotificationsPanel: () => null }));
 
 import { I18nProvider } from '@/lib/i18n/provider';
 import { AppShell } from '../app-shell';
