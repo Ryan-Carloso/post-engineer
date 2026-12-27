@@ -106,7 +106,10 @@ describe('Instagram publish reconciliation', () => {
     expect(pending?.captionHash).toMatch(/^[0-9a-f]{64}$/);
     expect(remembered.some((remote) => remote.publishAttemptedAt === NOW.toISOString())).toBe(true);
     expect(logger.error).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[instagram] API error, will reconcile or retry',
+      expect.objectContaining({ context: 'publishContainer' }),
+    );
 
     mockPost.mockReset();
     mockGet.mockReset();
@@ -223,7 +226,10 @@ describe('Instagram publish reconciliation', () => {
     const error = await publishInstagramAccount(makeCall(null), input).catch((caught: unknown) => caught);
     expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
     expect(logger.error).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[instagram] API error, will reconcile or retry',
+      expect.objectContaining({ context: 'publishContainer', status: 400 }),
+    );
   });
 
   it('keeps parking a still-processing container past the old 30-minute cap', async () => {
@@ -412,6 +418,10 @@ describe('Instagram publish reconciliation', () => {
       );
     mockGet.mockResolvedValue(containerState('FINISHED'));
     await expect(publishInstagramAccount(makeCall(null), input)).rejects.toThrow('caption rejected');
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      '[instagram] API ERROR',
+      expect.any(Error),
+      expect.objectContaining({ context: 'publishContainer', status: 400 }),
+    );
   });
 });
