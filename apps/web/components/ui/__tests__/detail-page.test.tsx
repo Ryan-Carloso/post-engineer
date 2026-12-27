@@ -22,4 +22,16 @@ describe('DetailDisclosure', () => {
     rerender(row(false));
     expect(screen.getByTestId('row')).toHaveAttribute('open');
   });
+
+  it('keeps what the reader opened or closed by hand when the page renders again', () => {
+    const { rerender } = render(row(false));
+    const details = screen.getByTestId<HTMLDetailsElement>('row');
+    details.open = true;
+    rerender(row(false));
+    expect(details.open).toBe(true);
+    rerender(row(true));
+    details.open = false;
+    rerender(row(true));
+    expect(details.open).toBe(false);
+  });
 });
