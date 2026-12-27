@@ -34,7 +34,7 @@ export function isAmbiguousInstagramError(error: unknown): boolean {
   if (!(error instanceof InstagramApiError)) return false;
   if (error.providerCode === 1 || error.providerCode === 2) return true;
   if (error.providerSubcode === 2207006 || error.providerSubcode === 2207008) return true;
-  return error.statusCode >= 500 || error.statusCode === 408;
+  return (error.statusCode >= 500 || error.statusCode === 408) && error.ambiguousTransport === true;
 }
 
 export function throwInstagramApiError(error: unknown, context: string, { log }: { log: boolean } = { log: true }): never {
@@ -68,7 +68,7 @@ export function throwInstagramApiError(error: unknown, context: string, { log }:
         responseData,
       });
     }
-    throw new InstagramApiError(message, status, asError, providerCode, providerSubcode);
+    throw new InstagramApiError(message, status, asError, providerCode, providerSubcode, { ambiguousTransport: true });
   }
   if (log) {
     logger.error('[instagram] NON-AXIOS ERROR', asError, { context, message: asError.message });

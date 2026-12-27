@@ -15,6 +15,8 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), generateLogId: () => 'log-1', logUploadProgress: vi.fn() },
 }));
 
+import { InstagramApiError } from '@/lib/errors';
+import { isAmbiguousInstagramError } from '@/lib/instagram-container';
 import { logger } from '@/lib/logger';
 import { INSTAGRAM_AUTO_PUBLISH_WINDOW_MS, publishInstagramAccount } from '@/lib/upload/instagram-remote';
 import { parsePendingRemote, remoteAccountResult, type PendingRemote, type PublishCall } from '@/lib/upload/remote-work';
@@ -332,6 +334,99 @@ describe('Instagram publish reconciliation', () => {
     release?.({ data: { id: 'post-2' } });
     await expect(first).resolves.toMatchObject({ postId: 'post-2' });
     expect(publishPosts()).toHaveLength(1);
+  });
+
+  it('parks a concurrent fresh wakeup that arrives after the container was remembered, without a second publish', async () => {
+    let stored: PendingRemote | null = null;
+    const call = makeCall(null);
+    call.resumeFor = () => stored;
+    call.remember = async (_accountId, remote) => {
+      stored = remote;
+    };
+    let releaseSleep: (() => void) | undefined;
+    let sleeps = 0;
+    call.sleep = async () => {
+      sleeps += 1;
+      if (sleeps === 1) {
+        await new Promise<void>((resolve) => {
+          releaseSleep = resolve;
+        });
+      }
+    };
+    let containerReads = 0;
+    mockGet.mockImplementation((url: string) => {
+      if (url.includes('/media')) return Promise.resolve(recentMedia([]));
+      if (url.includes('post-2')) return Promise.resolve({ data: { permalink: 'https://instagram.com/reel/post2' } });
+      containerReads += 1;
+      return Promise.resolve(containerState(containerReads === 1 ? 'IN_PROGRESS' : 'FINISHED'));
+    });
+    mockPost.mockImplementation((url: string) =>
+      Promise.resolve(String(url).endsWith('/media') ? { data: { id: 'c1' } } : { data: { id: 'post-2' } }),
+    );
+    const first = publishInstagramAccount(call, input);
+    await vi.waitFor(() => expect(sleeps).toBe(1));
+    const secondError = await publishInstagramAccount(call, input).catch((caught: unknown) => caught);
+    const parked = remoteAccountResult('ig-1', secondError);
+    expect(parked?.errorCode).toBe('publish_processing');
+    const pending = parked && 'pendingRemote' in parked ? parked.pendingRemote : undefined;
+    expect(pending?.id).toBe('c1');
+    expect(publishPosts()).toHaveLength(0);
+    releaseSleep?.();
+    await expect(first).resolves.toMatchObject({ postId: 'post-2' });
+    expect(publishPosts()).toHaveLength(1);
+    expect(createPosts()).toHaveLength(1);
+  });
+
+  it('never parks a concurrent fresh wakeup under a fabricated container id', async () => {
+    let stored: PendingRemote | null = null;
+    const call = makeCall(null);
+    call.resumeFor = () => stored;
+    call.remember = async (_accountId, remote) => {
+      stored = remote;
+    };
+    routeGet('FINISHED', [livePost()]);
+    let releaseCreate: ((value: unknown) => void) | undefined;
+    mockPost.mockImplementation((url: string) =>
+      String(url).endsWith('/media')
+        ? new Promise((resolve) => {
+          releaseCreate = resolve;
+        })
+        : Promise.resolve({ data: { id: 'post-2' } }),
+    );
+    const first = publishInstagramAccount(call, input);
+    await vi.waitFor(() => expect(createPosts()).toHaveLength(1));
+    const second = publishInstagramAccount(call, input).catch((caught: unknown) => caught);
+    releaseCreate?.({ data: { id: 'c1' } });
+    await expect(first).resolves.toMatchObject({ postId: 'post-2' });
+    const secondOutcome = await second;
+    if (secondOutcome instanceof Error) {
+      const parked = remoteAccountResult('ig-1', secondOutcome);
+      const pending = parked && 'pendingRemote' in parked ? parked.pendingRemote : undefined;
+      expect(pending?.id).toBe('c1');
+    } else {
+      expect(secondOutcome).toMatchObject({ postId: 'post-live-1' });
+    }
+    expect(createPosts()).toHaveLength(1);
+    expect(publishPosts()).toHaveLength(1);
+  });
+
+  it('does not treat a non-axios internal error as an ambiguous publish outcome', async () => {
+    expect(isAmbiguousInstagramError(new InstagramApiError('internal bug', 500))).toBe(false);
+    expect(isAmbiguousInstagramError(new InstagramApiError('busy', 400, undefined, 2))).toBe(true);
+    mockPost
+      .mockResolvedValueOnce({ data: { id: 'c1' } })
+      .mockRejectedValueOnce(new Error('internal bug'));
+    mockGet.mockImplementation((url: string) =>
+      Promise.resolve(url.includes('/media') ? recentMedia([]) : containerState('FINISHED')),
+    );
+    const error = await publishInstagramAccount(makeCall(null), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)).toBeNull();
+    expect(error).toMatchObject({ message: 'internal bug' });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[instagram] NON-AXIOS ERROR',
+      expect.any(Error),
+      expect.objectContaining({ context: 'publishContainer' }),
+    );
   });
 
   it('polls a fresh container through processing, then publishes when ready', async () => {

@@ -43,9 +43,14 @@ interface Flow {
   input: InstagramAccountPublish;
   apiVersion: string;
   captionHash: string;
+  noteContainer?: (creationId: string) => void;
 }
 
-const inFlight = new Set<string>();
+const inFlight = new Map<string, Promise<InstagramPublishResult>>();
+
+function flightKey(accountId: string, discriminator: string): string {
+  return `${accountId}\0${discriminator}`;
+}
 
 async function guarded<T>(context: string, run: () => Promise<T>): Promise<T> {
   try {
@@ -240,6 +245,7 @@ async function runFlow(flow: Flow): Promise<InstagramPublishResult> {
   } catch {
     throw parked(flow, remote);
   }
+  flow.noteContainer?.(creationId);
   const sleep = flow.call.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   for (let poll = 0; ; poll += 1) {
     try {
@@ -258,6 +264,14 @@ export async function publishInstagramAccount(
   call: PublishCall | undefined,
   input: InstagramAccountPublish,
 ): Promise<InstagramPublishResult | null> {
+  return publishInstagramAccountOnce(call, input, false);
+}
+
+async function publishInstagramAccountOnce(
+  call: PublishCall | undefined,
+  input: InstagramAccountPublish,
+  retriedAfterFlight: boolean,
+): Promise<InstagramPublishResult | null> {
   if (call === undefined) {
     const instagram = new InstagramService();
     return instagram.publishMedia(input.igUserId, input.accessToken, input.caption, input.mediaUrl, input.isVideo, input.aiLabel);
@@ -269,21 +283,22 @@ export async function publishInstagramAccount(
     captionHash: captionHashOf(input.caption),
   };
   const resume = call.resumeFor(input.igUserId);
-  const flightKey = `${input.igUserId}\u0000${resume === null ? flow.captionHash : resume.id}`;
-  if (inFlight.has(flightKey)) {
-    const remote: PendingRemote =
-      resume ?? {
-        id: flow.captionHash,
-        checks: 0,
-        firstCheckAt: nowOf(flow).toISOString(),
-        captionHash: flow.captionHash,
-      };
-    throw parked(flow, remote, 60);
+  const key = flightKey(input.igUserId, resume === null ? flow.captionHash : resume.id);
+  const existing = inFlight.get(key);
+  if (existing !== undefined) {
+    if (resume !== null) throw parked(flow, resume, 60);
+    if (retriedAfterFlight) throw new Error(`${LABEL} publish is already in flight for this account`);
+    await existing.catch(() => undefined);
+    return publishInstagramAccountOnce(call, input, true);
   }
-  inFlight.add(flightKey);
-  try {
-    return await runFlow(flow);
-  } finally {
-    inFlight.delete(flightKey);
-  }
+  flow.noteContainer = (creationId) => {
+    inFlight.set(flightKey(input.igUserId, creationId), tracked);
+  };
+  const tracked = runFlow(flow).finally(() => {
+    for (const [entryKey, entry] of inFlight) {
+      if (entry === tracked) inFlight.delete(entryKey);
+    }
+  });
+  inFlight.set(key, tracked);
+  return tracked;
 }
