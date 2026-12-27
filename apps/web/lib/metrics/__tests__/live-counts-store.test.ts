@@ -34,7 +34,7 @@ const YT = { provider: 'youtube', accountId: 'yt', status: 'published', videoUrl
 
 type Result = { data: unknown; error: unknown };
 
-function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: [], error: null }) {
+function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: [], error: null }, upsertErrors: Record<string, unknown> = {}) {
   const updates: Array<{ values: Record<string, unknown>; filters: unknown[][] }> = [];
   const upserts: Array<{ table: string; values: Record<string, unknown>; options: unknown }> = [];
   const builder = (table: string) => {
@@ -43,7 +43,7 @@ function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: 
     chain.limit = async () => tables[table] ?? { data: [], error: null };
     chain.upsert = async (values: Record<string, unknown>, options: unknown) => {
       upserts.push({ table, values, options });
-      return { data: null, error: null };
+      return { data: null, error: upsertErrors[table] ?? null };
     };
     chain.update = (values: Record<string, unknown>) => {
       const entry = { values, filters: [] as unknown[][] };
@@ -213,6 +213,25 @@ describe('daily snapshots on save', () => {
       },
       options: { onConflict: 'post_id,provider,external_id,day' },
     }]);
+  });
+
+  it('keeps the live counts when the daily snapshot write fails, and logs the failure', async () => {
+    vi.mocked(fetchLiveCounters).mockResolvedValue({ views: 77, likes: 1, comments: 0, saves: null });
+    const { client, updates } = fakeClient(
+      { scheduled_posts: POSTS, schedules: SCHEDULES, post_metrics_latest: { data: [], error: null } },
+      { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
+      { post_metrics_snapshots: { message: 'relation missing' } },
+    );
+    const live = await liveCountsFor(client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null });
+    expect(updates[0]?.values).toMatchObject({ views: 77 });
+    expect(live).toEqual([expect.objectContaining({ postId: 'own' })]);
+    expect(logger.warn).not.toHaveBeenCalledWith('[metrics-live] live counts unavailable', expect.anything());
+    expect(logger.warn).toHaveBeenCalledWith('[metrics-live] daily metrics snapshot write failed', {
+      post_id: 'own',
+      provider: 'youtube',
+      external_id: 'abc123',
+      error: 'relation missing',
+    });
   });
 });
 

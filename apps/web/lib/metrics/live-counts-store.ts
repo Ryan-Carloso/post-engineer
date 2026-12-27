@@ -227,7 +227,14 @@ function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
         comments: counters.comments,
         saves: counters.saves,
       }, { onConflict: 'post_id,provider,external_id,day' });
-      if (dailyError) throw new Error(`daily metrics write failed: ${dailyError.message}`);
+      if (dailyError) {
+        logger.warn('[metrics-live] daily metrics snapshot write failed', {
+          post_id: target.postId,
+          provider: target.provider,
+          external_id: target.externalId,
+          error: dailyError.message,
+        });
+      }
     },
     now: () => new Date(),
     logger,

@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { WhopStore, type WhopLedgerRow } from '@/lib/whop/whop-store';
-import { getPersonaDefaultAccountsForPersonas } from '@/lib/persona-publishing-accounts';
+import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { PERSONA_SERIES_PERIOD_DAYS, type PersonaSeriesQuery, type PersonaSeriesResponse } from './metrics-query';
 import { counterSeriesFor, loadLivePosts, youtubeSeriesFor } from './live-counts-store';
@@ -21,10 +21,16 @@ async function allSalesRows(store: WhopStore, personaIds: string[], sinceIso: st
   }
 }
 
-async function expectedProviders(supabase: SupabaseClient, personaId: string): Promise<SocialProvider[]> {
-  const bindings = await getPersonaDefaultAccountsForPersonas(supabase, [personaId]);
-  const defaults = bindings.get(personaId);
-  if (defaults === undefined) return [];
+async function expectedProviders(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string,
+): Promise<SocialProvider[]> {
+  const defaults = await getPersonaDefaultAccounts(supabase, personaId, userId).catch((error) => {
+    if ((error as { code?: string }).code === 'PERSONA_NOT_FOUND') return null;
+    throw error;
+  });
+  if (defaults === null) return [];
   return (Object.entries(defaults) as Array<[SocialProvider, string[]]>)
     .filter(([, accountIds]) => accountIds.length > 0)
     .map(([provider]) => provider);
@@ -40,7 +46,7 @@ export async function fetchPersonaSeries(
   const [youtubeSeries, counterSeries, boundProviders] = await Promise.all([
     youtubeSeriesFor(supabase, userId, posts, null, { refresh: 'background' }),
     counterSeriesFor(supabase, userId, posts, { refresh: 'background' }),
-    expectedProviders(supabase, query.personaId),
+    expectedProviders(supabase, userId, query.personaId),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const computed = aggregatePersonaSeries(
