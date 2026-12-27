@@ -207,6 +207,25 @@ describe('Instagram publish reconciliation', () => {
     expect(publishPosts()).toHaveLength(1);
   });
 
+  it('logs a warning, never an error, for a subcode-only ambiguous publish failure (2207008)', async () => {
+    mockPost
+      .mockResolvedValueOnce({ data: { id: 'c1' } })
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Media is still processing'), {
+          isAxiosError: true,
+          response: { status: 400, data: { error: { message: 'still processing', code: 24, error_subcode: 2207008 } } },
+        }),
+      );
+    mockGet.mockImplementation((url: string) =>
+      Promise.resolve(url.includes('/media') ? recentMedia([]) : containerState('FINISHED')),
+    );
+
+    const error = await publishInstagramAccount(makeCall(null), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalled();
+  });
+
   it('keeps parking a still-processing container past the old 30-minute cap', async () => {
     const resume: PendingRemote = {
       id: 'c1',

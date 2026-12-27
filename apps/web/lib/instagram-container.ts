@@ -48,7 +48,12 @@ export function throwInstagramApiError(error: unknown, context: string, { log }:
     const providerCode = readMetaErrorCode(responseData);
     const providerSubcode = readMetaErrorSubcode(responseData);
     const retryable =
-      status >= 500 || status === 408 || providerCode === 1 || providerCode === 2;
+      status >= 500 ||
+      status === 408 ||
+      providerCode === 1 ||
+      providerCode === 2 ||
+      providerSubcode === 2207006 ||
+      providerSubcode === 2207008;
     if (log && retryable) {
       logger.warn('[instagram] API error, will reconcile or retry', {
         context,
