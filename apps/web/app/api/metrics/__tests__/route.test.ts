@@ -139,6 +139,35 @@ describe('GET /api/metrics', () => {
     expect(publishDateRead?.calls).toContainEqual(['limit', METRICS_ROW_LIMIT]);
   });
 
+  it('reads the publish dates of a full page in batches that fit in a request URL', async () => {
+    const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
+    const ids = Array.from({ length: METRICS_ROW_LIMIT }, (_, index) => `post-${index}`);
+    const { invocations } = mockQuery(
+      { data: ids.map((id) => row({ post_id: id })), error: null },
+      { scheduled_posts: { data: ids.map((id) => parent(id, publishedAt)), error: null } },
+    );
+    const response = await get('?window=3d');
+    expect(response.status).toBe(200);
+    expect((await response.json()).rows).toHaveLength(METRICS_ROW_LIMIT);
+    const batches = invocations
+      .flatMap((inv) => inv.calls)
+      .filter((call) => call[0] === 'in' && call[1] === 'id')
+      .map((call) => call[2] as string[]);
+    expect(Math.max(...batches.map((batch) => batch.length))).toBeLessThanOrEqual(200);
+    expect(batches.flat()).toEqual(ids);
+  });
+
+  it('fails as a whole when one batch of publish dates fails', async () => {
+    const ids = Array.from({ length: METRICS_ROW_LIMIT }, (_, index) => `post-${index}`);
+    mockQuery(
+      { data: ids.map((id) => row({ post_id: id })), error: null },
+      { scheduled_posts: [{ data: [], error: null }, { data: null, error: { message: 'boom' } }] },
+    );
+    const response = await get('?window=3d');
+    expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledWith('[api/metrics] publish-date lookup failed', { message: 'boom' });
+  });
+
   it('starts live counts while the main metrics query is still pending', async () => {
     const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     let releaseGate!: (value: TableResult) => void;

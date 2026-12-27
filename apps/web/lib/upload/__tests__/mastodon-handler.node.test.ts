@@ -137,7 +137,7 @@ describe('handleMastodonUpload publishing', () => {
     expect(uploadMastodonMedia).toHaveBeenCalledWith({
       host: 'mastodon.example',
       accessToken: 'tok-1',
-      bytes: expect.any(Buffer),
+      bytes: expect.any(File),
       filename: 'image.png',
       contentType: 'image/png',
     });

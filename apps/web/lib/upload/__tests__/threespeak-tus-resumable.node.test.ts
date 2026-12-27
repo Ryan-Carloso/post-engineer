@@ -11,7 +11,7 @@ const SESSION_URL = `${UPLOAD_URL}/up-1`;
 const PERMLINK = 'abc12345';
 const EMBED_URL = `https://play.3speak.tv/embed?v=alice/${PERMLINK}`;
 const UPLOAD_TOKEN = 'upload-token-1';
-const VIDEO = Buffer.from('hello world');
+const VIDEO = new Blob(['hello world']);
 
 type Call = { url: string; method: string; init: RequestInit };
 
@@ -99,12 +99,12 @@ describe('3Speak cover upload across invocations', () => {
     const { fetchFn, calls } = recordingFetch((call) => {
       if (call.url === TOKEN_URL) return tokenCreated();
       if (call.method === 'POST') return created();
-      return patched(VIDEO.length);
+      return patched(VIDEO.size);
     });
 
     const step = await stepUpload(upload(fetchFn), undefined, VIDEO);
 
-    expect(step).toEqual({ done: true, result: { permlink: PERMLINK, embedUrl: EMBED_URL, state: stateAt(VIDEO.length, VIDEO.length) } });
+    expect(step).toEqual({ done: true, result: { permlink: PERMLINK, embedUrl: EMBED_URL, state: stateAt(VIDEO.size, VIDEO.size) } });
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       `POST ${TOKEN_URL}`,
       `POST ${UPLOAD_URL}`,
@@ -118,7 +118,7 @@ describe('3Speak cover upload across invocations', () => {
     });
     expect(headersOf(callAt(calls, 1)).get('Authorization')).toBe(`Bearer ${UPLOAD_TOKEN}`);
     expect(headersOf(callAt(calls, 1)).get('Tus-Resumable')).toBe('1.0.0');
-    expect(headersOf(callAt(calls, 1)).get('Upload-Length')).toBe(String(VIDEO.length));
+    expect(headersOf(callAt(calls, 1)).get('Upload-Length')).toBe(String(VIDEO.size));
     expect(headersOf(callAt(calls, 2)).get('Authorization')).toBe(`Bearer ${UPLOAD_TOKEN}`);
     expect(headersOf(callAt(calls, 2)).get('Upload-Offset')).toBe('0');
   });
@@ -129,7 +129,7 @@ describe('3Speak cover upload across invocations', () => {
       if (call.method === 'POST') return new Response(null, { status: 201, headers: { Location: '/uploads/up-9' } });
       if (call.method === 'PATCH') {
         expect(call.url).toBe(`${UPLOAD_URL}/up-9`);
-        return patched(VIDEO.length);
+        return patched(VIDEO.size);
       }
       return new Response(null, { status: 404 });
     });
@@ -141,7 +141,7 @@ describe('3Speak cover upload across invocations', () => {
       result: {
         permlink: PERMLINK,
         embedUrl: EMBED_URL,
-        state: { ...stateAt(VIDEO.length, VIDEO.length), sessionUri: `${UPLOAD_URL}/up-9` },
+        state: { ...stateAt(VIDEO.size, VIDEO.size), sessionUri: `${UPLOAD_URL}/up-9` },
       },
     });
   });
@@ -156,7 +156,7 @@ describe('3Speak cover upload across invocations', () => {
       return patched(acknowledged);
     });
 
-    const step = await stepUpload(upload(fetchFn), undefined, Buffer.alloc(total));
+    const step = await stepUpload(upload(fetchFn), undefined, new Blob([Buffer.alloc(total)]));
 
     expect(step.done).toBe(true);
     expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(3);
@@ -174,7 +174,7 @@ describe('3Speak cover upload across invocations', () => {
       return patched(acknowledged);
     });
 
-    const step = await stepUpload(upload(fetchFn), undefined, Buffer.alloc(total), hop.signal);
+    const step = await stepUpload(upload(fetchFn), undefined, new Blob([Buffer.alloc(total)]), hop.signal);
 
     expect(step.done).toBe(false);
     if (step.done) return;
@@ -204,7 +204,7 @@ describe('3Speak cover upload across invocations', () => {
         return patched(acknowledged);
       }).fetchFn),
       undefined,
-      Buffer.alloc(total),
+      new Blob([Buffer.alloc(total)]),
       hopOne.signal,
     );
     expect(first.done).toBe(false);
@@ -216,7 +216,7 @@ describe('3Speak cover upload across invocations', () => {
       acknowledged = Math.min(total, Number(headersOf(call).get('Upload-Offset')) + 4 * 1024 * 1024);
       return patched(acknowledged);
     });
-    const second = await stepUpload(upload(hopTwo.fetchFn), saved, Buffer.alloc(total));
+    const second = await stepUpload(upload(hopTwo.fetchFn), saved, new Blob([Buffer.alloc(total)]));
 
     const firstHead = hopTwo.calls.find((call) => call.method === 'HEAD');
     const firstPatch = hopTwo.calls.find((call) => call.method === 'PATCH');
@@ -236,12 +236,12 @@ describe('3Speak cover upload across invocations', () => {
       return patched(0);
     });
 
-    const error = await stepUpload(upload(fetchFn), stateAt(VIDEO.length, 0), VIDEO).catch((thrown: unknown) => thrown);
+    const error = await stepUpload(upload(fetchFn), stateAt(VIDEO.size, 0), VIDEO).catch((thrown: unknown) => thrown);
 
     expect(patches).toBeGreaterThan(0);
     expect(pendingAfterFailure('alice', error)).toEqual({
       accountId: 'alice',
-      state: stateAt(VIDEO.length, 0),
+      state: stateAt(VIDEO.size, 0),
       reason: 'failed',
     });
   });
@@ -251,17 +251,17 @@ describe('3Speak cover upload across invocations', () => {
       if (call.url === TOKEN_URL) return tokenCreated();
       if (call.method === 'POST') return created();
       if (call.method === 'HEAD') return new Response(null, { status: 404 });
-      return patched(VIDEO.length);
+      return patched(VIDEO.size);
     });
 
-    const step = await stepUpload(upload(fetchFn), stateAt(VIDEO.length, 4), VIDEO);
+    const step = await stepUpload(upload(fetchFn), stateAt(VIDEO.size, 4), VIDEO);
 
     expect(step).toEqual({
       done: true,
       result: {
         permlink: PERMLINK,
         embedUrl: EMBED_URL,
-        state: { ...stateAt(VIDEO.length, VIDEO.length), restarts: 1 },
+        state: { ...stateAt(VIDEO.size, VIDEO.size), restarts: 1 },
       },
     });
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
@@ -274,7 +274,7 @@ describe('3Speak cover upload across invocations', () => {
 
   it('completes from a saved finished state without touching the upload session', async () => {
     const { fetchFn, calls } = recordingFetch(() => new Response(null, { status: 404 }));
-    const finished = stateAt(VIDEO.length, VIDEO.length);
+    const finished = stateAt(VIDEO.size, VIDEO.size);
 
     const step = await stepUpload(upload(fetchFn), finished, VIDEO);
 
@@ -314,9 +314,9 @@ describe('3Speak cover upload across invocations', () => {
       v: 1,
       sessionUri: SESSION_URL,
       offset: 0,
-      total: VIDEO.length,
+      total: VIDEO.size,
       restarts: 0,
     })).toBeNull();
-    expect(parseUploadState(stateAt(VIDEO.length, 0))).toEqual(stateAt(VIDEO.length, 0));
+    expect(parseUploadState(stateAt(VIDEO.size, 0))).toEqual(stateAt(VIDEO.size, 0));
   });
 });
