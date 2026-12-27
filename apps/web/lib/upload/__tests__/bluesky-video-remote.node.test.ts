@@ -140,6 +140,7 @@ describe('handleBlueskyUpload on the alarm hop', () => {
     const result = await handleBlueskyUpload(formData(), 'user-1', publishCall({ resume, remembered: [] }));
 
     expect(result.results?.[0]).toMatchObject({ accountId: DID, success: false, errorCode: 'transient' });
+    expect(result.results?.[0]?.detail).toBeUndefined();
     expect(result.results?.[0]?.pendingRemote).toBeUndefined();
     expect(savedCalls.filter((url) => url.includes('createRecord'))).toHaveLength(0);
   });
@@ -203,6 +204,47 @@ describe('handleBlueskyUpload on the alarm hop', () => {
     expect(mockLoggerWarn).toHaveBeenCalledWith('[bluesky] video job status poll failed', {
       provider: 'bluesky',
       status: 503,
+      detail: 'video job status poll: HTTP 503',
+    });
+  });
+
+  it('surfaces the last poll HTTP error when the check cap is reached on a failing poll', async () => {
+    happyPath(
+      () =>
+        new Response(JSON.stringify({ error: 'AuthenticationRequired', message: 'Token has expired' }), { status: 401 }),
+    );
+    const resume: PendingRemote = { id: 'job-1', checks: 10, firstCheckAt: NOW.toISOString() };
+
+    const result = await handleBlueskyUpload(formData(), 'user-1', publishCall({ resume, remembered: [] }));
+
+    expect(result.results?.[0]).toMatchObject({
+      accountId: DID,
+      success: false,
+      error: 'Bluesky video job was still processing after 11 checks',
+      errorCode: 'token_expired',
+      detail: 'video job status poll: HTTP 401 AuthenticationRequired: Token has expired',
+    });
+    expect(result.results?.[0]?.pendingRemote).toBeUndefined();
+  });
+
+  it('classifies a capped poll 429 as upload_limit with its Retry-After', async () => {
+    happyPath(
+      () =>
+        new Response(JSON.stringify({ error: 'RateLimitExceeded', message: 'Rate Limit Exceeded' }), {
+          status: 429,
+          headers: { 'retry-after': '90' },
+        }),
+    );
+    const resume: PendingRemote = { id: 'job-1', checks: 10, firstCheckAt: NOW.toISOString() };
+
+    const result = await handleBlueskyUpload(formData(), 'user-1', publishCall({ resume, remembered: [] }));
+
+    expect(result.results?.[0]).toMatchObject({
+      accountId: DID,
+      success: false,
+      errorCode: 'upload_limit',
+      detail: 'video job status poll: HTTP 429 RateLimitExceeded: Rate Limit Exceeded',
+      retryAfterSeconds: 90,
     });
   });
 });
