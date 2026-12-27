@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+
+const salesRows = vi.fn();
+const personaIdsOwnedBy = vi.fn();
+const connectionForPersona = vi.fn();
+
+vi.mock('@/lib/whop/whop-store', () => ({
+  WhopStore: class {
+    personaIdsOwnedBy = personaIdsOwnedBy;
+    connectionForPersona = connectionForPersona;
+    salesRows = salesRows;
+  },
+}));
+vi.mock('../live-counts-store', () => ({
+  loadLivePosts: vi.fn(async () => []),
+  youtubeSeriesFor: vi.fn(async () => []),
+}));
+
+import { fetchPersonaSeries } from '../persona-series-fetch';
+import { youtubeSeriesFor } from '../live-counts-store';
+
+const PERSONA = '11111111-2222-4333-8444-555555555555';
+
+function sale(index: number): Record<string, unknown> {
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    kind: 'new_sale', amount: '1.00', currency: 'usd', credited: true,
+    created_at: `${today}T00:00:${String(index % 60).padStart(2, '0')}.000Z`,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  personaIdsOwnedBy.mockResolvedValue([PERSONA]);
+  connectionForPersona.mockResolvedValue({ business_id: 'biz-1' });
+});
+
+describe('fetchPersonaSeries Whop sales', () => {
+  it('pages through every sales row instead of stopping at the first page', async () => {
+    salesRows.mockImplementation(async ({ offset }: { offset: number }) => {
+      if (offset === 0) return Array.from({ length: 500 }, (_, index) => sale(index));
+      if (offset === 500) return Array.from({ length: 500 }, (_, index) => sale(index));
+      return [sale(0), sale(1)];
+    });
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    expect(salesRows).toHaveBeenCalledTimes(3);
+    expect(salesRows.mock.calls.map((call) => call[0].offset)).toEqual([0, 500, 1000]);
+    expect(result.whop.totalSales).toBe(1002);
+    expect(result.whop.connected).toBe(true);
+  });
+
+  it('reads a single page when fewer rows than the page size exist', async () => {
+    salesRows.mockResolvedValue([sale(0)]);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });
+    expect(salesRows).toHaveBeenCalledTimes(1);
+    expect(result.whop.totalSales).toBe(1);
+  });
+
+  it('anchors the Whop window to today even when the network series is stale', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    vi.mocked(youtubeSeriesFor).mockResolvedValue([{
+      target: { postId: 'p-1', personaId: PERSONA, publishedAt: '2026-11-01T10:00:00.000Z', provider: 'youtube', accountId: 'yt', externalId: 'vid-1', title: null },
+      days: [{ date: '2020-01-01', views: 10, likes: 1, comments: 0 }],
+      fetchedAt: '2020-01-01T08:00:00.000Z',
+    }] as never);
+    salesRows.mockResolvedValue([sale(0)]);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    expect(result.days).toEqual(['2020-01-01']);
+    expect(result.whop.days).toEqual([today]);
+    expect(result.whop.totalSales).toBe(1);
+    expect(salesRows.mock.calls[0]?.[0].sinceIso).toBe(`${today}T00:00:00.000Z`);
+  });
+
+  it('reports no connection and reads no sales when the persona is not owned', async () => {
+    personaIdsOwnedBy.mockResolvedValue([]);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    expect(salesRows).not.toHaveBeenCalled();
+    expect(result.whop).toMatchObject({ connected: false, totalSales: 0 });
+  });
+});

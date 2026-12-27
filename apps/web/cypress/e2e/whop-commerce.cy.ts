@@ -47,8 +47,8 @@ describe('Whop commerce on the persona', () => {
   });
 
   it('shows the connected Whop business, picked variant and revenue', () => {
-    cy.visit(`/personas/${PERSONA_ID}`);
-    cy.get('[data-testid=persona-whop] summary', { timeout: 15_000 }).scrollIntoView().click();
+    cy.visit(`/personas/${PERSONA_ID}?section=whop`);
+    cy.get('[data-testid=persona-whop]', { timeout: 15_000 }).should('have.attr', 'open');
     cy.contains('CheckTheFilings').should('be.visible');
     cy.contains('plan_alerts').should('be.visible');
     cy.contains('27.00 USD').should('be.visible');

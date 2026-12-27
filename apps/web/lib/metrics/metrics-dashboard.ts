@@ -148,18 +148,6 @@ export function metricsQueryKey(query: MetricsQuery): unknown[] {
   return ['metrics', query.window, query.personaId, query.accountId, query.provider, query.postId];
 }
 
-export function useMetricsQuery(
-  query: MetricsQuery,
-  options: { enabled?: boolean } = {},
-): UseQueryResult<MetricsFetchResult, Error> {
-  return useQuery<MetricsFetchResult, Error>({
-    queryKey: metricsQueryKey(query),
-    queryFn: () => fetchMetrics(query),
-    staleTime: 60_000,
-    enabled: options.enabled ?? true,
-  });
-}
-
 export function summarize(rows: MetricsRowView[]): MetricsSummary {
   let views = 0;
   let engagement = 0;

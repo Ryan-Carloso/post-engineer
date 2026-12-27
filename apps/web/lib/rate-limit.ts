@@ -40,6 +40,7 @@ export const RATE_LIMITS = {
   metrics: { name: 'metrics', limit: 60, windowMs: 60_000 },
   experimentRead: { name: 'experiment-read', limit: 60, windowMs: 60_000 },
   retentionCurve: { name: 'retention-curve', limit: 30, windowMs: 60_000 },
+  personaSeries: { name: 'persona-series', limit: 30, windowMs: 60_000 },
   signedVideoUpload: { name: 'signed-video-upload', limit: 10, windowMs: 60_000 },
   publishById: { name: 'publish-by-id', limit: 10, windowMs: 60_000 },
   mcpRemote: { name: 'mcp-remote', limit: 120, windowMs: 60_000 },

@@ -68,6 +68,9 @@
     "GET /api/mastodon-connect/callback": {
       "kind": "oauth-redirect"
     },
+    "GET /api/metrics/persona-series": {
+      "kind": "web-only"
+    },
     "GET /api/persona/bible/proposals": {
       "kind": "bearer-rejected"
     },

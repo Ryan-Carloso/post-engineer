@@ -263,6 +263,7 @@ export class WhopStore {
     postId?: string;
     sinceIso: string;
     limit: number;
+    offset?: number;
   }): Promise<WhopLedgerRow[]> {
     if (input.personaIds.length === 0) return [];
     let query = this.supabase
@@ -270,8 +271,10 @@ export class WhopStore {
       .select(LEDGER_COLUMNS)
       .in('persona_id', input.personaIds)
       .gte('created_at', input.sinceIso)
-      .order('created_at', { ascending: false })
-      .limit(input.limit);
+      .order('created_at', { ascending: false });
+    query = input.offset === undefined
+      ? query.limit(input.limit)
+      : query.range(input.offset, input.offset + input.limit - 1);
     if (input.postId !== undefined) query = query.eq('post_id', input.postId);
     const { data, error } = await query;
     if (error) throw error;
