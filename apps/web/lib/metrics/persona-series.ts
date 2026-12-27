@@ -115,6 +115,7 @@ export function aggregatePersonaSeries(
   for (const entry of series) accumulateEntry(entry, days, inWindow, byProvider, postViews);
 
   const networks = [...byProvider.entries()]
+    .filter(([, values]) => values.views.some((value) => value !== null) || values.interactions.some((value) => value !== null))
     .map(([provider, values]) => ({ provider, views: values.views, interactions: values.interactions }))
     .sort((a, b) => a.provider.localeCompare(b.provider));
   const posts = [...postViews.values()].sort(

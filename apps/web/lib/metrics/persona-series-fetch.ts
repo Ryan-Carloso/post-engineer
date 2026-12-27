@@ -1,12 +1,23 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { WhopStore } from '@/lib/whop/whop-store';
+import { WhopStore, type WhopLedgerRow } from '@/lib/whop/whop-store';
 import { PERSONA_SERIES_PERIOD_DAYS, type PersonaSeriesQuery, type PersonaSeriesResponse } from './metrics-query';
 import { loadLivePosts, youtubeSeriesFor } from './live-counts-store';
 import { aggregatePersonaSeries, aggregateWhopSales } from './persona-series';
 
 export type PersonaSeriesComputed = Omit<PersonaSeriesResponse, 'success' | 'period'>;
+
+const SALES_PAGE_SIZE = 500;
+
+async function allSalesRows(store: WhopStore, personaIds: string[], sinceIso: string): Promise<WhopLedgerRow[]> {
+  const rows: WhopLedgerRow[] = [];
+  for (let offset = 0; ; offset += SALES_PAGE_SIZE) {
+    const page = await store.salesRows({ personaIds, sinceIso, limit: SALES_PAGE_SIZE, offset });
+    rows.push(...page);
+    if (page.length < SALES_PAGE_SIZE) return rows;
+  }
+}
 
 export async function fetchPersonaSeries(
   supabase: SupabaseClient,
@@ -25,10 +36,6 @@ export async function fetchPersonaSeries(
     return { ...computed, whop: aggregateWhopSales([], computed.days, false) };
   }
   const connection = await store.connectionForPersona(query.personaId);
-  const rows = await store.salesRows({
-    personaIds: owned,
-    sinceIso: `${computed.days[0]}T00:00:00.000Z`,
-    limit: 500,
-  });
+  const rows = await allSalesRows(store, owned, `${computed.days[0]}T00:00:00.000Z`);
   return { ...computed, whop: aggregateWhopSales(rows, computed.days, connection !== null) };
 }

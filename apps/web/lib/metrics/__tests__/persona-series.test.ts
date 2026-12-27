@@ -62,12 +62,24 @@ describe('aggregatePersonaSeries', () => {
     expect(result.posts).toEqual([]);
   });
 
-  it('keeps null readings as gaps instead of zero', () => {
+  it('keeps null readings as gaps inside a network that has real readings', () => {
+    const result = aggregatePersonaSeries([
+      series('a', [
+        { date: '2026-12-09', views: null, likes: null, comments: null },
+        { date: '2026-12-10', views: 25, likes: null, comments: null },
+      ]),
+    ], 7, '2026-12-01');
+    expect(result.networks).toEqual([
+      { provider: 'youtube', views: [null, null, null, null, null, null, 25], interactions: [null, null, null, null, null, null, null] },
+    ]);
+  });
+
+  it('omits a network whose readings are all null or missing', () => {
     const result = aggregatePersonaSeries([
       series('a', [{ date: '2026-12-10', views: null, likes: null, comments: null }]),
+      series('b', null),
     ], 1, '2026-12-01');
-    expect(result.networks[0]?.views).toEqual([null]);
-    expect(result.networks[0]?.interactions).toEqual([null]);
+    expect(result.networks).toEqual([]);
     expect(result.posts).toEqual([]);
   });
 });

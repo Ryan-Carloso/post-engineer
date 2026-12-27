@@ -72,7 +72,6 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
               stroke={entry.color}
               strokeWidth={2}
               dot={false}
-              connectNulls
             />
           ))}
         </LineChart>
