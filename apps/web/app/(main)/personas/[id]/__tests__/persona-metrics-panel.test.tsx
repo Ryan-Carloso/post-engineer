@@ -183,6 +183,17 @@ describe('PersonaMetricsPanel', () => {
     expect(screen.getByTestId('chart-legend')).toHaveTextContent('YouTube 159');
   });
 
+  it('shows the legend with the no-daily-data note when every bound network lacks snapshots', async () => {
+    body = {
+      ...BODY,
+      networks: [{ provider: 'instagram', views: [null], interactions: [null], dataThrough: null }],
+      posts: [],
+    };
+    show();
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent('Instagram sem dados diários ainda');
+    expect(screen.queryByText('Ainda não há métricas para esta persona.')).not.toBeInTheDocument();
+  });
+
   it('notes the data-through date in the legend when a network lags behind the window end', async () => {
     body = {
       ...BODY,
