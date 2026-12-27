@@ -30,7 +30,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/api-error-reporting', () => ({
   withApiErrorReporting: (_route: string, handler: unknown) => handler,
   resolveReportingUserId: vi.fn(),
-  markApiErrorReported: vi.fn(),
+  markApiErrorReported: vi.fn(), attachApiErrorProperties: vi.fn(),
 }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
 vi.mock('@/lib/oauth/session-user', () => ({ sessionUserId: h.sessionUser }));
@@ -66,6 +66,7 @@ vi.mock('@/lib/oauth-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/oauth-utils')>();
   return {
     ...actual,
+    oauthRedirectEnvName: vi.fn(() => 'REDIRECT_URI'),
     resolveOAuthRedirectUri: vi.fn(() => 'https://app.example/api/blogger-connect/callback'),
     setOAuthNonceCookie: vi.fn(),
     clearOAuthNonceCookie: vi.fn(),
@@ -151,15 +152,18 @@ describe('GET /api/blogger-connect/start', () => {
     vi.unstubAllEnvs();
   });
 
-  it('requires a session and fails cleanly when Blogger credentials are missing', async () => {
+  it('requires a session and warns when Blogger is not configured', async () => {
     vi.stubEnv('BLOGGER_CLIENT_ID', 'bg-id');
     vi.stubEnv('BLOGGER_CLIENT_SECRET', 'bg-secret');
     h.sessionUser.mockResolvedValueOnce(null);
     expect((await startGET(new NextRequest(START))).status).toBe(401);
     vi.stubEnv('BLOGGER_CLIENT_ID', undefined);
     const res = await startGET(new NextRequest(START));
-    expect(res.status).toBe(500);
-    expect(JSON.stringify(await res.json())).toContain('BLOGGER_CLIENT_ID');
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.error).toBe('Blogger is not configured on this server yet.');
+    expect(body.code).toBe('provider_not_configured');
+    expect(body.provider).toBe('blogger');
     vi.unstubAllEnvs();
   });
 

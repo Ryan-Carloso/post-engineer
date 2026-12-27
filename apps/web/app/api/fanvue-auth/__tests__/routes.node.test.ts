@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('@/lib/rate-limit', () => ({ applyRateLimit: vi.fn(async () => null), RATE_LIMITS: { oauthStart: {}, pinterestBoards: {} } }));
-vi.mock('@/lib/api-error-reporting', () => ({ withApiErrorReporting: (_route: string, handler: unknown) => handler, resolveReportingUserId: vi.fn(), markApiErrorReported: vi.fn() }));
+vi.mock('@/lib/api-error-reporting', () => ({ withApiErrorReporting: (_route: string, handler: unknown) => handler, resolveReportingUserId: vi.fn(), markApiErrorReported: vi.fn(), attachApiErrorProperties: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({ __mock: 'service' })) }));
-vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetched: vi.fn(), reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/oauth-connect', () => ({ resolveOAuthCallbackAuth: vi.fn() }));
 vi.mock('@/lib/social-accounts', () => ({ upsertSocialAccount: vi.fn() }));
@@ -16,6 +16,7 @@ vi.mock('@/lib/fanvue', () => ({
 }));
 vi.mock('@/lib/oauth-utils', () => ({
   createOAuthState: vi.fn(() => ({ state: 's', nonce: 'n' })),
+  oauthRedirectEnvName: vi.fn(() => 'REDIRECT_URI'),
   resolveOAuthRedirectUri: vi.fn(() => 'https://app.example/cb'),
   setOAuthNonceCookie: vi.fn(),
   setFanvueCodeVerifierCookie: vi.fn(),
@@ -71,15 +72,18 @@ describe('GET /api/fanvue-auth/start', () => {
     expect(body.error).toBe('Authentication required. Please log in.');
   });
 
-  it('returns 500 when the Fanvue credentials are missing', async () => {
+  it('returns 409 warning when Fanvue is not configured', async () => {
     vi.stubEnv('FANVUE_CLIENT_ID', undefined);
     const res = await startGET(new NextRequest(START));
-    expect(res.status).toBe(500);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toContain('FANVUE_CLIENT_ID');
-    expect(logger.logOAuthError).toHaveBeenCalledWith(
-      'log-1',
-      expect.objectContaining({ message: expect.stringContaining('FANVUE_CLIENT_ID') }),
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.error).toBe('Fanvue is not configured on this server yet.');
+    expect(body.code).toBe('provider_not_configured');
+    expect(body.provider).toBe('fanvue');
+    expect(logger.logOAuthError).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('409'),
+      expect.objectContaining({ provider: 'fanvue', missing_env_vars: ['FANVUE_CLIENT_ID'] }),
     );
     expect(markApiErrorReported).toHaveBeenCalledWith(res);
   });

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { I18nProvider } from '@/lib/i18n/provider';
 import { KeyConnectDialog } from '@/components/ui/social-accounts-section';
 
 function renderDialog(overrides: Partial<React.ComponentProps<typeof KeyConnectDialog>> = {}) {
@@ -23,7 +24,7 @@ function renderDialog(overrides: Partial<React.ComponentProps<typeof KeyConnectD
     onClose: vi.fn(),
     ...overrides,
   };
-  render(<KeyConnectDialog {...props} />);
+  render(<I18nProvider><KeyConnectDialog {...props} /></I18nProvider>);
   return props;
 }
 
@@ -34,6 +35,7 @@ describe('KeyConnectDialog', () => {
     expect(screen.getByTestId('test-handle-input')).toBeInTheDocument();
     expect(screen.getByTestId('test-password-input')).toBeInTheDocument();
     expect(screen.getByTestId('test-connect-button')).toBeInTheDocument();
+    expect(screen.getByTestId('test-field-required')).toHaveTextContent('Handle');
   });
 
   it('closes on backdrop mousedown and Escape, but not on inner mousedown', () => {
@@ -92,5 +94,20 @@ describe('KeyConnectDialog', () => {
     expect(props.onHandleChange).toHaveBeenCalledWith('alice');
     fireEvent.change(screen.getByTestId('test-password-input'), { target: { value: '5K-secret' } });
     expect(props.onPasswordChange).toHaveBeenCalledWith('5K-secret');
+  });
+
+  it('names the handle when it is only whitespace', () => {
+    renderDialog({ handle: '   ', appPassword: 'secret' });
+    expect(screen.getByTestId('test-field-required')).toHaveTextContent('Handle');
+  });
+
+  it('names the password field once the handle is filled', () => {
+    renderDialog({ handle: 'alice', appPassword: '   ' });
+    expect(screen.getByTestId('test-field-required')).toHaveTextContent('Secret');
+  });
+
+  it('hides the field-required hint when both fields are filled', () => {
+    renderDialog({ handle: 'alice', appPassword: 'secret' });
+    expect(screen.queryByTestId('test-field-required')).not.toBeInTheDocument();
   });
 });

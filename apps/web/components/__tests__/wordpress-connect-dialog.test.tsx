@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { I18nProvider } from '@/lib/i18n/provider';
 import { WordpressConnectDialog } from '@/components/ui/social-accounts-section';
 
 function renderDialog(overrides: Partial<React.ComponentProps<typeof WordpressConnectDialog>> = {}) {
@@ -25,7 +26,7 @@ function renderDialog(overrides: Partial<React.ComponentProps<typeof WordpressCo
     onClose: vi.fn(),
     ...overrides,
   };
-  render(<WordpressConnectDialog {...props} />);
+  render(<I18nProvider><WordpressConnectDialog {...props} /></I18nProvider>);
   return props;
 }
 
@@ -43,6 +44,7 @@ describe('WordpressConnectDialog', () => {
     expect(screen.getByTestId('wordpress-username-input')).toBeInTheDocument();
     expect(screen.getByTestId('wordpress-password-input')).toHaveAttribute('type', 'password');
     expect(screen.getByTestId('wordpress-connect-button')).toBeInTheDocument();
+    expect(screen.getByTestId('wordpress-field-required')).toHaveTextContent('Site URL');
     expect(screen.getByText('Use an Application Password.')).toBeInTheDocument();
     expect(screen.getByText('The password is encrypted.')).toBeInTheDocument();
   });
@@ -96,5 +98,20 @@ describe('WordpressConnectDialog', () => {
   it('shows no error element without an error', () => {
     renderDialog(FILLED);
     expect(screen.queryByTestId('wordpress-connect-error')).not.toBeInTheDocument();
+  });
+
+  it('names the username once the site URL is filled', () => {
+    renderDialog({ siteUrl: 'https://example.com/blog', username: '   ' });
+    expect(screen.getByTestId('wordpress-field-required')).toHaveTextContent('Username');
+  });
+
+  it('names the application password once site and username are filled', () => {
+    renderDialog({ siteUrl: 'https://example.com/blog', username: 'alice', applicationPassword: '   ' });
+    expect(screen.getByTestId('wordpress-field-required')).toHaveTextContent('Application Password');
+  });
+
+  it('hides the field-required hint when every field is filled', () => {
+    renderDialog(FILLED);
+    expect(screen.queryByTestId('wordpress-field-required')).not.toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { ModalShell } from '@/components/ui/modal-shell';
 import { INPUT_CLASS } from '@/lib/ui';
+import { useI18n } from '@/lib/i18n/provider';
 
 export interface MastodonConnectDialogProps {
   title: string;
@@ -33,6 +34,7 @@ export function MastodonConnectDialog({
   onSubmit,
   onClose,
 }: MastodonConnectDialogProps): ReactNode {
+  const { t } = useI18n();
   return (
     <ModalShell
       aria-labelledby="mastodon-dialog-title"
@@ -67,6 +69,11 @@ export function MastodonConnectDialog({
             className={INPUT_CLASS}
           />
         </FieldLabel>
+        {instance.trim() === '' ? (
+          <p data-testid="mastodon-field-required" className="text-xs font-medium text-muted-text">
+            {t('accounts.fieldRequired', { field: instanceLabel })}
+          </p>
+        ) : null}
         <Button
           type="submit"
           data-testid="mastodon-connect-button"

@@ -4,7 +4,7 @@ import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-start';
 
-const APP = { label: 'Pinterest', envPrefix: 'PINTEREST' };
+const APP = { provider: 'pinterest' } as const;
 
 async function getHandler(request: NextRequest) {
   return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {

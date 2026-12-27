@@ -2,26 +2,39 @@ import 'server-only';
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { logger } from '@/lib/logger';
-import { resolveOAuthRedirectUri } from '@/lib/oauth-utils';
+import { apiErrorResponse } from '@/lib/api-error';
+import { oauthRedirectEnvName, resolveOAuthRedirectUri } from '@/lib/oauth-utils';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { markApiErrorReported } from '@/lib/api-error-reporting';
+import { missingOAuthEnvVars } from '@/lib/oauth-provider-configured';
+import {
+  PROVIDER_CONNECT_REQUIREMENT,
+  serverOAuthEnvPrefix,
+  type OAuthConnectProvider,
+} from '@/lib/contracts/providers';
 
 export interface SocialOAuthApp {
-  label: string;
-  envPrefix: string;
-  sessionBeforeCredentials?: boolean;
+  provider: OAuthConnectProvider;
 }
 
-function missingCredentialsResponse(app: SocialOAuthApp, logId: string): NextResponse | null {
-  const idName = `${app.envPrefix}_CLIENT_ID`;
-  const secretName = `${app.envPrefix}_CLIENT_SECRET`;
-  if (process.env[idName] && process.env[secretName]) return null;
-  const message = `${app.label} credentials are not configured (${idName} / ${secretName}).`;
-  const response = NextResponse.json({ success: false, error: message }, { status: 500 });
-  logger.logOAuthError(logId, new Error(message));
-  markApiErrorReported(response);
-  return response;
+const PROVIDER_NOT_CONFIGURED_CODE = 'provider_not_configured';
+
+function notConfiguredResponse(
+  request: NextRequest,
+  provider: OAuthConnectProvider,
+  userId: string,
+  missingEnvVars: string[],
+): NextResponse {
+  const displayName = PROVIDER_CONNECT_REQUIREMENT[provider].displayName;
+  const message = `${displayName} is not configured on this server yet.`;
+  const route = `GET ${request.nextUrl.pathname}`;
+  return apiErrorResponse(409, message, {
+    route,
+    code: PROVIDER_NOT_CONFIGURED_CODE,
+    extra: { provider },
+    metadata: { provider, user_id: userId, missing_env_vars: missingEnvVars },
+  });
 }
 
 export function authorizationUrlResponse(authUrl: string): NextResponse {
@@ -44,24 +57,29 @@ export async function startSocialOAuth(
   const logId = logger.generateLogId();
 
   try {
-    if (app.sessionBeforeCredentials !== true) {
-      const missing = missingCredentialsResponse(app, logId);
-      if (missing) return missing;
-    }
-
-    if ((await sessionUserId()) === null) {
+    const userId = await sessionUserId();
+    if (userId === null) {
       return NextResponse.json(
         { success: false, error: 'Authentication required. Please log in.' },
         { status: 401 }
       );
     }
 
-    if (app.sessionBeforeCredentials === true) {
-      const missing = missingCredentialsResponse(app, logId);
-      if (missing) return missing;
+    const missing = missingOAuthEnvVars(app.provider);
+    if (missing.length > 0) {
+      return notConfiguredResponse(request, app.provider, userId, missing);
     }
 
-    const redirectUri = resolveOAuthRedirectUri(request, `${app.envPrefix}_REDIRECT_URI_LOCAL`, `${app.envPrefix}_REDIRECT_URI`);
+    const prefix = serverOAuthEnvPrefix(app.provider);
+    const localEnvName = `${prefix}_REDIRECT_URI_LOCAL`;
+    const productionEnvName = `${prefix}_REDIRECT_URI`;
+    let redirectUri: string;
+    try {
+      redirectUri = resolveOAuthRedirectUri(request, localEnvName, productionEnvName);
+    } catch {
+      const missingRedirect = oauthRedirectEnvName(request, localEnvName, productionEnvName);
+      return notConfiguredResponse(request, app.provider, userId, [missingRedirect]);
+    }
     return await authorize(redirectUri);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error generating authorization URL';

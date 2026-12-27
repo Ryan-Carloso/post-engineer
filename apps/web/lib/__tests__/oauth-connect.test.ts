@@ -20,6 +20,20 @@ describe('oauth-connect', () => {
     vi.resetModules();
   });
 
+  it('client-safe exports load without importing the server-only configured module', async () => {
+    vi.doMock('@/lib/oauth-provider-configured', () => {
+      throw new Error('server-only module must not load at import time');
+    });
+    try {
+      const mod = await import('@/lib/oauth-connect');
+      expect(mod.isOAuthConnectProvider('instagram')).toBe(true);
+      expect(mod.OAUTH_CONNECT_PROVIDERS).toContain('instagram');
+      expect(mod.hashOAuthState('state-123')).toBe(mod.hashOAuthState('state-123'));
+    } finally {
+      vi.doUnmock('@/lib/oauth-provider-configured');
+    }
+  });
+
   it('hashOAuthState is deterministic and does not expose the state', async () => {
     const { hashOAuthState } = await import('@/lib/oauth-connect');
     const a = hashOAuthState('state-123');
@@ -187,7 +201,7 @@ describe('oauth-connect', () => {
     const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
     const result = await buildOAuthConnectUrl('threads', 'https://app.example/threads/callback');
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain('THREADS_CLIENT_ID');
+    if (!result.ok) { expect(result.error).toBe('Threads is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
     vi.unstubAllEnvs();
   });
 
@@ -218,7 +232,7 @@ describe('oauth-connect', () => {
   });
 
   it.each(['TUMBLR_CLIENT_ID', 'TUMBLR_CLIENT_SECRET'])(
-    'buildOAuthConnectUrl for Tumblr fails naming the credentials when %s is missing',
+    'buildOAuthConnectUrl for Tumblr reports not configured when %s is missing',
     async (name) => {
       vi.stubEnv('TUMBLR_CLIENT_ID', 'tumblr-app-id');
       vi.stubEnv('TUMBLR_CLIENT_SECRET', 'tumblr-app-secret');
@@ -226,7 +240,7 @@ describe('oauth-connect', () => {
       const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
       const result = await buildOAuthConnectUrl('tumblr', 'https://app.example/api/tumblr-connect/callback');
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error).toContain('TUMBLR_CLIENT_ID / TUMBLR_CLIENT_SECRET');
+      if (!result.ok) { expect(result.error).toBe('Tumblr is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
       vi.unstubAllEnvs();
     },
   );
@@ -253,14 +267,14 @@ describe('buildOAuthConnectUrl — facebook', () => {
     vi.unstubAllEnvs();
   });
 
-  it.each(['FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET'])('fails naming the credentials when %s is missing', async (name) => {
+  it.each(['FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET'])('reports not configured when %s is missing', async (name) => {
     vi.stubEnv('FACEBOOK_CLIENT_ID', 'fb-app-id');
     vi.stubEnv('FACEBOOK_CLIENT_SECRET', 'fb-app-secret');
     vi.stubEnv(name, undefined);
     const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
     const result = await buildOAuthConnectUrl('facebook', 'https://app.example/facebook/callback');
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain('FACEBOOK_CLIENT_ID / FACEBOOK_CLIENT_SECRET');
+    if (!result.ok) { expect(result.error).toBe('Facebook is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
     vi.unstubAllEnvs();
   });
 });
@@ -735,7 +749,7 @@ describe('oauth-connect — fanvue PKCE', () => {
     const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
     const result = await buildOAuthConnectUrl('fanvue', FANVUE_REDIRECT);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain('FANVUE_CLIENT_ID');
+    if (!result.ok) { expect(result.error).toBe('Fanvue is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
     vi.unstubAllEnvs();
   });
 
