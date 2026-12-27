@@ -333,9 +333,9 @@ def main() -> int:
     )
     check(
         "the Groq contestant is conditional on its own key",
-        "REVIEW_GROQ_MODEL: groq/openai/gpt-oss-120b" in text
+        "REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905,groq/minimaxai/minimax-m2.7,groq/openai/gpt-oss-120b" in text
         and 'if [ -n "${GROQ_API_KEY:-}" ]; then' in race_section
-        and 'export REVIEW_MODELS="$REVIEW_MODELS,$groq_model"' in race_section
+        and 'export REVIEW_MODELS="$REVIEW_MODELS,$groq_models"' in race_section
         and "GROQ_API_KEY secret is not set; skipping the Groq race contestant" in race_section,
         "with GROQ_API_KEY set the Groq model is appended to the race list; without it the skip is logged and the race runs unchanged",
     )

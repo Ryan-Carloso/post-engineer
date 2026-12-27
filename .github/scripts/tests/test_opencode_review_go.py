@@ -226,7 +226,7 @@ def test_no_head_start_and_no_go_claim_when_key_is_missing():
 
 
 GROQ_KEY = "groq-test-value"
-GROQ_MODEL = "groq/openai/gpt-oss-120b"
+GROQ_MODELS = "groq/moonshotai/kimi-k2-instruct-0905,groq/minimaxai/minimax-m2.7,groq/openai/gpt-oss-120b"
 
 
 @pytest.mark.parametrize(
@@ -287,7 +287,7 @@ def test_groq_provider_is_left_to_the_builtin_config(tmp_path):
         tmp_path,
         REVIEW_MODELS="opencode/c",
         REVIEW_PRIMARY_MODEL="opencode-go/iceman-contributor-free",
-        REVIEW_GROQ_MODEL=GROQ_MODEL,
+        REVIEW_GROQ_MODELS=GROQ_MODELS,
         OPENCODE_GO_API_KEY=GO_KEY,
         GROQ_API_KEY=GROQ_KEY,
     )
@@ -296,25 +296,25 @@ def test_groq_provider_is_left_to_the_builtin_config(tmp_path):
 
 def groq_race_block() -> str:
     run = step("Run OpenCode review (parallel race)")["run"]
-    start = run.index('groq_model="${REVIEW_GROQ_MODEL')
+    start = run.index('groq_models="${REVIEW_GROQ_MODELS')
     return run[start:run.index("run_free_race() {")]
 
 
-def test_groq_model_joins_the_race_when_its_key_is_set():
+def test_groq_models_join_the_race_when_its_key_is_set():
     result = subprocess.run(
         ["bash", "-c", f'set -euo pipefail\n{groq_race_block()}\necho "models=$REVIEW_MODELS"'],
-        env=clean_env(REVIEW_MODELS="opencode/flint-v1.1-free", REVIEW_GROQ_MODEL=GROQ_MODEL, GROQ_API_KEY=GROQ_KEY),
+        env=clean_env(REVIEW_MODELS="opencode/flint-v1.1-free", REVIEW_GROQ_MODELS=GROQ_MODELS, GROQ_API_KEY=GROQ_KEY),
         capture_output=True,
         text=True,
         check=True,
     )
-    assert result.stdout.splitlines()[-1] == f"models=opencode/flint-v1.1-free,{GROQ_MODEL}"
+    assert result.stdout.splitlines()[-1] == f"models=opencode/flint-v1.1-free,{GROQ_MODELS}"
 
 
-def test_groq_model_is_skipped_without_its_key_and_the_skip_is_logged():
+def test_groq_models_are_skipped_without_its_key_and_the_skip_is_logged():
     result = subprocess.run(
         ["bash", "-c", f'set -euo pipefail\n{groq_race_block()}\necho "models=$REVIEW_MODELS"'],
-        env=clean_env(REVIEW_MODELS="opencode/flint-v1.1-free", REVIEW_GROQ_MODEL=GROQ_MODEL),
+        env=clean_env(REVIEW_MODELS="opencode/flint-v1.1-free", REVIEW_GROQ_MODELS=GROQ_MODELS),
         capture_output=True,
         text=True,
         check=True,

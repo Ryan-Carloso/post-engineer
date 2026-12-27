@@ -11,7 +11,7 @@ concurrency:
 env:
   REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
-  REVIEW_GROQ_MODEL: groq/openai/gpt-oss-120b
+  REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905,groq/minimaxai/minimax-m2.7,groq/openai/gpt-oss-120b
 
 jobs:
   review:
@@ -139,7 +139,7 @@ jobs:
           groups = defaultdict(set)
           specs = os.environ["REVIEW_MODELS"].split(",")
           specs.append(os.environ.get("REVIEW_PRIMARY_MODEL", ""))
-          specs.append(os.environ.get("REVIEW_GROQ_MODEL", ""))
+          specs.extend(os.environ.get("REVIEW_GROQ_MODELS", "").split(","))
           for spec in specs:
               add(groups, spec.strip())
           providers = {}
@@ -320,12 +320,12 @@ jobs:
           else
             echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
           fi
-          groq_model="${REVIEW_GROQ_MODEL:-groq/openai/gpt-oss-120b}"
+          groq_models="${REVIEW_GROQ_MODELS:-groq/moonshotai/kimi-k2-instruct-0905,groq/minimaxai/minimax-m2.7,groq/openai/gpt-oss-120b}"
           if [ -n "${GROQ_API_KEY:-}" ]; then
-            export REVIEW_MODELS="$REVIEW_MODELS,$groq_model"
-            echo "GROQ_API_KEY is set; $groq_model joins the free race."
+            export REVIEW_MODELS="$REVIEW_MODELS,$groq_models"
+            echo "GROQ_API_KEY is set; Groq models join the free race: $groq_models"
           else
-            echo "GROQ_API_KEY secret is not set; skipping the Groq race contestant ($groq_model)." >&2
+            echo "GROQ_API_KEY secret is not set; skipping the Groq race contestant ($groq_models)." >&2
           fi
           run_free_race() {
             unset REVIEW_FIRST_MODEL
