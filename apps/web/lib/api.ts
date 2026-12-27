@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/polling';
 import { useUploadStore } from '@/lib/store';
-import { mapSchedule, type ScheduleAccountSelection, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
+import type { ScheduleAccountSelection } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
 import type { CreatePersonaResult } from '@/lib/types';
 import { isSocialProvider, type AccountProvider } from '@/lib/contracts/providers';
@@ -65,7 +65,7 @@ async function createPersona(formData: FormData): Promise<CreatePersonaResult> {
 }
 
 async function fetchPersonaList(): Promise<PersonaRecord[]> {
-  const response = await fetch('/api/persona/list');
+  const response = await fetch('/api/persona/list', { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) {
     throw new HttpStatusError(`Persona list request failed with status ${response.status}`, response.status);
   }
@@ -290,23 +290,6 @@ export function useSessionQuery() {
   });
 }
 
-export type { ScheduleConfig };
-
-async function fetchSchedules(): Promise<ScheduleConfig[]> {
-  const response = await fetch('/api/schedule');
-  const data: { success: boolean; schedules?: ScheduleRow[] } | null = await response.json().catch(() => null);
-  if (!response.ok || !data?.success) throw new HttpStatusError('Failed to fetch schedules', response.status);
-  return (data.schedules ?? []).map(mapSchedule);
-}
-
-export function useSchedulesQuery() {
-  return useQuery<ScheduleConfig[]>({
-    queryKey: ['schedules'],
-    queryFn: fetchSchedules,
-    staleTime: 30_000,
-  });
-}
-
 export {
   fetchApiKeys,
   useApiKeysQuery,
@@ -317,7 +300,7 @@ export {
 
 export { fetchScheduleStatus, mapSlot } from './schedule-status';
 export { deleteSlot, updateSlotTitle, useDeleteSlotMutation, useUpdateSlotMutation } from './api-slot-mutations';
-export type { ScheduledSlot, SlotRow } from './schedule-status';
+export type { AttentionDismissal, ScheduledSlot, SlotRow } from './schedule-status';
 
 export function useScheduleStatusQuery(limit?: number) {
   return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; hasPublishing?: boolean }>({

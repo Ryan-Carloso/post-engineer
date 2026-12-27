@@ -76,13 +76,27 @@ function methodField(entry, field, fallback) {
   return entry[field] === undefined ? fallback : entry[field];
 }
 
+function resolveOriginCall(origins, name) {
+  if (Object.hasOwn(origins, name)) {
+    const origin = origins[name];
+    return { origin, importedName: origin.namespace ? null : origin.importedName };
+  }
+  const dot = name.indexOf('.');
+  if (dot <= 0) return null;
+  const receiver = name.slice(0, dot);
+  if (!Object.hasOwn(origins, receiver)) return null;
+  const origin = origins[receiver];
+  if (origin.namespace !== true) return null;
+  return { origin, importedName: name.slice(dot + 1) };
+}
+
 function handlerCallsBodyReadingImport(scan, entry, byFile, knownFiles) {
   const calledNames = methodField(entry, 'calledNames', []);
-  const importsByName = scan.importsByName ?? {};
+  const origins = scan.importOriginsByName ?? {};
   for (const name of calledNames) {
-    const specifier = importsByName[name];
-    if (typeof specifier !== 'string') continue;
-    const resolved = resolveImport(scan.file, specifier, knownFiles);
+    const target = resolveOriginCall(origins, name);
+    if (target === null) continue;
+    const resolved = resolveImport(scan.file, target.origin.specifier, knownFiles);
     if (resolved !== null && byFile.get(resolved)?.hasBodyRead === true) return true;
   }
   return false;
@@ -100,11 +114,11 @@ function bindingValidates(file, importedName, depth, seen, byFile, knownFiles) {
   seen.add(key);
   const origins = current.importOriginsByName ?? {};
   for (const called of binding.calledNames ?? []) {
-    if (!Object.hasOwn(origins, called)) continue;
-    const origin = origins[called];
-    const resolved = resolveImport(file, origin.specifier, knownFiles);
+    const target = resolveOriginCall(origins, called);
+    if (target === null) continue;
+    const resolved = resolveImport(file, target.origin.specifier, knownFiles);
     if (resolved === null) continue;
-    if (bindingValidates(resolved, origin.namespace ? called : origin.importedName, depth + 1, seen, byFile, knownFiles)) {
+    if (bindingValidates(resolved, target.importedName, depth + 1, seen, byFile, knownFiles)) {
       return true;
     }
   }
@@ -115,11 +129,11 @@ function handlerReachesValidation(scan, entry, byFile, knownFiles) {
   const calledNames = methodField(entry, 'calledNames', []);
   const origins = scan.importOriginsByName ?? {};
   for (const name of calledNames) {
-    if (!Object.hasOwn(origins, name)) continue;
-    const origin = origins[name];
-    const resolved = resolveImport(scan.file, origin.specifier, knownFiles);
+    const target = resolveOriginCall(origins, name);
+    if (target === null) continue;
+    const resolved = resolveImport(scan.file, target.origin.specifier, knownFiles);
     if (resolved === null) continue;
-    if (bindingValidates(resolved, origin.namespace ? name : origin.importedName, 1, new Set(), byFile, knownFiles)) {
+    if (bindingValidates(resolved, target.importedName, 1, new Set(), byFile, knownFiles)) {
       return true;
     }
   }

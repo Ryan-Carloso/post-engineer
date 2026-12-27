@@ -20,15 +20,15 @@ export interface UploadFailure {
 }
 
 export interface ResumableProtocol<S extends ResumableStateBase, R> {
-  start(bytes: Uint8Array, signal: AbortSignal): Promise<S>;
+  start(bytes: Blob, signal: AbortSignal): Promise<S>;
   verify(state: S, signal: AbortSignal): Promise<ChunkOutcome<S, R>>;
-  send(state: S, bytes: Uint8Array, signal: AbortSignal): Promise<ChunkOutcome<S, R>>;
+  send(state: S, bytes: Blob, signal: AbortSignal): Promise<ChunkOutcome<S, R>>;
   nextChunkBytes(state: S): number;
   totalOf(state: S): number;
   fail(failure: UploadFailure): Error;
 }
 
 export interface ResumableUpload<S, R> {
-  start(bytes: Uint8Array, deadline?: UploadDeadline): Promise<S>;
-  continue(state: S, bytes: Uint8Array, deadline?: UploadDeadline): Promise<ResumableStep<S, R>>;
+  start(bytes: Blob, deadline?: UploadDeadline): Promise<S>;
+  continue(state: S, bytes: Blob, deadline?: UploadDeadline): Promise<ResumableStep<S, R>>;
 }

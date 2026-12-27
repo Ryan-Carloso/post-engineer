@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
+import { useWhopConfigured } from '@/lib/oauth-configured-context';
 import { INPUT_CLASS } from '@/lib/ui';
 
 interface WhopStatus {
@@ -27,6 +28,7 @@ async function whopFetch(path: string, init?: RequestInit): Promise<Record<strin
 
 export function PersonaWhopSection({ personaId }: { personaId?: string }) {
   const { t } = useI18n();
+  const configured = useWhopConfigured();
   const [businessId, setBusinessId] = useState('');
   const [variantId, setVariantId] = useState('');
   const [error, setError] = useState(false);
@@ -109,6 +111,9 @@ export function PersonaWhopSection({ personaId }: { personaId?: string }) {
         <p className="text-sm text-muted-foreground">{t('persona.whopHint')}</p>
       </div>
       {error ? <p className="text-sm text-destructive">{t('persona.whopError')}</p> : null}
+      {!configured && !status?.connected ? (
+        <p data-testid="whop-not-configured" className="text-sm text-muted-foreground">{t('accounts.notConfigured')}</p>
+      ) : null}
       {status?.connected ? (
         <div className="space-y-3">
           <p className="text-sm">
@@ -184,12 +189,13 @@ export function PersonaWhopSection({ personaId }: { personaId?: string }) {
             {t('persona.whopBusinessId')}
             <input
               className={INPUT_CLASS}
+              disabled={!configured}
               value={businessId}
               onChange={(event) => setBusinessId(event.target.value)}
               placeholder="biz_..."
             />
           </label>
-          <Button type="button" disabled={busy || businessId.trim() === ''} onClick={() => void connect()}>
+          <Button type="button" disabled={!configured || busy || businessId.trim() === ''} onClick={() => void connect()}>
             {t('persona.whopConnect')}
           </Button>
         </div>

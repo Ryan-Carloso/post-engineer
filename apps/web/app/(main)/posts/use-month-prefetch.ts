@@ -18,7 +18,7 @@ export function useMonthPrefetch(year: number, month: number, locale: Locale, en
     (targetYear: number, targetMonth: number) => {
       const range = gridRange(buildMonthGrid(targetYear, targetMonth, firstWeekday));
       void queryClient.prefetchQuery({
-        ...scheduleRangeQueryOptions(monthKey(targetYear, targetMonth), range.from, range.to),
+        ...scheduleRangeQueryOptions(monthKey(targetYear, targetMonth), range.from, range.to, false),
         staleTime: PREFETCH_STALE_TIME_MS,
       });
     },

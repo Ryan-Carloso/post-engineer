@@ -172,7 +172,6 @@ type SlotUpdatePatch = {
   status?: 'ready';
   error?: null;
   publish_attempts?: number;
-  media_claimed_at?: null;
   media_expires_at?: null;
   publish_not_before?: null;
 };
@@ -231,7 +230,6 @@ async function updateSlotPatch(
     patch.status = 'ready';
     patch.error = null;
     patch.publish_attempts = 0;
-    patch.media_claimed_at = null;
     patch.media_expires_at = null;
     patch.publish_not_before = null;
   }

@@ -174,7 +174,6 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     (reason) => failSlotPermanently(deps, slot, reason),
     slot,
     now,
-    slot.resumed,
     ready.upload,
   );
   if (resolved === null) return false;

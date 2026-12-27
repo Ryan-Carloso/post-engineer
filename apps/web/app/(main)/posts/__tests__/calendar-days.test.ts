@@ -2,20 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   bucketByDay,
   buildMonthGrid,
-  calendarCounts,
   countMonthPosts,
   dayKey,
-  defaultDayForMonth,
   gridRange,
+  isDayKey,
+  monthWeeks,
+  weekFrom,
 } from '../calendar-days';
-import {
-  CALENDAR_GROUP_ICON,
-  CALENDAR_GROUP_KEY,
-  CALENDAR_GROUP_ORDER,
-  CALENDAR_GROUP_PILL,
-  statusKey,
-  calendarGroupOf,
-} from '../status';
+import { calendarGroupOf, statusKey, statusStyle } from '../status';
 
 describe('day bucketing timezone (viewer browser timezone)', () => {
   const slot = { slotAt: '2026-11-02T02:30:00.000Z' };
@@ -84,7 +78,7 @@ describe('buildMonthGrid', () => {
   });
 });
 
-describe('calendar groups and day counts', () => {
+describe('calendar groups', () => {
   it('maps every real slot status to a group', () => {
     expect(calendarGroupOf('publishing')).toBe('scheduled');
     expect(calendarGroupOf('ready')).toBe('scheduled');
@@ -95,32 +89,11 @@ describe('calendar groups and day counts', () => {
   it('treats an unknown status as scheduled, never as published', () => {
     expect(calendarGroupOf('something-new')).toBe('scheduled');
   });
-
-  it('counts failed, published and scheduled', () => {
-    expect(
-      calendarCounts([
-        { status: 'ready' as const },
-        { status: 'ready' as const },
-        { status: 'publishing' as const },
-        { status: 'published' as const },
-        { status: 'failed' as const },
-      ]),
-    ).toEqual({ published: 1, failed: 1, scheduled: 3 });
-  });
 });
 
 describe('calendar vocabulary', () => {
-  it('lists a failure first everywhere the calendar orders its groups', () => {
-    expect(CALENDAR_GROUP_ORDER).toEqual(['failed', 'published', 'scheduled']);
-  });
-
-  it('gives every group a word, an icon and a card pill', () => {
-    for (const group of CALENDAR_GROUP_ORDER) {
-      expect(CALENDAR_GROUP_KEY[group]).toMatch(/^posts\.group/);
-      expect(CALENDAR_GROUP_ICON[group]).toBeDefined();
-      expect(CALENDAR_GROUP_PILL[group]).not.toBe('');
-    }
-    expect(CALENDAR_GROUP_PILL.failed).toBe('bg-destructive-soft text-destructive');
+  it('marks a failure in red', () => {
+    expect(statusStyle('failed')).toBe('bg-destructive-soft text-destructive');
   });
 
   it('calls a ready post scheduled on the detail page', () => {
@@ -129,20 +102,27 @@ describe('calendar vocabulary', () => {
   });
 });
 
-describe('defaultDayForMonth — the day month navigation selects', () => {
-  it('selects today when the month holds today', () => {
-    expect(defaultDayForMonth(2030, 5, '2030-06-15', ['2030-06-02'])).toBe('2030-06-15');
+describe('weekFrom', () => {
+  it('runs seven days from the given one, across a month end', () => {
+    expect(weekFrom('2030-06-28').map((day) => day.key)).toEqual([
+      '2030-06-28', '2030-06-29', '2030-06-30', '2030-07-01', '2030-07-02', '2030-07-03', '2030-07-04',
+    ]);
   });
+});
 
-  it("selects the month's first day with posts otherwise, ignoring other months and input order", () => {
-    expect(defaultDayForMonth(2030, 6, '2030-06-15', ['2030-06-30', '2030-07-20', '2030-07-09', '2030-08-01'])).toBe(
-      '2030-07-09',
-    );
+describe('monthWeeks', () => {
+  it('drops only the weeks without a day of the month', () => {
+    expect(monthWeeks(buildMonthGrid(2026, 1, 0))).toHaveLength(4);
+    expect(monthWeeks(buildMonthGrid(2026, 11, 0))).toHaveLength(5);
+    expect(monthWeeks(buildMonthGrid(2030, 5, 0))).toHaveLength(6);
   });
+});
 
-  it('selects the 1st when the month has no posts', () => {
-    expect(defaultDayForMonth(2030, 6, '2030-06-15', ['2030-06-30', '2030-08-01'])).toBe('2030-07-01');
-    expect(defaultDayForMonth(2030, 11, '2030-06-15', [])).toBe('2030-12-01');
+describe('isDayKey', () => {
+  it('accepts only a real calendar day', () => {
+    expect(isDayKey('2030-06-15')).toBe(true);
+    expect(['2030-02-31', '2030-6-1', 'today', ''].some((value) => isDayKey(value))).toBe(false);
+    expect(isDayKey(null)).toBe(false);
   });
 });
 

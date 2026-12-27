@@ -27,6 +27,19 @@ export function sniffPublishMedia(buffer: Buffer, declaredType: string): Publish
   return null;
 }
 
+export type DetectedPublishMedia =
+  | { kind: 'video'; contentType: 'video/mp4' | 'video/quicktime'; extension: 'mp4' | 'mov' }
+  | { kind: 'image'; contentType: 'image/jpeg' | 'image/png'; extension: 'jpg' | 'png' };
+
+export async function detectPublishMedia(file: File): Promise<DetectedPublishMedia | null> {
+  const sniffed = sniffPublishMedia(Buffer.from(await file.slice(0, PNG_SIGNATURE.length).arrayBuffer()), file.type);
+  if (sniffed === null) return null;
+  if (sniffed.kind === 'video') {
+    return { kind: 'video', contentType: sniffed.contentType, extension: sniffed.extension };
+  }
+  return { kind: 'image', contentType: sniffed.contentType, extension: sniffed.extension };
+}
+
 export type StagedPublishMedia =
   | { ok: true; kind: 'video' | 'image'; url: string; usedArchive: boolean }
   | { ok: false; error: string };

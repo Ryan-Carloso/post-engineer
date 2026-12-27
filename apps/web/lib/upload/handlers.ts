@@ -22,6 +22,7 @@ import { resolveStoredPublishMedia } from '@/lib/upload/publish-media-file';
 import { httpStatusOf, rememberDeadCredential, reportAccountUnauthorized } from './account-unauthorized';
 import { TokenDecryptError } from '@/lib/token-crypto';
 import { classifyUploadAccountError } from '@/lib/upload/account-error';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { uploadErrorStatus } from '@/lib/upload/upload-error-status';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
@@ -85,8 +86,11 @@ export async function getAuthenticatedClient(
     return oauth2Client;
   } catch (error) {
     if (error instanceof AuthError) throw error;
-    if (isRevokedGoogleGrant(error)) rememberDeadCredential('youtube', accountId, ownerUserId);
-    throw new AuthError('Failed to load account token. Start the OAuth flow again', 'invalid_token');
+    if (isRevokedGoogleGrant(error)) {
+      rememberDeadCredential('youtube', accountId, ownerUserId);
+      throw new AuthError('Failed to load account token. Start the OAuth flow again', 'invalid_token');
+    }
+    throw error;
   }
 }
 
@@ -368,7 +372,13 @@ export async function handleInstagramUpload(
       const accessToken = await liveInstagramToken(supabase, ownerUserId, igUserId);
 
       const published = await publishInstagramAccount(call, { igUserId, accessToken, caption: captionRaw.trim(), mediaUrl: publicUrl, isVideo, aiLabel: aiLabelRaw === 'true' });
-      await touchSocialAccount(supabase, ownerUserId, 'instagram', igUserId);
+      await touchSocialAccountAfterPublish(
+        '[instagram] last_used_at touch failed after publishing',
+        supabase,
+        ownerUserId,
+        'instagram',
+        igUserId,
+      );
       if (published === null) {
         results.push({ accountId: igUserId, success: true });
         continue;

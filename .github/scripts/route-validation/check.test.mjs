@@ -111,6 +111,94 @@ test('validation reached through the local import closure makes the handler pass
   assert.deepEqual(findViolations(scans, []), []);
 });
 
+test('validation reached through a namespace-imported helper makes the handler pass', () => {
+  const helperFile = 'apps/web/app/api/example/validate.ts';
+  const scans = [
+    scanSource(
+      ROUTE_FILE,
+      `
+        import * as helpers from './validate';
+        export const POST = async (request) => {
+          const body = await request.json();
+          return new Response(String(helpers.readExample(body)));
+        };
+      `,
+    ),
+    scanSource(
+      helperFile,
+      `
+        export function readExample(body) {
+          checkExampleBody(body);
+          return body.name;
+        }
+      `,
+    ),
+  ];
+  assert.deepEqual(findViolations(scans, []), []);
+});
+
+test('a namespace-imported helper that reads the body is still judged by its validation', () => {
+  const helperFile = 'apps/web/app/api/example/validate.ts';
+  const route = `
+    import * as helpers from './validate';
+    export const POST = async (request) => {
+      const body = await helpers.readExampleBody(request);
+      return new Response(String(body.name));
+    };
+  `;
+  const validatingHelper = `
+    export async function readExampleBody(request) {
+      const body = await request.json();
+      const parsed = exampleSchema.safeParse(body);
+      if (!parsed.success) throw new Error('invalid body');
+      return parsed.data;
+    }
+  `;
+  assert.deepEqual(
+    findViolations([scanSource(ROUTE_FILE, route), scanSource(helperFile, validatingHelper)], []),
+    [],
+  );
+
+  const readingOnlyHelper = `
+    export async function readExampleBody(request) {
+      return request.json();
+    }
+  `;
+  const violations = findViolations(
+    [scanSource(ROUTE_FILE, route), scanSource(helperFile, readingOnlyHelper)],
+    [],
+  );
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].method, 'POST');
+});
+
+test('a namespace-imported helper without validation is still a violation', () => {
+  const helperFile = 'apps/web/app/api/example/validate.ts';
+  const scans = [
+    scanSource(
+      ROUTE_FILE,
+      `
+        import * as helpers from './validate';
+        export const POST = async (request) => {
+          const body = await request.json();
+          return new Response(String(helpers.readExample(body)));
+        };
+      `,
+    ),
+    scanSource(
+      helperFile,
+      `
+        export function readExample(body) {
+          return body.name;
+        }
+      `,
+    ),
+  ];
+  const violations = findViolations(scans, []);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].method, 'POST');
+});
+
 test('validation deeper than the import closure depth does not count', () => {
   const files = [
     'apps/web/app/api/example/route.ts',

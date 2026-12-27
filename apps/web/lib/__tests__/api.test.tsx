@@ -43,18 +43,6 @@ describe('api', () => {
         if (url === '/api/health') return jsonResponse({ status: 'ok' });
         if (url === '/api/google-oauth/start') return jsonResponse({ url: 'http://oauth' });
         if (url === '/api/instagram-auth/start') return jsonResponse({ url: 'http://ig' });
-        if (url === '/api/schedule') {
-          return jsonResponse({
-            success: true,
-            schedules: [
-              {
-                id: 's-1', persona_id: 'p-1', providers: ['youtube', 'linkedin'],
-                youtube_account_ids: ['yt-1'], instagram_account_ids: [], linkedin_account_ids: ['urn:li:person:1'],
-                days_of_week: [1], start_hour: 9, end_hour: 18, posts_per_day: 1, timezone: 'UTC', active: true,
-              },
-            ],
-          });
-        }
         if (url.startsWith('/api/schedule/status')) {
           return jsonResponse({ success: true, upcoming: [], recent: [] });
         }
@@ -238,16 +226,6 @@ describe('api', () => {
     expect(result.current.instagram.error?.message).toBe('Accounts unavailable');
   });
 
-  it('useSchedulesQuery maps linkedin_account_ids', async () => {
-    const { useSchedulesQuery } = await import('@/lib/api');
-    const { result } = renderHook(() => useSchedulesQuery(), {
-      wrapper: createWrapper(),
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.[0]?.linkedinAccountIds).toEqual(['urn:li:person:1']);
-  });
-
   it('useScheduleStatusQuery forwards the limit as a query param', async () => {
     const { useScheduleStatusQuery } = await import('@/lib/api');
     const { result } = renderHook(() => useScheduleStatusQuery(200), {
@@ -255,7 +233,7 @@ describe('api', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fetch).toHaveBeenCalledWith('/api/schedule/status?limit=200');
+    expect(fetch).toHaveBeenCalledWith('/api/schedule/status?mediaUrls=false&limit=200');
   });
 
   it('useScheduleStatusQuery omits the limit param when no limit is given', async () => {
@@ -265,7 +243,7 @@ describe('api', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fetch).toHaveBeenCalledWith('/api/schedule/status');
+    expect(fetch).toHaveBeenCalledWith('/api/schedule/status?mediaUrls=false');
   });
 
   it('useSessionQuery loads the session', async () => {
@@ -752,7 +730,7 @@ describe('api', () => {
       const { fetchScheduleStatus } = await import('@/lib/api');
       const result = await fetchScheduleStatus(1);
 
-      expect(fetch).toHaveBeenCalledWith('/api/schedule/status?limit=1');
+      expect(fetch).toHaveBeenCalledWith('/api/schedule/status?mediaUrls=false&limit=1');
       expect(result.hasAnyPost).toBe(true);
     });
 

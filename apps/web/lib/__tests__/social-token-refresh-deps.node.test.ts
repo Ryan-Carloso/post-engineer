@@ -14,12 +14,15 @@ vi.mock('@/lib/social-token-refresh-store', () => ({
   createTokenRefreshStore: () => ({ listExpiring: h.listExpiring, saveRefreshed: h.saveRefreshed }),
 }));
 vi.mock('@/lib/dispatch/token-alarm', () => ({ syncTokenAlarm: h.syncTokenAlarm }));
+vi.mock('@/lib/account-needs-reconnect', () => ({ markAccountNeedsReconnect: vi.fn(async () => undefined) }));
+vi.mock('@/lib/account-break-reason', () => ({ recordAccountBreakReason: vi.fn(async () => undefined) }));
 vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: h.notifyAccountBreak }));
 vi.mock('@/lib/threads', () => ({ refreshThreadsToken: h.refreshThreadsToken }));
 vi.mock('@/lib/instagram', () => ({ InstagramService: vi.fn() }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: h.logError, warn: vi.fn() } }));
 
+import { recordAccountBreakReason } from '@/lib/account-break-reason';
 import { ThreadsError } from '@/lib/errors';
 import { createTokenRefreshDeps, refreshTokenIfNeeded } from '@/lib/social-token-refresh-deps';
 
@@ -56,6 +59,7 @@ describe('refreshTokenIfNeeded', () => {
       socialAccountId: 'row-1',
       error,
     });
+    expect(recordAccountBreakReason).toHaveBeenCalledWith('u1', 'threads', 'th-1', error);
     expect(h.syncTokenAlarm).not.toHaveBeenCalled();
   });
 

@@ -1031,7 +1031,6 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       status: 'ready',
       error: null,
       publish_attempts: 0,
-      media_claimed_at: null,
       media_expires_at: null,
       publish_not_before: null,
     });
@@ -1103,6 +1102,7 @@ const SLOT_DETAIL_ROW = {
   slot_at: '2030-06-01T10:00:00.000Z',
   status: 'ready',
   title: 'Next big thing',
+  description: null,
   error: null,
   published_at: null,
   publish_outcomes: null,

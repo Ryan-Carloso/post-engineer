@@ -32,4 +32,25 @@ describe('usePersonaEditForm result', () => {
     rerender('p-2');
     expect(usePersonaStore.getState().result).toBeNull();
   });
+
+  it('resets the form and store when navigating from an edited persona to create', () => {
+    const { rerender, result } = renderHook((id: string | null) => usePersonaEditForm(id), {
+      initialProps: 'p-1' as string | null,
+    });
+    act(() => {
+      const store = usePersonaStore.getState();
+      store.setName('Emma edit');
+      store.setStoredPhotoUrl('https://cdn/emma.png');
+      store.setAiLabel(true);
+      store.setResult({ success: true });
+    });
+    expect(result.current.methods.getValues('name')).toBe('Emma');
+    rerender(null);
+    const store = usePersonaStore.getState();
+    expect(store.name).toBe('');
+    expect(store.storedPhotoUrl).toBeNull();
+    expect(store.aiLabel).toBe(false);
+    expect(store.result).toBeNull();
+    expect(result.current.methods.getValues('name')).toBe('');
+  });
 });

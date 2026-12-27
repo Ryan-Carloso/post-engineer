@@ -34,8 +34,8 @@ function normalizeBinding(raw: unknown): PublishingBinding {
   return out;
 }
 
-function describeFailure(fallback: string, body: BindingResponse): string {
-  return typeof body.error === 'string' && body.error !== '' ? body.error : fallback;
+function describeFailure(fallback: string, body: BindingResponse | null): string {
+  return body !== null && typeof body.error === 'string' && body.error !== '' ? body.error : fallback;
 }
 
 export const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,8 +49,13 @@ export async function fetchBinding(personaId: string, loadError: string): Promis
   }
   const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`);
   if (!res.ok) notifyIfSessionExpired(res);
-  const body = (await res.json()) as BindingResponse;
-  if (!res.ok || body.success !== true) throw new Error(describeFailure(loadError, body));
+  let body: BindingResponse | null;
+  try {
+    body = (await res.json()) as BindingResponse;
+  } catch {
+    body = null;
+  }
+  if (!res.ok || body === null || body.success !== true) throw new Error(describeFailure(loadError, body));
   return normalizeBinding(body.defaults);
 }
 
@@ -63,4 +68,26 @@ export function connectedIdsByProvider(
     if (providerIds !== undefined) connected[provider] = providerIds;
   }
   return connected;
+}
+
+export async function savePublishingAccounts(
+  personaId: string,
+  accounts: PublishingBinding,
+  saveError: string,
+): Promise<void> {
+  const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ accounts }),
+  });
+  if (!res.ok) notifyIfSessionExpired(res);
+  let body: BindingResponse;
+  try {
+    body = (await res.json()) as BindingResponse;
+  } catch {
+    throw new Error(saveError);
+  }
+  if (!res.ok || body.success !== true) {
+    throw new Error(typeof body.error === 'string' && body.error !== '' ? body.error : saveError);
+  }
 }

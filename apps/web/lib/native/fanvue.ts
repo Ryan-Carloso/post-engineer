@@ -9,11 +9,12 @@ import {
 } from '@/lib/fanvue-http';
 import { FANVUE_POST_TEXT_MAX_LENGTH } from '@/lib/fanvue-posts';
 import { fanvueApiBase } from '@/lib/native/base-urls';
-import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
+import { FANVUE_SCHEDULE_MAX_LEAD_MS, type NativeFailureCode, type NativeResult, type NativeStatus } from '@/lib/native/types';
+
+export { FANVUE_SCHEDULE_MAX_LEAD_MS };
 
 export const FANVUE_NATIVE_TIMEOUT_MS = 15_000;
 export const FANVUE_SCHEDULE_MIN_LEAD_MS = 10 * 60_000;
-export const FANVUE_SCHEDULE_MAX_LEAD_MS = 365 * 24 * 60 * 60_000;
 
 type PublishAtInput = Date | string;
 

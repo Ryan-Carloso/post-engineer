@@ -48,7 +48,11 @@ function mockDatabase(): Calls {
         return { select: () => ({ eq: async () => ({ data: [{ provider: 'youtube', provider_account_id: 'acct-1' }], error: null }) }) };
       }
       if (table === 'persona_default_accounts') {
-        return { delete: () => ({ eq: async () => ({ error: null }) }), insert: () => ({ error: null }) };
+        return {
+          select: () => ({ eq: async () => ({ data: [], error: null }) }),
+          delete: () => ({ eq: async () => ({ error: null }) }),
+          insert: () => ({ error: null }),
+        };
       }
       if (table === 'schedules' || table === 'scheduled_posts' || table === 'post_metrics') {
         const builder: Record<string, unknown> = {

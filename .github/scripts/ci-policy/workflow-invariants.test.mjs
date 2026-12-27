@@ -194,6 +194,25 @@ describe('workflow hygiene', () => {
     assert.deepEqual(risky, []);
   });
 
+  it('cancels superseded CodeQL, comments and dead-code runs and keeps non-JS CodeQL on main and schedule', () => {
+    const codeql = workflows.find((workflow) => workflow.file === 'codeql.yml').text;
+    assert.match(codeql, /^concurrency:\n {2}group: codeql-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: true$/m);
+    assert.ok(jobBlock(codeql, 'analyze').includes('languages: javascript-typescript'));
+    const analyzeExtra = jobBlock(codeql, 'analyze-extra');
+    assert.ok(analyzeExtra.includes("if: github.event_name != 'pull_request'"));
+    assert.ok(analyzeExtra.includes('- language: actions'));
+    assert.ok(analyzeExtra.includes('- language: python'));
+    for (const file of ['comments.yml', 'dead-code.yml']) {
+      const text = workflows.find((workflow) => workflow.file === file).text;
+      const group = file.replace('.yml', '');
+      assert.match(
+        text,
+        new RegExp(`^concurrency:\\n {2}group: ${group}-\\$\\{\\{ github\\.event\\.pull_request\\.number \\|\\| github\\.ref \\}\\}\\n {2}cancel-in-progress: true$`, 'm'),
+        file,
+      );
+    }
+  });
+
   it('gives every job a check name no other workflow uses', () => {
     const owners = new Map();
     for (const { file, text } of workflows) {

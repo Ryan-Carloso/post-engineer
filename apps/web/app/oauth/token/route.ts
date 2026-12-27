@@ -23,10 +23,7 @@ function refreshExpiresAtIso(): string {
 }
 
 function logStoreError(action: string, error: unknown): void {
-  logger.error(
-    `[oauth/token] refresh token store ${action} failed`,
-    error instanceof Error ? error : new Error(String(error)),
-  );
+  logger.error(`[oauth/token] refresh token store ${action} failed`, error);
 }
 
 async function registerRefreshToken(claims: RefreshTokenClaims): Promise<boolean> {
@@ -65,10 +62,7 @@ async function rotateRefreshToken(
     p_scope: oldClaims.scope,
     p_expires_at: refreshExpiresAtIso(),
   });
-  if (error) {
-    logStoreError('rotation', error);
-    throw new Error('refresh token store unavailable');
-  }
+  if (error) throw error;
   return data === true;
 }
 

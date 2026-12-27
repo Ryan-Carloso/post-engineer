@@ -29,7 +29,7 @@ def test_the_committed_workflow_passes():
         ('echo "::add-mask::${OPENCODE_ZEN_API_KEY}"', "true", "masks every provider secret in logs"),
         ('"https://opencode.ai/zen/go/v1", "OPENCODE_GO_API_KEY"', '"https://opencode.ai/zen/go/v1", "OPENROUTER_API_KEY"', "providers map to their own key variable"),
         ('"OPENCODE_GO_API_KEY"):', '):', "scrubs every provider secret from review.md"),
-        ("REVIEW_PRIMARY_MODEL: opencode-go/beam-contributor", "REVIEW_PRIMARY_MODEL: modal/qwen4-35b", "the primary model gets a bounded head start"),
+        ("REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free", "REVIEW_PRIMARY_MODEL: modal/qwen4-35b", "the primary model gets a bounded head start"),
         ('export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"', "true", "opencode go primary gets the head start only with its own key"),
         ('{"reasoningEffort": "high"}', '{"reasoningEffort": "low"}', "the go primary model thinks high"),
         (
@@ -50,3 +50,19 @@ def test_a_weakened_workflow_is_rejected(tmp_path, original, broken, expected):
     mutated = tmp_path / "opencode-review.yml"
     mutated.write_text(text.replace(original, broken))
     assert expected in failures(mutated)
+
+
+@pytest.mark.parametrize("attribute", ["PROMPT", "NOTOOLS_PROMPT"])
+def test_a_prompt_requiring_test_coverage_is_rejected(tmp_path, monkeypatch, attribute):
+    spec = importlib.util.spec_from_file_location("validator", SCRIPTS / "validate-opencode-review.py")
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    prompt_path = getattr(validator, attribute)
+    mutated = tmp_path / prompt_path.name
+    mutated.write_text(
+        prompt_path.read_text()
+        + "\nFlag new or changed production logic that ships without test coverage.\n"
+    )
+    monkeypatch.setattr(validator, attribute, mutated)
+    validator.main()
+    assert "prompt no longer asks the LLM to flag test coverage" in validator.FAILURES

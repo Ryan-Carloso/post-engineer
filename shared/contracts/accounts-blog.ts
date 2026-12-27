@@ -2,8 +2,17 @@ import { z } from 'zod';
 
 const ACCOUNT_SYNC_STATUSES = ['ok', 'error'] as const;
 
+export const ACCOUNT_BREAK_REASONS = [
+  'token_undecryptable',
+  'unauthorized',
+  'email_not_verified',
+  'account_suspended',
+  'insufficient_scopes',
+  'invalid_site_url',
+] as const;
+
 const accountStatus = z.enum(ACCOUNT_SYNC_STATUSES).optional();
-export const accountTimestamps = { connectedAt: z.number(), lastUsed: z.number(), status: accountStatus };
+export const accountTimestamps = { connectedAt: z.number(), lastUsed: z.number(), status: accountStatus, statusReason: z.enum(ACCOUNT_BREAK_REASONS).optional() };
 
 export const BloggerAccountSchema = z.object({
   provider: z.literal('blogger'),

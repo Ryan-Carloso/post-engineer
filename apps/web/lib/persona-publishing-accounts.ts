@@ -200,6 +200,83 @@ export async function getPersonaDefaultAccountsForPersonas(
   return byPersona;
 }
 
+interface PersonaBindingRow {
+  persona_id: string;
+  provider: string;
+  provider_account_id: string;
+}
+
+function bindingRowKey(row: PersonaBindingRow): string {
+  return `${row.provider}\u0000${row.provider_account_id}`;
+}
+
+async function listPersonaBindingRows(
+  supabase: SupabaseClient,
+  personaId: string,
+): Promise<PersonaBindingRow[]> {
+  const { data: currentRows, error: listError } = await supabase
+    .from('persona_default_accounts')
+    .select('provider, provider_account_id')
+    .eq('persona_id', personaId);
+  if (listError) {
+    throw new Error(`Failed to list persona default accounts: ${listError.message}`);
+  }
+  const existing: PersonaBindingRow[] = [];
+  const rows: unknown[] = Array.isArray(currentRows) ? currentRows : [];
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) continue;
+    const provider = (row as { provider: unknown }).provider;
+    const accountId = (row as { provider_account_id: unknown }).provider_account_id;
+    if (typeof provider !== 'string' || typeof accountId !== 'string') continue;
+    existing.push({ persona_id: personaId, provider, provider_account_id: accountId });
+  }
+  return existing;
+}
+
+async function deleteBindingRow(supabase: SupabaseClient, row: PersonaBindingRow): Promise<string | null> {
+  const { error } = await supabase
+    .from('persona_default_accounts')
+    .delete()
+    .eq('persona_id', row.persona_id)
+    .eq('provider', row.provider)
+    .eq('provider_account_id', row.provider_account_id);
+  return error ? error.message : null;
+}
+
+async function replacePersonaBindingRows(
+  supabase: SupabaseClient,
+  personaId: string,
+  wanted: PersonaDefaultAccounts,
+): Promise<void> {
+  const existing = await listPersonaBindingRows(supabase, personaId);
+  const wantedRows: PersonaBindingRow[] = [];
+  for (const provider of SOCIAL_PROVIDERS) {
+    for (const id of wanted[provider]) {
+      wantedRows.push({ persona_id: personaId, provider, provider_account_id: id });
+    }
+  }
+  const existingKeys = new Set(existing.map(bindingRowKey));
+  const wantedKeys = new Set(wantedRows.map(bindingRowKey));
+  const additions = wantedRows.filter((row) => !existingKeys.has(bindingRowKey(row)));
+  const removals = existing.filter((row) => !wantedKeys.has(bindingRowKey(row)));
+
+  if (additions.length > 0) {
+    const { error: insertError } = await supabase.from('persona_default_accounts').insert(additions);
+    if (insertError) {
+      throw new Error(`Failed to save persona default accounts: ${insertError.message}`);
+    }
+  }
+  for (const row of removals) {
+    const deleteError = await deleteBindingRow(supabase, row);
+    if (deleteError !== null) {
+      for (const added of additions) {
+        await deleteBindingRow(supabase, added);
+      }
+      throw new Error(`Failed to replace persona default accounts: ${deleteError}`);
+    }
+  }
+}
+
 export interface SetPersonaDefaultAccountsParams {
   supabase: SupabaseClient;
   userId: string;
@@ -224,24 +301,6 @@ export async function setPersonaDefaultAccounts({
 
   await validateOwnedAccounts(supabase, userId, wanted);
 
-  const { error: deleteError } = await supabase
-    .from('persona_default_accounts')
-    .delete()
-    .eq('persona_id', personaId);
-  if (deleteError) {
-    throw new Error(`Failed to replace persona default accounts: ${deleteError.message}`);
-  }
-  const inserts: { persona_id: string; provider: string; provider_account_id: string }[] = [];
-  for (const provider of SOCIAL_PROVIDERS) {
-    for (const id of wanted[provider]) {
-      inserts.push({ persona_id: personaId, provider, provider_account_id: id });
-    }
-  }
-  if (inserts.length > 0) {
-    const { error: insertError } = await supabase.from('persona_default_accounts').insert(inserts);
-    if (insertError) {
-      throw new Error(`Failed to save persona default accounts: ${insertError.message}`);
-    }
-  }
+  await replacePersonaBindingRows(supabase, personaId, wanted);
   return wanted;
 }

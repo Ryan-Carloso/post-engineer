@@ -1,4 +1,5 @@
 import { PinterestError } from '@/lib/errors';
+import { abortError, sleepWithSignal } from '@/lib/async-signal';
 
 export const PINTEREST_TITLE_MAX_CHARS = 100;
 export const PINTEREST_DESCRIPTION_MAX_CHARS = 800;
@@ -327,18 +328,25 @@ export async function createPinterestVideoPin(
   return createPin(input.accessToken, pinBody, input.signal);
 }
 
+function throwIfPinterestAborted(signal: AbortSignal | undefined): void {
+  if (signal !== undefined && signal.aborted) throw abortError(signal);
+}
+
 export async function publishPinterestVideo(
   input: PublishPinterestVideoInput,
 ): Promise<PinterestPublishResult> {
   const maxPolls = input.maxPolls ?? PINTEREST_MEDIA_MAX_POLLS;
   const sleep = input.sleep ?? defaultSleep;
+  const signal = input.signal;
+  throwIfPinterestAborted(signal);
   const mediaId = await uploadPinterestVideo(input);
   for (let poll = 0; poll < maxPolls; poll += 1) {
-    if ((await readPinterestMedia(input.accessToken, mediaId)) === 'ready') break;
+    throwIfPinterestAborted(signal);
+    if ((await readPinterestMedia(input.accessToken, mediaId, signal)) === 'ready') break;
     if (poll === maxPolls - 1) {
       throw new PinterestError('PINTEREST_MEDIA_FAILED: media processing timed out', 504);
     }
-    await sleep(PINTEREST_MEDIA_POLL_INTERVAL_MS);
+    await sleepWithSignal(PINTEREST_MEDIA_POLL_INTERVAL_MS, sleep, signal);
   }
   return createPinterestVideoPin(input, mediaId);
 }

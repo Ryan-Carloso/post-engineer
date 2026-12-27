@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
-import { Badge } from '@/components/ui/badge';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ApiKeyConnectDialog, KeyConnectDialog, WordpressConnectDialog } from '@/components/ui/social-accounts-section';
 import { MastodonConnectDialog } from '@/components/ui/mastodon-connect-dialog';
@@ -19,6 +18,7 @@ import {
 } from '@/lib/api';
 import { useMastodonAccountsQuery } from '@/lib/social-accounts-queries';
 import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } from '@/lib/contracts/providers';
+import type { PublicAccountItem } from '@/lib/providers/registry';
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -111,7 +111,7 @@ interface StoredOAuthAccount extends StoredNameAccount {
   profilePictureUrl?: string;
 }
 
-function StoredOAuthAccountsSection<Account extends StoredOAuthAccount>({ provider, query, oauth }: { provider: OAuthConnectProvider; query: AccountListQuery<Account>; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean } }): ReactNode {
+function StoredOAuthAccountsSection<Account extends PublicAccountItem & StoredOAuthAccount>({ provider, query, oauth }: { provider: OAuthConnectProvider; query: AccountListQuery<Account>; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean } }): ReactNode {
   const connect = useOAuthConnect(provider, oauth);
   return (
     <ProviderAccountsSection
@@ -172,7 +172,7 @@ interface KeyConnectAccountsSectionProps<Account> {
   renderAccount: (account: Account, onDisconnect: (providerAccountId: string, label: string) => void, show: (handle?: string) => void) => ReactNode;
 }
 
-function KeyConnectAccountsSection<Account extends { status?: string }>(props: KeyConnectAccountsSectionProps<Account>): ReactNode {
+function KeyConnectAccountsSection<Account extends PublicAccountItem>(props: KeyConnectAccountsSectionProps<Account>): ReactNode {
   const { t } = useI18n();
   const keys = useKeyConnect({
     endpoint: `/api/${props.prefix}-connect`,
@@ -238,12 +238,7 @@ export function ThreespeakAccountsSection(): ReactNode {
         ? t('accounts.threespeakCredentialRejected')
         : t('accounts.threespeakConnectError')}
       renderAccount={(account, onDisconnect, show) => (
-        <div key={account.recordId} className="flex flex-col items-start gap-2">
-          <AccountCard type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />
-          {account.pausedReason === 'rc_quota' ? (
-            <Badge variant="warning" data-testid="threespeak-rc-quota-badge">{t('accounts.threespeakRcQuotaPaused')}</Badge>
-          ) : null}
-        </div>
+        <AccountCard key={account.recordId} type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} notice={account.pausedReason === 'rc_quota' ? t('accounts.threespeakRcQuotaPaused') : undefined} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />
       )}
     />
   );

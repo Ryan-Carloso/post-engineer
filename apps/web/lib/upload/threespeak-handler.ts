@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import {
   parseMp4DurationSeconds,
   publishThreespeakUploadedVideo,
@@ -37,6 +38,7 @@ interface ThreespeakAccountInput {
   caption: string;
   filename: string;
   contentType: string;
+  file: File;
   buffer: Buffer;
   hop: UploadHop | undefined;
   signal: AbortSignal | undefined;
@@ -68,7 +70,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       contentType: input.contentType,
     });
     const resumed = input.hop === undefined ? undefined : hopState(input.hop, accountId, 'threespeak');
-    const step = await stepUpload(upload, resumed, input.buffer, input.hop?.deadline);
+    const step = await stepUpload(upload, resumed, input.file, input.hop?.deadline);
     if (!step.done) {
       return {
         result: { accountId, success: false, error: 'upload paused at the deadline', errorCode: 'transient' },
@@ -87,7 +89,13 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
 
-    await touchSocialAccount(supabase, ownerUserId, '3speak', accountId);
+    await touchSocialAccountAfterPublish(
+      '[publish-threespeak] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      '3speak',
+      accountId,
+    );
     return {
       result: {
         accountId,
@@ -144,6 +152,7 @@ export async function handleThreespeakUpload(
       caption,
       filename: rawFile.name,
       contentType,
+      file: rawFile,
       buffer,
       hop,
       signal,
