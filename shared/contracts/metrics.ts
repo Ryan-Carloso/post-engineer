@@ -348,6 +348,87 @@ export const Last24hResponseSchema = z.object({
 });
 export type Last24hResponse = z.infer<typeof Last24hResponseSchema>;
 
+export const PERSONA_SERIES_PERIODS = ['24h', '7d', '30d'] as const;
+export type PersonaSeriesPeriod = (typeof PERSONA_SERIES_PERIODS)[number];
+
+export const PERSONA_SERIES_PERIOD_DAYS: Record<PersonaSeriesPeriod, number> = {
+  '24h': 1,
+  '7d': 7,
+  '30d': 30,
+};
+
+export function isPersonaSeriesPeriod(value: unknown): value is PersonaSeriesPeriod {
+  return typeof value === 'string' && (PERSONA_SERIES_PERIODS as readonly string[]).includes(value);
+}
+
+export interface PersonaSeriesQuery {
+  personaId: string;
+  period: PersonaSeriesPeriod;
+}
+
+type PersonaSeriesParseResult = { ok: true; query: PersonaSeriesQuery } | { ok: false; error: string; field: string };
+
+const PERSONA_SERIES_PARAMS = new Set(['persona', 'period']);
+
+export function parsePersonaSeriesQuery(params: URLSearchParams): PersonaSeriesParseResult {
+  for (const key of params.keys()) {
+    if (!PERSONA_SERIES_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.`, field: key };
+  }
+  const persona = readOptional(params, 'persona');
+  if (typeof persona === 'object' && persona !== null) return { ok: false, error: persona.error, field: persona.field };
+  if (typeof persona !== 'string' || !UUID.test(persona)) {
+    return { ok: false, error: 'persona must be a uuid.', field: 'persona' };
+  }
+  const period = readOptional(params, 'period');
+  if (typeof period === 'object' && period !== null) return { ok: false, error: period.error, field: period.field };
+  if (!isPersonaSeriesPeriod(period)) return { ok: false, error: 'period must be 24h, 7d or 30d.', field: 'period' };
+  return { ok: true, query: { personaId: persona.toLowerCase(), period } };
+}
+
+export function personaSeriesSearchParams(query: PersonaSeriesQuery): URLSearchParams {
+  return new URLSearchParams({ persona: query.personaId, period: query.period });
+}
+
+const PersonaSeriesQueryParamsSchema = z.strictObject({
+  persona: z.string().optional(),
+  period: z.string().optional(),
+});
+
+const PersonaSeriesNetworkSchema = z.object({
+  provider: z.enum(SOCIAL_PROVIDERS),
+  views: z.array(z.number().nullable()),
+  interactions: z.array(z.number().nullable()),
+});
+export type PersonaSeriesNetworkView = z.infer<typeof PersonaSeriesNetworkSchema>;
+
+const PersonaSeriesPostSchema = z.object({
+  postId: z.string(),
+  provider: z.enum(SOCIAL_PROVIDERS),
+  externalId: z.string(),
+  publishedAt: z.string(),
+  title: z.string().nullable(),
+  views: z.number(),
+});
+export type PersonaSeriesPostView = z.infer<typeof PersonaSeriesPostSchema>;
+
+const PersonaSeriesWhopSchema = z.object({
+  connected: z.boolean(),
+  sales: z.array(z.number().int().nonnegative()),
+  totalSales: z.number().int().nonnegative(),
+  revenue: z.array(z.object({ currency: z.string(), gross: z.string() })),
+});
+export type PersonaSeriesWhopView = z.infer<typeof PersonaSeriesWhopSchema>;
+
+export const PersonaSeriesResponseSchema = z.object({
+  success: z.literal(true),
+  period: z.enum(PERSONA_SERIES_PERIODS),
+  days: z.array(z.string()),
+  networks: z.array(PersonaSeriesNetworkSchema),
+  posts: z.array(PersonaSeriesPostSchema),
+  whop: PersonaSeriesWhopSchema,
+});
+export type PersonaSeriesResponse = z.infer<typeof PersonaSeriesResponseSchema>;
+
 const RetentionPointSchema = z.object({
   ratio: z.number(),
   audienceWatchRatio: z.number(),
@@ -410,6 +491,13 @@ export const getLast24hMetrics = defineEndpoint({
   path: '/api/metrics/last-24h',
   query: Last24hQueryParamsSchema,
   response: Last24hResponseSchema,
+});
+
+export const getPersonaSeriesMetrics = defineEndpoint({
+  method: 'GET',
+  path: '/api/metrics/persona-series',
+  query: PersonaSeriesQueryParamsSchema,
+  response: PersonaSeriesResponseSchema,
 });
 
 export const getPublishFailures = defineEndpoint({

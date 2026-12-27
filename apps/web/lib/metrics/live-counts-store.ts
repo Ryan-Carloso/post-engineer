@@ -82,6 +82,7 @@ function toLivePost(record: Record<string, unknown>, personaBySchedule: Map<stri
     personaId: scheduleId === null ? null : (personaBySchedule.get(scheduleId) ?? null),
     publishedAt: record.published_at,
     outcomes: Array.isArray(record.publish_outcomes) ? record.publish_outcomes : [],
+    title: typeof record.title === 'string' ? record.title : null,
   };
 }
 
@@ -92,7 +93,7 @@ export async function loadLivePosts(
 ): Promise<LivePost[]> {
   let select = supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, published_at, publish_outcomes')
+    .select('id, schedule_id, published_at, publish_outcomes, title')
     .eq('user_id', userId)
     .eq('status', 'published')
     .not('published_at', 'is', null);
