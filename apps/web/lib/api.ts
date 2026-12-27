@@ -300,7 +300,7 @@ export {
 
 export { fetchScheduleStatus, mapSlot } from './schedule-status';
 export { deleteSlot, updateSlotTitle, useDeleteSlotMutation, useUpdateSlotMutation } from './api-slot-mutations';
-export type { ScheduledSlot, SlotRow } from './schedule-status';
+export type { AttentionDismissal, ScheduledSlot, SlotRow } from './schedule-status';
 
 export function useScheduleStatusQuery(limit?: number) {
   return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; hasPublishing?: boolean }>({

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
-import { readSlotSchedules } from '../slot-schedules';
+import { readSlotSchedules, readSlotSchedulesAndLegs } from '../slot-schedules';
 
 const COLUMNS = Object.values(SCHEDULE_ACCOUNT_COLUMNS);
 
@@ -36,6 +36,49 @@ describe('readSlotSchedules', () => {
     expect(schedules).toEqual(new Map([['s0', { personaId: null, providers: ['youtube'], accountIds: COLUMNS.map((column) => `acc-${column}`) }]]));
     expect(from.mock.calls).toEqual([['schedules']]);
     expect(reads).toEqual([{ columns: ['id', 'persona_id', 'providers', ...COLUMNS].join(', '), userId: 'user-1', ids: ['s0'] }]);
+  });
+
+  it('derives the target legs per provider from the same single read', async () => {
+    const row = scheduleRow('s0', {
+      providers: ['youtube', 'instagram'],
+      youtube_account_ids: ['yt-1', 'yt-2'],
+      instagram_account_ids: ['ig-1'],
+    });
+    const { client, reads } = fakeClient(() => ({ data: [row], error: null }));
+
+    const read = await readSlotSchedulesAndLegs(client, 'user-1', slotsOf(1));
+
+    expect(read).not.toBeInstanceOf(Error);
+    if (read instanceof Error) throw read;
+    expect(reads).toHaveLength(1);
+    expect(read.schedules.get('s0')).toEqual({
+      personaId: 'p1',
+      providers: ['youtube', 'instagram'],
+      accountIds: ['yt-1', 'yt-2', 'ig-1'],
+    });
+    expect(read.targetLegs.get('s0')).toEqual([
+      { provider: 'youtube', accountId: 'yt-1' },
+      { provider: 'youtube', accountId: 'yt-2' },
+      { provider: 'instagram', accountId: 'ig-1' },
+    ]);
+  });
+
+  it('skips legs of unknown networks, empty account ids and null account columns', async () => {
+    const rows = [
+      scheduleRow('s0', { providers: ['myspace'], youtube_account_ids: ['yt-1'] }),
+      scheduleRow('s1', { providers: ['youtube'], youtube_account_ids: [''] }),
+      scheduleRow('s2', { providers: ['tumblr'], tumblr_account_ids: null }),
+    ];
+    const { client } = fakeClient((ids) => ({ data: rows.filter((row) => ids.includes(row.id as string)), error: null }));
+
+    const read = await readSlotSchedulesAndLegs(client, 'user-1', slotsOf(3));
+
+    expect(read).not.toBeInstanceOf(Error);
+    if (read instanceof Error) throw read;
+    expect(read.targetLegs.get('s0')).toEqual([]);
+    expect(read.targetLegs.get('s1')).toEqual([]);
+    expect(read.targetLegs.get('s2')).toEqual([]);
+    expect(read.schedules.get('s0')?.accountIds).toEqual(['yt-1']);
   });
 
   it('asks once per schedule and reads nothing without posts', async () => {

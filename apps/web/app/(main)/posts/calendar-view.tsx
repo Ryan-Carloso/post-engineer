@@ -220,10 +220,10 @@ export function CalendarView() {
   const recentRange = useMemo(() => homeRange(now), [now]);
   const recentQuery = useScheduleRangeQuery(recentRange.key, recentRange.from, recentRange.to, true);
   const recentSlots = recentQuery.data?.slots;
-  const attention = useMemo(
-    () => (recentSlots === undefined || joins.isLoading ? NO_SLOTS : attentionSlots(recentSlots.filter(filters.passes), now)),
-    [recentSlots, joins.isLoading, filters.passes, now],
-  );
+  const attention = useMemo(() => {
+    if (recentSlots === undefined || joins.isLoading) return NO_SLOTS;
+    return attentionSlots(recentSlots, now, recentQuery.data?.dismissals).filter(filters.passes);
+  }, [recentSlots, recentQuery.data?.dismissals, joins.isLoading, filters.passes, now]);
 
   const failed = query.isError || recentQuery.isError || joins.isError;
   const loading = !failed && (query.isLoading || recentQuery.isLoading || joins.isLoading);

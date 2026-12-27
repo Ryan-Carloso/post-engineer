@@ -22,6 +22,8 @@ export const homeFeedStrings = {
     publishing: 'Publishing',
     fixReconnect: 'Reconnect',
     openPost: 'See what happened',
+    markHandled: 'Mark as handled',
+    markHandledError: 'Could not mark as handled. Try again.',
     showMore: 'Show {count} more',
     startTitle: 'Your first post in 3 steps',
     startNetworkTitle: 'Connect a network',

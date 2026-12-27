@@ -25,8 +25,8 @@ import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOM
 import { resolvePublishLinks } from '@/lib/publish-links';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
-import type { SlotSchedule } from '@/lib/schedule-status';
-import { readSlotSchedules } from '@/lib/slot-schedules';
+import type { AttentionDismissal, SlotSchedule, SlotTargetLeg } from '@/lib/schedule-status';
+import { readSlotSchedulesAndLegs } from '@/lib/slot-schedules';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
 type PreviewStatuses = ReadonlySet<string> | undefined;
@@ -104,6 +104,36 @@ function rangeSpanDays(isMachine: boolean): number {
   return isMachine ? MACHINE_RANGE_MAX_SPAN_DAYS : RANGE_MAX_SPAN_DAYS;
 }
 
+function legsOrEmpty(legs: Map<string, SlotTargetLeg[]>, scheduleId: unknown): SlotTargetLeg[] {
+  if (typeof scheduleId !== 'string') return [];
+  const found = legs.get(scheduleId);
+  return found === undefined ? [] : found;
+}
+
+async function rangeDismissals(
+  supabase: SupabaseClient,
+  userId: string,
+  slotIds: string[],
+): Promise<AttentionDismissal[]> {
+  if (slotIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('slot_attention_dismissals')
+    .select('slot_id, provider, account_id, code')
+    .eq('user_id', userId)
+    .in('slot_id', slotIds);
+  if (error) {
+    logger.error('[api/schedule/status] dismissals lookup failed', error);
+    return [];
+  }
+  if (data === null) return [];
+  return data.map((row) => ({
+    slotId: row.slot_id,
+    provider: row.provider,
+    accountId: row.account_id,
+    code: row.code,
+  }));
+}
+
 function presentRangeRows(
   capped: { schedule_id: string; status?: unknown; publish_outcomes?: unknown }[],
   nativeAccounts: Awaited<ReturnType<typeof readNativeAccountsBatch>>,
@@ -156,27 +186,46 @@ async function rangeResponse(
       ...row,
       schedule_id: typeof row.schedule_id === 'string' ? row.schedule_id : '',
     }));
-  const [nativeAccounts, schedules] = await Promise.all([
+  const [nativeAccounts, scheduleRead] = await Promise.all([
     readNativeAccountsBatch(supabase, userId, capped.map((row) => row.publish_outcomes)),
-    isMachine ? null : readSlotSchedules(supabase, userId, capped),
+    isMachine ? null : readSlotSchedulesAndLegs(supabase, userId, capped),
   ]);
-  if (schedules instanceof Error) {
-    logger.error('[api/schedule/status] schedules read failed', schedules);
+  if (scheduleRead instanceof Error) {
+    logger.error('[api/schedule/status] schedules read failed', scheduleRead);
     return apiErrorResponse(500, 'Failed to load schedule status.', {
       route: 'GET /api/schedule/status',
       code: 'INTERNAL_ERROR',
     });
   }
-  const presented = presentRangeRows(capped, nativeAccounts, schedules);
-  const slots = withPostUrl(
-    await withMedia(
-      presented,
-      () => (isMachine ? supabase : createSupabaseServiceClient()),
-      userId,
-      previewStatuses,
-    ),
+  const presented = presentRangeRows(capped, nativeAccounts, scheduleRead === null ? null : scheduleRead.schedules);
+  const targetLegs: Map<string, SlotTargetLeg[]> = scheduleRead === null ? new Map() : scheduleRead.targetLegs;
+  const slotIds = capped.map((row) => (row as { id?: unknown }).id).filter((id): id is string => typeof id === 'string');
+  const dismissals = await rangeDismissals(supabase, userId, slotIds);
+  const withTargets = presented.map((row) => ({
+    ...row,
+    targetLegs: legsOrEmpty(targetLegs, row.schedule_id),
+  }));
+  const mediaRefById = new Map(
+    capped.map((row) => {
+      const raw = row as { id?: unknown; media_ref?: unknown };
+      return [
+        typeof raw.id === 'string' ? raw.id : '',
+        typeof raw.media_ref === 'string' && raw.media_ref !== '' ? raw.media_ref : null,
+      ] as const;
+    }),
   );
-  return NextResponse.json({ success: true, slots, truncated });
+  const ranged: Record<string, unknown>[] = await withMedia(
+    withTargets,
+    () => (isMachine ? supabase : createSupabaseServiceClient()),
+    userId,
+    previewStatuses,
+  );
+  const withRefs: Record<string, unknown>[] = ranged.map((row) => ({
+    ...row,
+    mediaRef: typeof row.id === 'string' ? mediaRefById.get(row.id) ?? null : null,
+  }));
+  const slots = withPostUrl(withRefs);
+  return NextResponse.json({ success: true, slots, truncated, dismissals });
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {

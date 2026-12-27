@@ -46,11 +46,12 @@ function orTest(filters: string): Test {
   return (row) => tests.some((test) => test(row));
 }
 
-export function postsTableFake({ posts, schedules }: { posts: FakeRow[]; schedules: FakeRow[] }) {
+export function postsTableFake({ posts, schedules, dismissals = [] }: { posts: FakeRow[]; schedules: FakeRow[]; dismissals?: FakeRow[] }) {
   const scheduleOf = new Map(schedules.map((schedule) => [schedule.id, schedule]));
   const tables: Record<string, FakeRow[]> = {
     scheduled_posts: posts,
     schedules,
+    slot_attention_dismissals: dismissals,
     scheduled_posts_by_persona: posts.flatMap((post) => {
       const schedule = scheduleOf.get(post.schedule_id);
       return schedule === undefined ? [] : [{ ...post, persona_id: schedule.persona_id }];
