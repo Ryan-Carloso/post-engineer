@@ -23,6 +23,7 @@ import { parseDailySeries, readYouTubeSeries, type SeriesDeps, type TargetSeries
 import { resolveYouTubeMetricsTarget } from './youtube-account-resolution';
 
 const LIVE_POST_SCAN = 200;
+const PERSONA_SCHEDULE_SCAN = 1000;
 
 export interface LivePostFilter {
   personaId: string | null;
@@ -98,6 +99,20 @@ export async function loadLivePosts(
     .eq('status', 'published')
     .not('published_at', 'is', null);
   if (filter.postId !== undefined) select = select.eq('id', filter.postId);
+  if (filter.personaId !== undefined && filter.personaId !== null && filter.personaId !== METRICS_NONE) {
+    const { data: personaSchedules, error: scheduleError } = await supabase
+      .from('schedules')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('persona_id', filter.personaId)
+      .limit(PERSONA_SCHEDULE_SCAN);
+    if (scheduleError) throw new Error(`live posts schedule lookup failed: ${scheduleError.message}`);
+    const scheduleIds = (Array.isArray(personaSchedules) ? personaSchedules : [])
+      .map((row) => (row as { id?: unknown }).id)
+      .filter((id): id is string => typeof id === 'string');
+    if (scheduleIds.length === 0) return [];
+    select = select.in('schedule_id', scheduleIds);
+  }
   const { data, error } = await select
     .order('published_at', { ascending: false })
     .order('id', { ascending: true })

@@ -40,6 +40,7 @@ const BODY = {
 
 let failNext = false;
 let requests: string[];
+let body: unknown = BODY;
 
 function show(): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -53,11 +54,12 @@ function show(): void {
 beforeEach(() => {
   requests = [];
   failNext = false;
+  body = BODY;
   search.value = new URLSearchParams();
   vi.stubGlobal('fetch', vi.fn(async (input: string) => {
     requests.push(input);
     if (failNext) return new Response(JSON.stringify({ success: false }), { status: 500 });
-    return new Response(JSON.stringify(BODY), { status: 200, headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   }));
 });
 
@@ -93,6 +95,15 @@ describe('PersonaMetricsPanel', () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: '7 dias' }));
     await waitFor(() => expect(requests.some((request) => request.includes('period=7d'))).toBe(true));
+  });
+
+  it('shows the empty state for views when only Whop sales exist, and the sales when switched', async () => {
+    body = { ...BODY, networks: [], posts: [] };
+    show();
+    expect(await screen.findByText('Ainda não há métricas para esta persona.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Vendas Whop' }));
+    expect(await screen.findByText('58.00 USD')).toBeVisible();
+    expect(screen.getByTestId('chart-legend')).toHaveTextContent('Whop 2');
   });
 
   it('shows an error with a retry when the series cannot be loaded', async () => {

@@ -87,6 +87,24 @@ describe('loadLivePosts', () => {
     expect(none.map((post) => post.id)).toEqual(['orphan']);
   });
 
+  it('scopes the posts scan to the persona schedules before applying the limit', async () => {
+    const inCalls: Array<{ table: string; column: string; values: unknown[] }> = [];
+    const builder = (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'not', 'order']) chain[method] = () => chain;
+      chain.in = (column: string, values: unknown[]) => {
+        inCalls.push({ table, column, values });
+        return chain;
+      };
+      chain.limit = async () => (table === 'schedules' ? { data: [{ id: 's-own', persona_id: PERSONA }], error: null } : POSTS);
+      return chain;
+    };
+    const client = { from: vi.fn(builder), rpc: vi.fn(async () => ({ data: [], error: null })) } as unknown as SupabaseClient;
+    const persona = await loadLivePosts(client, 'user-1', { personaId: PERSONA });
+    expect(persona.map((post) => post.id)).toEqual(['own']);
+    expect(inCalls).toContainEqual({ table: 'scheduled_posts', column: 'schedule_id', values: ['s-own'] });
+  });
+
   it('throws when the posts read fails', async () => {
     const { client } = fakeClient({ scheduled_posts: { data: null, error: { message: 'down' } } });
     await expect(loadLivePosts(client, 'user-1', { personaId: null })).rejects.toThrow('live posts lookup failed: down');
