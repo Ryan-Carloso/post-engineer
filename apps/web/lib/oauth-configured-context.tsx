@@ -14,15 +14,22 @@ export interface OAuthProviderConfigValue {
 }
 
 const OAuthConfiguredContext = createContext<OAuthProviderConfigValue | null>(null);
+const WhopConfiguredContext = createContext<boolean | null>(null);
 
 export function OAuthConfiguredProvider({
   configured,
+  whopConfigured = null,
   children,
 }: {
   configured: OAuthProviderConfigValue | null;
+  whopConfigured?: boolean | null;
   children: ReactNode;
 }): ReactNode {
-  return <OAuthConfiguredContext.Provider value={configured}>{children}</OAuthConfiguredContext.Provider>;
+  return (
+    <OAuthConfiguredContext.Provider value={configured}>
+      <WhopConfiguredContext.Provider value={whopConfigured}>{children}</WhopConfiguredContext.Provider>
+    </OAuthConfiguredContext.Provider>
+  );
 }
 
 export function useOAuthProviderConfig(provider: OAuthConnectProvider): {
@@ -44,3 +51,8 @@ export function useOAuthProviderConfig(provider: OAuthConnectProvider): {
   return { configured, selfHosted, missingEnvVars };
 }
 
+export function useWhopConfigured(): boolean {
+  const configured = useContext(WhopConfiguredContext);
+  if (configured === null) return true;
+  return configured;
+}

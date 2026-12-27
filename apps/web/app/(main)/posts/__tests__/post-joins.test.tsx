@@ -25,50 +25,27 @@ vi.mock('@/lib/i18n/provider', () => {
   return { useI18n, I18nProvider };
 });
 
-import { POSTS_NO_PERSONA, PostFiltersBar, usePostFilters, type PostFilters, type PostJoins } from '../post-joins';
-import type { ScheduleConfig, ScheduledSlot } from '@/lib/api';
+import { PersonaChips, POSTS_NO_PERSONA, PostFiltersBar, useJoinsCoverSlots, usePostFilters, type PostFilters, type PostJoins } from '../post-joins';
+import type { ScheduledSlot } from '@/lib/api';
+import type { SlotSchedule } from '@/lib/schedule-status';
 
 const personas = [
   { id: 'p1', name: 'Viva Leve' },
   { id: 'p2', name: 'Other Persona' },
 ];
 
-function makeSchedule(overrides: Partial<ScheduleConfig> = {}): ScheduleConfig {
-  return {
-    id: 's1',
-    personaId: 'p1',
-    providers: ['youtube', 'instagram'],
-    youtubeAccountIds: ['ch1'],
-    instagramAccountIds: ['ig1'],
-    linkedinAccountIds: [],
-    blueskyAccountIds: [],
-    threadsAccountIds: [],
-    facebookAccountIds: [],
-    pinterestAccountIds: [],
-    pinterestBoardId: null,
-    threespeakAccountIds: [],
-    fanvueAccountIds: [],
-    telegramAccountIds: [],
-    tumblrAccountIds: [], ghostAccountIds: [],
-    wordpressAccountIds: [],
-    bloggerAccountIds: [], devtoAccountIds: [],
-    mastodonAccountIds: [],
-    hashnodeAccountIds: [],
-    daysOfWeek: [1, 2, 3],
-    startHour: 9,
-    endHour: 17,
-    postsPerDay: 1,
-    timezone: 'UTC',
-    active: true,
-    publishMode: 'scheduled',
-    ...overrides,
-  };
-}
+const SCHEDULES: Record<string, SlotSchedule> = {
+  s1: { personaId: 'p1', providers: ['youtube', 'instagram'], accountIds: ['ch1', 'ig1'] },
+  s2: { personaId: 'p2', providers: ['youtube'], accountIds: [] },
+  s3: { personaId: null, providers: ['youtube'], accountIds: [] },
+};
 
 function makeSlot(overrides: Partial<ScheduledSlot> = {}): ScheduledSlot {
+  const scheduleId = overrides.scheduleId ?? 's1';
   return {
     id: 'u1',
-    scheduleId: 's1',
+    scheduleId,
+    schedule: SCHEDULES[scheduleId] ?? null,
     slotAt: '2030-06-01T10:00:00.000Z',
     status: 'ready',
     title: 'Upcoming topic',
@@ -78,15 +55,9 @@ function makeSlot(overrides: Partial<ScheduledSlot> = {}): ScheduledSlot {
   };
 }
 
-function makeJoins(overrides: { schedules?: ScheduleConfig[]; personas?: { id: string; name: string }[] } = {}): PostJoins {
-  const schedules = overrides.schedules ?? [
-    makeSchedule(),
-    makeSchedule({ id: 's2', personaId: 'p2', providers: ['youtube'] }),
-    makeSchedule({ id: 's3', personaId: null, providers: ['youtube'] }),
-  ];
+function makeJoins(overrides: { personas?: { id: string; name: string }[] } = {}): PostJoins {
   const names = overrides.personas ?? personas;
   return {
-    scheduleById: new Map(schedules.map((schedule) => [schedule.id, schedule])),
     personaNameById: new Map(names.map((persona) => [persona.id, persona.name])),
     personaPhotoById: new Map(
       names.map((persona) => [
@@ -94,11 +65,8 @@ function makeJoins(overrides: { schedules?: ScheduleConfig[]; personas?: { id: s
         { avatarUrl: undefined, photoUrl: undefined, libraryUrl: undefined, name: persona.name },
       ]),
     ),
-    accountOptions: [],
     isLoading: false,
     isError: false,
-    accountsLoading: false,
-    accountsError: false,
     refetch: vi.fn(),
   };
 }
@@ -108,7 +76,6 @@ function makeFilters(overrides: Partial<PostFilters> = {}): PostFilters {
     provider: 'all',
     persona: 'all',
     status: 'all',
-    personas,
     hasActiveFilter: false,
     setProvider: vi.fn(),
     setPersona: vi.fn(),
@@ -121,7 +88,7 @@ function makeFilters(overrides: Partial<PostFilters> = {}): PostFilters {
 
 describe('usePostFilters passes', () => {
   it('passes every slot when nothing is filtered', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
 
     expect(result.current.passes(makeSlot())).toBe(true);
     expect(result.current.passes(makeSlot({ scheduleId: 's2' }))).toBe(true);
@@ -129,7 +96,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('keeps only the selected persona slots', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setPersona('p1');
     });
@@ -140,7 +107,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('keeps only faceless slots for the no-persona option', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setPersona(POSTS_NO_PERSONA);
     });
@@ -151,7 +118,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('keeps only faceless slots on the selected provider for the no-persona option', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setPersona(POSTS_NO_PERSONA);
       result.current.setProvider('youtube');
@@ -167,7 +134,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('combines the persona and provider predicates', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setPersona('p1');
       result.current.setProvider('instagram');
@@ -181,7 +148,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('keeps the persona filter when the provider changes', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setPersona('p2');
       result.current.setProvider('youtube');
@@ -193,7 +160,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('keeps only the selected calendar status', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setStatus('failed');
     });
@@ -204,7 +171,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('keeps pending and ready on the scheduled filter and leaves published out', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setStatus('scheduled');
     });
@@ -215,7 +182,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('keeps failed and expired posts on the failed filter', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setStatus('failed');
     });
@@ -228,7 +195,7 @@ describe('usePostFilters passes', () => {
 
 
   it('combines the status filter with the provider and persona predicates', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setStatus('published');
       result.current.setPersona('p1');
@@ -240,13 +207,13 @@ describe('usePostFilters passes', () => {
   });
 
   it('drops slots whose schedule no longer exists', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
 
     expect(result.current.passes(makeSlot({ scheduleId: 'deleted' }))).toBe(false);
   });
 
   it('matches a deleted persona id against nothing', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setPersona('p9');
     });
@@ -257,7 +224,7 @@ describe('usePostFilters passes', () => {
   });
 
   it('clears every filter and reports no active filter', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    const { result } = renderHook(() => usePostFilters());
     act(() => {
       result.current.setPersona('p1');
       result.current.setProvider('youtube');
@@ -277,19 +244,57 @@ describe('usePostFilters passes', () => {
   });
 });
 
+describe('useJoinsCoverSlots', () => {
+  const removed: ScheduledSlot = makeSlot({ schedule: { personaId: 'p-new', providers: ['youtube'], accountIds: [] } });
+
+  function cover(slots: ScheduledSlot[] | undefined, overrides: Partial<PostJoins> = {}) {
+    const joins: PostJoins = { ...makeJoins(), ...overrides };
+    const view = renderHook((props: { slots: ScheduledSlot[] | undefined; joins: PostJoins }) =>
+      useJoinsCoverSlots(props.slots, props.joins), { initialProps: { slots, joins } });
+    return { ...view, joins };
+  }
+
+  it('asks for the persona names again when a post belongs to a persona it does not know', () => {
+    expect(cover([makeSlot(), removed]).joins.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing when every persona is known, or a post has no persona or no schedule', () => {
+    const known = [makeSlot(), makeSlot({ scheduleId: 's3' }), makeSlot({ schedule: null })];
+    expect(cover(known).joins.refetch).not.toHaveBeenCalled();
+  });
+
+  it('waits for the posts and for a settled persona list', () => {
+    expect(cover(undefined).joins.refetch).not.toHaveBeenCalled();
+    expect(cover([removed], { isLoading: true }).joins.refetch).not.toHaveBeenCalled();
+    expect(cover([removed], { isError: true }).joins.refetch).not.toHaveBeenCalled();
+  });
+
+  it('asks once per unknown persona, and again only for a new one', () => {
+    const { joins, rerender } = cover(undefined);
+    rerender({ slots: [removed], joins });
+    expect(joins.refetch).toHaveBeenCalledTimes(1);
+
+    rerender({ slots: [removed], joins: { ...joins, personaNameById: new Map(joins.personaNameById) } });
+    expect(joins.refetch).toHaveBeenCalledTimes(1);
+
+    const another = makeSlot({ schedule: { personaId: 'p-newer', providers: ['youtube'], accountIds: [] } });
+    rerender({ slots: [removed, another], joins });
+    expect(joins.refetch).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('PostFiltersBar', () => {
-  it('renders three shadcn comboboxes and no native select', () => {
+  it('renders two shadcn comboboxes and no native select', () => {
     render(<PostFiltersBar filters={makeFilters()} />);
 
-    expect(screen.getAllByRole('combobox')).toHaveLength(3);
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
     expect(document.querySelector('select')).toBeNull();
   });
 
-  it('shows the all-providers, all-personas and all-statuses labels when nothing is filtered', () => {
+  it('shows the all-providers and all-statuses labels when nothing is filtered', () => {
     render(<PostFiltersBar filters={makeFilters()} />);
 
     expect(screen.getByRole('combobox', { name: 'posts.filterProvider' })).toHaveTextContent('posts.allProviders');
-    expect(screen.getByRole('combobox', { name: 'posts.filterPersona' })).toHaveTextContent('posts.allPersonas');
     expect(screen.getByRole('combobox', { name: 'posts.filterStatus' })).toHaveTextContent('posts.allStatuses');
   });
 
@@ -302,27 +307,6 @@ describe('PostFiltersBar', () => {
     await user.click(screen.getByRole('option', { name: 'YouTube' }));
 
     expect(filters.setProvider).toHaveBeenCalledWith('youtube');
-  });
-
-  it('calls setPersona with the picked persona id', async () => {
-    const filters = makeFilters();
-    render(<PostFiltersBar filters={filters} />);
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('combobox', { name: 'posts.filterPersona' }));
-    await user.click(screen.getByRole('option', { name: 'Viva Leve' }));
-
-    expect(filters.setPersona).toHaveBeenCalledWith('p1');
-  });
-
-  it('lists the personas and the no-persona option', async () => {
-    render(<PostFiltersBar filters={makeFilters()} />);
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('combobox', { name: 'posts.filterPersona' }));
-    const options = screen.getAllByRole('option').map((option) => option.textContent);
-
-    expect(options).toEqual(['posts.allPersonas', 'Viva Leve', 'Other Persona', 'posts.noPersona']);
   });
 
   it('calls setStatus with the picked status group', async () => {
@@ -355,14 +339,6 @@ describe('PostFiltersBar', () => {
     render(<PostFiltersBar filters={makeFilters({ provider: 'youtube', hasActiveFilter: true })} />);
 
     const trigger = screen.getByRole('combobox', { name: 'posts.filterProvider' });
-    expect(trigger.className).toContain('border-primary');
-    expect(trigger.className).toContain('bg-info-soft');
-  });
-
-  it('highlights the persona trigger while a persona filter is active', () => {
-    render(<PostFiltersBar filters={makeFilters({ persona: 'p1', hasActiveFilter: true })} />);
-
-    const trigger = screen.getByRole('combobox', { name: 'posts.filterPersona' });
     expect(trigger.className).toContain('border-primary');
     expect(trigger.className).toContain('bg-info-soft');
   });
@@ -401,5 +377,31 @@ describe('PostFiltersBar', () => {
 
     rerender(<PostFiltersBar filters={makeFilters()} />);
     expect(screen.queryByRole('button', { name: 'posts.clearFilters' })).toBeNull();
+  });
+});
+
+describe('PersonaChips', () => {
+  it('offers everyone, each persona and the posts without one', async () => {
+    const onSelect = vi.fn();
+    render(<PersonaChips joins={makeJoins()} hasNoPersona selected="p1" onSelect={onSelect} />);
+    const chips = screen.getAllByRole('button');
+
+    expect(chips.map((chip) => chip.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false']);
+    await userEvent.click(chips[2]);
+    await userEvent.click(screen.getByRole('button', { name: 'posts.noPersona' }));
+    expect(onSelect.mock.calls).toEqual([['p2'], [POSTS_NO_PERSONA]]);
+  });
+
+  it('gives each persona a ring of its own', () => {
+    render(<PersonaChips joins={makeJoins()} hasNoPersona selected="all" onSelect={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: /Viva Leve/ }).querySelector('.ring-chart-1')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Other Persona/ }).querySelector('.ring-chart-2')).not.toBeNull();
+  });
+
+  it('stays out of the way with a single persona', () => {
+    render(<PersonaChips joins={makeJoins({ personas: [personas[0]] })} hasNoPersona={false} selected="all" onSelect={vi.fn()} />);
+
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });

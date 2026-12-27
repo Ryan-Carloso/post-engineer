@@ -85,7 +85,7 @@ function threespeakProtocol(
         method: 'POST',
         headers: {
           'Tus-Resumable': TUS_VERSION,
-          'Upload-Length': String(bytes.length),
+          'Upload-Length': String(bytes.size),
           'Upload-Metadata': tusMetadata(context.filename, context.contentType),
           ...bearer(minted.token),
         },
@@ -106,7 +106,7 @@ function threespeakProtocol(
         permlink: minted.permlink,
         embedUrl: minted.embedUrl,
         offset: 0,
-        total: bytes.length,
+        total: bytes.size,
         restarts: 0,
       };
     },
@@ -139,7 +139,7 @@ function threespeakProtocol(
           'Upload-Offset': String(state.offset),
           ...bearer(state.token),
         },
-        body: bytes.subarray(state.offset, end) as Uint8Array<ArrayBuffer>,
+        body: bytes.slice(state.offset, end),
         signal,
       });
       if (response.status !== 204) return rejected(response);

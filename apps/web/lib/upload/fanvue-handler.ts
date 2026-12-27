@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { FanvueError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { touchSocialAccount } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { getValidFanvueAccessToken } from '@/lib/fanvue-tokens';
 import { fetchFanvueMedia, uploadVideoToFanvueVault, waitForFanvueMediaReady, type UploadVideoToFanvueVaultInput } from '@/lib/fanvue-media';
 import { createFanvuePost, FANVUE_POST_TEXT_MAX_LENGTH, type FanvuePublishResult } from '@/lib/fanvue-posts';
@@ -133,7 +133,13 @@ async function publishFanvueAccount(
   const published = call === undefined
     ? await post(await uploadAndAwaitFanvueMedia(upload))
     : await postWhenFanvueMediaReady(input.accountId, upload, post, call);
-  await touchSocialAccount(supabase, input.ownerUserId, 'fanvue', input.accountId);
+  await touchSocialAccountAfterPublish(
+    '[publish-fanvue] last_used_at touch failed after publishing',
+    supabase,
+    input.ownerUserId,
+    'fanvue',
+    input.accountId,
+  );
   return { accountId: input.accountId, success: true, postId: published.postId };
 }
 

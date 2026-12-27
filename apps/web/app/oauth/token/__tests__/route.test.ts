@@ -342,6 +342,7 @@ describe('POST /oauth/token', () => {
         return { data: null, error: null };
       }),
     } as never);
+    vi.mocked(logger.error).mockClear();
     const response = await POST(
       form({
         grant_type: 'refresh_token',
@@ -352,6 +353,11 @@ describe('POST /oauth/token', () => {
     expect(response.status).toBe(500);
     expect(((await response.json()) as Record<string, unknown>).error).toBe(
       'server_error',
+    );
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('refresh token store rotation failed'),
+      { message: 'store down' },
     );
   });
 

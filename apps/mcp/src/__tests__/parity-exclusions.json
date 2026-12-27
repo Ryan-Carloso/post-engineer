@@ -146,6 +146,9 @@
     "POST /api/mastodon-connect/start": {
       "kind": "web-only"
     },
+    "POST /api/schedule/slots/[slotId]/dismiss-attention": {
+      "kind": "web-session-only"
+    },
     "POST /api/persona/bible/proposals/[id]/approve": {
       "kind": "bearer-rejected"
     },
@@ -175,6 +178,9 @@
     },
     "PUT /api/prompts/[slug]/personas": {
       "kind": "web-only"
+    },
+    "POST /api/account/delete": {
+      "kind": "web-session-only"
     },
     "POST /api/whop/connect": {
       "kind": "web-session-only"

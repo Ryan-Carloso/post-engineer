@@ -67,16 +67,16 @@ type TableName =
 type Tables = Partial<Record<TableName, FakeResult>>;
 
 function tableOf(call: FakeCall): TableName {
-  if (call.table === 'scheduled_posts' && opArgs(call, 'select')[0]?.[0] === 'id') return 'baseline_posts';
+  if (call.table === 'scheduled_posts' && opArgs(call, 'select')[0]?.[0] === 'id, published_at') return 'baseline_posts';
   if (call.table === 'post_metrics' && opArgs(call, 'eq').some(([column, value]) => column === 'metrics_window' && value === '7d')) return 'lift_metrics';
   return call.table as TableName;
 }
 
-function setup(tables: Tables = {}) {
+function setup(tables: Tables = {}, answer?: (call: FakeCall) => FakeResult | null) {
   const defaults: Required<Tables> = {
     personas: { data: { id: PERSONA_ID, name: 'Ana', bible: BIBLE, bible_updated_at: '2026-12-01T09:00:00.000Z' } },
     persona_memories: { data: [MEMORY], count: 1 },
-    schedules: { data: [{ id: 'schedule-1' }, { id: 'schedule-2' }] },
+    schedules: { data: [{ id: 'schedule-1' }, { id: 'schedule-2' }], count: 2 },
     scheduled_posts: {
       data: [
         {
@@ -101,7 +101,7 @@ function setup(tables: Tables = {}) {
         },
       ],
     },
-    baseline_posts: { data: [{ id: POST_A }] },
+    baseline_posts: { data: [baselineRow(POST_A)] },
     post_thumbnail_tags: { data: [] },
     post_captions: { data: [] },
     post_metrics: {
@@ -113,13 +113,17 @@ function setup(tables: Tables = {}) {
     },
     lift_metrics: { data: [] },
   };
-  const { client, calls } = fakeSupabase((call: FakeCall) => ({ ...defaults, ...tables })[tableOf(call)]);
+  const { client, calls } = fakeSupabase((call: FakeCall) => answer?.(call) ?? ({ ...defaults, ...tables })[tableOf(call)]);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: { userId: USER_ID, accessToken: 'token' },
     error: null,
   } as never);
   return { calls };
+}
+
+function baselineRow(id: string) {
+  return { id, published_at: '2026-12-01T10:00:00Z' };
 }
 
 function metric(postId: string, fields: Record<string, unknown>) {
@@ -221,7 +225,7 @@ describe('GET /api/persona/context', () => {
           },
         ],
       },
-      baseline_posts: { data: [{ id: POST_A }, ...BASELINE.map((post) => ({ id: post.id }))] },
+      baseline_posts: { data: [POST_A, ...BASELINE.map((post) => post.id)].map(baselineRow) },
       lift_metrics: {
         data: [metric(POST_A, { views: 600 }), ...BASELINE.map((post) => metric(post.id, { external_id: post.id, views: post.views }))],
       },
@@ -253,7 +257,7 @@ describe('GET /api/persona/context', () => {
 
   it('leaves the lift empty with fewer than the compared minimum of other published posts', async () => {
     setup({
-      baseline_posts: { data: [{ id: POST_A }, ...BASELINE.slice(1).map((post) => ({ id: post.id }))] },
+      baseline_posts: { data: [POST_A, ...BASELINE.slice(1).map((post) => post.id)].map(baselineRow) },
       lift_metrics: {
         data: [metric(POST_A, { views: 600 }), ...BASELINE.map((post) => metric(post.id, { external_id: post.id, views: post.views }))],
       },
@@ -275,10 +279,41 @@ describe('GET /api/persona/context', () => {
   });
 
   it('returns no posts when the persona has no schedule, without reading posts', async () => {
-    const { calls } = setup({ schedules: { data: [] } });
+    const { calls } = setup({ schedules: { data: [], count: 0 } });
     const body = PersonaContextResponseSchema.parse(await (await GET(request())).json());
     expect(body.recentPosts).toEqual([]);
     expect(calls.some((call) => call.table === 'scheduled_posts')).toBe(false);
+  });
+
+  it('keeps the newest posts of a persona whose schedules do not fit in one request', async () => {
+    const schedules = Array.from({ length: 250 }, (_, index) => ({ id: `schedule-${index}` }));
+    const postAt = (hour: number) => ({
+      id: `post-${hour}`,
+      title: null,
+      description: null,
+      status: 'published',
+      slot_at: new Date(Date.UTC(2026, 10, 1, hour)).toISOString(),
+      published_at: new Date(Date.UTC(2026, 10, 1, hour)).toISOString(),
+      publish_outcomes: [],
+      thumbnail_upload_id: null,
+    });
+    const { calls } = setup({ schedules: { data: schedules, count: 250 } }, (call) => {
+      const batch = opArgs(call, 'in').find(([column]) => column === 'schedule_id')?.[1];
+      if (!Array.isArray(batch)) return null;
+      const offset = schedules.findIndex(({ id }) => id === batch[0]) / 100;
+      const limit = Number(opArgs(call, 'limit')[0]?.[0]);
+      return { data: Array.from({ length: limit }, (_, index) => postAt(1000 - (index * 3 + offset))) };
+    });
+
+    const body = PersonaContextResponseSchema.parse(await (await GET(request())).json());
+
+    expect(body.recentPosts.map((post) => post.id)).toEqual(
+      Array.from({ length: PERSONA_CONTEXT_POST_LIMIT }, (_, index) => `post-${1000 - index}`),
+    );
+    const lift = calls.find((call) => tableOf(call) === 'lift_metrics') as FakeCall;
+    expect(opArgs(lift, 'in')).toEqual([
+      ['post_id', Array.from({ length: PERSONA_CONTEXT_LIFT_BASELINE_POSTS }, (_, index) => `post-${1000 - index}`)],
+    ]);
   });
 
   it('reads the lift from the fixed window on YouTube only, from published posts with a publish time', async () => {
@@ -296,7 +331,7 @@ describe('GET /api/persona/context', () => {
 
   it('leaves the lift empty when the post has no reading in the lift window', async () => {
     setup({
-      baseline_posts: { data: [{ id: POST_A }, ...BASELINE.map((post) => ({ id: post.id }))] },
+      baseline_posts: { data: [POST_A, ...BASELINE.map((post) => post.id)].map(baselineRow) },
       lift_metrics: {
         data: [
           metric(POST_A, { metrics_window: '24h', views: 600 }),
@@ -311,7 +346,7 @@ describe('GET /api/persona/context', () => {
   it('leaves the lift empty and logs when the lift readings pass the row cap', async () => {
     const warn = vi.spyOn(logger, 'warn');
     setup({
-      baseline_posts: { data: [{ id: POST_A }, ...BASELINE.map((post) => ({ id: post.id }))] },
+      baseline_posts: { data: [POST_A, ...BASELINE.map((post) => post.id)].map(baselineRow) },
       lift_metrics: {
         data: [
           metric(POST_A, { views: 600 }),

@@ -10,7 +10,7 @@ import {
   type NativeSyncDeps,
   type NativeSyncSlot,
 } from '@/lib/native/sync';
-import type { NativeFailureCode, NativeNetwork, NativeResult, NativeState } from '@/lib/native/types';
+import type { NativeFailureCode, NativeNetwork, NativeResult, NativeState, NativeStatus } from '@/lib/native/types';
 import type { AccountOutcome } from '@/lib/publisher/types';
 
 const NOW = new Date('2026-12-11T12:00:00.000Z');
@@ -83,13 +83,14 @@ interface Recording {
   saved: Array<{ slotId: string; outcomes: AccountOutcome[] }>;
 }
 
-function failure<T>(code: NativeFailureCode, message = `the network said ${code}`): NativeResult<T> {
+function failure(code: NativeFailureCode, message = `the network said ${code}`): NativeResult<never> {
   return { ok: false, code, message };
 }
 
 function harness(options: {
   update?: NativeResult<{ publishAt: Date }>;
   remove?: NativeResult<{ removed: true }>;
+  read?: NativeResult<{ status: NativeStatus; url: string | null }>;
   clock?: Date;
 } = {}): { deps: NativeSyncDeps; recording: Recording } {
   const recording: Recording = { updates: [], removes: [], saved: [] };
@@ -108,7 +109,7 @@ function harness(options: {
       return remove;
     },
     async read() {
-      return { ok: true, value: { status: 'scheduled', url: null } };
+      return options.read ?? { ok: true, value: { status: 'scheduled', url: null } };
     },
   });
   return {
@@ -119,6 +120,42 @@ function harness(options: {
         recording.saved.push({ slotId, outcomes: structuredClone(outcomes) });
       },
       clock: () => options.clock ?? NOW,
+    },
+  };
+}
+
+function harnessUpdates(
+  updates: Array<NativeResult<{ publishAt: Date }>>,
+): { deps: NativeSyncDeps; recording: Recording } {
+  const recording: Recording = { updates: [], removes: [], saved: [] };
+  let index = 0;
+  const adapter = (network: NativeNetwork): NativeAdapter => ({
+    network,
+    canDeleteRemote: true,
+    remoteUrl: (target) => `https://example.test/${target.remoteId}`,
+    async update(target, edit, now) {
+      recording.updates.push({ target, edit, now });
+      const result: NativeResult<{ publishAt: Date }> =
+        updates[index] ?? failure('transient', 'unexpected update');
+      index += 1;
+      return result;
+    },
+    async remove(target) {
+      recording.removes.push(target);
+      return { ok: true, value: { removed: true } };
+    },
+    async read() {
+      return { ok: true, value: { status: 'scheduled', url: null } };
+    },
+  });
+  return {
+    recording,
+    deps: {
+      adapter,
+      saveOutcomes: async (slotId, outcomes) => {
+        recording.saved.push({ slotId, outcomes: structuredClone(outcomes) });
+      },
+      clock: () => NOW,
     },
   };
 }
@@ -233,6 +270,60 @@ describe('syncNativeEdit', () => {
     expect(recording.saved).toHaveLength(0);
     expect(nativeAt(slot)).toMatchObject({ publishAt: PUBLISH_AT, syncedVersion: 1, status: 'scheduled' });
   });
+  it('commits and saves earlier remote edits before returning a later refusal', async () => {
+    const slot = slotOf({
+      outcomes: [
+        outcomeOf('youtube', 'acct-yt', { remoteId: 'vid-1' }),
+        outcomeOf('facebook', 'acct-fb', { remoteId: '1_2' }),
+      ],
+    });
+    const { deps, recording } = harnessUpdates([
+      { ok: true, value: { publishAt: new Date('2026-12-24T21:30:00.000Z') } },
+      failure('transient', 'Facebook timed out'),
+    ]);
+
+    const result = await syncNativeEdit(
+      { slot, edit: { slotAt: '2026-12-24T21:30:00.000Z', title: 'New title' } },
+      deps,
+    );
+
+    expect(result).toMatchObject({ ok: false, refusal: { status: 502 } });
+    expect(nativeAt(slot, 0)).toMatchObject({
+      publishAt: '2026-12-24T21:30:00.000Z',
+      syncedVersion: 2,
+      status: 'scheduled',
+    });
+    expect(nativeAt(slot, 1)).toMatchObject({ publishAt: PUBLISH_AT, syncedVersion: 1, status: 'scheduled' });
+    expect(recording.updates).toHaveLength(2);
+    expect(recording.saved).toHaveLength(1);
+    expect(recording.saved[0]?.outcomes[0]?.native).toMatchObject({ syncedVersion: 2, status: 'scheduled' });
+  });
+
+  it('saves an earlier out-of-sync edit before returning a later refusal', async () => {
+    const slot = slotOf({
+      outcomes: [
+        outcomeOf('facebook', 'acct-fb', { remoteId: '1_2' }),
+        outcomeOf('youtube', 'acct-yt', { remoteId: 'vid-1' }),
+      ],
+    });
+    const { deps, recording } = harnessUpdates([
+      failure('unsupported', 'Facebook has no way to reschedule a post'),
+      failure('transient', 'YouTube timed out'),
+    ]);
+
+    const result = await syncNativeEdit({ slot, edit: { slotAt: '2026-12-24T21:30:00.000Z' } }, deps);
+
+    expect(result.ok).toBe(false);
+    expect(nativeAt(slot, 0)).toMatchObject({
+      status: 'out_of_sync',
+      outOfSyncReason: 'Facebook has no way to reschedule a post',
+    });
+    expect(slot.outcomes[0]?.nextEventAt).toBeUndefined();
+    expect(nativeAt(slot, 1)).toMatchObject({ status: 'scheduled', syncedVersion: 1 });
+    expect(recording.saved).toHaveLength(1);
+    expect(recording.saved[0]?.outcomes[0]?.native?.status).toBe('out_of_sync');
+  });
+
 
   it('refuses an unusable connection with the network name and saves nothing', async () => {
     const slot = slotOf({ outcomes: [outcomeOf('fanvue', 'acct-fv', { remoteId: 'post-1' })] });
@@ -579,6 +670,53 @@ describe('cancelNativeAccount', () => {
       removed: [],
     });
     expect(recording.removes).toHaveLength(0);
+  });
+});
+
+describe('cancelNativeAccount and posts that are already live', () => {
+  const AFTER = new Date(Date.parse(PUBLISH_AT) + 60_000);
+  const reading = (status: NativeStatus): NativeResult<{ status: NativeStatus; url: string | null }> => ({
+    ok: true,
+    value: { status, url: null },
+  });
+  const disconnect = (slot: NativeSyncSlot, deps: NativeSyncDeps) =>
+    cancelNativeAccount({ slot, provider: 'youtube', accountId: 'acct-yt' }, deps);
+
+  it.each(['confirmed', 'cancelled'] as const)('never touches an item that is %s', async (status) => {
+    const slot = slotOf({ outcomes: [outcomeOf('youtube', 'acct-yt', { remoteId: 'vid-1', status })] });
+    const before = structuredClone(slot.outcomes);
+    const { deps, recording } = harness();
+
+    expect(await disconnect(slot, deps)).toEqual({ ok: true, removed: [] });
+    expect(recording.removes).toHaveLength(0);
+    expect(slot.outcomes).toEqual(before);
+  });
+
+  it.each([
+    ['published before its time', NOW, reading('published')],
+    ['published on time but not confirmed yet', AFTER, reading('published')],
+    ['due and in an unclear state', AFTER, reading('pending')],
+    ['due and unreadable', AFTER, failure('unauthorized', 'the token is gone')],
+  ])('keeps an item that is %s', async (_name, clock, read) => {
+    const slot = slotOf();
+    const before = structuredClone(slot.outcomes);
+    const { deps, recording } = harness({ clock, read });
+
+    expect(await disconnect(slot, deps)).toEqual({ ok: true, removed: [] });
+    expect(recording.removes).toHaveLength(0);
+    expect(slot.outcomes).toEqual(before);
+  });
+
+  it.each([
+    ['due but still waiting on the network', AFTER, reading('scheduled')],
+    ['due and gone from the network', AFTER, failure('not_found', 'no such video')],
+    ['still processing before its time', NOW, reading('pending')],
+    ['unreadable before its time', NOW, failure('transient', 'YouTube timed out')],
+  ])('still removes an item that is %s', async (_name, clock, read) => {
+    const { deps, recording } = harness({ clock, read });
+
+    expect(await disconnect(slotOf(), deps)).toEqual({ ok: true, removed: ['youtube'] });
+    expect(recording.removes).toHaveLength(1);
   });
 });
 

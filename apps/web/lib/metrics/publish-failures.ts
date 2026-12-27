@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
+import { fetchPostsUpTo, selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
 import { META_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { classifyProviderError } from '@/lib/upload/provider-error-class';
 import { METRICS_NONE, isFailureCategory, type FailureCategory, type PublishFailureBar, type PublishFailuresQuery } from './metrics-query';
@@ -10,6 +11,7 @@ export const PARETO_TOP_LIMIT = 8;
 const PARETO_OTHER_CATEGORY: FailureCategory = 'other';
 
 const FAILURE_POSTS_LIMIT = 5000;
+const FAILED_OUTCOME = JSON.stringify([{ status: 'failed' }]);
 
 const AUTH_CODES: ReadonlySet<string> = new Set([
   'token_expired',
@@ -192,36 +194,8 @@ export function computePublishFailurePareto(input: {
   return { period: query.period, bars, total, truncated: input.truncated ?? false };
 }
 
-async function loadPersonaBySchedule(
-  supabase: SupabaseClient,
-  userId: string,
-  records: Array<{ schedule_id?: unknown }>,
-): Promise<Map<string, string | null>> {
-  const scheduleIds = [...new Set(
-    records
-      .map((record) => (typeof record.schedule_id === 'string' ? record.schedule_id : null))
-      .filter((id): id is string => id !== null),
-  )];
-  const personaBySchedule = new Map<string, string | null>();
-  if (scheduleIds.length === 0) return personaBySchedule;
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('id, persona_id')
-    .eq('user_id', userId)
-    .in('id', scheduleIds)
-    .limit(scheduleIds.length);
-  if (error) throw new Error(`publish failures schedules lookup failed: ${error.message}`);
-  for (const record of Array.isArray(data) ? data : []) {
-    if (typeof record.id === 'string') {
-      personaBySchedule.set(record.id, typeof record.persona_id === 'string' ? record.persona_id : null);
-    }
-  }
-  return personaBySchedule;
-}
-
 function toFailurePost(
-  record: { id?: unknown; schedule_id?: unknown; slot_at?: unknown; status?: unknown; publish_outcomes?: unknown },
-  personaBySchedule: ReadonlyMap<string, string | null>,
+  record: { id?: unknown; persona_id?: unknown; slot_at?: unknown; status?: unknown; publish_outcomes?: unknown },
 ): FailurePostInput | null {
   if (typeof record.id !== 'string' || typeof record.slot_at !== 'string' || typeof record.status !== 'string') {
     logger.warn('[metrics-publish-failures] skipped post with missing fields', { postId: record.id });
@@ -229,71 +203,17 @@ function toFailurePost(
   }
   return {
     id: record.id,
-    personaId: typeof record.schedule_id === 'string' ? (personaBySchedule.get(record.schedule_id) ?? null) : null,
+    personaId: typeof record.persona_id === 'string' ? record.persona_id : null,
     slotAt: record.slot_at,
     status: record.status,
     outcomes: Array.isArray(record.publish_outcomes) ? record.publish_outcomes : [],
   };
 }
 
-type ScheduleScope =
-  | { kind: 'all' }
-  | { kind: 'empty' }
-  | { kind: 'ids'; ids: string[]; truncated: boolean }
-  | { kind: 'none-persona'; ids: string[]; truncated: boolean };
-
-const SCHEDULES_LOOKUP_LIMIT = 5000;
-
-function scheduleIdsOf(data: unknown): string[] {
-  return (Array.isArray(data) ? data : []).flatMap((record) => (typeof record.id === 'string' ? [record.id] : []));
-}
-
-function cappedScheduleIds(data: unknown): { ids: string[]; truncated: boolean } {
-  const ids = scheduleIdsOf(data);
-  return { ids: ids.slice(0, SCHEDULES_LOOKUP_LIMIT), truncated: ids.length > SCHEDULES_LOOKUP_LIMIT };
-}
-
-async function loadPersonaScheduleScope(
-  supabase: SupabaseClient,
-  userId: string,
-  personaId: string,
-): Promise<ScheduleScope> {
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('persona_id', personaId)
-    .limit(SCHEDULES_LOOKUP_LIMIT + 1);
-  if (error) throw new Error(`publish failures schedules lookup failed: ${error.message}`);
-  const { ids, truncated } = cappedScheduleIds(data);
-  return ids.length === 0 ? { kind: 'empty' } : { kind: 'ids', ids, truncated };
-}
-
-async function loadNonePersonaScheduleScope(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<ScheduleScope> {
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('id')
-    .eq('user_id', userId)
-    .is('persona_id', null)
-    .limit(SCHEDULES_LOOKUP_LIMIT + 1);
-  if (error) throw new Error(`publish failures schedules lookup failed: ${error.message}`);
-  const { ids, truncated } = cappedScheduleIds(data);
-  return { kind: 'none-persona', ids, truncated };
-}
-
-async function loadScheduleScope(
-  supabase: SupabaseClient,
-  userId: string,
-  query: PublishFailuresQuery,
-): Promise<ScheduleScope> {
-  if (query.personaId !== null && query.personaId !== METRICS_NONE) {
-    return loadPersonaScheduleScope(supabase, userId, query.personaId);
-  }
-  if (query.personaId === METRICS_NONE) return loadNonePersonaScheduleScope(supabase, userId);
-  return { kind: 'all' };
+function postsScope(query: PublishFailuresQuery): PersonaScope | null {
+  if (query.personaId === METRICS_NONE) return { personaIds: [], withUnassigned: true };
+  if (query.personaId !== null) return { personaIds: [query.personaId], withUnassigned: false };
+  return null;
 }
 
 async function fetchPostsForStatus(
@@ -301,27 +221,22 @@ async function fetchPostsForStatus(
   userId: string,
   status: 'failed' | 'published',
   cutoff: Date,
-  scheduleScope: ScheduleScope,
+  scope: PersonaScope | null,
 ): Promise<{ records: Array<Record<string, unknown>>; truncated: boolean }> {
-  let builder = supabase
-    .from('scheduled_posts')
-    .select('id, schedule_id, status, slot_at, publish_outcomes')
-    .eq('user_id', userId)
-    .eq('status', status)
-    .gte('slot_at', cutoff.toISOString());
-  if (scheduleScope.kind === 'ids') {
-    builder = builder.in('schedule_id', scheduleScope.ids);
-  } else if (scheduleScope.kind === 'none-persona') {
-    builder = scheduleScope.ids.length > 0
-      ? builder.or(`schedule_id.is.null,schedule_id.in.(${scheduleScope.ids.join(',')})`)
-      : builder.is('schedule_id', null);
-  }
-  const { data, error } = await builder
-    .order('slot_at', { ascending: false })
-    .order('id', { ascending: true })
-    .limit(FAILURE_POSTS_LIMIT + 1);
-  if (error) throw new Error(`publish failures lookup failed: ${error.message}`);
-  const records = Array.isArray(data) ? data : [];
+  const columns = 'id, status, slot_at, publish_outcomes';
+  const { data, error } = await fetchPostsUpTo(
+    () =>
+      selectPosts(supabase, scope, scope === null ? columns : `${columns}, persona_id`)
+        .eq('user_id', userId)
+        .eq('status', status)
+        .gte('slot_at', cutoff.toISOString())
+        .contains('publish_outcomes', FAILED_OUTCOME)
+        .order('slot_at', { ascending: false })
+        .order('id', { ascending: true }),
+    FAILURE_POSTS_LIMIT + 1,
+  );
+  if (error) throw new Error(`publish failures lookup failed: ${(error as { message: string }).message}`);
+  const records = data;
   return { records: records.slice(0, FAILURE_POSTS_LIMIT), truncated: records.length > FAILURE_POSTS_LIMIT };
 }
 
@@ -346,13 +261,12 @@ export async function fetchPublishFailures(
   query: PublishFailuresQuery,
   now: Date,
 ): Promise<PublishFailurePareto> {
-  const scheduleScope = await loadScheduleScope(supabase, userId, query);
-  if (scheduleScope.kind === 'empty') return emptyPareto(query.period);
+  const readScope = postsScope(query);
   const cutoff = new Date(periodCutoff(query.period, now));
   const batches: Array<Array<Record<string, unknown>>> = [];
-  let truncated = scheduleScope.kind === 'ids' || scheduleScope.kind === 'none-persona' ? scheduleScope.truncated : false;
+  let truncated = false;
   const settled = await Promise.allSettled(
-    (['failed', 'published'] as const).map((status) => fetchPostsForStatus(supabase, userId, status, cutoff, scheduleScope)),
+    (['failed', 'published'] as const).map((status) => fetchPostsForStatus(supabase, userId, status, cutoff, readScope)),
   );
   for (const result of settled) {
     if (result.status === 'rejected') throw result.reason;
@@ -361,9 +275,8 @@ export async function fetchPublishFailures(
   }
   const slice = mergePostRecords(batches);
   if (slice.length === 0) return { ...emptyPareto(query.period), truncated };
-  const personaBySchedule = await loadPersonaBySchedule(supabase, userId, slice);
   const posts = slice.flatMap((record) => {
-    const post = toFailurePost(record, personaBySchedule);
+    const post = toFailurePost(record);
     return post === null ? [] : [post];
   });
   return computePublishFailurePareto({

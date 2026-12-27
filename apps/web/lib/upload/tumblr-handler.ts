@@ -1,7 +1,8 @@
 import 'server-only';
 
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import { refreshAccountTokenNow } from '@/lib/social-token-refresh-deps';
 import { TumblrError } from '@/lib/errors';
@@ -47,10 +48,9 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
   } catch (error) {
     return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
   }
-  const buffer = Buffer.from(await raw.arrayBuffer());
   return {
     media: {
-      bytes: new Blob([buffer], { type: raw.type }),
+      bytes: raw,
       contentType: raw.type,
     },
     filename: raw.name === '' ? defaultFilenameOf(kind) : raw.name,
@@ -145,7 +145,13 @@ async function publishOne(input: {
     created = await attempt();
   }
 
-  await touchSocialAccount(supabase, ownerUserId, 'tumblr', accountId);
+  await touchSocialAccountAfterPublish(
+    '[publish-tumblr] last_used_at touch failed after publishing',
+    supabase,
+    ownerUserId,
+    'tumblr',
+    accountId,
+  );
   return {
     accountId,
     success: true,

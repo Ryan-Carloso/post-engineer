@@ -5,6 +5,7 @@ vi.mock('@/lib/publisher/store', () => ({ createPublisherStore: () => ({ updateS
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => ({}) }));
 
 import {
+  loadLiveNativeSlotIds,
   loadNativeSyncSlot,
   loadNativeSyncSlotsOfAccount,
   loadNativeSyncSlotsOfSchedule,
@@ -21,14 +22,14 @@ interface FakeCall {
   ops: Array<{ method: string; args: unknown[] }>;
 }
 
-function fakeSupabase(data: unknown) {
+function fakeSupabase(data: unknown, count: number | null = null) {
   const calls: FakeCall[] = [];
   const client = {
     from: vi.fn((table: string) => {
       const call: FakeCall = { table, ops: [] };
       calls.push(call);
       const builder: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'in', 'update']) {
+      for (const method of ['select', 'eq', 'in', 'or', 'order', 'limit', 'update']) {
         builder[method] = (...args: unknown[]) => {
           call.ops.push({ method, args });
           return builder;
@@ -39,7 +40,7 @@ function fakeSupabase(data: unknown) {
         return { data, error: null };
       };
       builder.then = (onFulfilled: (value: unknown) => unknown) =>
-        Promise.resolve({ data, error: null }).then(onFulfilled);
+        Promise.resolve({ data, error: null, count }).then(onFulfilled);
       return builder;
     }),
   };
@@ -136,6 +137,28 @@ describe('loadNativeSyncSlotsOfSchedule', () => {
 
     expect(slots.map((slot) => slot.id)).toEqual(['slot-1']);
     expect(calls[0]?.ops[1]?.args).toEqual(['schedule_id', 's1']);
+  });
+});
+
+describe('loadLiveNativeSlotIds', () => {
+  it('asks in batches for the slots of the user whose item can still be cancelled on a network', async () => {
+    const scheduleIds = Array.from({ length: 250 }, (_, index) => `s${index}`);
+    const { client, calls } = fakeSupabase([{ id: 'slot-1' }], 1);
+
+    expect(await loadLiveNativeSlotIds(client, scheduleIds, 'user-1')).toEqual(['slot-1', 'slot-1', 'slot-1']);
+
+    const argsOf = (method: string) => calls.map((call) => call.ops.find((op) => op.method === method)?.args);
+    expect(argsOf('in')).toEqual([
+      ['schedule_id', scheduleIds.slice(0, 100)],
+      ['schedule_id', scheduleIds.slice(100, 200)],
+      ['schedule_id', scheduleIds.slice(200)],
+    ]);
+    expect(argsOf('eq')).toEqual([1, 2, 3].map(() => ['user_id', 'user-1']));
+    expect(argsOf('or')[0]).toEqual([
+      ['scheduled', 'out_of_sync', 'unknown']
+        .map((status) => `publish_outcomes.cs.[{"native":{"status":"${status}"}}]`)
+        .join(','),
+    ]);
   });
 });
 

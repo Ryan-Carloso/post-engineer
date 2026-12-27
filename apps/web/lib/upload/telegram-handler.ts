@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import {
   TELEGRAM_CAPTION_MAX_LENGTH,
   TELEGRAM_FILE_MAX_BYTES,
@@ -65,7 +66,6 @@ export async function handleTelegramUpload(
     return rejected(`Caption exceeds the Telegram ${TELEGRAM_CAPTION_MAX_LENGTH}-character limit`);
   }
 
-  const buffer = Buffer.from(await rawFile.arrayBuffer());
   const supabase = createSupabaseServiceClient();
   const results: TelegramAccountResult[] = [];
 
@@ -84,12 +84,18 @@ export async function handleTelegramUpload(
         botToken,
         chatId: accountId,
         kind: media.kind,
-        file: new Blob([buffer], { type: rawFile.type }),
+        file: rawFile,
         filename: rawFile.name === '' ? 'file' : rawFile.name,
         caption,
         signal,
       });
-      await touchSocialAccount(supabase, ownerUserId, 'telegram', accountId);
+      await touchSocialAccountAfterPublish(
+        '[publish-telegram] last_used_at touch failed after publishing',
+        supabase,
+        ownerUserId,
+        'telegram',
+        accountId,
+      );
       const url = telegramPostUrl(username, published.messageId);
       results.push({
         accountId,

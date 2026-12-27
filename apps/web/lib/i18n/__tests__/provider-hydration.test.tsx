@@ -7,7 +7,7 @@ import { STORAGE_KEY } from '@/lib/i18n/types';
 
 function Title(): React.ReactElement {
   const { t, locale } = useI18n();
-  return <h1 data-locale={locale}>{t('home.upcoming')}</h1>;
+  return <h1 data-locale={locale}>{t('home.viewCalendar')}</h1>;
 }
 
 const tree = (): React.ReactElement => (

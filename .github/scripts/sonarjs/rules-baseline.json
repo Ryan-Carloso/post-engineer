@@ -55,9 +55,6 @@
   "apps/web/app/(main)/posts/[id]/page.tsx": {
     "sonarjs/no-nested-conditional": 1
   },
-  "apps/web/app/(main)/posts/[id]/script-section.tsx": {
-    "sonarjs/no-nested-conditional": 1
-  },
   "apps/web/app/(main)/posts/new/account-field.tsx": {
     "sonarjs/no-nested-conditional": 2
   },
@@ -261,9 +258,6 @@
   },
   "apps/web/lib/upload/__tests__/linkedin-handler.node.test.ts": {
     "sonarjs/no-identical-functions": 1
-  },
-  "apps/web/lib/upload/bluesky-handler.ts": {
-    "sonarjs/no-nested-template-literals": 1
   },
   "apps/web/lib/upload/pinterest-handler.ts": {
     "sonarjs/no-nested-conditional": 1

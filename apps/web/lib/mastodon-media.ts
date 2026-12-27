@@ -35,23 +35,19 @@ function contentTypeOf(value: string): string {
 
 export function multipartFileBody(
   boundary: string,
-  file: { bytes: Uint8Array; filename: string; contentType: string },
-): Buffer {
+  file: { bytes: BlobPart; filename: string; contentType: string },
+): Blob {
   const safeName = filenameOf(file.filename);
   const safeContentType = contentTypeOf(file.contentType);
-  const head = Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${safeContentType}\r\n\r\n`,
-    'utf8',
-  );
-  const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
-  const bytes = Buffer.from(file.bytes);
-  return Buffer.concat([head, bytes, tail]);
+  const head =
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${safeContentType}\r\n\r\n`;
+  return new Blob([head, file.bytes, `\r\n--${boundary}--\r\n`]);
 }
 
 export interface UploadMastodonMediaInput {
   host: string;
   accessToken: string;
-  bytes: Uint8Array;
+  bytes: BlobPart;
   filename: string;
   contentType: string;
 }

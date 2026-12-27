@@ -8,50 +8,23 @@ import { createPersona, useUpdatePersonaMutation } from '@/lib/api';
 import { usePersonaStore } from '@/lib/store';
 import { useI18n } from '@/lib/i18n/provider';
 import { scrollToErrorField } from '@/lib/scroll-to-error';
-import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { HttpStatusError, surfaceAppErrorMessage } from '@/lib/errors';
 import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts } from '@/lib/persona-publishing-accounts';
 import { ProgressCheck } from '@/components/motion/progress-check';
 import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
 import { queueGithubStarPrompt } from '@/components/github-star-prompt';
 import { Button } from '@/components/ui/button';
+import { savePublishingAccounts } from './persona-publishing-accounts-binding';
 
 export function resolveEditingPersonaId(pathname: string, editId: string | null): string | null {
   return personaIdFromPath(pathname) ?? editId;
-}
-
-interface PublishingAccountsResponse {
-  success: boolean;
-  error?: string;
-}
-
-async function savePublishingAccounts(
-  personaId: string,
-  accounts: PersonaDefaultAccounts,
-  saveError: string,
-): Promise<void> {
-  const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ accounts }),
-  });
-  if (!res.ok) notifyIfSessionExpired(res);
-  let body: PublishingAccountsResponse;
-  try {
-    body = (await res.json()) as PublishingAccountsResponse;
-  } catch {
-    throw new Error(saveError);
-  }
-  if (!res.ok || body.success !== true) {
-    throw new Error(typeof body.error === 'string' && body.error !== '' ? body.error : saveError);
-  }
 }
 
 function createdPersonaHref(personaId: string | undefined): string {
   return personaId ? personaKitHref(personaId) : '/personas';
 }
 
-function queueStarPromptAfterFirstPersona(personasBefore: unknown): void {
+export function queueStarPromptAfterFirstPersona(personasBefore: unknown): void {
   if (Array.isArray(personasBefore) && personasBefore.length === 0) queueGithubStarPrompt();
 }
 
@@ -112,10 +85,10 @@ function firstSubmitError(
   state: PersonaStoreState,
   editingPersonaId: string | null,
   t: Translate,
-): { error: string; field: string } | null {
-  if (!state.name.trim()) return { error: t('persona.errName'), field: 'name' };
+): { error: string; field: string; code: string } | null {
+  if (!state.name.trim()) return { error: t('persona.errName'), field: 'name', code: 'PERSONA_NAME_REQUIRED' };
   if (totalBoundAccounts(state.publishingAccounts) === 0) {
-    return { error: t('publishing.mustSelectAccount'), field: 'accounts' };
+    return { error: t('publishing.mustSelectAccount'), field: 'accounts', code: 'PERSONA_ACCOUNT_REQUIRED' };
   }
   return null;
 }
@@ -146,7 +119,7 @@ export const PersonaSubmit = ({ editId, onSaved, compact = false }: PersonaSubmi
     const state = usePersonaStore.getState();
     const submitError = firstSubmitError(state, editingPersonaId, t);
     if (submitError !== null) {
-      state.setResult({ success: false, error: submitError.error });
+      state.setResult({ success: false, error: submitError.error, code: submitError.code });
       scrollToErrorField(submitError.field);
       return;
     }

@@ -1,3 +1,5 @@
+import { mockPersonaWithoutNetworks } from '../support/persona-network';
+
 describe('Tumblr — conectar blog na página de contas', () => {
   const blogs = [
     {
@@ -18,9 +20,10 @@ describe('Tumblr — conectar blog na página de contas', () => {
 
   beforeEach(() => {
     cy.loginE2EUser();
+    mockPersonaWithoutNetworks();
   });
 
-  it('mostra a secção Tumblr na página de contas', () => {
+  it('oferece o Tumblr à persona que ainda não tem um blog', () => {
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
       body: { authenticated: true, accounts: [], message: 'ok' },
@@ -29,8 +32,7 @@ describe('Tumblr — conectar blog na página de contas', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('section', 'Tumblr').scrollIntoView().should('be.visible');
-    cy.contains('Publique texto e uma imagem ou vídeo no seu blog do Tumblr.').should('exist');
+    cy.get('button[aria-label="Adicionar Tumblr a Ana"]').scrollIntoView().should('be.visible').and('not.be.disabled');
   });
 
   it('escolhe o segundo blog e confirma a conexão', () => {

@@ -12,6 +12,20 @@ describe('terms of use — beta paragraph matches the beta rules', () => {
     expect(legalI18nEn.termsBody).not.toContain('granted manually');
   });
 
+  it('does not promise deletion of data outside Post Engineer in English', () => {
+    expect(legalI18nEn.privacyBody).not.toContain('all associated data');
+    expect(legalI18nEn.privacyBody).toContain('already published on social networks stays there');
+    expect(legalI18nEn.privacyBody).toContain('analytics records');
+    expect(legalI18nEn.privacyBody).toContain('revoke it in that network');
+  });
+
+  it('does not promise deletion of data outside Post Engineer in Portuguese', () => {
+    expect(legalI18nPt.privacyBody).not.toContain('todos os dados associados');
+    expect(legalI18nPt.privacyBody).toContain('já publicado nas redes sociais continua lá');
+    expect(legalI18nPt.privacyBody).toContain('registros de analytics');
+    expect(legalI18nPt.privacyBody).toContain('revogar nas configurações dessa rede');
+  });
+
   it('states the enforced seats and monthly post limit in Portuguese', () => {
     expect(legalI18nPt.termsBody).toContain(`beta grátis com ${BETA_SEATS} vagas`);
     expect(legalI18nPt.termsBody).toContain('ocupam uma vaga automaticamente');

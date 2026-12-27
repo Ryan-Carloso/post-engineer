@@ -250,6 +250,28 @@ describe('handleInstagramUpload', () => {
     }
   });
 
+  it('keeps the published post and first comment when last_used_at bookkeeping fails', async () => {
+    const { touchSocialAccount } = await import('@/lib/social-accounts');
+    vi.mocked(touchSocialAccount).mockRejectedValueOnce(new Error('db down'));
+    const file = new File([new Uint8Array(100)], 'photo.jpg', { type: 'image/jpeg' });
+    const response = await handleInstagramUpload(
+      makeFormData({ caption: 'Nice photo', firstComment: 'Link in bio' }, file),
+      OWNER_USER_ID,
+      logId,
+      startTime,
+    );
+
+    expect(response.success).toBe(true);
+    if (response.success) {
+      expect(response.results[0]).toMatchObject({
+        success: true,
+        postId: 'p1',
+        permalink: 'https://ig.com/p/abc',
+      });
+    }
+    expect(postInstagramFirstComment).toHaveBeenCalled();
+  });
+
   it('rejects a file above the size cap without copying it into memory', async () => {
     const { MAX_FILE_SIZE, parseMediaUpload } = await vi.importActual<
       typeof import('@/lib/media/upload-schema')
@@ -696,8 +718,10 @@ describe('handleYoutubeUpload', () => {
     ])('does not flag a refresh that failed with %s', async (_name, error) => {
       vi.mocked(markAccountNeedsReconnect).mockClear();
       await expiredTokenRefreshRejects(error);
-      await upload();
+      const response = await upload();
       expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
+      expect(response.success && response.results[0]).toMatchObject({ success: false });
+      expect(response.success && response.results[0].errorCode).not.toBe('token_expired');
     });
   });
 

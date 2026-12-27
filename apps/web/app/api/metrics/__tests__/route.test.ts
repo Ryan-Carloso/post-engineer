@@ -9,7 +9,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/metrics/live-counts-store', () => ({ liveCountsFor: vi.fn(async () => []) }));
 
-import { GET } from '../route';
+import { GET, maxDuration } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit } from '@/lib/rate-limit';
@@ -86,6 +86,10 @@ beforeEach(() => {
 });
 
 describe('GET /api/metrics', () => {
+  it('allows 60s so the background refresh fits its 45s budget after the response', () => {
+    expect(maxDuration).toBe(60);
+  });
+
   it('returns the caller rows for the window, filtered by user_id', async () => {
     const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     const { calls, from, invocations } = mockQuery(
@@ -135,6 +139,35 @@ describe('GET /api/metrics', () => {
     expect(publishDateRead?.calls).toContainEqual(['limit', METRICS_ROW_LIMIT]);
   });
 
+  it('reads the publish dates of a full page in batches that fit in a request URL', async () => {
+    const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
+    const ids = Array.from({ length: METRICS_ROW_LIMIT }, (_, index) => `post-${index}`);
+    const { invocations } = mockQuery(
+      { data: ids.map((id) => row({ post_id: id })), error: null },
+      { scheduled_posts: { data: ids.map((id) => parent(id, publishedAt)), error: null } },
+    );
+    const response = await get('?window=3d');
+    expect(response.status).toBe(200);
+    expect((await response.json()).rows).toHaveLength(METRICS_ROW_LIMIT);
+    const batches = invocations
+      .flatMap((inv) => inv.calls)
+      .filter((call) => call[0] === 'in' && call[1] === 'id')
+      .map((call) => call[2] as string[]);
+    expect(Math.max(...batches.map((batch) => batch.length))).toBeLessThanOrEqual(200);
+    expect(batches.flat()).toEqual(ids);
+  });
+
+  it('fails as a whole when one batch of publish dates fails', async () => {
+    const ids = Array.from({ length: METRICS_ROW_LIMIT }, (_, index) => `post-${index}`);
+    mockQuery(
+      { data: ids.map((id) => row({ post_id: id })), error: null },
+      { scheduled_posts: [{ data: [], error: null }, { data: null, error: { message: 'boom' } }] },
+    );
+    const response = await get('?window=3d');
+    expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledWith('[api/metrics] publish-date lookup failed', { message: 'boom' });
+  });
+
   it('starts live counts while the main metrics query is still pending', async () => {
     const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     let releaseGate!: (value: TableResult) => void;
@@ -169,6 +202,7 @@ describe('GET /api/metrics', () => {
     expect(rpc).toHaveBeenCalledWith('get_metrics_coverage', expect.objectContaining({ p_post_id: postId }));
     expect(liveCountsFor).toHaveBeenCalledWith(
       expect.anything(), 'user-1', { personaId: null, postId }, { provider: null, accountId: null },
+      { refresh: 'background' },
     );
   });
 
@@ -191,6 +225,7 @@ describe('GET /api/metrics', () => {
     expect(MetricsResponseSchema.safeParse(body).success).toBe(true);
     expect(liveCountsFor).toHaveBeenCalledWith(
       expect.anything(), 'user-1', { personaId: PERSONA }, { provider: 'youtube', accountId: 'yt' },
+      { refresh: 'background' },
     );
   });
 

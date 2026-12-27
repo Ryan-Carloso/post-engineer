@@ -192,6 +192,46 @@ describe('loginToBluesky', () => {
     expect(result.pdsHost).toBe(PDS_HOST);
   });
 
+  it('an XRPC login failure keeps status and scrubbed detail, with a fixed message', async () => {
+    mockAgentInstance.login.mockRejectedValueOnce(
+      Object.assign(new Error('boom token=super-secret'), { status: 500, error: 'InternalServerError' }),
+    );
+    const error = await loginToBlueskySession('eu.bsky.social', 'app-pass-1').catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      name: 'BlueskyError',
+      code: 'unknown',
+      message: 'Bluesky login failed.',
+      status: 500,
+      detail: 'login: HTTP 500 InternalServerError: boom token=[redacted]',
+    });
+  });
+
+  it('an XRPC credential failure stays invalid_credentials and keeps status and detail', async () => {
+    mockAgentInstance.login.mockRejectedValueOnce(
+      Object.assign(new Error('Invalid identifier or password'), { status: 401, error: 'AuthenticationRequired' }),
+    );
+    const error = await loginToBlueskySession('eu.bsky.social', 'app-pass-1').catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      name: 'BlueskyError',
+      code: 'invalid_credentials',
+      message: 'Invalid Bluesky handle or app password.',
+      status: 401,
+      detail: 'login: HTTP 401 AuthenticationRequired: Invalid identifier or password',
+    });
+  });
+
+  it('a login failure without an HTTP status keeps the scrubbed message in detail only', async () => {
+    mockAgentInstance.login.mockRejectedValueOnce(new Error('socket hang up'));
+    const error = await loginToBlueskySession('eu.bsky.social', 'app-pass-1').catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      name: 'BlueskyError',
+      code: 'unknown',
+      message: 'Bluesky login failed.',
+      detail: 'login: socket hang up',
+    });
+    expect((error as { status?: unknown }).status).toBeUndefined();
+  });
+
   it('a credential error becomes BlueskyError without leaking the password', async () => {
     mockAgentInstance.login.mockRejectedValueOnce(new Error('Invalid identifier or password'));
     await expect(loginToBluesky('errado.bsky.social', 'senha-secreta')).rejects.toMatchObject({

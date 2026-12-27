@@ -95,5 +95,6 @@ describe('app/(main)/account — AccountPage', () => {
     expect(screen.getByTitle('nav.signOut')).toBeInTheDocument();
     expect(screen.getByTestId('community-links')).toBeInTheDocument();
     expect(screen.queryByTestId('profile-billing-link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('account-page')).toContainElement(screen.getByTestId('delete-account-open'));
   });
 });

@@ -27,5 +27,8 @@ export async function postLinkedInFirstComment(input: {
     ),
     input.signal,
   );
-  return typeof body.commentUrn === 'string' ? body.commentUrn : '';
+  if (typeof body.commentUrn !== 'string' || body.commentUrn === '') {
+    throw new FirstCommentError('LINKEDIN_COMMENT_FAILED: missing commentUrn', 502);
+  }
+  return body.commentUrn;
 }
