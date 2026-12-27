@@ -40,13 +40,18 @@ export function personaSeriesDays(periodDays: number, endDate: string): string[]
   return days;
 }
 
-function latestDate(series: readonly TargetSeries[]): string | null {
-  let latest: string | null = null;
+function latestByProvider(series: readonly TargetSeries[]): Map<SocialProvider, string | null> {
+  const latest = new Map<SocialProvider, string | null>();
   for (const entry of series) {
-    if (entry.days === null) continue;
-    for (const day of entry.days) {
-      if (latest === null || day.date > latest) latest = day.date;
+    const provider = entry.target.provider;
+    let current = latest.get(provider) ?? null;
+    if (entry.days !== null) {
+      for (const day of entry.days) {
+        if (day.views === null && day.likes === null && day.comments === null) continue;
+        if (current === null || day.date > current) current = day.date;
+      }
     }
+    latest.set(provider, current);
   }
   return latest;
 }
@@ -105,19 +110,40 @@ function accumulateEntry(
 export function aggregatePersonaSeries(
   series: readonly TargetSeries[],
   periodDays: number,
-  fallbackEndDate: string,
+  endDate: string,
+  expectedProviders: readonly SocialProvider[] = [],
 ): PersonaSeriesComputed {
-  const days = personaSeriesDays(periodDays, latestDate(series) ?? fallbackEndDate);
+  const days = personaSeriesDays(periodDays, endDate);
   const inWindow = new Set(days);
   const byProvider = new Map<SocialProvider, NetworkBuckets>();
   const postViews = new Map<string, PersonaSeriesPostView>();
 
   for (const entry of series) accumulateEntry(entry, days, inWindow, byProvider, postViews);
 
-  const networks = [...byProvider.entries()]
-    .filter(([, values]) => values.views.some((value) => value !== null) || values.interactions.some((value) => value !== null))
-    .map(([provider, values]) => ({ provider, views: values.views, interactions: values.interactions }))
-    .sort((a, b) => a.provider.localeCompare(b.provider));
+  const dataThrough = latestByProvider(series);
+  const expected = new Set(expectedProviders);
+  const networks: PersonaSeriesNetworkView[] = [];
+  for (const [provider, values] of byProvider) {
+    const hasData = values.views.some((value) => value !== null)
+      || values.interactions.some((value) => value !== null);
+    if (!hasData && !expected.has(provider)) continue;
+    networks.push({
+      provider,
+      views: values.views,
+      interactions: values.interactions,
+      dataThrough: dataThrough.get(provider) ?? null,
+    });
+  }
+  for (const provider of expected) {
+    if (byProvider.has(provider)) continue;
+    networks.push({
+      provider,
+      views: days.map(() => null),
+      interactions: days.map(() => null),
+      dataThrough: dataThrough.get(provider) ?? null,
+    });
+  }
+  networks.sort((a, b) => a.provider.localeCompare(b.provider));
   const posts = [...postViews.values()].sort(
     (a, b) => b.views - a.views || b.publishedAt.localeCompare(a.publishedAt) || a.postId.localeCompare(b.postId),
   );

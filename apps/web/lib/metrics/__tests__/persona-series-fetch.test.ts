@@ -16,10 +16,15 @@ vi.mock('@/lib/whop/whop-store', () => ({
 vi.mock('../live-counts-store', () => ({
   loadLivePosts: vi.fn(async () => []),
   youtubeSeriesFor: vi.fn(async () => []),
+  counterSeriesFor: vi.fn(async () => []),
+}));
+vi.mock('@/lib/persona-publishing-accounts', () => ({
+  getPersonaDefaultAccounts: vi.fn(async () => ({})),
 }));
 
 import { fetchPersonaSeries } from '../persona-series-fetch';
-import { youtubeSeriesFor } from '../live-counts-store';
+import { counterSeriesFor, youtubeSeriesFor } from '../live-counts-store';
+import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 
 const PERSONA = '11111111-2222-4333-8444-555555555555';
 
@@ -58,19 +63,54 @@ describe('fetchPersonaSeries Whop sales', () => {
     expect(result.whop.totalSales).toBe(1);
   });
 
-  it('anchors the Whop window to today even when the network series is stale', async () => {
+  it('anchors every window to today even when the network series is stale', async () => {
     const today = new Date().toISOString().slice(0, 10);
     vi.mocked(youtubeSeriesFor).mockResolvedValue([{
       target: { postId: 'p-1', personaId: PERSONA, publishedAt: '2026-11-01T10:00:00.000Z', provider: 'youtube', accountId: 'yt', externalId: 'vid-1', title: null },
       days: [{ date: '2020-01-01', views: 10, likes: 1, comments: 0 }],
       fetchedAt: '2020-01-01T08:00:00.000Z',
     }] as never);
+    vi.mocked(getPersonaDefaultAccounts).mockResolvedValue({ youtube: ['yt'] } as never);
     salesRows.mockResolvedValue([sale(0)]);
     const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
-    expect(result.days).toEqual(['2020-01-01']);
+    expect(result.days).toEqual([today]);
+    expect(result.networks).toEqual([
+      { provider: 'youtube', views: [null], interactions: [null], dataThrough: '2020-01-01' },
+    ]);
     expect(result.whop.days).toEqual([today]);
     expect(result.whop.totalSales).toBe(1);
     expect(salesRows.mock.calls[0]?.[0].sinceIso).toBe(`${today}T00:00:00.000Z`);
+  });
+
+  it('merges the counter series of the other networks into the result', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    vi.mocked(youtubeSeriesFor).mockResolvedValue([]);
+    vi.mocked(getPersonaDefaultAccounts).mockResolvedValue({} as never);
+    vi.mocked(counterSeriesFor).mockResolvedValue([{
+      target: { postId: 'p-2', personaId: PERSONA, publishedAt: '2026-11-01T10:00:00.000Z', provider: 'instagram', accountId: 'ig', externalId: 'reel-1', title: 'Reel' },
+      days: [{ date: today, views: 42, likes: 3, comments: 1 }],
+      fetchedAt: null,
+    }] as never);
+    salesRows.mockResolvedValue([]);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    expect(result.days).toEqual([today]);
+    expect(result.networks).toEqual([
+      { provider: 'instagram', views: [42], interactions: [4], dataThrough: today },
+    ]);
+    expect(result.posts.map((post) => [post.postId, post.views])).toEqual([['p-2', 42]]);
+  });
+
+  it('surfaces no bound providers when the persona is not owned by the caller', async () => {
+    const notFound = new Error('Persona not found.') as Error & { code?: string };
+    notFound.code = 'PERSONA_NOT_FOUND';
+    vi.mocked(getPersonaDefaultAccounts).mockRejectedValue(notFound);
+    vi.mocked(youtubeSeriesFor).mockResolvedValue([]);
+    vi.mocked(counterSeriesFor).mockResolvedValue([]);
+    personaIdsOwnedBy.mockResolvedValue([]);
+    const client = {} as never;
+    const result = await fetchPersonaSeries(client, 'user-1', { personaId: PERSONA, period: '24h' });
+    expect(getPersonaDefaultAccounts).toHaveBeenCalledWith(client, PERSONA, 'user-1');
+    expect(result.networks).toEqual([]);
   });
 
   it('reports no connection and reads no sales when the persona is not owned', async () => {

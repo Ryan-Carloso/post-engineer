@@ -119,6 +119,10 @@ async function ownerAccessToken(userId: string, provider: MeasuredProvider, acco
 
 type CounterFetcher = (userId: string, target: MetricsTarget, context: CounterContext) => Promise<MetricsCounters>;
 
+export const NO_COUNTERS_FETCHER: CounterFetcher = async () => ({
+  views: null, likes: null, comments: null, saves: null,
+});
+
 export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
   async youtube(userId, target, context) {
     const client = await getAuthenticatedClient(userId, target.accountId);
@@ -148,39 +152,17 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
     const token = await ownerAccessToken(userId, 'facebook', target.accountId);
     return facebookCounters(await getFacebookVideoInsights(token, target.externalId));
   },
-  async pinterest() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async '3speak'() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async fanvue() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async telegram() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async tumblr() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async ghost() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async wordpress() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async blogger() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async devto() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async mastodon() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async hashnode() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
+  pinterest: NO_COUNTERS_FETCHER,
+  '3speak': NO_COUNTERS_FETCHER,
+  fanvue: NO_COUNTERS_FETCHER,
+  telegram: NO_COUNTERS_FETCHER,
+  tumblr: NO_COUNTERS_FETCHER,
+  ghost: NO_COUNTERS_FETCHER,
+  wordpress: NO_COUNTERS_FETCHER,
+  blogger: NO_COUNTERS_FETCHER,
+  devto: NO_COUNTERS_FETCHER,
+  mastodon: NO_COUNTERS_FETCHER,
+  hashnode: NO_COUNTERS_FETCHER,
 };
 
 export async function fetchProviderCounters(

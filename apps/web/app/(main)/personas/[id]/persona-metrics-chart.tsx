@@ -32,6 +32,8 @@ export interface PersonaChartSeries {
   color: string;
   values: Array<number | null>;
   total: number;
+  hasData?: boolean;
+  note?: string;
 }
 
 interface PersonaMetricsChartProps {
@@ -81,7 +83,10 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
           <li key={entry.key} className="flex items-center gap-1.5 text-sm text-muted-text">
             <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
             <span>{entry.label}</span>
-            <span className="font-semibold text-ink tabular-nums">{formatNumber(entry.total)}</span>
+            {entry.hasData === false ? null : (
+              <span className="font-semibold text-ink tabular-nums">{formatNumber(entry.total)}</span>
+            )}
+            {entry.note ? <span>{entry.note}</span> : null}
           </li>
         ))}
       </ul>

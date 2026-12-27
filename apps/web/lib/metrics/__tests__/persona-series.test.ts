@@ -32,12 +32,12 @@ describe('aggregatePersonaSeries', () => {
         { date: '2026-12-10', views: 120, likes: 3, comments: 2 },
       ]),
       series('b', [{ date: '2026-12-10', views: 400, likes: 10, comments: 1 }]),
-    ], 7, '2026-12-01');
+    ], 7, '2026-12-10');
     expect(result.days).toEqual([
       '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10',
     ]);
     expect(result.networks).toEqual([
-      { provider: 'youtube', views: [null, null, null, null, null, 50, 520], interactions: [null, null, null, null, null, 1, 16] },
+      { provider: 'youtube', views: [null, null, null, null, null, 50, 520], interactions: [null, null, null, null, null, 1, 16], dataThrough: '2026-12-10' },
     ]);
   });
 
@@ -49,7 +49,7 @@ describe('aggregatePersonaSeries', () => {
       ], '2026-08-01T10:00:00.000Z', 'Old video'),
       series('new', [{ date: '2026-12-10', views: 40, likes: 0, comments: 0 }], '2026-12-10T09:00:00.000Z'),
       series('flat', [{ date: '2026-12-10', views: 0, likes: 5, comments: 0 }]),
-    ], 7, '2026-12-01');
+    ], 7, '2026-12-10');
     expect(result.posts.map((post) => [post.postId, post.views])).toEqual([['old', 100], ['new', 40]]);
     expect(result.posts[0]).toMatchObject({ title: 'Old video', provider: 'youtube' });
   });
@@ -68,9 +68,9 @@ describe('aggregatePersonaSeries', () => {
         { date: '2026-12-09', views: null, likes: null, comments: null },
         { date: '2026-12-10', views: 25, likes: null, comments: null },
       ]),
-    ], 7, '2026-12-01');
+    ], 7, '2026-12-10');
     expect(result.networks).toEqual([
-      { provider: 'youtube', views: [null, null, null, null, null, null, 25], interactions: [null, null, null, null, null, null, null] },
+      { provider: 'youtube', views: [null, null, null, null, null, null, 25], interactions: [null, null, null, null, null, null, null], dataThrough: '2026-12-10' },
     ]);
   });
 
@@ -78,9 +78,92 @@ describe('aggregatePersonaSeries', () => {
     const result = aggregatePersonaSeries([
       series('a', [{ date: '2026-12-10', views: null, likes: null, comments: null }]),
       series('b', null),
-    ], 1, '2026-12-01');
+    ], 1, '2026-12-10');
     expect(result.networks).toEqual([]);
     expect(result.posts).toEqual([]);
+  });
+
+  it('always ends the window on the given end date even when the series is stale', () => {
+    const result = aggregatePersonaSeries([
+      series('a', [{ date: '2020-01-01', views: 10, likes: 1, comments: 0 }]),
+    ], 7, '2026-12-10');
+    expect(result.days).toEqual([
+      '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10',
+    ]);
+    expect(result.networks).toEqual([]);
+    expect(result.posts).toEqual([]);
+  });
+
+  it('keeps a bound network with stale data visible with its data-through date', () => {
+    const result = aggregatePersonaSeries([
+      series('a', [{ date: '2020-01-01', views: 10, likes: 1, comments: 0 }]),
+    ], 7, '2026-12-10', ['youtube']);
+    expect(result.networks).toEqual([
+      {
+        provider: 'youtube',
+        views: [null, null, null, null, null, null, null],
+        interactions: [null, null, null, null, null, null, null],
+        dataThrough: '2020-01-01',
+      },
+    ]);
+  });
+
+  it('lists a bound network with no snapshots at all as having no daily data yet', () => {
+    const result = aggregatePersonaSeries([
+      series('a', [{ date: '2026-12-10', views: 25, likes: 1, comments: 0 }]),
+    ], 7, '2026-12-10', ['instagram', 'youtube']);
+    expect(result.networks).toEqual([
+      {
+        provider: 'instagram',
+        views: [null, null, null, null, null, null, null],
+        interactions: [null, null, null, null, null, null, null],
+        dataThrough: null,
+      },
+      {
+        provider: 'youtube',
+        views: [null, null, null, null, null, null, 25],
+        interactions: [null, null, null, null, null, null, 1],
+        dataThrough: '2026-12-10',
+      },
+    ]);
+  });
+
+  it('reports no data-through date for a bound network whose snapshots are all empty', () => {
+    const result = aggregatePersonaSeries([
+      series('a', [
+        { date: '2026-12-09', views: null, likes: null, comments: null },
+        { date: '2026-12-10', views: null, likes: null, comments: null },
+      ]),
+    ], 7, '2026-12-10', ['youtube']);
+    expect(result.networks).toEqual([
+      {
+        provider: 'youtube',
+        views: [null, null, null, null, null, null, null],
+        interactions: [null, null, null, null, null, null, null],
+        dataThrough: null,
+      },
+    ]);
+  });
+
+  it('includes a non-YouTube post in the views-now ranking from its counter deltas', () => {
+    const instagram: TargetSeries = {
+      target: { postId: 'ig-1', personaId: 'persona-1', publishedAt: '2026-08-01T10:00:00.000Z', provider: 'instagram', accountId: 'ig', externalId: 'ig-1ext', title: 'Reel' },
+      days: [
+        { date: '2026-12-09', views: null, likes: null, comments: null },
+        { date: '2026-12-10', views: 80, likes: 4, comments: 1 },
+      ],
+      fetchedAt: null,
+    };
+    const result = aggregatePersonaSeries([instagram], 7, '2026-12-10');
+    expect(result.networks).toEqual([
+      {
+        provider: 'instagram',
+        views: [null, null, null, null, null, null, 80],
+        interactions: [null, null, null, null, null, null, 5],
+        dataThrough: '2026-12-10',
+      },
+    ]);
+    expect(result.posts.map((post) => [post.postId, post.views])).toEqual([['ig-1', 80]]);
   });
 });
 

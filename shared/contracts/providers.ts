@@ -99,6 +99,31 @@ export const PROVIDER_TOKEN_RENEWAL = {
   kick: 'refresh-token',
 } as const satisfies Record<AccountProvider, ProviderTokenRenewal>;
 
+type ProviderDailyMetrics = 'counters' | 'no-counters';
+export const PROVIDER_DAILY_METRICS = {
+  youtube: 'counters',
+  instagram: 'counters',
+  bluesky: 'counters',
+  linkedin: 'counters',
+  threads: 'counters',
+  facebook: 'counters',
+  pinterest: 'no-counters',
+  '3speak': 'no-counters',
+  fanvue: 'no-counters',
+  telegram: 'no-counters',
+  tumblr: 'no-counters',
+  ghost: 'no-counters',
+  wordpress: 'no-counters',
+  blogger: 'no-counters',
+  mastodon: 'no-counters',
+  devto: 'no-counters',
+  hashnode: 'no-counters',
+} as const satisfies Record<SocialProvider, ProviderDailyMetrics>;
+
+export const DAILY_METRICS_COUNTER_PROVIDERS: readonly SocialProvider[] = SOCIAL_PROVIDERS.filter(
+  (provider) => PROVIDER_DAILY_METRICS[provider] === 'counters',
+);
+
 export const TOKEN_REFRESH_PENDING_PROVIDERS = ['linkedin'] as const satisfies readonly SocialProvider[];
 const TOKEN_REFRESH_ON_USE_PROVIDERS = ['kick'] as const satisfies readonly AccountProvider[];
 type RefreshTokenProvider = {

@@ -60,6 +60,7 @@ const PersonaSeriesNetworkSchema = z.object({
   provider: z.enum(SOCIAL_PROVIDERS),
   views: z.array(z.number().nullable()),
   interactions: z.array(z.number().nullable()),
+  dataThrough: z.string().nullable(),
 });
 export type PersonaSeriesNetworkView = z.infer<typeof PersonaSeriesNetworkSchema>;
 

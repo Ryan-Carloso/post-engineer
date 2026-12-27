@@ -15,6 +15,8 @@ export const personaKitStrings = {
     viewsNow: 'A ganhar visualizações agora',
     noViewsNow: 'Nenhum post ganhou visualizações neste período.',
     noData: 'Ainda não há métricas para esta persona.',
+    noDailyData: 'sem dados diários ainda',
+    dataThrough: 'dados até {date}',
     revenue: 'Receita',
     whop: 'Vendas no Whop',
     unsaved: 'Você tem mudanças não salvas',
