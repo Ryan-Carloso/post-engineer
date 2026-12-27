@@ -62,16 +62,16 @@ async function fetchPersonaCoverage(personaId: string): Promise<PersonaCoverageF
 export function usePersonaCoverageQuery(
   personaId: string | null,
 ): { data: PersonaCoverageFetchResult | undefined } {
-  const [data, setData] = useState<PersonaCoverageFetchResult | undefined>(undefined);
+  const [entry, setEntry] = useState<{ personaId: string; result: PersonaCoverageFetchResult } | null>(null);
   useEffect(() => {
     if (personaId === null || personaId === '') return;
     let cancelled = false;
     void fetchPersonaCoverage(personaId).then((result) => {
-      if (!cancelled) setData(result);
+      if (!cancelled) setEntry({ personaId, result });
     });
     return () => {
       cancelled = true;
     };
   }, [personaId]);
-  return { data };
+  return { data: entry !== null && entry.personaId === personaId ? entry.result : undefined };
 }

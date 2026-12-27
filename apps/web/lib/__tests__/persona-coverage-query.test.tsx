@@ -75,6 +75,24 @@ describe('usePersonaCoverageQuery', () => {
     expect(result.current.data).toEqual({ success: false, error: 'offline' });
   });
 
+  it('drops the previous persona result when the persona id changes', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      success: true,
+      boundProviders: ['youtube'],
+      recentProviders: ['youtube'],
+      pinterestHasBoard: false,
+      gaps: [],
+    }));
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | null }) => usePersonaCoverageQuery(id),
+      { initialProps: { id: 'p1' } },
+    );
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    rerender({ id: 'p2' });
+    expect(result.current.data).toBeUndefined();
+  });
+
   it('does not fetch without a persona id', async () => {
     const { result } = renderHook(() => usePersonaCoverageQuery(null));
     await new Promise((resolve) => setTimeout(resolve, 20));
