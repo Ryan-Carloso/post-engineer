@@ -518,6 +518,21 @@ def test_repeated_call_site_quote_is_not_double_proof(
     assert "Verdict: APPROVE" in published
 
 
+def test_unverified_critical_does_not_block_a_grounded_review(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = (
+        GROUNDED_FINDING
+        + "\n### CRITICAL: invented leak\n**Location:** nope/missing.py:1-2\n```python\nx = 1\n```\n"
+        + "\nVerdict: REQUEST_CHANGES\n"
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert verifier.UNVERIFIED_SECTION_HEADING in published
+    assert "CRITICAL: invented leak" in published
+    assert "Verdict: APPROVE" in published
+
+
 def test_minor_only_review_verdict_recomputed_to_approve(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):

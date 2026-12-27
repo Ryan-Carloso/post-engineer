@@ -581,8 +581,6 @@ def main(argv: list[str] | None = None) -> int:
             kept.append(f"### {heading}\n{body_out}")
         else:
             unverified.append((heading, check))
-            if double_proof.severity_of(heading) in {"CRITICAL", "MAJOR"}:
-                blocking = True
             print(f"unverified finding ({check.reason}): {heading}")
 
     parts: list[str] = []
