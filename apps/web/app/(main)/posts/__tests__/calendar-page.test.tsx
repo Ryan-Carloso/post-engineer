@@ -383,6 +383,33 @@ describe('filters', () => {
     expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
   });
 
+  it('keeps a covered failure hidden when the covering twin belongs to a filtered-out persona', async () => {
+    backend.slots = [
+      row('a'),
+      row('bad', {
+        status: 'failed',
+        slot_at: at(-1),
+        title: 'Same video',
+        mediaRef: 'upload-1',
+        providerFailures: [{ ...FAILURE, code: 'upload_limit', requiresUser: true }],
+      }),
+      row('twin', {
+        schedule_id: 's2',
+        status: 'published',
+        slot_at: at(-1),
+        title: 'Same video',
+        mediaRef: 'upload-1',
+        publishLinks: [{ provider: 'youtube', accountId: 'a1', url: 'https://youtube.com/watch?v=1' }],
+      }),
+    ];
+    show();
+    await openWeek();
+    expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Luna/, pressed: false }));
+    expect(navigation.replace).toHaveBeenLastCalledWith('/posts?persona=p1', { scroll: false });
+    expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
+  });
+
   it('keeps the no-persona chip while that filter is on, even with no such post in view', async () => {
     navigation.search = 'persona=%5E%40none';
     backend.slots = [row('a')];
