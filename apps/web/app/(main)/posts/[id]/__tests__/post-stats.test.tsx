@@ -19,25 +19,22 @@ const YOUTUBE = {
 const INSTAGRAM = { ...YOUTUBE, provider: 'instagram' as const, accountId: 'ig1', externalId: 'ig-1', views: 100, likes: null, saves: 7, viewsPerDay: 50 };
 
 describe('PostStats', () => {
-  it('shows only the counts the network reported, with the pace and the read time', () => {
+  it('shows only the counts the network reported, and nothing else', () => {
     render(<PostStats live={[YOUTUBE]} />);
     const strip = screen.getByTestId('post-stats');
     expect(strip).toHaveTextContent('posts.metricsViews900');
     expect(strip).toHaveTextContent('posts.metricsLikes3');
     expect(strip).toHaveTextContent('posts.metricsComments0');
     expect(strip).not.toHaveTextContent('posts.metricsSaves');
-    expect(strip).toHaveTextContent('posts.metricsLivePerDay 450');
-    expect(strip).toHaveTextContent(/posts\.metricsLiveRead Dec 10, 2026/);
+    expect(strip).not.toHaveTextContent('posts.metricsLivePerDay');
   });
 
-  it('adds up every account and leaves the read time to the per-account list', () => {
+  it('adds up every account', () => {
     render(<PostStats live={[YOUTUBE, INSTAGRAM]} />);
     const strip = screen.getByTestId('post-stats');
     expect(strip).toHaveTextContent('posts.metricsViews1K');
     expect(strip).toHaveTextContent('posts.metricsLikes3');
     expect(strip).toHaveTextContent('posts.metricsSaves7');
-    expect(strip).toHaveTextContent('posts.metricsLivePerDay 500');
-    expect(strip).not.toHaveTextContent('posts.metricsLiveRead');
   });
 
   it('renders nothing before any view count was read', () => {

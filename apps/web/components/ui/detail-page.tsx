@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
 
 import { SectionLabel } from '@/components/ui/section-label';
 import { cn } from '@/lib/utils';
@@ -39,7 +39,7 @@ export function DetailPageHeader({
               {title}
             </h1>
             {meta === undefined ? null : (
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-text">{meta}</div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-text">{meta}</div>
             )}
           </div>
         </div>
@@ -49,31 +49,40 @@ export function DetailPageHeader({
   );
 }
 
-export function DetailColumns({
-  main,
-  rail,
-  mainTestId,
-  railTestId,
+export function DetailPage({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-2xl">{children}</div>;
+}
+
+export function DetailDisclosureList({ children }: { children: ReactNode }) {
+  return <div className="divide-y divide-line border-y border-line">{children}</div>;
+}
+
+export function DetailDisclosure({
+  label,
+  aside,
+  testId,
+  open,
+  children,
 }: {
-  main: ReactNode;
-  rail: ReactNode;
-  mainTestId?: string;
-  railTestId?: string;
+  label: string;
+  aside?: ReactNode;
+  testId?: string;
+  open?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <div className="mt-8 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <div className="min-w-0" data-testid={mainTestId}>{main}</div>
-      <aside
-        className="min-w-0 divide-y divide-line border-t border-line pt-6 *:py-5 lg:sticky lg:top-24 lg:border-t-0 lg:pt-0 [&>*:first-child]:pt-0"
-        data-testid={railTestId}
-      >
-        {rail}
-      </aside>
-    </div>
+    <details data-testid={testId} open={open} className="group/details">
+      <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+        {label}
+        <span className="ml-auto flex items-center gap-2 text-muted-text">{aside}</span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-text transition-transform group-open/details:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <div className="space-y-6 pt-1 pb-6">{children}</div>
+    </details>
   );
 }
 
-export function RailSection({
+export function DetailGroup({
   label,
   actions,
   testId,
@@ -108,7 +117,7 @@ export function PropertyRow({
 }) {
   return (
     <div role="group" aria-label={groupLabel} className={cn('flex items-baseline gap-2 py-1.5 text-sm', className)}>
-      <span className="w-26 shrink-0 text-muted-text">{label}</span>
+      <span className="w-28 shrink-0 text-muted-text">{label}</span>
       <div className="min-w-0 flex-1 wrap-break-word text-ink">{children}</div>
     </div>
   );

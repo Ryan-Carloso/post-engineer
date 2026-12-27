@@ -57,9 +57,9 @@ describe('DescriptionSection', () => {
     const toggle = screen.getByRole('button', { name: 'posts.showMore' });
     const text = screen.getByText(/^word word/);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(text.className).toContain('line-clamp-6');
+    expect(text.className).toContain('line-clamp-3');
     fireEvent.click(toggle);
     expect(screen.getByRole('button', { name: 'posts.showLess' })).toHaveAttribute('aria-expanded', 'true');
-    expect(text.className).not.toContain('line-clamp-6');
+    expect(text.className).not.toContain('line-clamp-3');
   });
 });

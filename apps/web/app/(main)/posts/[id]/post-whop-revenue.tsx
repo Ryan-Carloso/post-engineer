@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RailSection } from '@/components/ui/detail-page';
+import { DetailGroup } from '@/components/ui/detail-page';
 import { useI18n } from '@/lib/i18n/provider';
 
 interface PostSales {
@@ -34,7 +34,7 @@ export function PostWhopRevenue({ personaId, postId }: { personaId: string | nul
 
   if (personaId === null || sales === null) return null;
   return (
-    <RailSection label={t('persona.whopRevenue')}>
+    <DetailGroup label={t('persona.whopRevenue')}>
       {Array.isArray(sales.byCurrency) && sales.byCurrency.length > 0 ? (
         <ul className="space-y-2">
           {sales.byCurrency.map((row) => (
@@ -47,6 +47,6 @@ export function PostWhopRevenue({ personaId, postId }: { personaId: string | nul
       ) : (
         <p className="text-sm text-muted-text">{t('persona.whopNoSales')}</p>
       )}
-    </RailSection>
+    </DetailGroup>
   );
 }

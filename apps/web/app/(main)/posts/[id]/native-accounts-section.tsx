@@ -7,7 +7,6 @@ import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError } from '@/components/ui/form-field';
 import type { NativeAccountSummary } from '@/lib/native/accounts';
 import { nativeEventTimes } from '@/lib/native/types';
-import { RailSection } from '@/components/ui/detail-page';
 import { Button } from '@/components/ui/button';
 
 type StatusKey =
@@ -127,22 +126,19 @@ export const NativeAccountsSection = ({
   timezone: string;
   locale: 'pt' | 'en';
 }) => {
-  const { t } = useI18n();
   if (nativeAccounts.length === 0) return null;
 
   return (
-    <RailSection label={t('posts.nativeAccountsLabel')} testId="native-accounts-section">
-      <ul className="space-y-4">
-        {nativeAccounts.map((account) => (
-          <NativeAccountRow
-            key={`${account.provider}:${account.accountId}`}
-            slotId={slotId}
-            account={account}
-            timezone={timezone}
-            locale={locale}
-          />
-        ))}
-      </ul>
-    </RailSection>
+    <ul className="space-y-4" data-testid="native-accounts-section">
+      {nativeAccounts.map((account) => (
+        <NativeAccountRow
+          key={`${account.provider}:${account.accountId}`}
+          slotId={slotId}
+          account={account}
+          timezone={timezone}
+          locale={locale}
+        />
+      ))}
+    </ul>
   );
 };

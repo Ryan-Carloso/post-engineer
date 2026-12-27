@@ -31,7 +31,12 @@ function show(personaId = 'p-1', openWhop = false): void {
   );
 }
 
+async function openSettings(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+}
+
 async function rename(name: string): Promise<void> {
+  await openSettings();
   const field = await screen.findByLabelText(/^Nome/);
   fireEvent.change(field, { target: { value: name } });
 }
@@ -62,7 +67,7 @@ afterEach(() => {
 });
 
 describe('PersonaKit', () => {
-  it('shows only the header editor and the metrics panel on the page', async () => {
+  it('opens on the results, with the settings one click away', async () => {
     show();
     expect(await screen.findByTestId('persona-kit-name')).toHaveTextContent('Emma');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
@@ -73,12 +78,19 @@ describe('PersonaKit', () => {
     expect(screen.queryByTestId('persona-profile')).not.toBeInTheDocument();
     expect(screen.queryByTestId('persona-voice')).not.toBeInTheDocument();
     expect(screen.queryByTestId('persona-whop')).not.toBeInTheDocument();
-    expect(await screen.findByLabelText(/^Nome/)).toBeVisible();
+    expect(screen.getByText('1 rede conectada')).toBeVisible();
+    expect(screen.queryByLabelText(/^Nome/)).not.toBeInTheDocument();
+    await openSettings();
+    expect(await screen.findByLabelText(/^Nome/)).toHaveValue('Emma');
+    expect(screen.queryByTestId('results')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver resultados' }));
+    expect(screen.getByTestId('results')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Canais' })).toHaveAttribute('href', '/personas');
   });
 
   it('shows when the persona was created and which networks it publishes to', async () => {
     show();
+    await openSettings();
     expect(await screen.findByText(/Criada em 1 de jan\. de 2026/)).toBeInTheDocument();
     const networks = within(screen.getByTestId('persona-bound-networks'));
     expect(networks.getByText('1 rede conectada')).toBeInTheDocument();
@@ -90,7 +102,7 @@ describe('PersonaKit', () => {
   it('picks, shows and removes a new photo in the profile', async () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:photo', revokeObjectURL: () => undefined }));
     show();
-    await screen.findByTestId('persona-kit');
+    await openSettings();
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (input === null) throw new Error('no photo input');
     fireEvent.change(input, { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } });
@@ -109,6 +121,7 @@ describe('PersonaKit', () => {
     await waitFor(() => expect(screen.queryByTestId('persona-save-bar')).not.toBeInTheDocument());
     await rename('Emma Rose');
     const bar = await screen.findByTestId('persona-save-bar');
+    expect(screen.queryByRole('button', { name: 'Ver resultados' })).not.toBeInTheDocument();
     fireEvent.click(within(bar).getByRole('button', { name: 'Salvar alterações' }));
     expect(await screen.findByTestId('persona-kit-saved')).toBeInTheDocument();
     expect(screen.queryByTestId('persona-save-bar')).not.toBeInTheDocument();
@@ -149,6 +162,7 @@ describe('PersonaKit', () => {
 
   it('deletes only after the name is typed, then returns to the list', async () => {
     show();
+    await openSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Deletar persona' }));
     const dialog = within(await screen.findByRole('alertdialog'));
     const field = await dialog.findByRole('textbox');
@@ -162,6 +176,7 @@ describe('PersonaKit', () => {
 
   it('deletes nothing when the dialog is closed', async () => {
     show();
+    await openSettings();
     fireEvent.click(await screen.findByRole('button', { name: 'Deletar persona' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();

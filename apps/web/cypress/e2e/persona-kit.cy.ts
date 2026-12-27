@@ -69,6 +69,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       cy.get('[data-testid="persona-profile"]').should('not.exist');
       cy.get('[data-testid="persona-metrics-panel"]').should('be.visible');
       cy.get('[data-testid="persona-metrics-chart"]').should('be.visible');
+      cy.get('[data-testid="persona-edit"]').click();
       cy.get('#persona-name').should('have.value', 'Emma Kit');
       cy.get('[data-testid="persona-save-bar"]').should('not.exist');
       cy.get('#persona-name').type(' Rose');
@@ -121,7 +122,8 @@ describe('Personas list and create page', () => {
     cy.contains('Faltam 16 redes').should('be.visible');
     cy.contains('Nenhuma conta ligada').should('be.visible');
     cy.contains('a', 'Emma Kit').click();
-    cy.contains('button', 'Deletar persona', { timeout: 15_000 }).scrollIntoView().click();
+    cy.get('[data-testid="persona-edit"]', { timeout: 15_000 }).click();
+    cy.contains('button', 'Deletar persona').scrollIntoView().click();
     cy.get('[role="alertdialog"]').should('be.visible');
     cy.get('#delete-persona-confirm-name').type('Emma Kit');
     cy.contains('[role="alertdialog"] button', 'Deletar').click();

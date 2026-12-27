@@ -65,7 +65,7 @@ export const RescheduleSection = ({
           size="sm"
           type="button"
           onClick={() => setEditing(true)}
-          className="mt-1 min-h-0 w-full"
+          className="mt-1 min-h-0"
         >
           {t('posts.reschedule')}
         </Button>

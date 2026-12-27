@@ -166,6 +166,7 @@ describe('PersonaMetricsPanel', () => {
     body = { ...BODY, networks: [], posts: [] };
     show();
     expect(await screen.findByText('Ainda não há métricas para esta persona.')).toBeVisible();
+    expect(screen.queryByText('Nenhum post ganhou visualizações neste período.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Vendas Whop' }));
     expect(await screen.findByText('58.00 USD')).toBeVisible();
     expect(screen.getByTestId('chart-legend')).toHaveTextContent('Whop 2');

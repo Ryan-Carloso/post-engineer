@@ -181,9 +181,11 @@ describe('PostMetricsSection', () => {
     fetchedAt: '2026-12-10T12:00:00.000Z', viewsPerDay: 450,
   };
 
-  it('leaves a single read account to the stats strip instead of repeating it', () => {
+  it('says when a single account was read and how fast it grows', () => {
     render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" live={[LIVE]} />);
-    expect(screen.queryByText('posts.metricsLive')).toBeNull();
+    expect(screen.getByText('posts.metricsLive')).toBeInTheDocument();
+    expect(screen.getByText(/posts\.metricsLiveRead/)).toBeInTheDocument();
+    expect(screen.getByText(/posts\.metricsLivePerDay/)).toBeInTheDocument();
   });
 
   it('still says a single account was not read yet', () => {

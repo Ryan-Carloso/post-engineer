@@ -5,9 +5,8 @@ import { TriangleAlert } from 'lucide-react';
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import { useI18n } from '@/lib/i18n/provider';
-import { cn } from '@/lib/utils';
 import { providerLabel } from '@/lib/publish-user-notice';
-import { DetailSection } from './detail-section';
+import { DetailDisclosure } from '@/components/ui/detail-page';
 
 const WARNING_KEYS: Record<
   FirstCommentWarningCode,
@@ -27,7 +26,7 @@ const FirstCommentWarnings = ({ warnings }: { warnings: readonly FirstCommentOut
         <p
           key={`${warning.provider}:${warning.accountId}:${warning.code}`}
           data-first-comment-warning={warning.code}
-          className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm text-warning"
+          className="flex items-start gap-2 rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm text-warning"
           role="status"
         >
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -46,13 +45,14 @@ export const FirstCommentSection = ({
   warnings: readonly FirstCommentOutcomeWarning[];
 }) => {
   const { t } = useI18n();
+  if (firstComment === null && warnings.length === 0) return null;
 
   return (
-    <DetailSection label={t('posts.firstCommentLabel')}>
-      <p className={cn('text-sm leading-relaxed wrap-break-word whitespace-pre-wrap', firstComment === null ? 'text-muted-text' : 'text-ink-soft')}>
-        {firstComment ?? t('posts.firstCommentNone')}
-      </p>
+    <DetailDisclosure label={t('posts.firstCommentLabel')} testId="post-first-comment" open={warnings.length > 0}>
+      {firstComment === null ? null : (
+        <p className="text-sm leading-relaxed wrap-break-word whitespace-pre-wrap text-ink-soft">{firstComment}</p>
+      )}
       <FirstCommentWarnings warnings={warnings} />
-    </DetailSection>
+    </DetailDisclosure>
   );
 };

@@ -2,11 +2,9 @@
 
 import Link from 'next/link';
 import { useId, useMemo } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { ProviderIcon } from '@/components/provider-icon';
 import { RollingNumber } from '@/components/motion/rolling-number';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -62,15 +60,14 @@ function MetricTile({ label, value, amount, selected, onSelect }: {
       aria-describedby={`${id}-value`}
       onClick={onSelect}
       className={cn(
-        'relative h-auto flex-col items-start gap-1 rounded-none px-4 py-3.5 text-left focus-visible:ring-offset-0 focus-visible:ring-inset sm:px-5',
-        selected ? 'text-ink hover:bg-transparent' : 'bg-surface/50 text-muted-text',
+        'h-auto flex-col items-start gap-0 rounded-lg p-0 text-left hover:bg-transparent',
+        selected ? 'text-ink' : 'text-faint hover:text-muted-text',
       )}
     >
-      <span id={`${id}-label`} className="text-xs font-medium text-muted-text">{label}</span>
-      <span id={`${id}-value`} className="text-2xl leading-8 font-semibold tracking-tight">
+      <span id={`${id}-value`} className="text-3xl leading-10 font-semibold tracking-tight">
         <RollingNumber value={value} amount={amount} />
       </span>
-      {selected ? <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-ink" /> : null}
+      <span id={`${id}-label`} className={cn('text-sm font-normal', selected ? 'text-ink' : 'text-muted-text')}>{label}</span>
     </Button>
   );
 }
@@ -148,7 +145,7 @@ function PanelBody({
       </div>
     );
   }
-  if (state.kind === 'empty') return <p className="flex min-h-64 items-center justify-center text-center text-sm text-muted-text">{t('personaKit.noData')}</p>;
+  if (state.kind === 'empty') return <p className="flex min-h-40 items-center justify-center text-center text-sm text-muted-text">{t('personaKit.noData')}</p>;
   const { data, metric, series } = state;
   return (
     <>
@@ -169,34 +166,26 @@ function PanelBody({
 
 function ViewsNowList({ posts, helpers }: { posts: PersonaSeriesPostView[]; helpers: PanelHelpers }) {
   const { t } = useI18n();
-  const best = posts[0]?.views ?? 0;
   return (
     <section className="mt-10">
       <SectionHeader title={t('personaKit.viewsNow')} />
       {posts.length === 0 ? (
         <p className="mt-3 text-sm text-muted-text">{t('personaKit.noViewsNow')}</p>
       ) : (
-        <ol className="mt-3 divide-y divide-line border-y border-line">
+        <ol className="mt-2 divide-y divide-line">
           {posts.map((post) => (
             <li key={`${post.postId}:${post.provider}:${post.externalId}`}>
               <Link
                 href={`/posts/${post.postId}`}
-                className="group/row flex items-center gap-3 px-2 py-2.5 transition-colors hover:bg-sunken"
+                className="flex items-center gap-3 py-3 transition-colors hover:bg-sunken"
               >
                 <span className="flex shrink-0 [&_svg]:size-4"><ProviderIcon provider={post.provider} /></span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
                   {post.title ?? `${PROVIDER_LABELS[post.provider]}, ${helpers.dayLabel(post.publishedAt.slice(0, 10))}`}
                 </span>
-                <span aria-hidden className="hidden h-1 w-24 shrink-0 overflow-hidden rounded-full bg-sunken group-hover/row:bg-line sm:block">
-                  <span
-                    className="block h-full rounded-full bg-muted-text"
-                    style={{ width: `${best > 0 ? Math.round((post.views / best) * 100) : 0}%` }}
-                  />
-                </span>
                 <span className="min-w-10 shrink-0 text-right text-sm font-semibold text-ink tabular-nums">
                   {helpers.formatNumber(post.views)}
                 </span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-faint transition-colors group-hover/row:text-ink" />
               </Link>
             </li>
           ))}
@@ -263,19 +252,8 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
   return (
     <div data-testid="persona-metrics-panel">
       <section aria-label={t('personaKit.results')}>
-        <SectionHeader
-          title={t('personaKit.results')}
-          actions={(
-            <SegmentedControl
-              label={t('personaKit.periodLabel')}
-              options={periodOptions}
-              value={period}
-              onChange={(value) => url.setParam('period', value === '24h' ? null : value)}
-            />
-          )}
-        />
-        <Card padding="none" variant="clipped" className="mt-3">
-          <div role="group" aria-label={t('personaKit.metricLabel')} className="grid grid-cols-3 divide-x divide-line border-b border-line">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-5">
+          <div role="group" aria-label={t('personaKit.metricLabel')} className="flex flex-wrap gap-x-8 gap-y-3">
             {metricOptions.map((option) => {
               const total = metricTotal(failed ? null : data, option.value);
               return (
@@ -290,12 +268,18 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
               );
             })}
           </div>
-          <div className="p-4 sm:p-5">
-            <PanelBody state={body} helpers={helpers} />
-          </div>
-        </Card>
+          <SegmentedControl
+            label={t('personaKit.periodLabel')}
+            options={periodOptions}
+            value={period}
+            onChange={(value) => url.setParam('period', value === '24h' ? null : value)}
+          />
+        </div>
+        <div className="mt-8">
+          <PanelBody state={body} helpers={helpers} />
+        </div>
       </section>
-      {data !== null && !failed ? (
+      {data !== null && !failed && (data.posts.length > 0 || body.kind !== 'empty') ? (
         <ViewsNowList posts={data.posts.slice(0, TOP_POSTS)} helpers={helpers} />
       ) : null}
     </div>

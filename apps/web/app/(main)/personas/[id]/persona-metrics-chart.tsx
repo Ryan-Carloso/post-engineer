@@ -2,6 +2,7 @@
 
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { useI18n } from '@/lib/i18n/provider';
 import type { SocialProvider } from '@/lib/providers/registry';
 
 export const PROVIDER_CHART_COLORS: Record<SocialProvider, string> = {
@@ -69,6 +70,7 @@ function groupByNote(series: readonly PersonaChartSeries[]): Array<{ note: strin
 }
 
 export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: PersonaMetricsChartProps): React.ReactElement {
+  const { t } = useI18n();
   const config: ChartConfig = Object.fromEntries(
     series.map((entry) => [entry.key, { label: entry.label, color: entry.color }]),
   );
@@ -78,7 +80,10 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
     return row;
   });
   const measured = series.filter((entry) => entry.hasData !== false).sort((a, b) => b.total - a.total);
+  const active = measured.some((entry) => entry.total > 0) ? measured.filter((entry) => entry.total > 0) : measured;
+  const quiet = measured.filter((entry) => !active.includes(entry));
   const waiting = groupByNote(series.filter((entry) => entry.hasData === false));
+  const hiddenCount = quiet.length + series.length - measured.length;
   return (
     <div>
       <ChartContainer config={config} className="aspect-auto h-60 w-full" data-testid="persona-metrics-chart">
@@ -93,7 +98,7 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
           />
           <YAxis width={36} tickLine={false} axisLine={false} allowDecimals={false} />
           <ChartTooltip content={<ChartTooltipContent labelFormatter={(value) => dayLabel(String(value))} />} />
-          {series.map((entry) => (
+          {active.map((entry) => (
             <Line
               key={entry.key}
               dataKey={entry.key}
@@ -106,24 +111,32 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
           ))}
         </LineChart>
       </ChartContainer>
-      <div data-testid="persona-metrics-legend">
-        {measured.length === 0 ? null : (
-          <ul className="mt-4 grid gap-x-8 border-t border-line pt-3 sm:grid-cols-2">
-            {measured.map((entry) => (
-              <li key={entry.key} className="flex min-h-8 items-center gap-2 text-sm">
+      <div data-testid="persona-metrics-legend" className="mt-4 space-y-3">
+        {active.length === 0 ? null : (
+          <ul className="flex flex-wrap gap-x-6 gap-y-2">
+            {active.map((entry) => (
+              <li key={entry.key} className="flex items-center gap-2 text-sm">
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
-                <span className="shrink-0 text-ink">{entry.label}</span>
-                {entry.note ? <span className="min-w-0 truncate text-xs text-muted-text">{entry.note}</span> : null}
-                <span className="ml-auto font-semibold text-ink tabular-nums">{formatNumber(entry.total)}</span>
+                <span className="text-muted-text">{entry.label}</span>
+                <span className="font-semibold text-ink tabular-nums">{formatNumber(entry.total)}</span>
+                {entry.note ? <span className="text-xs text-muted-text">{entry.note}</span> : null}
               </li>
             ))}
           </ul>
         )}
-        {waiting.map(({ note, labels }) => (
-          <p key={labels.join()} className="mt-3 text-xs leading-5 text-muted-text">
-            {labels.join(', ')} {note}
-          </p>
-        ))}
+        {hiddenCount === 0 ? null : (
+          <details open={active.length === 0} className="text-xs leading-5 text-muted-text">
+            <summary className="cursor-pointer hover:text-ink">{t('personaKit.otherNetworks', { count: hiddenCount })}</summary>
+            {quiet.length === 0 ? null : (
+              <p className="mt-2">{quiet.map((entry) => `${entry.label} ${formatNumber(entry.total)}`).join(', ')}</p>
+            )}
+            {waiting.map(({ note, labels }) => (
+              <p key={labels.join()} className="mt-1">
+                {labels.join(', ')} {note}
+              </p>
+            ))}
+          </details>
+        )}
       </div>
     </div>
   );

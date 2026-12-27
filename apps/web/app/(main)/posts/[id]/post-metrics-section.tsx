@@ -6,11 +6,8 @@ import type { LiveCountView } from '@/lib/contracts/metrics';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import type { AccountCardData } from './account-cards';
-import { hasLiveViews } from './post-stats';
 import { MetricsRow } from '../../metrics/metrics-row';
 import { LiveCountList } from '../../metrics/live-count-list';
-import { Card } from '@/components/ui/card';
-import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SectionLabel } from '@/components/ui/section-label';
 import { useUrlState } from '@/hooks/use-url-state';
@@ -118,33 +115,28 @@ export function PostMetricsSection({
   const chartLabel = t('posts.metricsChartViews', { range: t(WINDOW_LABEL_KEY[current.window]) });
   const formatChartDate = (date: string): string =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(`${date}T12:00:00.000Z`));
-  const showLive = live.length > 1 || (live.length === 1 && !hasLiveViews(live));
+  const showLive = live.length > 0;
   const labelEvery = Math.ceil(chartPoints.length / MAX_CHART_LABELS);
   const formatAxisDate = (date: string): string =>
     new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00.000Z`));
   return (
     <section aria-label={t('posts.metricsTitle')}>
-      <SectionHeader
-        title={t('posts.metricsTitle')}
-        actions={(
-          <SegmentedControl
-            tabs
-            label={t('posts.metricsWindows')}
-            options={windows.map((window) => ({ value: window.window, label: t(WINDOW_LABEL_KEY[window.window]) }))}
-            value={current.window}
-            onChange={(window) => url.setParam('metricsWindow', window)}
-          />
-        )}
+      <SegmentedControl
+        tabs
+        label={t('posts.metricsWindows')}
+        options={windows.map((window) => ({ value: window.window, label: t(WINDOW_LABEL_KEY[window.window]) }))}
+        value={current.window}
+        onChange={(window) => url.setParam('metricsWindow', window)}
       />
-      <Card padding="none" variant="clipped" className="mt-3 divide-y divide-line">
+      <div className="mt-2 divide-y divide-line">
         {!anyCollected && chartPoints.length === 0 && (
-          <div className="space-y-1 px-5 py-8 text-center text-sm text-muted-text">
+          <div className="space-y-1 py-6 text-sm text-muted-text">
             {scopeMissing && <p>{t('posts.metricsScopeMissing')}</p>}
             <p>{dueText}</p>
           </div>
         )}
         {chartPoints.length > 0 && (
-          <div className="p-4 sm:p-5">
+          <div className="py-4">
             <p className="text-sm font-semibold text-ink tabular-nums">
               {t('posts.metricsTotalViews', { count: new Intl.NumberFormat(locale).format(chartPoints.reduce((sum, point) => sum + point.views, 0)) })}
             </p>
@@ -190,10 +182,10 @@ export function PostMetricsSection({
           </div>
         )}
         {chartPoints.length === 0 && anyCollected && (
-          <p className="px-5 py-8 text-center text-sm text-muted-text">{t('posts.metricsChartEmpty')}</p>
+          <p className="py-6 text-sm text-muted-text">{t('posts.metricsChartEmpty')}</p>
         )}
         {showDaily && chartPoints.length === 0 && (
-          <div className="p-4 sm:px-5">
+          <div className="py-4">
             <SectionLabel>{t('posts.metricsDaily')}</SectionLabel>
             <ul className="mt-1 divide-y divide-line">
               {latestDaily.map((entry) => (
@@ -208,7 +200,7 @@ export function PostMetricsSection({
           </div>
         )}
         {current.entries.length > 0 && (
-          <ul className="divide-y divide-line px-4 sm:px-5">
+          <ul className="divide-y divide-line">
             {current.entries.map((entry) => (
               <MetricsRow
                 key={`${entry.provider}:${entry.accountId}:${entry.externalId}`}
@@ -222,7 +214,7 @@ export function PostMetricsSection({
           </ul>
         )}
         {showLive && (
-          <div className="p-4 sm:px-5">
+          <div className="py-4">
             <SectionLabel>{t('posts.metricsLive')}</SectionLabel>
             <LiveCountList
               className="mt-1"
@@ -237,7 +229,7 @@ export function PostMetricsSection({
             />
           </div>
         )}
-      </Card>
+      </div>
     </section>
   );
 }

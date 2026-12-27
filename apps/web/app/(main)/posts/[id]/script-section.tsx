@@ -5,7 +5,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import type { PostScriptFacts } from '@/lib/slot-detail';
 import { useI18n } from '@/lib/i18n/provider';
 import { Badge } from '@/components/ui/badge';
-import { RailSection } from '@/components/ui/detail-page';
+import { DetailGroup } from '@/components/ui/detail-page';
 
 function scriptStatusKey(status: string): TranslationKey | null {
   if (status === 'used') return 'posts.scriptStatusUsed';
@@ -21,7 +21,7 @@ export function ScriptSection({ script }: { script: PostScriptFacts | null }): R
   const key = scriptStatusKey(script.status);
   const statusLabel = key === null ? script.status : t(key);
   return (
-    <RailSection
+    <DetailGroup
       label={t('posts.scriptTitle')}
       actions={<Badge variant="outline">{statusLabel}</Badge>}
     >
@@ -30,6 +30,6 @@ export function ScriptSection({ script }: { script: PostScriptFacts | null }): R
       <Link href="/posts/scripts" className="mt-1 inline-flex min-h-8 items-center text-sm font-medium text-ink underline-offset-4 hover:underline">
         {t('posts.scriptView')}
       </Link>
-    </RailSection>
+    </DetailGroup>
   );
 }

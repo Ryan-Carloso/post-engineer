@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-slot-retry';
-import { Check } from 'lucide-react';
+import { ArrowUpRight, Check } from 'lucide-react';
 import {
   usePostDetailQuery,
   useDeleteSlotMutation,
@@ -24,7 +24,7 @@ import {
 import { deleteSlotErrorCopy } from '@/lib/delete-slot-error';
 import { ScriptSection } from './script-section';
 import { PostMetricsSection } from './post-metrics-section';
-import { PostStats } from './post-stats';
+import { hasLiveViews, PostStats } from './post-stats';
 import { PostWhopRevenue } from './post-whop-revenue';
 import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
@@ -32,10 +32,10 @@ import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
-import { scheduleAccountIds } from '@/lib/account-options';
+import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
+import { formatDateTime } from '@/lib/format-datetime';
 import { personaKitHref } from '@/lib/persona-kit';
-import { DetailColumns, PropertyRow, RailSection } from '@/components/ui/detail-page';
-import { SectionLabel } from '@/components/ui/section-label';
+import { DetailDisclosure, DetailDisclosureList, DetailPage } from '@/components/ui/detail-page';
 import { useI18n } from '@/lib/i18n/provider';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { PostFailureNotice } from './post-failure-notice';
@@ -48,6 +48,12 @@ import { DescriptionSection } from './description-section';
 import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
 import { HoldButton } from '@/components/motion/hold-button';
+
+function postDate(post: PostDetail, locale: 'pt' | 'en'): string | null {
+  if (post.slot.status !== 'published' && post.schedule.publishMode === 'asap') return null;
+  const at = post.slot.status === 'published' ? post.slot.publishedAt : post.slot.slotAt;
+  return at === null ? null : formatDateTime(at, locale, post.schedule.timezone);
+}
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -104,15 +110,22 @@ export default function PostDetailPage() {
 
   const statusView = detailStatusView(slot?.status, slot?.dispatch?.nativeYouTubeAt, slotDetail?.schedule.timezone, locale, t);
 
+  const nativeAt = slot?.dispatch?.nativeYouTubeAt;
+  const statusHasDate = typeof nativeAt === 'string' && nativeAt !== '';
+  const personaId = post.schedule.personaId;
+
   return (
-    <div>
+    <DetailPage>
       <DetailHeader
         title={slot?.title ?? t('posts.unknownTitle')}
-        canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
+        canEdit={slot?.status === 'ready'}
         statusLabel={statusView.label}
         statusStyle={statusView.style}
         celebrating={celebrating}
-        statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
+        date={statusHasDate ? null : postDate(post, locale)}
+        persona={post.persona !== null && personaId !== null ? (
+          <Link href={personaKitHref(personaId)} className="underline-offset-4 hover:text-ink hover:underline">{personaName}</Link>
+        ) : personaName}
       />
       {slot && slotDetail && (
         <SlotDetail
@@ -129,12 +142,26 @@ export default function PostDetailPage() {
           live={slotDetail.live}
           providers={slotDetail.schedule.providers}
           nativeAccounts={slotDetail.nativeAccounts}
-          personaName={personaName}
-          personaId={slotDetail.schedule.personaId}
-          personaLinked={slotDetail.persona !== null}
+          personaId={personaId}
         />
       )}
-    </div>
+    </DetailPage>
+  );
+}
+
+function PublishedLink({ link }: { link: PublishLink }) {
+  const { t } = useI18n();
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="published-link"
+      className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-ink underline-offset-4 hover:underline"
+    >
+      {t('posts.openOnProvider', { provider: PROVIDER_LABELS[link.provider] })}
+      <ArrowUpRight aria-hidden className="size-4" />
+    </a>
   );
 }
 
@@ -152,9 +179,7 @@ export const SlotDetail = ({
   live = EMPTY_LIVE,
   providers = EMPTY_PROVIDERS,
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
-  personaName = '',
   personaId = null,
-  personaLinked = false,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -169,9 +194,7 @@ export const SlotDetail = ({
   live?: SlotDetailPayload['live'];
   providers?: readonly string[];
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
-  personaName?: string;
   personaId?: string | null;
-  personaLinked?: boolean;
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -214,54 +237,50 @@ export const SlotDetail = ({
   const firstCommentNode = (
     <FirstCommentSection firstComment={slot.firstComment} warnings={slot.commentWarnings} />
   );
-  const metricsNode = published
-    ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} live={live} />
-    : null;
   const captionNode = editing ? (
     <PostEditor slot={slot} providers={providers} onDone={(saved) => { setEditing(false); if (saved) setEditSaved(true); }} />
   ) : (
-    <div className="space-y-8" id="post-editor">
-      {descriptionNode}
-      {firstCommentNode}
-    </div>
+    <div id="post-editor">{descriptionNode}</div>
   );
   return (
     <section aria-label={t('posts.detailsTitle')}>
-      <DetailColumns
-        mainTestId="detail-main-column"
-        railTestId="detail-rail"
-        main={(
-          <div className="space-y-8">
-            {dispatchNode}
-            {(!editing || slot.status === 'expired') && failureNode}
-            <div className="space-y-4">
-              {mediaNode}
-              {published && <PostStats live={live} />}
-            </div>
-            {captionNode}
-            {metricsNode}
+      <div className="mt-6 space-y-8" data-testid="detail-main-column">
+        {dispatchNode}
+        {(!editing || slot.status === 'expired') && failureNode}
+        {mediaNode}
+        {published && (hasLiveViews(live) || publishLinks.length === 1) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+            <PostStats live={live} />
+            {publishLinks.length === 1 && <PublishedLink link={publishLinks[0]} />}
           </div>
         )}
-        rail={(
-          <>
-            <RailSection label={t('posts.detailsCardTitle')}>
-              <PropertyRow label={t('posts.personaRow')}>
-                {personaLinked && personaId !== null ? (
-                  <Link href={personaKitHref(personaId)} className="font-medium underline-offset-4 hover:underline">{personaName}</Link>
-                ) : personaName}
-              </PropertyRow>
-              <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} locale={locale} />
+        {captionNode}
+        <DetailDisclosureList>
+          {!editing && firstCommentNode}
+          {published && metrics.length > 0 && (
+            <DetailDisclosure label={t('posts.metricsTitle')} testId="post-metrics" open={!hasLiveViews(live)}>
+              <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} live={live} />
+            </DetailDisclosure>
+          )}
+          <PostAccountsSection accounts={accounts} publishLinks={publishLinks} />
+          {nativeAccounts.length > 0 && (
+            <DetailDisclosure
+              label={t('posts.nativeAccountsLabel')}
+              testId="post-native-accounts"
+              open={nativeAccounts.some((account) => account.status === 'out_of_sync')}
+            >
+              <NativeAccountsSection slotId={slot.id} nativeAccounts={nativeAccounts} timezone={timezone} locale={locale} />
+            </DetailDisclosure>
+          )}
+          <DetailDisclosure label={t('posts.detailsCardTitle')} testId="post-details">
+            <div>
+              <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />
               <PromptSection prompt={prompt} />
               <RescheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />
-            </RailSection>
-            <PostAccountsSection accounts={accounts} publishLinks={publishLinks} />
-            <NativeAccountsSection slotId={slot.id} nativeAccounts={nativeAccounts} timezone={timezone} locale={locale} />
+            </div>
             <ScriptSection script={script} />
             {published && <PostWhopRevenue personaId={personaId} postId={slot.id} />}
-            <details>
-              <SectionLabel as="summary" className="cursor-pointer transition-colors hover:text-ink">{t('posts.technicalTitle')}</SectionLabel>
-              <PostIdSection postId={slot.id} />
-            </details>
+            <PostIdSection postId={slot.id} />
             {canChange && (
               <div>
                 <HoldButton
@@ -281,9 +300,9 @@ export const SlotDetail = ({
                 )}
               </div>
             )}
-          </>
-        )}
-      />
+          </DetailDisclosure>
+        </DetailDisclosureList>
+      </div>
 
       {editSaved && (
         <p

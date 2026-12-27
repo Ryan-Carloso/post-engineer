@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,14 +13,16 @@ export const DetailHeader = ({
   canEdit,
   statusLabel,
   statusStyle,
-  statusDetail = null,
+  date = null,
+  persona,
   celebrating = false,
 }: {
   title: string;
   canEdit: boolean;
   statusLabel: string;
   statusStyle: string;
-  statusDetail?: string | null;
+  date?: string | null;
+  persona: ReactNode;
   celebrating?: boolean;
 }) => {
   const { t } = useI18n();
@@ -39,7 +42,8 @@ export const DetailHeader = ({
             </Badge>
             {celebrating && <PublishedSuccess />}
           </span>
-          {statusDetail !== null && <span>{statusDetail}</span>}
+          {date !== null && <span>{date}</span>}
+          <span>{persona}</span>
         </>
       )}
       actions={canEdit ? (

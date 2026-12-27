@@ -9,7 +9,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import type { PublishLink } from '@/lib/publish-links';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import type { AccountCardData } from './account-cards';
-import { RailSection } from '@/components/ui/detail-page';
+import { DetailDisclosure } from '@/components/ui/detail-page';
 
 export interface ProviderAccountGroup {
   provider: SocialProvider;
@@ -84,18 +84,26 @@ export function PostAccountsSection({
   }
   groups.sort((a, b) => SOCIAL_PROVIDERS.indexOf(a.provider) - SOCIAL_PROVIDERS.indexOf(b.provider));
   return (
-    <RailSection label={t('posts.accountsLabel')}>
-      {groups.map((group) => {
-        const { byAccount, loose } = linksFor(group, publishLinks);
-        return (
-          <div key={group.provider} role="group" aria-label={t(PROVIDER_LABEL_KEYS[group.provider])}>
-            {group.accounts.map((account) => (
-              <AccountRow key={account.id} provider={group.provider} account={account} link={byAccount.get(account.id)} />
-            ))}
-            {loose.map((link) => <AccountRow key={link.url} provider={group.provider} link={link} />)}
-          </div>
-        );
-      })}
-    </RailSection>
+    <DetailDisclosure
+      label={t('posts.accountsLabel')}
+      testId="post-accounts"
+      aside={groups.map((group) => (
+        <span key={group.provider} aria-hidden className="flex [&_svg]:size-4"><ProviderIcon provider={group.provider} /></span>
+      ))}
+    >
+      <div>
+        {groups.map((group) => {
+          const { byAccount, loose } = linksFor(group, publishLinks);
+          return (
+            <div key={group.provider} role="group" aria-label={t(PROVIDER_LABEL_KEYS[group.provider])}>
+              {group.accounts.map((account) => (
+                <AccountRow key={account.id} provider={group.provider} account={account} link={byAccount.get(account.id)} />
+              ))}
+              {loose.map((link) => <AccountRow key={link.url} provider={group.provider} link={link} />)}
+            </div>
+          );
+        })}
+      </div>
+    </DetailDisclosure>
   );
 }

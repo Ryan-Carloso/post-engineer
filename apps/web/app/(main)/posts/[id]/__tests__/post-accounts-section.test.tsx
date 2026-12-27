@@ -69,7 +69,7 @@ describe('PostAccountsSection publish links', () => {
     const name = screen.getByText('Projeto Europa');
     expect(name.className).not.toContain('truncate');
     expect(name.className).toContain('wrap-break-word');
-    expect(screen.getAllByRole('group')).toHaveLength(1);
+    expect(screen.getAllByRole('group', { name: 'accounts.youtubeLabel' })).toHaveLength(1);
   });
 
   it('keeps a provider group for an unmatched publish link', () => {

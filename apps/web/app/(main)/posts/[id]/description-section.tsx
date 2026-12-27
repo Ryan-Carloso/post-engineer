@@ -4,9 +4,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
-import { DetailSection } from './detail-section';
 
-const COLLAPSED_LINES = 8;
+const COLLAPSED_LINES = 4;
 const CHARS_PER_LINE = 80;
 
 function isLong(text: string): boolean {
@@ -21,12 +20,12 @@ export const DescriptionSection = ({ description }: { description: string | null
   const long = text !== null && isLong(text);
 
   return (
-    <DetailSection label={t('posts.descriptionLabel')}>
+    <section aria-label={t('posts.descriptionLabel')}>
       <p
         className={cn(
           'text-sm leading-relaxed wrap-break-word whitespace-pre-wrap',
           text === null ? 'text-muted-text' : 'text-ink-soft',
-          long && !expanded && 'line-clamp-6',
+          long && !expanded && 'line-clamp-3',
         )}
       >
         {text ?? t('posts.descriptionNone')}
@@ -42,6 +41,6 @@ export const DescriptionSection = ({ description }: { description: string | null
           {t(expanded ? 'posts.showLess' : 'posts.showMore')}
         </Button>
       )}
-    </DetailSection>
+    </section>
   );
 };

@@ -20,6 +20,7 @@ vi.mock('recharts', async (importOriginal) => {
   return { ...actual, ResponsiveContainer: ResponsiveContainerStub };
 });
 
+import { I18nProvider } from '@/lib/i18n/provider';
 import { PersonaMetricsChart, type PersonaChartSeries } from '../persona-metrics-chart';
 
 const SERIES: PersonaChartSeries[] = [
@@ -29,12 +30,12 @@ const SERIES: PersonaChartSeries[] = [
 
 function show(series: PersonaChartSeries[] = SERIES): void {
   render(
-    <PersonaMetricsChart
+    <I18nProvider><PersonaMetricsChart
       days={['2026-12-24', '2026-12-25', '2026-12-26']}
       series={series}
       dayLabel={(date) => `day ${date}`}
       formatNumber={(value) => `#${value}`}
-    />,
+    /></I18nProvider>,
   );
 }
 
@@ -73,6 +74,21 @@ describe('PersonaMetricsChart', () => {
     ]);
     expect(screen.getByText('Tumblr, Blogger no data yet')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('draws and lists only networks with a total, and folds the rest', () => {
+    show([...SERIES, { key: 'bluesky', label: 'Bluesky', color: '#0285ff', values: [0, 0, 0], total: 0 }]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(document.querySelectorAll('.recharts-line')).toHaveLength(2);
+    const others = screen.getByText('Outras redes (1)').closest('details');
+    expect(others).not.toHaveAttribute('open');
+    expect(others).toHaveTextContent('Bluesky #0');
+  });
+
+  it('keeps every measured network when none has a total yet', () => {
+    show([{ key: 'bluesky', label: 'Bluesky', color: '#0285ff', values: [0, 0, 0], total: 0 }]);
+    expect(screen.getByRole('listitem')).toHaveTextContent('Bluesky#0');
+    expect(screen.queryByText(/Outras redes/)).toBeNull();
   });
 
   it('marks a day with no neighbours, which a line alone cannot draw', () => {
