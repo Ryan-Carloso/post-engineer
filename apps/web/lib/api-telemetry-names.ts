@@ -48,6 +48,7 @@ table['GET /api/pinterest/boards'] = 'pinterest_boards_listed';
 table['GET /api/persona/bible'] = 'persona_bible_fetched';
 table['GET /api/persona/delete-preview'] = 'persona_delete_preview_fetched';
 table['GET /api/persona/identity-card'] = 'persona_identity_card_fetched';
+table['GET /api/persona/coverage'] = 'persona_coverage_fetched';
 table['GET /api/persona/list'] = 'personas_listed';
 table['GET /api/persona/publishing-accounts'] = 'persona_publishing_accounts_fetched';
 table['GET /api/posts/[id]'] = 'post_fetched';
