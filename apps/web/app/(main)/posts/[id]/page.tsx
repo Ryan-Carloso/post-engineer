@@ -13,6 +13,7 @@ import {
 } from '@/lib/api';
 import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
+import { PostCoverageWarning } from './post-coverage-warning';
 import {
   EMPTY_DAILY_METRICS,
   EMPTY_LIVE,
@@ -27,7 +28,8 @@ import { PostWhopRevenue } from './post-whop-revenue';
 import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
-import type { PostPromptFacts } from '@/lib/slot-detail';
+import { displayMediaKind, type PostPromptFacts } from '@/lib/slot-detail';
+import type { ComposerMediaKind } from '@/lib/post-composer/compose';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
 import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
@@ -127,6 +129,7 @@ export default function PostDetailPage() {
           nativeAccounts={slotDetail.nativeAccounts}
           personaName={personaName}
           personaId={slotDetail.schedule.personaId}
+          pinterestBoardId={slotDetail.schedule.pinterestBoardId}
         />
       )}
     </div>
@@ -149,6 +152,7 @@ export const SlotDetail = ({
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaName = '',
   personaId = null,
+  pinterestBoardId = null,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -165,6 +169,7 @@ export const SlotDetail = ({
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaName?: string;
   personaId?: string | null;
+  pinterestBoardId?: string | null;
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -197,6 +202,17 @@ export const SlotDetail = ({
     deleteSlot.mutate(slot.id, { onSuccess: () => router.push('/posts') });
   };
 
+  const displayKind = slot.media ? displayMediaKind(slot.media.kind, slot.media.contentType) : null;
+  const coverageMediaKind: ComposerMediaKind | null =
+    displayKind === 'image' ? 'image' : displayKind === 'text' ? 'text' : displayKind === 'upload' ? 'video' : null;
+  const coverageNode = (
+    <PostCoverageWarning
+      personaId={personaId}
+      postProviders={providers}
+      mediaKind={coverageMediaKind}
+      pinterestBoardId={pinterestBoardId}
+    />
+  );
   const mediaNode = slotMediaNode(slot, publishLinks);
   const dispatchNode = (
     <SlotDispatchNotice slotId={slot.id} dispatch={slot.dispatch} timezone={timezone} locale={locale} />
@@ -277,6 +293,7 @@ export const SlotDetail = ({
         </div>
         <aside className="min-w-0 space-y-4" data-testid="detail-rail">
           <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>
+          {coverageNode}
           {metricsNode !== null && (
             <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{metricsNode}</div>
           )}

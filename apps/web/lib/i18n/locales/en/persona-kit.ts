@@ -19,6 +19,9 @@ export const personaKitStrings = {
     dataThrough: 'data up to {date}',
     revenue: 'Revenue',
     whop: 'Whop sales',
+    coverageTitle: 'Network coverage',
+    coverageIdle: 'Nothing went out in the last 7 days on: {networks}',
+    coverageNoBoard: 'no board',
     unsaved: 'You have unsaved changes',
   },
 };
