@@ -26,7 +26,7 @@ import type { AccountOutcome } from '@/lib/publisher/types';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 
 const EDITABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync'];
-const CANCELLABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync', 'unknown'];
+export const CANCELLABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync', 'unknown'];
 const HARD_FAILURES: readonly NativeFailureCode[] = ['transient', 'unauthorized'];
 const REASON_MAX_CHARS = 200;
 
