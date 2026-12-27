@@ -38,9 +38,9 @@ export function useOAuthProviderConfig(provider: OAuthConnectProvider): {
     return { configured, selfHosted, missingEnvVars };
   }
   const entry = value.providers[provider];
-  const configured = entry.configured;
-  const selfHosted = value.selfHosted;
-  const missingEnvVars = entry.missingEnvVars;
+  const configured = entry?.configured ?? false;
+  const selfHosted = value.selfHosted ?? false;
+  const missingEnvVars = entry !== undefined ? entry.missingEnvVars : [];
   return { configured, selfHosted, missingEnvVars };
 }
 

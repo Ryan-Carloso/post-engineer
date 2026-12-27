@@ -20,6 +20,20 @@ describe('oauth-connect', () => {
     vi.resetModules();
   });
 
+  it('client-safe exports load without importing the server-only configured module', async () => {
+    vi.doMock('@/lib/oauth-provider-configured', () => {
+      throw new Error('server-only module must not load at import time');
+    });
+    try {
+      const mod = await import('@/lib/oauth-connect');
+      expect(mod.isOAuthConnectProvider('instagram')).toBe(true);
+      expect(mod.OAUTH_CONNECT_PROVIDERS).toContain('instagram');
+      expect(mod.hashOAuthState('state-123')).toBe(mod.hashOAuthState('state-123'));
+    } finally {
+      vi.doUnmock('@/lib/oauth-provider-configured');
+    }
+  });
+
   it('hashOAuthState is deterministic and does not expose the state', async () => {
     const { hashOAuthState } = await import('@/lib/oauth-connect');
     const a = hashOAuthState('state-123');

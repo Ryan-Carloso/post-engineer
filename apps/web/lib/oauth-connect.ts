@@ -17,7 +17,6 @@ import {
   isOAuthConnectProvider,
   type OAuthConnectProvider,
 } from '@/lib/contracts/providers';
-import { missingOAuthEnvVars } from '@/lib/oauth-provider-configured';
 
 export { OAUTH_CONNECT_PROVIDERS, isOAuthConnectProvider, type OAuthConnectProvider };
 
@@ -242,6 +241,7 @@ export async function buildOAuthConnectUrl(
   if (!isOAuthConnectProvider(provider)) {
     return { ok: false, error: `Unsupported provider: ${String(provider)}.` };
   }
+  const { missingOAuthEnvVars } = await import('@/lib/oauth-provider-configured');
   if (missingOAuthEnvVars(provider).length > 0) {
     const displayName = PROVIDER_CONNECT_REQUIREMENT[provider].displayName;
     return { ok: false, error: `${displayName} is not configured on this server yet.`, code: 'provider_not_configured' };
