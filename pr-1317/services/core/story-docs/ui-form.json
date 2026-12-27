@@ -1,0 +1,37 @@
+{
+  "components": {
+    "ui-form": {
+      "id": "ui-form",
+      "name": "Form",
+      "path": "./stories/ui-form.stories.tsx",
+      "import": "import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';\nimport { SelectField } from '@/components/ui/select';\nimport { Separator } from '@/components/ui/separator';\nimport { Switch } from '@/components/ui/switch';\nimport { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';",
+      "stories": {
+        "ui-form--field-label-and-switch": {
+          "id": "ui-form--field-label-and-switch",
+          "name": "FieldLabel + Switch",
+          "snippet": "const FieldLabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <FieldLabel htmlFor=\"demo-switch\">Publicar automaticamente</FieldLabel>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};",
+          "template": [
+            "const FieldLabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <FieldLabel htmlFor=\"demo-switch\">Publicar automaticamente</FieldLabel>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};"
+          ]
+        },
+        "ui-form--select": {
+          "id": "ui-form--select",
+          "name": "SelectField",
+          "snippet": "const Select = () => {\n  function Demo() {\n    const [value, setValue] = useState<string | null>('youtube');\n    return (\n      <div style={{ maxWidth: 320 }}>\n        <SelectField\n          value={value}\n          onValueChange={setValue}\n          placeholder=\"Escolha a conta\"\n          aria-label=\"Conta\"\n          options={[\n            { value: 'youtube', label: 'YouTube — @canal' },\n            { value: 'bluesky', label: 'Bluesky — @conta.bsky.social' },\n            { value: 'linkedin', label: 'LinkedIn desativado', disabled: true },\n          ]}\n        />\n      </div>\n    );\n  }\n  return <Demo />;\n};",
+          "template": [
+            "const Select = () => {\n  function Demo() {\n    const [value, setValue] = useState<string | null>('youtube');\n    return (\n      <div style={{ maxWidth: 320 }}>\n        <SelectField\n          value={value}\n          onValueChange={setValue}\n          placeholder=\"Escolha a conta\"\n          aria-label=\"Conta\"\n          options={[\n            { value: 'youtube', label: 'YouTube — @canal' },\n            { value: 'bluesky', label: 'Bluesky — @conta.bsky.social' },\n            { value: 'linkedin', label: 'LinkedIn desativado', disabled: true },\n          ]}\n        />\n      </div>\n    );\n  }\n  return <Demo />;\n};"
+          ]
+        },
+        "ui-form--tabs-story": {
+          "id": "ui-form--tabs-story",
+          "name": "Tabs",
+          "snippet": "const TabsStory = () => (\n  <Tabs defaultValue=\"posts\" style={{ maxWidth: 480 }}>\n    <TabsList>\n      <TabsTrigger value=\"posts\">Posts</TabsTrigger>\n      <TabsTrigger value=\"scripts\">Scripts</TabsTrigger>\n      <TabsTrigger value=\"review\">Revisão</TabsTrigger>\n    </TabsList>\n    <p className=\"mt-3 text-sm text-muted-foreground\">Tabs sem painel: o conteúdo troca na página.</p>\n  </Tabs>\n);",
+          "template": [
+            "const TabsStory = () => (\n  <Tabs defaultValue=\"posts\" style={{ maxWidth: 480 }}>\n    <TabsList>\n      <TabsTrigger value=\"posts\">Posts</TabsTrigger>\n      <TabsTrigger value=\"scripts\">Scripts</TabsTrigger>\n      <TabsTrigger value=\"review\">Revisão</TabsTrigger>\n    </TabsList>\n    <p className=\"mt-3 text-sm text-muted-foreground\">Tabs sem painel: o conteúdo troca na página.</p>\n  </Tabs>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
