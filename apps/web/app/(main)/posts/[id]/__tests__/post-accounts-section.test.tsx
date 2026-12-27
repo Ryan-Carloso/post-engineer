@@ -58,14 +58,14 @@ describe('PostAccountsSection', () => {
 });
 
 describe('PostAccountsSection publish links', () => {
-  it('shows provider and full channel name, link lives in the actions card', () => {
+  it('shows provider and full channel name with the link to the published post on the same row', () => {
     render(
       <PostAccountsSection
         accounts={[{ id: 'ch-1', type: 'youtube', name: 'Projeto Europa' }]}
         publishLinks={[{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc', accountId: 'ch-1' }]}
       />,
     );
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('link', { name: 'posts.openOnProvider|YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
     const name = screen.getByText('Projeto Europa');
     expect(name.className).not.toContain('truncate');
     expect(name.className).toContain('wrap-break-word');
@@ -80,5 +80,23 @@ describe('PostAccountsSection publish links', () => {
       />,
     );
     expect(screen.getByRole('group', { name: 'accounts.youtubeLabel' })).toBeInTheDocument();
+  });
+
+  it('matches each link to its own account and keeps every link when an account is gone', () => {
+    render(
+      <PostAccountsSection
+        accounts={[{ id: 'ig-1', type: 'instagram', name: '@a' }, { id: 'ig-2', type: 'instagram', name: '@b' }]}
+        publishLinks={[
+          { provider: 'instagram', url: 'https://www.instagram.com/p/b/', accountId: 'ig-2' },
+          { provider: 'instagram', url: 'https://www.instagram.com/p/a/', accountId: 'ig-1' },
+          { provider: 'instagram', url: 'https://www.instagram.com/p/gone/', accountId: 'ig-3' },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      'https://www.instagram.com/p/a/',
+      'https://www.instagram.com/p/b/',
+      'https://www.instagram.com/p/gone/',
+    ]);
   });
 });

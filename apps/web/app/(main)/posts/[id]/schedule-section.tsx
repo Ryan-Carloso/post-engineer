@@ -3,7 +3,7 @@
 import { useI18n } from '@/lib/i18n/provider';
 import type { ScheduledSlot, SlotDetailPayload } from '@/lib/api';
 import { formatDateTime } from '@/lib/format-datetime';
-import { SectionLabel } from '@/components/ui/section-label';
+import { PropertyRow } from '@/components/ui/detail-page';
 
 export const ScheduleSection = ({
   slot,
@@ -21,21 +21,18 @@ export const ScheduleSection = ({
   const shownAt = publishedAt ?? slot.slotAt;
   if (publishedAt === null && publishMode === 'asap') {
     return (
-      <section aria-label={t('posts.scheduleLabel')} className="mt-6">
-        <SectionLabel>{t('posts.asapLabel')}</SectionLabel>
-        <p className="mt-1 text-sm leading-6 text-primary">{t('posts.asapHint')}</p>
-      </section>
+      <PropertyRow label={t('posts.asapLabel')} groupLabel={t('posts.scheduleLabel')}>
+        {t('posts.asapHint')}
+      </PropertyRow>
     );
   }
   return (
-    <section aria-label={t('posts.scheduleLabel')} className="mt-6">
-      <SectionLabel>
-        {publishedAt ? t('posts.publishedOnLabel') : t('posts.scheduledForLabel')}
-      </SectionLabel>
-      <p className="mt-1 text-sm font-semibold text-primary">
-        {formatDateTime(shownAt, locale, timezone)}{' '}
-        <span className="font-normal text-muted-foreground">({timezone})</span>
-      </p>
-    </section>
+    <PropertyRow
+      label={publishedAt ? t('posts.publishedOnLabel') : t('posts.scheduledForLabel')}
+      groupLabel={t('posts.scheduleLabel')}
+    >
+      {formatDateTime(shownAt, locale, timezone)}{' '}
+      <span className="block text-xs text-muted-text">({timezone})</span>
+    </PropertyRow>
   );
 };

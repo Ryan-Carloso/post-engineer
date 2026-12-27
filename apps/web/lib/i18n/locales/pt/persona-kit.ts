@@ -3,6 +3,8 @@ export const personaKitStrings = {
     back: 'Canais',
     saved: 'Alterações salvas.',
     notFound: 'Persona não encontrada.',
+    profile: 'Perfil',
+    manageNetworks: 'Gerenciar',
     results: 'Resultados',
     metricLabel: 'Métrica',
     periodLabel: 'Período',

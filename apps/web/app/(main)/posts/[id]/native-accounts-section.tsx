@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError } from '@/components/ui/form-field';
 import type { NativeAccountSummary } from '@/lib/native/accounts';
 import { nativeEventTimes } from '@/lib/native/types';
-import { SectionLabel } from '@/components/ui/section-label';
+import { RailSection } from '@/components/ui/detail-page';
 import { Button } from '@/components/ui/button';
 
 type StatusKey =
@@ -53,9 +53,9 @@ const NativeAccountRow = ({
   return (
     <li
       data-testid={`native-account-${testId}`}
-      className="rounded-xl bg-card px-3.5 py-3 text-sm text-primary"
+      className="text-sm text-ink"
     >
-      <p className="font-semibold">{account.accountLabel}</p>
+      <p className="font-medium">{account.accountLabel}</p>
       <p className="mt-1 text-muted-foreground">{t(statusKey, statusVars)}</p>
       {isLocked(account.publishAt, new Date()) ? (
         <p data-testid={`native-locked-${testId}`} className="mt-2 text-xs text-muted-foreground">
@@ -90,7 +90,7 @@ const NativeAccountActions = ({
         target="_blank"
         rel="noopener noreferrer"
         data-testid={`native-open-${testId}`}
-        className="mt-2 inline-block rounded-full bg-secondary px-4 py-2 text-sm font-bold text-primary hover:bg-sunken"
+        className="mt-2 inline-flex min-h-9 items-center rounded-md border border-input px-3 text-sm font-medium text-ink transition-colors hover:bg-sunken"
       >
         {t('posts.nativeOpen', { network })}
       </a>
@@ -98,12 +98,14 @@ const NativeAccountActions = ({
   }
   return (
     <>
-      <Button variant="ghost"
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         data-testid={`native-resync-${testId}`}
         disabled={resync.isPending}
         onClick={() => resync.mutate({ provider: account.provider, accountId: account.accountId })}
-        className="mt-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-ink hover:bg-accent-hover disabled:opacity-50"
+        className="mt-2 h-auto min-h-9 py-1.5 whitespace-normal"
       >
         {resync.isPending ? t('posts.nativeResyncPending') : t('posts.nativeResync', { network })}
       </Button>
@@ -129,9 +131,8 @@ export const NativeAccountsSection = ({
   if (nativeAccounts.length === 0) return null;
 
   return (
-    <section aria-label={t('posts.nativeAccountsLabel')} data-testid="native-accounts-section" className="mt-6">
-      <SectionLabel>{t('posts.nativeAccountsLabel')}</SectionLabel>
-      <ul className="mt-3 space-y-3">
+    <RailSection label={t('posts.nativeAccountsLabel')} testId="native-accounts-section">
+      <ul className="space-y-4">
         {nativeAccounts.map((account) => (
           <NativeAccountRow
             key={`${account.provider}:${account.accountId}`}
@@ -142,6 +143,6 @@ export const NativeAccountsSection = ({
           />
         ))}
       </ul>
-    </section>
+    </RailSection>
   );
 };

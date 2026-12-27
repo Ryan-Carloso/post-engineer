@@ -64,4 +64,19 @@ describe('PersonaMetricsChart', () => {
     show([]);
     expect(screen.getByTestId('persona-metrics-legend')).toBeEmptyDOMElement();
   });
+
+  it('groups networks that share a note into one line instead of repeating it', () => {
+    show([
+      ...SERIES,
+      { key: 'tumblr', label: 'Tumblr', color: '#36465d', values: [null, null, null], total: 0, hasData: false, note: 'no data yet' },
+      { key: 'blogger', label: 'Blogger', color: '#ff5722', values: [null, null, null], total: 0, hasData: false, note: 'no data yet' },
+    ]);
+    expect(screen.getByText('Tumblr, Blogger no data yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('marks a day with no neighbours, which a line alone cannot draw', () => {
+    show([{ key: 'youtube', label: 'YouTube', color: '#ff0033', values: [null, 12, null], total: 12 }]);
+    expect(screen.getByTestId('persona-metrics-chart').querySelectorAll('circle')).toHaveLength(1);
+  });
 });

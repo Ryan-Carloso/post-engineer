@@ -80,6 +80,15 @@ describe('PersonaMetricsPanel', () => {
     expect(requests[0]).toContain('/api/metrics/persona-series?persona=p-1&period=24h');
   });
 
+  it('shows every metric total at once and a dash for a metric nobody reported', async () => {
+    body = { ...BODY, networks: [{ provider: 'youtube', views: [159], interactions: [null], dataThrough: '2026-12-26' }] };
+    show();
+    await screen.findByRole('link', { name: /Old video/ });
+    expect(screen.getByRole('button', { name: 'Visualizações' })).toHaveAccessibleDescription('159');
+    expect(screen.getByRole('button', { name: 'Interações' })).toHaveAccessibleDescription('—');
+    expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAccessibleDescription('2');
+  });
+
   it('switches the big number and the chart to Whop sales with revenue', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Vendas Whop' }));

@@ -5,6 +5,7 @@ import { TriangleAlert } from 'lucide-react';
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import { useI18n } from '@/lib/i18n/provider';
+import { cn } from '@/lib/utils';
 import { providerLabel } from '@/lib/publish-user-notice';
 import { DetailSection } from './detail-section';
 
@@ -48,7 +49,7 @@ export const FirstCommentSection = ({
 
   return (
     <DetailSection label={t('posts.firstCommentLabel')}>
-      <p className="mt-2 rounded-2xl bg-card p-4 text-sm leading-relaxed text-primary">
+      <p className={cn('text-sm leading-relaxed wrap-break-word whitespace-pre-wrap', firstComment === null ? 'text-muted-text' : 'text-ink-soft')}>
         {firstComment ?? t('posts.firstCommentNone')}
       </p>
       <FirstCommentWarnings warnings={warnings} />

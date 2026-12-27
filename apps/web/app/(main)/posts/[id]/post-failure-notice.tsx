@@ -55,7 +55,7 @@ function RetrySlotError({ show }: { show: boolean }): React.ReactElement | null 
   return <InlineFieldError message={t('posts.retryError')} />;
 }
 
-const EditPostButton = () => {
+const EditPostButton = ({ secondary }: { secondary: boolean }) => {
   const { t } = useI18n();
 
   const handleClick = (): void => {
@@ -63,7 +63,7 @@ const EditPostButton = () => {
   };
 
   return (
-    <Button type="button" size="sm" className="mt-3" data-testid="detail-edit-post" onClick={handleClick}>
+    <Button type="button" size="sm" variant={secondary ? 'outline' : 'default'} className="min-h-0" data-testid="detail-edit-post" onClick={handleClick}>
       <Pencil className="size-4" aria-hidden />
       {t('posts.editPost')}
     </Button>
@@ -287,28 +287,30 @@ export function PostFailureNotice({
       {(failed || expired || partial) && (
         <div
           data-post-failure
-          className="mt-4"
+          className="rounded-xl border border-destructive/30 bg-destructive-soft/40 p-4"
         >
           <p className="flex items-start gap-2 text-sm leading-snug font-semibold text-destructive">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{t(headline)}</span>
           </p>
-          {canEdit && <EditPostButton />}
-          {hasError && <FailureDetails text={detailText} />}
           {retry === 'available' ? (
             <>
               <p className="mt-2 text-xs text-ink-soft">{t('posts.retryKeptHint', { days: FAILED_MEDIA_RETENTION_DAYS })}</p>
-              {showDirectRetry && (
-                <>
-                  <RetrySlotButton
-                    testId="detail-retry"
-                    className="mt-3"
-                    pending={retryMutation.isPending}
-                    onClick={() => retryMutation.mutate(slotId)}
-                  />
-                  <RetrySlotError show={retryMutation.isError} />
-                </>
+              {hasError && <FailureDetails text={detailText} />}
+              {(showDirectRetry || canEdit) && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {showDirectRetry && (
+                    <RetrySlotButton
+                      testId="detail-retry"
+                      className="min-h-0"
+                      pending={retryMutation.isPending}
+                      onClick={() => retryMutation.mutate(slotId)}
+                    />
+                  )}
+                  {canEdit && <EditPostButton secondary={showDirectRetry} />}
+                </div>
               )}
+              {showDirectRetry && <RetrySlotError show={retryMutation.isError} />}
             </>
           ) : (
             <>
@@ -318,15 +320,19 @@ export function PostFailureNotice({
                     {t('posts.retryMediaExpired')}
                   </p>
                   <p className="mt-2 text-xs text-ink-soft">{t('posts.replaceMediaHint')}</p>
-                  <ReplaceMediaControl slotId={slotId} />
                 </>
               )}
-              <Button asChild size="sm" variant="outline" className="mt-3">
-                <Link href={NEW_POST_HREF}>
-                  <CalendarPlus className="size-4" aria-hidden />
-                  {t('posts.cardScheduleAgain')}
-                </Link>
-              </Button>
+              {hasError && <FailureDetails text={detailText} />}
+              {retry === 'media_expired' && <ReplaceMediaControl slotId={slotId} />}
+              <div className="mt-4 flex flex-wrap gap-2">
+                {canEdit && <EditPostButton secondary />}
+                <Button asChild size="sm" variant="outline" className="min-h-0">
+                  <Link href={NEW_POST_HREF}>
+                    <CalendarPlus className="size-4" aria-hidden />
+                    {t('posts.cardScheduleAgain')}
+                  </Link>
+                </Button>
+              </div>
             </>
           )}
         </div>

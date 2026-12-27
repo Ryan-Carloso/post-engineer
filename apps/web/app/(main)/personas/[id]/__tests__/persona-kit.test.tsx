@@ -50,7 +50,7 @@ beforeEach(() => {
     const method = init?.method ?? 'GET';
     requests.push(`${method} ${input}`);
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-    if (input === '/api/persona/list') return listOk ? json({ authenticated: true, personas: [{ id: 'p-1', name, createdAt: '2026-01-01' }] }) : json({}, 400);
+    if (input === '/api/persona/list') return listOk ? json({ authenticated: true, personas: [{ id: 'p-1', name, createdAt: '2026-01-01T12:00:00Z', boundAccounts: BOUND }] }) : json({}, 400);
     if (method === 'GET') return json({ success: true, counts: { schedules: 0, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 } });
     if (init?.body instanceof FormData) name = String(init.body.get('name'));
     return json({ success: true });
@@ -75,6 +75,32 @@ describe('PersonaKit', () => {
     expect(screen.queryByTestId('persona-whop')).not.toBeInTheDocument();
     expect(await screen.findByLabelText(/^Nome/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Canais' })).toHaveAttribute('href', '/personas');
+  });
+
+  it('shows when the persona was created and which networks it publishes to', async () => {
+    show();
+    expect(await screen.findByText(/Criada em 1 de jan\. de 2026/)).toBeInTheDocument();
+    const networks = within(screen.getByTestId('persona-bound-networks'));
+    expect(networks.getByText('1 rede conectada')).toBeInTheDocument();
+    expect(networks.getAllByRole('listitem')).toHaveLength(1);
+    expect(networks.getByRole('img', { name: 'youtube' })).toBeInTheDocument();
+    expect(networks.getByRole('link', { name: 'Gerenciar' })).toHaveAttribute('href', '/personas');
+  });
+
+  it('picks, shows and removes a new photo in the profile', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:photo', revokeObjectURL: () => undefined }));
+    show();
+    await screen.findByTestId('persona-kit');
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error('no photo input');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.change(input, { target: { files: [new File(['x'], 'emma.png', { type: 'image/png' })] } });
+    expect(await screen.findByText('emma.png')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('persona-save-bar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
+    expect(screen.queryByText('emma.png')).not.toBeInTheDocument();
   });
 
   it('asks to save only once something changed, and confirms the save in place', async () => {

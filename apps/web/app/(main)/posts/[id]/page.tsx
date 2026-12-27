@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import {
 import { deleteSlotErrorCopy } from '@/lib/delete-slot-error';
 import { ScriptSection } from './script-section';
 import { PostMetricsSection } from './post-metrics-section';
+import { PostStats } from './post-stats';
 import { PostWhopRevenue } from './post-whop-revenue';
 import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
@@ -30,7 +32,9 @@ import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
-import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
+import { scheduleAccountIds } from '@/lib/account-options';
+import { personaKitHref } from '@/lib/persona-kit';
+import { DetailColumns, PropertyRow, RailSection } from '@/components/ui/detail-page';
 import { SectionLabel } from '@/components/ui/section-label';
 import { useI18n } from '@/lib/i18n/provider';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
@@ -101,7 +105,7 @@ export default function PostDetailPage() {
   const statusView = detailStatusView(slot?.status, slot?.dispatch?.nativeYouTubeAt, slotDetail?.schedule.timezone, locale, t);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <DetailHeader
         title={slot?.title ?? t('posts.unknownTitle')}
         canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
@@ -127,6 +131,7 @@ export default function PostDetailPage() {
           nativeAccounts={slotDetail.nativeAccounts}
           personaName={personaName}
           personaId={slotDetail.schedule.personaId}
+          personaLinked={slotDetail.persona !== null}
         />
       )}
     </div>
@@ -149,6 +154,7 @@ export const SlotDetail = ({
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaName = '',
   personaId = null,
+  personaLinked = false,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -165,6 +171,7 @@ export const SlotDetail = ({
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaName?: string;
   personaId?: string | null;
+  personaLinked?: boolean;
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -185,9 +192,8 @@ export const SlotDetail = ({
     return () => document.removeEventListener('post:edit-request', openEditor);
   }, []);
 
-  const canEdit =
-    slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
-  const canDelete =
+  const published = slot.status === 'published';
+  const canChange =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const mutationErrorCopy = deleteSlot.isError ? deleteSlotErrorCopy(deleteSlot.error, t) : null;
   const mutationError = mutationErrorCopy?.headline ?? null;
@@ -208,95 +214,82 @@ export const SlotDetail = ({
   const firstCommentNode = (
     <FirstCommentSection firstComment={slot.firstComment} warnings={slot.commentWarnings} />
   );
-  const metricsNode = slot.status === 'published'
+  const metricsNode = published
     ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} live={live} />
     : null;
-  const actionsNode = publishLinks.length > 0 ? (
-    <section aria-label={t('posts.actionsLabel')}>
-      <SectionLabel>{t('posts.actionsLabel')}</SectionLabel>
-      <div className="mt-3 grid gap-2">
-        {publishLinks.map((link) => (
-          <a key={`${link.provider}:${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-secondary px-4 py-2.5 text-center text-sm font-bold text-primary hover:bg-sunken">
-            {t('posts.openOnProvider', { provider: PROVIDER_LABELS[link.provider] })}
-          </a>
-        ))}
-      </div>
-    </section>
-  ) : null;
-  const scheduleNode = <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} locale={locale} />;
-  const rescheduleNode = <RescheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />;
-  const accountsNode = (
-    <>
-      <PostAccountsSection accounts={accounts} publishLinks={publishLinks} />
-      <NativeAccountsSection
-        slotId={slot.id}
-        nativeAccounts={nativeAccounts}
-        timezone={timezone}
-        locale={locale}
-      />
-    </>
-  );
-  const technicalNode = (
-    <details className="mt-6">
-      <SectionLabel as="summary" className="cursor-pointer">{t('posts.technicalTitle')}</SectionLabel>
-      <PostIdSection postId={slot.id} />
-    </details>
-  );
   const captionNode = editing ? (
     <PostEditor slot={slot} providers={providers} onDone={(saved) => { setEditing(false); if (saved) setEditSaved(true); }} />
   ) : (
-    <div className="mt-6" id="post-editor">
+    <div className="space-y-8" id="post-editor">
       {descriptionNode}
       {firstCommentNode}
     </div>
   );
-
-  const scriptNode = <ScriptSection script={script} />;
-  const promptNode = <PromptSection prompt={prompt} />;
-  const detailsNode = (
-    <section aria-label={t('posts.detailsCardTitle')}>
-      <SectionLabel>{t('posts.detailsCardTitle')}</SectionLabel>
-      <dl className="mt-3 space-y-3 text-sm">
-        <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">{t('posts.personaRow')}</dt><dd className="font-bold text-primary">{personaName}</dd></div>
-      </dl>
-      {scheduleNode}
-      {rescheduleNode}
-      {scriptNode}
-      {promptNode}
-      {technicalNode}
-    </section>
-  );
   return (
-    <section aria-label={t('posts.detailsTitle')} className="mt-6">
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0" data-testid="detail-main-column">
-          {dispatchNode}
-          {(!editing || slot.status === 'expired') && failureNode}
-          {mediaNode}
-          {captionNode}
-        </div>
-        <aside className="min-w-0 space-y-4" data-testid="detail-rail">
-          <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>
-          {metricsNode !== null && (
-            <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{metricsNode}</div>
-          )}
-          {slot.status === 'published' && (
-            <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">
-              <PostWhopRevenue personaId={personaId} postId={slot.id} />
+    <section aria-label={t('posts.detailsTitle')}>
+      <DetailColumns
+        mainTestId="detail-main-column"
+        railTestId="detail-rail"
+        main={(
+          <div className="space-y-8">
+            {dispatchNode}
+            {(!editing || slot.status === 'expired') && failureNode}
+            <div className="space-y-4">
+              {mediaNode}
+              {published && <PostStats live={live} />}
             </div>
-          )}
-          {actionsNode !== null && (
-            <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{actionsNode}</div>
-          )}
-          <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{detailsNode}</div>
-        </aside>
-      </div>
+            {captionNode}
+            {metricsNode}
+          </div>
+        )}
+        rail={(
+          <>
+            <RailSection label={t('posts.detailsCardTitle')}>
+              <PropertyRow label={t('posts.personaRow')}>
+                {personaLinked && personaId !== null ? (
+                  <Link href={personaKitHref(personaId)} className="font-medium underline-offset-4 hover:underline">{personaName}</Link>
+                ) : personaName}
+              </PropertyRow>
+              <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} locale={locale} />
+              <PromptSection prompt={prompt} />
+              <RescheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />
+            </RailSection>
+            <PostAccountsSection accounts={accounts} publishLinks={publishLinks} />
+            <NativeAccountsSection slotId={slot.id} nativeAccounts={nativeAccounts} timezone={timezone} locale={locale} />
+            <ScriptSection script={script} />
+            {published && <PostWhopRevenue personaId={personaId} postId={slot.id} />}
+            <details>
+              <SectionLabel as="summary" className="cursor-pointer transition-colors hover:text-ink">{t('posts.technicalTitle')}</SectionLabel>
+              <PostIdSection postId={slot.id} />
+            </details>
+            {canChange && (
+              <div>
+                <HoldButton
+                  onHold={handleDelete}
+                  confirmMessage={t('posts.deleteConfirm')}
+                  disabled={deleteSlot.isPending || retrying || editing}
+                  size="sm"
+                  className="-ml-3 text-destructive hover:bg-destructive-soft hover:text-destructive"
+                >
+                  {t('posts.delete')}
+                </HoldButton>
+                {mutationError && (
+                  <p className="mt-3 rounded-lg bg-destructive-soft p-3 text-sm text-destructive" role="alert">
+                    {mutationError}
+                    {mutationErrorDetail && <span className="mt-1 block">{mutationErrorDetail}</span>}
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      />
 
       {editSaved && (
         <p
           role="status"
           data-testid="edit-success"
-          className="published-success fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-green-500 px-5 py-2.5 text-sm font-bold whitespace-nowrap text-black shadow-lg motion-reduce:animate-none"
+          className="published-success fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-green-500 px-5 py-2.5 text-sm font-bold whitespace-nowrap text-black shadow-lg motion-reduce:animate-none md:bottom-6"
         >
           <span className="published-success-check flex size-5 items-center justify-center rounded-full bg-black/15">
             <Check className="size-3.5" strokeWidth={3.5} aria-hidden />
@@ -305,29 +298,6 @@ export const SlotDetail = ({
           <span aria-hidden className="published-success-ring pointer-events-none absolute inset-0 rounded-full border-2 border-green-400" />
         </p>
       )}
-
-      {mutationError && (
-        <p className="mt-6 rounded-xl bg-destructive-soft p-3 text-sm text-destructive" role="alert">
-          {mutationError}
-          {mutationErrorDetail && <span className="mt-1 block">{mutationErrorDetail}</span>}
-        </p>
-      )}
-
-      {(canEdit || canDelete) && (
-        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
-          {canDelete && (
-            <HoldButton
-              onHold={handleDelete}
-              confirmMessage={t('posts.deleteConfirm')}
-              disabled={deleteSlot.isPending || retrying || editing}
-              className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-destructive hover:text-destructive"
-            >
-              {t('posts.delete')}
-            </HoldButton>
-          )}
-        </div>
-      )}
     </section>
   );
 };
-

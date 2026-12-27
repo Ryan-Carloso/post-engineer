@@ -43,6 +43,20 @@ interface PersonaMetricsChartProps {
   formatNumber: (value: number) => string;
 }
 
+function isIsolated(values: PersonaChartSeries['values'], index: number): boolean {
+  return (values[index] ?? null) !== null && (values[index - 1] ?? null) === null && (values[index + 1] ?? null) === null;
+}
+
+function groupByNote(series: readonly PersonaChartSeries[]): Array<{ note: string | undefined; labels: string[] }> {
+  const groups: Array<{ note: string | undefined; labels: string[] }> = [];
+  for (const entry of series) {
+    const group = groups.find((candidate) => candidate.note === entry.note);
+    if (group === undefined) groups.push({ note: entry.note, labels: [entry.label] });
+    else group.labels.push(entry.label);
+  }
+  return groups;
+}
+
 export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: PersonaMetricsChartProps): React.ReactElement {
   const config: ChartConfig = Object.fromEntries(
     series.map((entry) => [entry.key, { label: entry.label, color: entry.color }]),
@@ -52,10 +66,12 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
     for (const entry of series) row[entry.key] = entry.values[index] ?? null;
     return row;
   });
+  const measured = series.filter((entry) => entry.hasData !== false).sort((a, b) => b.total - a.total);
+  const waiting = groupByNote(series.filter((entry) => entry.hasData === false));
   return (
     <div>
-      <ChartContainer config={config} className="aspect-auto h-64 w-full" data-testid="persona-metrics-chart">
-        <LineChart data={data} margin={{ left: 0, right: 12, top: 8, bottom: 4 }}>
+      <ChartContainer config={config} className="aspect-auto h-60 w-full" data-testid="persona-metrics-chart">
+        <LineChart data={data} margin={{ left: 0, right: 16, top: 8, bottom: 4 }}>
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="date"
@@ -64,32 +80,44 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
             axisLine={false}
             minTickGap={24}
           />
-          <YAxis width={44} tickLine={false} axisLine={false} allowDecimals={false} />
+          <YAxis width={36} tickLine={false} axisLine={false} allowDecimals={false} />
           <ChartTooltip content={<ChartTooltipContent labelFormatter={(value) => dayLabel(String(value))} />} />
           {series.map((entry) => (
             <Line
               key={entry.key}
               dataKey={entry.key}
-              type="monotone"
+              type="linear"
               stroke={entry.color}
               strokeWidth={2}
-              dot={false}
+              isAnimationActive={false}
+              dot={({ cx, cy, index }: { cx?: number; cy?: number; index?: number }) => (
+                index !== undefined && isIsolated(entry.values, index)
+                  ? <circle key={index} cx={cx} cy={cy} r={3} fill={entry.color} />
+                  : <g key={index} />
+              )}
             />
           ))}
         </LineChart>
       </ChartContainer>
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5" data-testid="persona-metrics-legend">
-        {series.map((entry) => (
-          <li key={entry.key} className="flex items-center gap-1.5 text-sm text-muted-text">
-            <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
-            <span>{entry.label}</span>
-            {entry.hasData === false ? null : (
-              <span className="font-semibold text-ink tabular-nums">{formatNumber(entry.total)}</span>
-            )}
-            {entry.note ? <span>{entry.note}</span> : null}
-          </li>
+      <div data-testid="persona-metrics-legend">
+        {measured.length === 0 ? null : (
+          <ul className="mt-4 grid gap-x-8 border-t border-line pt-3 sm:grid-cols-2">
+            {measured.map((entry) => (
+              <li key={entry.key} className="flex min-h-8 items-center gap-2 text-sm">
+                <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
+                <span className="shrink-0 text-ink">{entry.label}</span>
+                {entry.note ? <span className="min-w-0 truncate text-xs text-muted-text">{entry.note}</span> : null}
+                <span className="ml-auto font-semibold text-ink tabular-nums">{formatNumber(entry.total)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {waiting.map(({ note, labels }) => (
+          <p key={labels.join()} className="mt-3 text-xs leading-5 text-muted-text">
+            {labels.join(', ')} {note}
+          </p>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }

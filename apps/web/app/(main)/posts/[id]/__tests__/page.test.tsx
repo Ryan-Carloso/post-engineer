@@ -395,7 +395,7 @@ describe('PostDetailPage', () => {
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
   });
 
-  it('shows each provider once, with publish links in the actions card', () => {
+  it('shows each provider once, with its publish link in the accounts list', () => {
     mockQueries({
       slot: slotPayload({
         id: 'r1',
@@ -412,14 +412,14 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const hrefs = within(screen.getByLabelText('posts.actionsLabel')).getAllByRole('link', { name: 'posts.openOnProvider' }).map((link) => link.getAttribute('href'));
+    const hrefs = within(screen.getByLabelText('posts.accountsLabel')).getAllByRole('link', { name: 'posts.openOnProvider' }).map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual([
       'https://www.youtube.com/watch?v=abc',
       'https://www.instagram.com/p/xyz/',
       'https://bsky.app/profile/viva.bsky.social/post/1',
       'https://www.linkedin.com/feed/update/urn:li:activity:1',
     ]);
-    expect(within(screen.getByLabelText('posts.actionsLabel')).getAllByRole('link')).toHaveLength(4);
+    expect(within(screen.getByLabelText('posts.accountsLabel')).getAllByRole('link')).toHaveLength(4);
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Instagram' });
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Bluesky' });
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'LinkedIn' });
@@ -470,7 +470,7 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
 
     expect(screen.queryAllByRole('link', { name: 'posts.openOnProvider' })).toHaveLength(0);
-    expect(screen.queryByLabelText('posts.actionsLabel')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'posts.openOnProvider' })).toBeNull();
   });
 
   it('shows no publish link when no link was recorded', () => {
@@ -481,7 +481,7 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
 
     expect(screen.queryAllByRole('link', { name: 'posts.openOnProvider' })).toHaveLength(0);
-    expect(screen.queryByLabelText('posts.actionsLabel')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'posts.openOnProvider' })).toBeNull();
   });
 
   it('embeds the published image post when its file is gone', () => {
@@ -1026,7 +1026,7 @@ describe('PostDetailPage — post identity', () => {
   it('lists the target accounts by name', () => {
     render(<DetailPage />);
 
-    expect(screen.getByText('posts.accountLabel')).toBeInTheDocument();
+    expect(screen.getByLabelText('posts.accountsLabel')).toBeInTheDocument();
     expect(screen.getByText('Europa Na Estrada')).toBeInTheDocument();
   });
 
@@ -1271,6 +1271,16 @@ describe('PostDetailPage — script and metrics', () => {
   it('shows no script section for a post that was not made from a script', () => {
     render(<DetailPage />);
     expect(screen.queryByLabelText('posts.scriptTitle')).not.toBeInTheDocument();
+  });
+
+  it('links the persona from the details, and only when it still exists', () => {
+    const { unmount } = render(<DetailPage />);
+    expect(screen.getByRole('link', { name: 'Viva Leve' })).toHaveAttribute('href', '/personas/p1');
+    unmount();
+    mockQueries({ slot: slotPayload({}, { persona: null }) });
+    render(<DetailPage />);
+    expect(screen.getByTestId('detail-rail')).toHaveTextContent('posts.personaFallback');
+    expect(screen.queryByRole('link', { name: 'posts.personaFallback' })).toBeNull();
   });
 
   it('shows the published moment in the header', () => {
