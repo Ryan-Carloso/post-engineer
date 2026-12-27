@@ -215,7 +215,7 @@ function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
         fetched_at: fetchedAt.toISOString(),
       });
       if (error) throw new Error(`live reading write failed: ${error.message}`);
-      const { error: dailyError } = await supabase.from('post_metrics_daily').upsert({
+      const { error: dailyError } = await supabase.from('post_metrics_snapshots').upsert({
         post_id: target.postId,
         user_id: userId,
         provider: target.provider,
@@ -333,7 +333,7 @@ export async function counterSeriesFor(
       const cutoff = new Date(Date.now() - DAILY_SERIES_LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
         .toISOString().slice(0, 10);
       const { data, error } = await supabase
-        .from('post_metrics_daily')
+        .from('post_metrics_snapshots')
         .select('post_id, provider, external_id, day, views, likes, comments')
         .eq('user_id', uid)
         .in('post_id', postIds)

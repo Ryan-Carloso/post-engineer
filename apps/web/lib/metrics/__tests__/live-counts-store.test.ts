@@ -198,7 +198,7 @@ describe('daily snapshots on save', () => {
     );
     await liveCountsFor(client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null });
     expect(upserts).toEqual([{
-      table: 'post_metrics_daily',
+      table: 'post_metrics_snapshots',
       values: {
         post_id: 'own',
         user_id: 'user-1',
@@ -225,7 +225,7 @@ describe('counterSeriesFor', () => {
       ],
       error: null,
     };
-    const { client } = fakeClient({ post_metrics_latest: { data: [], error: null }, post_metrics_daily: daily });
+    const { client } = fakeClient({ post_metrics_latest: { data: [], error: null }, post_metrics_snapshots: daily });
     const series = await counterSeriesFor(client, 'user-1', [
       {
         id: 'ig-post', personaId: PERSONA, publishedAt: '2026-12-01T00:00:00.000Z',
