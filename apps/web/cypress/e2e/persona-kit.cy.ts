@@ -33,7 +33,7 @@ function mockKit(): void {
     statusCode: 200,
     body: {
       success: true, period: '24h', days: ['2026-12-26'],
-      networks: [{ provider: 'youtube', views: [159], interactions: [64] }],
+      networks: [{ provider: 'youtube', views: [159], interactions: [64], dataThrough: '2026-12-26' }],
       posts: [],
       whop: { connected: false, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] },
     },

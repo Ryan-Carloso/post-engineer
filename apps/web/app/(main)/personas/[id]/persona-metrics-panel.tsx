@@ -74,7 +74,18 @@ function Selector<T extends string>({
   );
 }
 
-function chartSeries(data: PersonaSeriesResponse, metric: PersonaMetric): PersonaChartSeries[] {
+interface SeriesNotes {
+  noDailyData: string;
+  dataThrough: (date: string) => string;
+}
+
+function networkNote(dataThrough: string | null, lastDay: string | null, notes: SeriesNotes): string | undefined {
+  if (dataThrough === null) return notes.noDailyData;
+  if (lastDay !== null && dataThrough < lastDay) return notes.dataThrough(dataThrough);
+  return undefined;
+}
+
+function chartSeries(data: PersonaSeriesResponse, metric: PersonaMetric, notes: SeriesNotes): PersonaChartSeries[] {
   if (metric === 'sales') {
     return [{
       key: 'whop',
@@ -82,16 +93,21 @@ function chartSeries(data: PersonaSeriesResponse, metric: PersonaMetric): Person
       color: WHOP_CHART_COLOR,
       values: data.whop.sales,
       total: data.whop.totalSales,
+      hasData: true,
     }];
   }
+  const lastDay = data.days.at(-1) ?? null;
   return data.networks.map((network) => {
     const values = metric === 'views' ? network.views : network.interactions;
+    const hasData = values.some((value) => value !== null);
     return {
       key: network.provider,
       label: PROVIDER_LABELS[network.provider],
       color: PROVIDER_CHART_COLORS[network.provider],
       values,
       total: sum(values),
+      hasData,
+      note: networkNote(network.dataThrough, lastDay, notes),
     };
   });
 }
@@ -232,7 +248,10 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
   const bodyState = (): Parameters<typeof PanelBody>[0]['state'] => {
     if (query.isLoading) return { kind: 'loading' };
     if (failed || data === null) return { kind: 'error', onRetry: () => { void query.refetch(); } };
-    const series = chartSeries(data, metric);
+    const series = chartSeries(data, metric, {
+      noDailyData: t('personaKit.noDailyData'),
+      dataThrough: (date) => t('personaKit.dataThrough', { date: helpers.dayLabel(date) }),
+    });
     const hasData = metric === 'sales'
       ? data.whop.totalSales > 0
       : series.some((entry) => entry.values.some((value) => value !== null));

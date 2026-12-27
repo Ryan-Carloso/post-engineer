@@ -58,7 +58,7 @@ describe('fetchPersonaSeries Whop sales', () => {
     expect(result.whop.totalSales).toBe(1);
   });
 
-  it('anchors the Whop window to today even when the network series is stale', async () => {
+  it('anchors every window to today even when the network series is stale', async () => {
     const today = new Date().toISOString().slice(0, 10);
     vi.mocked(youtubeSeriesFor).mockResolvedValue([{
       target: { postId: 'p-1', personaId: PERSONA, publishedAt: '2026-11-01T10:00:00.000Z', provider: 'youtube', accountId: 'yt', externalId: 'vid-1', title: null },
@@ -67,7 +67,7 @@ describe('fetchPersonaSeries Whop sales', () => {
     }] as never);
     salesRows.mockResolvedValue([sale(0)]);
     const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
-    expect(result.days).toEqual(['2020-01-01']);
+    expect(result.days).toEqual([today]);
     expect(result.whop.days).toEqual([today]);
     expect(result.whop.totalSales).toBe(1);
     expect(salesRows.mock.calls[0]?.[0].sinceIso).toBe(`${today}T00:00:00.000Z`);

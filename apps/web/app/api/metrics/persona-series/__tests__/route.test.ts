@@ -19,7 +19,7 @@ const PERSONA = '11111111-2222-4333-8444-555555555555';
 
 const RESULT = {
   days: ['2026-12-10'],
-  networks: [{ provider: 'youtube', views: [159], interactions: [64] }],
+  networks: [{ provider: 'youtube', views: [159], interactions: [64], dataThrough: '2026-12-26' }],
   posts: [{
     postId: 'post-1', provider: 'youtube', externalId: 'abc123',
     publishedAt: '2026-11-01T10:00:00.000Z', title: 'Old video', views: 159,

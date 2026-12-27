@@ -12,13 +12,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('../persona-metrics-chart', () => ({
-  PROVIDER_CHART_COLORS: { youtube: '#ff0033' },
+  PROVIDER_CHART_COLORS: { youtube: '#ff0033', instagram: '#e1306c' },
   WHOP_CHART_COLOR: '#6741ff',
-  PersonaMetricsChart: ({ series }: { series: Array<{ key: string; label: string; total: number }> }) => (
+  PersonaMetricsChart: ({ series }: { series: Array<{ key: string; label: string; total: number; hasData?: boolean; note?: string }> }) => (
     <ul data-testid="chart-legend">
-      {series.map((entry) => (
-        <li key={entry.key}>{`${entry.label} ${entry.total}`}</li>
-      ))}
+      {series.map((entry) => {
+        const total = entry.hasData === false ? '' : ` ${entry.total}`;
+        const note = entry.note ? ` ${entry.note}` : '';
+        return <li key={entry.key}>{`${entry.label}${total}${note}`}</li>;
+      })}
     </ul>
   ),
 }));
@@ -30,7 +32,7 @@ const BODY = {
   success: true,
   period: '24h',
   days: ['2026-12-26'],
-  networks: [{ provider: 'youtube', views: [159], interactions: [64] }],
+  networks: [{ provider: 'youtube', views: [159], interactions: [64], dataThrough: '2026-12-26' }],
   posts: [{
     postId: 'post-1', provider: 'youtube', externalId: 'abc123',
     publishedAt: '2026-11-01T10:00:00.000Z', title: 'Old video', views: 159,
@@ -161,11 +163,34 @@ describe('PersonaMetricsPanel', () => {
   });
 
   it('shows the empty state for interactions when only views were recorded', async () => {
-    body = { ...BODY, networks: [{ provider: 'youtube', views: [159], interactions: [null] }] };
+    body = { ...BODY, networks: [{ provider: 'youtube', views: [159], interactions: [null], dataThrough: '2026-12-26' }] };
     show();
     expect((await screen.findAllByText('159')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Interações' }));
     expect(await screen.findByText('Ainda não há métricas para esta persona.')).toBeVisible();
+  });
+
+  it('marks a bound network without snapshots as having no daily data yet in the legend', async () => {
+    body = {
+      ...BODY,
+      networks: [
+        { provider: 'youtube', views: [159], interactions: [64], dataThrough: '2026-12-26' },
+        { provider: 'instagram', views: [null], interactions: [null], dataThrough: null },
+      ],
+    };
+    show();
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent('Instagram sem dados diários ainda');
+    expect(screen.getByTestId('chart-legend')).toHaveTextContent('YouTube 159');
+  });
+
+  it('notes the data-through date in the legend when a network lags behind the window end', async () => {
+    body = {
+      ...BODY,
+      days: ['2026-12-24', '2026-12-25', '2026-12-26'],
+      networks: [{ provider: 'youtube', views: [10, null, null], interactions: [2, null, null], dataThrough: '2026-12-24' }],
+    };
+    show();
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent(/YouTube 10 dados até 24 de dez/);
   });
 
   it('shows an error with a retry when the series cannot be loaded', async () => {
