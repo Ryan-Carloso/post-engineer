@@ -518,6 +518,17 @@ def test_repeated_call_site_quote_is_not_double_proof(
     assert "Verdict: APPROVE" in published
 
 
+def test_all_unverified_review_keeps_the_model_verdict(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = GROUNDED_FINDING.replace("return 42;", "return 99;") + "\nVerdict: REQUEST_CHANGES\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 1
+    assert published.startswith(verifier.NOT_REVIEWED_MARKER)
+    assert "Verdict: REQUEST_CHANGES" in published
+    assert "Verdict: APPROVE" not in published
+
+
 def test_unverified_critical_does_not_block_a_grounded_review(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
