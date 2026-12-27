@@ -16,7 +16,7 @@ function fakeSupabase(tables: FakeTables, errors: FakeErrors = {}): SupabaseClie
     const tableError = errors[table as keyof FakeTables] ?? null;
     const result = { data: tableError ? null : (tables[table as keyof FakeTables] ?? null), error: tableError };
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'in', 'limit', 'or']) {
+    for (const method of ['select', 'eq', 'in', 'limit', 'or', 'order']) {
       builder[method] = () => builder;
     }
     builder.maybeSingle = async () => (tableError ? { data: null, error: tableError } : { data: { id: 'p1' }, error: null });

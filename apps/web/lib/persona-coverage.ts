@@ -77,6 +77,7 @@ export async function getPersonaCoverage(
     .select('id, providers, pinterest_board_id')
     .eq('user_id', userId)
     .eq('persona_id', personaId)
+    .order('created_at', { ascending: false })
     .limit(SCHEDULE_SCAN_LIMIT);
   if (scheduleError) {
     throw new Error(`Failed to list persona schedules: ${scheduleError.message}`);
@@ -101,6 +102,7 @@ export async function getPersonaCoverage(
     .eq('user_id', userId)
     .in('schedule_id', schedules.map((row) => row.id))
     .or(`published_at.gte.${sinceIso},slot_at.gte.${sinceIso}`)
+    .order('slot_at', { ascending: false })
     .limit(SLOT_SCAN_LIMIT);
   if (slotError) {
     throw new Error(`Failed to list persona posts: ${slotError.message}`);
