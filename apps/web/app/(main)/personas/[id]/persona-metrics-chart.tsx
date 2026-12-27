@@ -2,7 +2,6 @@
 
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { PROVIDER_LABELS } from '@/lib/account-options';
 import type { SocialProvider } from '@/lib/providers/registry';
 
 export const PROVIDER_CHART_COLORS: Record<SocialProvider, string> = {
@@ -89,8 +88,4 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
       </ul>
     </div>
   );
-}
-
-export function networkLabel(provider: SocialProvider): string {
-  return PROVIDER_LABELS[provider];
 }

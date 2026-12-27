@@ -56,11 +56,6 @@ export function personaSeriesSearchParams(query: PersonaSeriesQuery): URLSearchP
   return new URLSearchParams({ persona: query.personaId, period: query.period });
 }
 
-const PersonaSeriesQueryParamsSchema = z.strictObject({
-  persona: z.string().optional(),
-  period: z.string().optional(),
-});
-
 const PersonaSeriesNetworkSchema = z.object({
   provider: z.enum(SOCIAL_PROVIDERS),
   views: z.array(z.number().nullable()),

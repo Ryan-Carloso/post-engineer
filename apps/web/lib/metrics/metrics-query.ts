@@ -34,7 +34,6 @@ export type {
 } from '@/lib/contracts/metrics';
 export {
   parsePersonaSeriesQuery,
-  personaSeriesSearchParams,
   PERSONA_SERIES_PERIOD_DAYS,
   PERSONA_SERIES_PERIODS,
 } from '@/lib/contracts/persona-series';

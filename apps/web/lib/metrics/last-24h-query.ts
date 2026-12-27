@@ -1,4 +1,3 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   Last24hResponseSchema,
   last24hSearchParams,
@@ -69,16 +68,4 @@ export async function fetchLast24hMetrics(query: Last24hQuery): Promise<Last24hF
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
-}
-
-export function useLast24hQuery(
-  query: Last24hQuery,
-  options: { enabled?: boolean } = {},
-): UseQueryResult<Last24hFetchResult, Error> {
-  return useQuery<Last24hFetchResult, Error>({
-    queryKey: ['metrics-last-24h', query.personaId, query.accountId, query.provider],
-    queryFn: () => fetchLast24hMetrics(query),
-    staleTime: 60_000,
-    enabled: options.enabled ?? true,
-  });
 }

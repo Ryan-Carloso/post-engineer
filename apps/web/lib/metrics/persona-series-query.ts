@@ -9,12 +9,12 @@ import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
 export type PersonaSeriesFetchResult = PersonaSeriesResponse | { success: false; error: string };
 
-export function personaSeriesUrl(personaId: string, period: PersonaSeriesPeriod): string {
+function personaSeriesUrl(personaId: string, period: PersonaSeriesPeriod): string {
   const params = personaSeriesSearchParams({ personaId, period }).toString();
   return `/api/metrics/persona-series?${params}`;
 }
 
-export async function fetchPersonaSeriesMetrics(
+async function fetchPersonaSeriesMetrics(
   personaId: string,
   period: PersonaSeriesPeriod,
 ): Promise<PersonaSeriesFetchResult> {
