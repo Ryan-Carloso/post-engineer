@@ -201,7 +201,7 @@ describe('oauth-connect', () => {
     const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
     const result = await buildOAuthConnectUrl('threads', 'https://app.example/threads/callback');
     expect(result.ok).toBe(false);
-    if (!result.ok) { expect(result.error).toBe('Threads is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
+    if (!result.ok) { expect(result.error).toBe('Threads is not configured on this server yet.'); expect(result.code).toBe('PROVIDER_NOT_CONFIGURED'); }
     vi.unstubAllEnvs();
   });
 
@@ -240,7 +240,7 @@ describe('oauth-connect', () => {
       const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
       const result = await buildOAuthConnectUrl('tumblr', 'https://app.example/api/tumblr-connect/callback');
       expect(result.ok).toBe(false);
-      if (!result.ok) { expect(result.error).toBe('Tumblr is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
+      if (!result.ok) { expect(result.error).toBe('Tumblr is not configured on this server yet.'); expect(result.code).toBe('PROVIDER_NOT_CONFIGURED'); }
       vi.unstubAllEnvs();
     },
   );
@@ -274,7 +274,7 @@ describe('buildOAuthConnectUrl — facebook', () => {
     const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
     const result = await buildOAuthConnectUrl('facebook', 'https://app.example/facebook/callback');
     expect(result.ok).toBe(false);
-    if (!result.ok) { expect(result.error).toBe('Facebook is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
+    if (!result.ok) { expect(result.error).toBe('Facebook is not configured on this server yet.'); expect(result.code).toBe('PROVIDER_NOT_CONFIGURED'); }
     vi.unstubAllEnvs();
   });
 });
@@ -749,7 +749,7 @@ describe('oauth-connect — fanvue PKCE', () => {
     const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
     const result = await buildOAuthConnectUrl('fanvue', FANVUE_REDIRECT);
     expect(result.ok).toBe(false);
-    if (!result.ok) { expect(result.error).toBe('Fanvue is not configured on this server yet.'); expect(result.code).toBe('provider_not_configured'); }
+    if (!result.ok) { expect(result.error).toBe('Fanvue is not configured on this server yet.'); expect(result.code).toBe('PROVIDER_NOT_CONFIGURED'); }
     vi.unstubAllEnvs();
   });
 

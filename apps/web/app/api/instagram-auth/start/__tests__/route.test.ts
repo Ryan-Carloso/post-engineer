@@ -67,7 +67,7 @@ describe('/api/instagram-auth/start', () => {
     const body = (await res.json()) as { error: string; code: string; provider: string };
     expect(body.error).toBe('Instagram is not configured on this server yet.');
     expect(body.error).not.toContain('INSTAGRAM_CLIENT_ID');
-    expect(body.code).toBe('provider_not_configured');
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('instagram');
     expect(logger.logOAuthError).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();

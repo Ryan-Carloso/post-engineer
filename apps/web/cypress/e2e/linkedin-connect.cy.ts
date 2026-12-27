@@ -23,7 +23,7 @@ describe('LinkedIn — accounts page section', () => {
       body: {
         success: false,
         error: 'LinkedIn is not configured on this server yet.',
-        code: 'provider_not_configured',
+        code: 'PROVIDER_NOT_CONFIGURED',
         provider: 'linkedin',
       },
     }).as('linkedinStart');

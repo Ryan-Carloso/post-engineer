@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { decryptJson, encryptJson } from '@/lib/token-crypto';
 import {
@@ -166,7 +167,7 @@ export async function consumeOAuthState(
 
 export type BuildOAuthConnectUrlResult =
   | { ok: true; authUrl: string; state: string; nonce: string; codeVerifier?: string }
-  | { ok: false; error: string; code?: 'provider_not_configured' };
+  | { ok: false; error: string; code?: typeof ERROR_CODES.PROVIDER_NOT_CONFIGURED };
 
 type OAuthConnectUrlBuilder = (redirectUri: string) => Promise<BuildOAuthConnectUrlResult>;
 
@@ -244,7 +245,7 @@ export async function buildOAuthConnectUrl(
   const { missingOAuthEnvVars } = await import('@/lib/oauth-provider-configured');
   if (missingOAuthEnvVars(provider).length > 0) {
     const displayName = PROVIDER_CONNECT_REQUIREMENT[provider].displayName;
-    return { ok: false, error: `${displayName} is not configured on this server yet.`, code: 'provider_not_configured' };
+    return { ok: false, error: `${displayName} is not configured on this server yet.`, code: ERROR_CODES.PROVIDER_NOT_CONFIGURED };
   }
   try {
     return await OAUTH_CONNECT_URL_BUILDERS[provider](redirectUri);

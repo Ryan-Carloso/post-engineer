@@ -129,7 +129,7 @@ describe('GET /api/tumblr-connect/start', () => {
     const body = (await res.json()) as { success: boolean; error: string; code: string; provider: string };
     expect(body.success).toBe(false);
     expect(body.error).toBe('Tumblr is not configured on this server yet.');
-    expect(body.code).toBe('provider_not_configured');
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('tumblr');
     expect(h.logger.logOAuthError).not.toHaveBeenCalled();
     expect(h.sessionUserId).toHaveBeenCalled();
