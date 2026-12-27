@@ -305,20 +305,30 @@ export async function publishHeldMedia(
   return publishes;
 }
 
+async function markScriptUsedIfPublished(ctx: PublishExistingContext, anyPublished: boolean): Promise<void> {
+  if (!anyPublished || ctx.input.scriptId === undefined) return;
+  try {
+    await markVideoScriptUsed(ctx.supabase, ctx.userId, ctx.input.scriptId, 'publish-existing');
+  } catch (error) {
+    logger.warn('[publish-existing] script-used bookkeeping failed after publish', {
+      script_id: ctx.input.scriptId,
+      log_id: ctx.logId,
+      user_id: ctx.userId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 export async function publishExistingMediaAsap(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<NextResponse> {
   try {
     const publishes = await publishHeldMedia(ctx, ledger);
     const anyPublished = publishes.some((publish) => publish.results.some((result) => result.success));
-    if (anyPublished && ctx.input.scriptId !== undefined) {
-      await markVideoScriptUsed(ctx.supabase, ctx.userId, ctx.input.scriptId, 'publish-existing');
-    }
+    await markScriptUsedIfPublished(ctx, anyPublished);
     return asapResponse(ctx.input, ctx.userId, ctx.logId, publishes, false, ctx.copyWarning);
   } catch (error) {
     if (error instanceof PartialPublishError) {
       const anyPublished = error.publishes.some((publish) => publish.results.some((result) => result.success));
-      if (anyPublished && ctx.input.scriptId !== undefined) {
-        await markVideoScriptUsed(ctx.supabase, ctx.userId, ctx.input.scriptId, 'publish-existing');
-      }
+      await markScriptUsedIfPublished(ctx, anyPublished);
     }
     return mediaErrorResponse(error, ctx);
   }
