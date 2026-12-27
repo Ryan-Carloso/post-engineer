@@ -19,6 +19,7 @@ import {
 } from './live-counts';
 import { METRICS_NONE, numericOrNull, type LiveCountView } from './metrics-query';
 import { fetchLiveCounters } from './provider-counters';
+import { readCounterSeries, type DailyTotalsPoint, type StoredDailyTotals } from './counter-series';
 import { parseDailySeries, readYouTubeSeries, type SeriesDeps, type TargetSeries } from './youtube-series';
 import { resolveYouTubeMetricsTarget } from './youtube-account-resolution';
 
@@ -214,6 +215,19 @@ function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
         fetched_at: fetchedAt.toISOString(),
       });
       if (error) throw new Error(`live reading write failed: ${error.message}`);
+      const { error: dailyError } = await supabase.from('post_metrics_daily').upsert({
+        post_id: target.postId,
+        user_id: userId,
+        provider: target.provider,
+        account_id: target.accountId,
+        external_id: target.externalId,
+        day: fetchedAt.toISOString().slice(0, 10),
+        views: counters.views,
+        likes: counters.likes,
+        comments: counters.comments,
+        saves: counters.saves,
+      }, { onConflict: 'post_id,provider,external_id,day' });
+      if (dailyError) throw new Error(`daily metrics write failed: ${dailyError.message}`);
     },
     now: () => new Date(),
     logger,
@@ -301,4 +315,51 @@ export async function youtubeSeriesFor(
   options: LiveCountsOptions = {},
 ): Promise<TargetSeries[]> {
   return readYouTubeSeries(seriesDeps(supabase), userId, posts, { accountId }, refreshOptions(options));
+}
+
+const DAILY_SERIES_LOOKBACK_DAYS = 62;
+const DAILY_SERIES_MAX_DAYS_PER_POST = 20 * DAILY_SERIES_LOOKBACK_DAYS;
+
+export async function counterSeriesFor(
+  supabase: SupabaseClient,
+  userId: string,
+  posts: readonly LivePost[],
+  options: LiveCountsOptions = {},
+): Promise<TargetSeries[]> {
+  await liveCountsForPosts(supabase, userId, posts, { provider: null, accountId: null }, refreshOptions(options));
+  return readCounterSeries({
+    async readDaily(uid, postIds) {
+      if (postIds.length === 0) return [];
+      const cutoff = new Date(Date.now() - DAILY_SERIES_LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
+        .toISOString().slice(0, 10);
+      const { data, error } = await supabase
+        .from('post_metrics_daily')
+        .select('post_id, provider, external_id, day, views, likes, comments')
+        .eq('user_id', uid)
+        .in('post_id', postIds)
+        .gte('day', cutoff)
+        .order('day', { ascending: true })
+        .limit(postIds.length * DAILY_SERIES_MAX_DAYS_PER_POST);
+      if (error) throw new Error(`daily metrics lookup failed: ${error.message}`);
+      const byKey = new Map<string, StoredDailyTotals>();
+      for (const row of Array.isArray(data) ? (data as Array<Record<string, unknown>>) : []) {
+        if (typeof row.post_id !== 'string' || typeof row.provider !== 'string') continue;
+        if (typeof row.external_id !== 'string' || typeof row.day !== 'string') continue;
+        const key = `${row.post_id}:${row.provider}:${row.external_id}`;
+        let entry = byKey.get(key);
+        if (entry === undefined) {
+          entry = { postId: row.post_id, provider: row.provider, externalId: row.external_id, days: [] };
+          byKey.set(key, entry);
+        }
+        const point: DailyTotalsPoint = {
+          date: row.day,
+          views: numericOrNull(row.views),
+          likes: numericOrNull(row.likes),
+          comments: numericOrNull(row.comments),
+        };
+        entry.days.push(point);
+      }
+      return [...byKey.values()];
+    },
+  }, userId, posts);
 }

@@ -22,7 +22,7 @@ vi.mock('../youtube-account-resolution', () => ({
   resolveYouTubeMetricsTarget: vi.fn(async (_userId: string, target: unknown) => target),
 }));
 
-import { liveCountsFor, loadLivePosts, youtubeSeriesFor } from '../live-counts-store';
+import { counterSeriesFor, liveCountsFor, loadLivePosts, youtubeSeriesFor } from '../live-counts-store';
 import { fetchLiveCounters } from '../provider-counters';
 import { queryVideoDailySeries } from '@/lib/youtube-analytics';
 import { logger } from '@/lib/logger';
@@ -36,10 +36,15 @@ type Result = { data: unknown; error: unknown };
 
 function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: [], error: null }) {
   const updates: Array<{ values: Record<string, unknown>; filters: unknown[][] }> = [];
+  const upserts: Array<{ table: string; values: Record<string, unknown>; options: unknown }> = [];
   const builder = (table: string) => {
     const chain: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'not', 'in', 'order']) chain[method] = () => chain;
+    for (const method of ['select', 'eq', 'not', 'in', 'order', 'gte']) chain[method] = () => chain;
     chain.limit = async () => tables[table] ?? { data: [], error: null };
+    chain.upsert = async (values: Record<string, unknown>, options: unknown) => {
+      upserts.push({ table, values, options });
+      return { data: null, error: null };
+    };
     chain.update = (values: Record<string, unknown>) => {
       const entry = { values, filters: [] as unknown[][] };
       updates.push(entry);
@@ -55,7 +60,7 @@ function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: 
     return chain;
   };
   const rpc = vi.fn(async () => rpcResult);
-  return { client: { from: vi.fn(builder), rpc } as unknown as SupabaseClient, rpc, updates };
+  return { client: { from: vi.fn(builder), rpc } as unknown as SupabaseClient, rpc, updates, upserts };
 }
 
 const POSTS = {
@@ -181,6 +186,58 @@ describe('liveCountsFor', () => {
       client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null }, { refresh: 'background' },
     );
     await vi.waitFor(() => expect(fetchLiveCounters).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('daily snapshots on save', () => {
+  it('upserts the refreshed counters as the daily snapshot for the fetch day', async () => {
+    vi.mocked(fetchLiveCounters).mockResolvedValue({ views: 77, likes: 1, comments: 0, saves: null });
+    const { client, upserts } = fakeClient(
+      { scheduled_posts: POSTS, schedules: SCHEDULES, post_metrics_latest: { data: [], error: null } },
+      { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
+    );
+    await liveCountsFor(client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null });
+    expect(upserts).toEqual([{
+      table: 'post_metrics_daily',
+      values: {
+        post_id: 'own',
+        user_id: 'user-1',
+        provider: 'youtube',
+        account_id: 'yt',
+        external_id: 'abc123',
+        day: new Date().toISOString().slice(0, 10),
+        views: 77,
+        likes: 1,
+        comments: 0,
+        saves: null,
+      },
+      options: { onConflict: 'post_id,provider,external_id,day' },
+    }]);
+  });
+});
+
+describe('counterSeriesFor', () => {
+  it('turns the stored daily snapshots of a non-YouTube post into day-over-day deltas', async () => {
+    const daily = {
+      data: [
+        { post_id: 'ig-post', provider: 'instagram', external_id: 'ig-postext', day: '2026-12-09', views: 100, likes: 10, comments: 2 },
+        { post_id: 'ig-post', provider: 'instagram', external_id: 'ig-postext', day: '2026-12-10', views: 160, likes: 14, comments: 3 },
+      ],
+      error: null,
+    };
+    const { client } = fakeClient({ post_metrics_latest: { data: [], error: null }, post_metrics_daily: daily });
+    const series = await counterSeriesFor(client, 'user-1', [
+      {
+        id: 'ig-post', personaId: PERSONA, publishedAt: '2026-12-01T00:00:00.000Z',
+        outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: 'ig-postext' }],
+      },
+    ], { refresh: 'background' });
+    expect(series).toHaveLength(1);
+    expect(series[0]?.target.provider).toBe('instagram');
+    expect(series[0]?.days).toEqual([
+      { date: '2026-12-09', views: null, likes: null, comments: null },
+      { date: '2026-12-10', views: 60, likes: 4, comments: 1 },
+    ]);
   });
 });
 

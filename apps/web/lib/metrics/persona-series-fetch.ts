@@ -2,8 +2,10 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { WhopStore, type WhopLedgerRow } from '@/lib/whop/whop-store';
+import { getPersonaDefaultAccountsForPersonas } from '@/lib/persona-publishing-accounts';
+import type { SocialProvider } from '@/lib/providers/registry';
 import { PERSONA_SERIES_PERIOD_DAYS, type PersonaSeriesQuery, type PersonaSeriesResponse } from './metrics-query';
-import { loadLivePosts, youtubeSeriesFor } from './live-counts-store';
+import { counterSeriesFor, loadLivePosts, youtubeSeriesFor } from './live-counts-store';
 import { aggregatePersonaSeries, aggregateWhopSales, personaSeriesDays } from './persona-series';
 
 export type PersonaSeriesComputed = Omit<PersonaSeriesResponse, 'success' | 'period'>;
@@ -19,6 +21,15 @@ async function allSalesRows(store: WhopStore, personaIds: string[], sinceIso: st
   }
 }
 
+async function expectedProviders(supabase: SupabaseClient, personaId: string): Promise<SocialProvider[]> {
+  const bindings = await getPersonaDefaultAccountsForPersonas(supabase, [personaId]);
+  const defaults = bindings.get(personaId);
+  if (defaults === undefined) return [];
+  return (Object.entries(defaults) as Array<[SocialProvider, string[]]>)
+    .filter(([, accountIds]) => accountIds.length > 0)
+    .map(([provider]) => provider);
+}
+
 export async function fetchPersonaSeries(
   supabase: SupabaseClient,
   userId: string,
@@ -26,9 +37,18 @@ export async function fetchPersonaSeries(
 ): Promise<PersonaSeriesComputed> {
   const periodDays = PERSONA_SERIES_PERIOD_DAYS[query.period];
   const posts = await loadLivePosts(supabase, userId, { personaId: query.personaId });
-  const series = await youtubeSeriesFor(supabase, userId, posts, null, { refresh: 'background' });
+  const [youtubeSeries, counterSeries, boundProviders] = await Promise.all([
+    youtubeSeriesFor(supabase, userId, posts, null, { refresh: 'background' }),
+    counterSeriesFor(supabase, userId, posts, { refresh: 'background' }),
+    expectedProviders(supabase, query.personaId),
+  ]);
   const today = new Date().toISOString().slice(0, 10);
-  const computed = aggregatePersonaSeries(series, periodDays, today);
+  const computed = aggregatePersonaSeries(
+    [...youtubeSeries, ...counterSeries],
+    periodDays,
+    today,
+    boundProviders,
+  );
 
   const whopDays = personaSeriesDays(periodDays, today);
   const store = new WhopStore();
