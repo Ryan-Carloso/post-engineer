@@ -334,39 +334,46 @@ export async function counterSeriesFor(
   options: LiveCountsOptions = {},
 ): Promise<TargetSeries[]> {
   await liveCountsForPosts(supabase, userId, posts, { provider: null, accountId: null }, refreshOptions(options));
-  return readCounterSeries({
-    async readDaily(uid, postIds) {
-      if (postIds.length === 0) return [];
-      const cutoff = new Date(Date.now() - DAILY_SERIES_LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
-        .toISOString().slice(0, 10);
-      const { data, error } = await supabase
-        .from('post_metrics_snapshots')
-        .select('post_id, provider, external_id, day, views, likes, comments')
-        .eq('user_id', uid)
-        .in('post_id', postIds)
-        .gte('day', cutoff)
-        .order('day', { ascending: false })
-        .limit(postIds.length * DAILY_SERIES_MAX_DAYS_PER_POST);
-      if (error) throw new Error(`daily metrics lookup failed: ${error.message}`);
-      const byKey = new Map<string, StoredDailyTotals>();
-      for (const row of Array.isArray(data) ? (data as Array<Record<string, unknown>>) : []) {
-        if (typeof row.post_id !== 'string' || typeof row.provider !== 'string') continue;
-        if (typeof row.external_id !== 'string' || typeof row.day !== 'string') continue;
-        const key = `${row.post_id}:${row.provider}:${row.external_id}`;
-        let entry = byKey.get(key);
-        if (entry === undefined) {
-          entry = { postId: row.post_id, provider: row.provider, externalId: row.external_id, days: [] };
-          byKey.set(key, entry);
+  try {
+    return await readCounterSeries({
+      async readDaily(uid, postIds) {
+        if (postIds.length === 0) return [];
+        const cutoff = new Date(Date.now() - DAILY_SERIES_LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
+          .toISOString().slice(0, 10);
+        const { data, error } = await supabase
+          .from('post_metrics_snapshots')
+          .select('post_id, provider, external_id, day, views, likes, comments')
+          .eq('user_id', uid)
+          .in('post_id', postIds)
+          .gte('day', cutoff)
+          .order('day', { ascending: false })
+          .limit(postIds.length * DAILY_SERIES_MAX_DAYS_PER_POST);
+        if (error) throw new Error(`daily metrics lookup failed: ${error.message}`);
+        const byKey = new Map<string, StoredDailyTotals>();
+        for (const row of Array.isArray(data) ? (data as Array<Record<string, unknown>>) : []) {
+          if (typeof row.post_id !== 'string' || typeof row.provider !== 'string') continue;
+          if (typeof row.external_id !== 'string' || typeof row.day !== 'string') continue;
+          const key = `${row.post_id}:${row.provider}:${row.external_id}`;
+          let entry = byKey.get(key);
+          if (entry === undefined) {
+            entry = { postId: row.post_id, provider: row.provider, externalId: row.external_id, days: [] };
+            byKey.set(key, entry);
+          }
+          const point: DailyTotalsPoint = {
+            date: row.day,
+            views: numericOrNull(row.views),
+            likes: numericOrNull(row.likes),
+            comments: numericOrNull(row.comments),
+          };
+          entry.days.push(point);
         }
-        const point: DailyTotalsPoint = {
-          date: row.day,
-          views: numericOrNull(row.views),
-          likes: numericOrNull(row.likes),
-          comments: numericOrNull(row.comments),
-        };
-        entry.days.push(point);
-      }
-      return [...byKey.values()];
-    },
-  }, userId, posts);
+        return [...byKey.values()];
+      },
+    }, userId, posts);
+  } catch (error) {
+    logger.warn('[metrics-live] counter series unavailable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return [];
+  }
 }

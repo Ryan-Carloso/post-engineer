@@ -259,6 +259,23 @@ describe('counterSeriesFor', () => {
     ]);
   });
 
+  it('answers an empty series, and logs, when the snapshot read fails', async () => {
+    const { client } = fakeClient({
+      post_metrics_latest: { data: [], error: null },
+      post_metrics_snapshots: { data: null, error: { message: 'relation missing' } },
+    });
+    const series = await counterSeriesFor(client, 'user-1', [
+      {
+        id: 'ig-post', personaId: PERSONA, publishedAt: '2026-12-01T00:00:00.000Z',
+        outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: 'ig-postext' }],
+      },
+    ], { refresh: 'background' });
+    expect(series).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith('[metrics-live] counter series unavailable', {
+      error: 'daily metrics lookup failed: relation missing',
+    });
+  });
+
   it('reads the snapshots newest first so a capped read keeps the newest days', async () => {
     const orderCalls: Array<{ table: string; column: string; options: unknown }> = [];
     const tables: Record<string, Result> = {
