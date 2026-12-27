@@ -64,7 +64,7 @@ describe('linkedin — timeouts de saída', () => {
 
     await uploadToCompletion(
       createLinkedInResumableUpload({ accessToken: 'at-1', ownerUrn: 'urn:li:person:1', contentType: 'video/mp4' }),
-      new Uint8Array([1]),
+      new Blob([new Uint8Array([1])]),
     );
 
     expect(timeoutSpy).toHaveBeenCalledWith(120_000);

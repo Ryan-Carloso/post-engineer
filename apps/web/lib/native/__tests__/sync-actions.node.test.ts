@@ -9,6 +9,7 @@ vi.mock('@/lib/native/sync-store', () => ({
   loadNativeSyncSlot: vi.fn(),
   loadNativeSyncSlotsOfSchedule: vi.fn(),
   loadNativeSyncSlotsOfAccount: vi.fn(),
+  loadLiveNativeSlotIds: vi.fn(),
   nativeSyncDeps: vi.fn(),
 }));
 
@@ -28,6 +29,7 @@ import type { NativeSyncDeps, NativeSyncSlot } from '@/lib/native/sync';
 import type { NativeAdapter, NativeEdit, NativeTarget } from '@/lib/native/adapter';
 import type { NativeNetwork, NativeResult } from '@/lib/native/types';
 import {
+  loadLiveNativeSlotIds,
   loadNativeSyncSlot,
   loadNativeSyncSlotsOfAccount,
   loadNativeSyncSlotsOfSchedule,
@@ -211,16 +213,47 @@ describe('cancelNativeOnSchedule', () => {
     expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
-  it('walks every schedule of a persona', async () => {
-    harness();
-    vi.mocked(loadNativeSyncSlotsOfSchedule).mockImplementation(async (_client, scheduleId) =>
-      scheduleId === 's1' ? [slotOf('slot-1')] : [slotOf('slot-2')],
-    );
+});
 
-    expect(await cancelNativeOnSchedules(ROUTE, ['s1', 's2'], 'user-1')).toBeNull();
-    expect(loadNativeSyncSlotsOfSchedule).toHaveBeenCalledTimes(2);
+describe('cancelNativeOnSchedules', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(loadNativeSyncSlot).mockImplementation(async (_client, slotId) => slotOf(slotId));
+  });
+
+  it('clears every item still on a network and re-reads each slot right before its cancel', async () => {
+    const recording = harness();
+    vi.mocked(loadLiveNativeSlotIds).mockResolvedValue(['slot-1', 'slot-2']);
+
+    expect(await cancelNativeOnSchedules(ROUTE, ['s1', 's2', 's3'], 'user-1')).toBeNull();
+    expect(loadLiveNativeSlotIds).toHaveBeenCalledWith(expect.anything(), ['s1', 's2', 's3'], 'user-1');
+    expect(vi.mocked(loadNativeSyncSlot).mock.calls.map((call) => call.slice(1))).toEqual([
+      ['slot-1', 'user-1'],
+      ['slot-2', 'user-1'],
+    ]);
+    expect(recording.removes).toHaveLength(2);
+    expect(recording.saved).toEqual(['slot-1', 'slot-2']);
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-2');
+  });
+
+  it('stops at the first slot it cannot clear and answers with the refusal', async () => {
+    const recording = harness({ remove: { ok: false, code: 'transient', message: 'Fanvue timed out' } });
+    vi.mocked(loadLiveNativeSlotIds).mockResolvedValue(['slot-1', 'slot-2']);
+
+    const response = await cancelNativeOnSchedules(ROUTE, ['s1', 's2'], 'user-1');
+
+    expect(response?.status).toBe(409);
+    expect(recording.removes).toHaveLength(1);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
+  });
+
+  it('reads no slot when nothing of the persona is on a network', async () => {
+    harness();
+    vi.mocked(loadLiveNativeSlotIds).mockResolvedValue([]);
+
+    expect(await cancelNativeOnSchedules(ROUTE, ['s1'], 'user-1')).toBeNull();
+    expect(loadNativeSyncSlot).not.toHaveBeenCalled();
   });
 });
 

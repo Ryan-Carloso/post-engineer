@@ -177,6 +177,7 @@ describe('posts get images', () => {
       slotAt: '2026-11-07T00:00:00Z',
       status: 'published',
       title: 'Gym',
+      description: null,
       error: null,
       publishedAt: '2026-11-07T00:01:00Z',
       publishLinks: [],
@@ -211,6 +212,7 @@ describe('posts get images', () => {
       publishMode: 'scheduled',
     },
     persona: null,
+    prompt: null,
     script: null,
     metrics: [],
   };

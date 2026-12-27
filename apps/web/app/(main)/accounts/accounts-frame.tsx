@@ -1,15 +1,14 @@
 'use client';
 
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { MetaNotice } from '@/components/ui/meta-notice';
 import { useI18n } from '@/lib/i18n/provider';
-import { AccountsHeader } from './accounts-header';
 
-export function AccountsFrame({ children, sectionRef }: { children: ReactNode; sectionRef?: RefObject<HTMLElement | null> }): ReactNode {
+export function AccountsFrame({ children }: { children: ReactNode }): ReactNode {
   const { t } = useI18n();
   return (
-    <section ref={sectionRef} id="networks" className="scroll-mt-24 space-y-6">
-      <AccountsHeader />
+    <section className="space-y-6">
+      <h2 className="text-2xl font-semibold tracking-tight text-ink">{t('accounts.title')}</h2>
       {children}
       <MetaNotice testId="meta-restricted-notice" title={t('accounts.metaRestrictedTitle')} message={t('accounts.metaRestrictedHint')} />
     </section>

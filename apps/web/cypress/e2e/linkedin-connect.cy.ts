@@ -1,6 +1,9 @@
+import { missingNetwork, mockPersonaWithoutNetworks } from '../support/persona-network';
+
 describe('LinkedIn — accounts page section', () => {
   beforeEach(() => {
     cy.loginE2EUser();
+    mockPersonaWithoutNetworks();
 
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
@@ -8,23 +11,10 @@ describe('LinkedIn — accounts page section', () => {
     }).as('getAccounts');
   });
 
-  function visitAccountsLinkedInSection(): void {
+  it('offers LinkedIn to the persona that does not have it', () => {
     cy.visit('/accounts');
-    cy.contains('section', 'LinkedIn', { timeout: 10_000 })
-      .scrollIntoView()
-      .should('be.visible');
-  }
-
-  it('shows the LinkedIn section with the OAuth connect button', () => {
-    visitAccountsLinkedInSection();
-
-    cy.contains('section', 'LinkedIn').within(() => {
-      cy.contains('páginas').should('exist');
-      cy.get('button[aria-label="Conectar uma conta"]')
-        .scrollIntoView()
-        .should('be.visible')
-        .and('not.be.disabled');
-    });
+    cy.wait('@getAccounts');
+    cy.get('button[aria-label="Adicionar LinkedIn a Ana"]').scrollIntoView().should('be.visible').and('not.be.disabled');
   });
 
   it('start OAuth calls /api/linkedin-auth/start and surfaces missing-credentials error', () => {
@@ -36,15 +26,11 @@ describe('LinkedIn — accounts page section', () => {
       },
     }).as('linkedinStart');
 
-    visitAccountsLinkedInSection();
-
-    cy.contains('section', 'LinkedIn').within(() => {
-      cy.get('button[aria-label="Conectar uma conta"]').scrollIntoView().click();
-    });
+    cy.visit('/accounts');
+    cy.wait('@getAccounts');
+    missingNetwork('LinkedIn').click();
     cy.wait('@linkedinStart');
-    cy.contains('section', 'LinkedIn').within(() => {
-      cy.contains('LinkedIn credentials are not configured').should('be.visible');
-    });
+    cy.contains('LinkedIn credentials are not configured').should('be.visible');
   });
 });
 

@@ -26,7 +26,7 @@ import type { AccountOutcome } from '@/lib/publisher/types';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 
 const EDITABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync'];
-const CANCELLABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync', 'unknown'];
+export const CANCELLABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync', 'unknown'];
 const HARD_FAILURES: readonly NativeFailureCode[] = ['transient', 'unauthorized'];
 const REASON_MAX_CHARS = 200;
 
@@ -280,7 +280,13 @@ export async function syncNativeEdit(
   const applied: AppliedEdit[] = [];
   for (const outcome of natives) {
     const attempt = await applyEdit(outcome, slot, plan, now, deps);
-    if (!attempt.ok) return { ok: false, refusal: attempt.refusal };
+    if (!attempt.ok) {
+      if (applied.length > 0) {
+        for (const item of applied) commitEdit(item, slot, plan, now);
+        await deps.saveOutcomes(slot.id, slot.outcomes);
+      }
+      return { ok: false, refusal: attempt.refusal };
+    }
     applied.push(attempt.value);
   }
   for (const item of applied) commitEdit(item, slot, plan, now);

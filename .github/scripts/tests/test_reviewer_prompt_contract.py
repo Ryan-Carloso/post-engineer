@@ -74,7 +74,9 @@ def test_no_tools_prompt_has_no_tool_instructions():
         assert phrase not in text
 
 
-def test_chunk_retry_gets_a_second_varied_attempt():
+def test_chunk_retry_is_a_single_ten_minute_attempt():
     text = CHUNKED.read_text()
-    assert "returned empty output" in text
+    assert "for attempt in 1; do" in text
+    assert '"10m" "0" "reviewer-notools"' in text
+    assert "returned empty output" not in text
     assert "review-prompt-notools.md" in text

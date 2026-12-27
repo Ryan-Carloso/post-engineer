@@ -5,7 +5,7 @@ import type { YouTubeVideoMetadata } from '@/lib/youtube';
 
 const SESSION_URI = 'https://upload.example/youtube/session-1';
 const PUBLISH_AT = '2027-02-01T10:30:00.000Z';
-const BYTES = new Uint8Array([1, 2, 3]);
+const BYTES = new Blob([new Uint8Array([1, 2, 3])]);
 
 const METADATA: YouTubeVideoMetadata = {
   snippet: { title: 'Title', description: 'Description', tags: ['tag'], categoryId: '28' },

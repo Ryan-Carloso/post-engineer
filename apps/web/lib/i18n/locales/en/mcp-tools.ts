@@ -12,7 +12,7 @@ export const mcpToolDescEn = {
   toolDescToolConfigWrite: 'Save the search and stock tool setup',
   toolDescLive: 'Your live multistream session: destination status, links and errors — stream keys are never shown',
   toolDescLiveWrite: 'Create or end a live on YouTube, Facebook and Kick; the runner gets the connections by pairing code',
-  toolDescSchedules: 'Your publishing schedules: the recurring rules and one post in full',
+  toolDescSchedules: 'Your publishing schedules, newest first: the recurring rules and one post in full',
   toolDescSchedulesWrite: 'Change a post: cancel a schedule (with a preview), retitle, retry, replace the media, resync and tag a YouTube thumbnail',
   toolDescPosts: 'Your upcoming and published posts',
   toolDescInsights: 'Post metrics, YouTube retention curves and publish failures',

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 
-export const WHOP_API_VERSION_DATE = '2026-12-25';
+export const WHOP_API_VERSION_DATE = '2026-12-23';
 export const WHOP_API_BASE = 'https://api.whop.com/api/v1';
 export const WHOP_OAUTH_SCOPES = [
   'openid',

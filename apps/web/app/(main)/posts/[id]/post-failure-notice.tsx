@@ -16,7 +16,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { FAILED_MEDIA_RETENTION_DAYS } from '@/lib/publisher/media-retention';
 import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import { providerLabel, type PublishProviderFailure, type PublishUserNotice } from '@/lib/publish-user-notice';
-import { NEW_POST_HREF } from '../day-section';
+import { NEW_POST_HREF } from '../new-post-href';
 import { PublishAccountNotices } from '../publish-user-notice';
 import { markedFailureField } from './post-editor';
 

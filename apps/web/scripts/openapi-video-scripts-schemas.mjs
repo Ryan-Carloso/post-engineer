@@ -3,6 +3,11 @@ import {
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_LIST_LIMIT,
   VIDEO_SCRIPT_NOTE_MAX,
+  VIDEO_SCRIPT_SOURCE_EXCERPT_MAX,
+  VIDEO_SCRIPT_SOURCE_EXCERPT_MIN,
+  VIDEO_SCRIPT_SOURCE_TITLE_MAX,
+  VIDEO_SCRIPT_SOURCE_URL_MAX,
+  VIDEO_SCRIPT_SOURCES_MAX,
   VIDEO_SCRIPT_STATUSES,
   VIDEO_SCRIPT_TITLE_MAX,
 } from '../../../shared/contracts/video-scripts-limits.ts';
@@ -13,6 +18,15 @@ export function videoScriptOperationSchemas({ success, object, str }) {
   const nullableTime = { type: 'string', format: 'date-time', nullable: true };
   const bounded = (max) => ({ type: 'string', minLength: 1, maxLength: max });
   const note = { ...bounded(VIDEO_SCRIPT_NOTE_MAX), description: 'Optional reason.' };
+  const source = object(
+    {
+      url: { type: 'string', format: 'uri', minLength: 1, maxLength: VIDEO_SCRIPT_SOURCE_URL_MAX, description: 'Source URL: https only, no credentials.' },
+      title: bounded(VIDEO_SCRIPT_SOURCE_TITLE_MAX),
+      excerpt: { type: 'string', minLength: VIDEO_SCRIPT_SOURCE_EXCERPT_MIN, maxLength: VIDEO_SCRIPT_SOURCE_EXCERPT_MAX },
+    },
+    ['url', 'title', 'excerpt'],
+  );
+  const sources = { type: 'array', minItems: 1, maxItems: VIDEO_SCRIPT_SOURCES_MAX, items: source };
   const scriptFields = {
     id: uuid,
     personaId: uuid,
@@ -22,6 +36,8 @@ export function videoScriptOperationSchemas({ success, object, str }) {
     hook: str,
     body: str,
     scene,
+    sources,
+    sourcesVerifiedAt: { ...nullableTime },
     status: { type: 'string', enum: [...VIDEO_SCRIPT_STATUSES] },
     releaseNote: { type: 'string', nullable: true },
     createdAt: { type: 'string', format: 'date-time' },
@@ -44,6 +60,10 @@ export function videoScriptOperationSchemas({ success, object, str }) {
   return {
     'GET /api/scripts': {
       description: `Lists your video scripts, newest first, at most ${VIDEO_SCRIPT_LIST_LIMIT} (truncated says when there are more). Optional query: status, personaId.`,
+      query: [
+        { name: 'status', required: false, enum: [...VIDEO_SCRIPT_STATUSES], description: 'Only scripts in this status.' },
+        { name: 'personaId', required: false, format: 'uuid', description: 'Only scripts of this persona.' },
+      ],
       response: success({ scripts: { type: 'array', items: script }, truncated: { type: 'boolean' } }),
     },
     'POST /api/scripts': {
@@ -58,13 +78,14 @@ export function videoScriptOperationSchemas({ success, object, str }) {
             hook: bounded(VIDEO_SCRIPT_HOOK_MAX),
             body: bounded(VIDEO_SCRIPT_BODY_MAX),
             scene,
+            sources,
           },
-          ['personaId', 'title', 'hook', 'body', 'scene'],
+          ['personaId', 'title', 'hook', 'body', 'scene', 'sources'],
         ),
         additionalProperties: false,
       },
       response: success({ script }),
-      extraResponses: { 400: 'promptVersionId and promptRef sent together.', 404: 'Unknown persona or promptVersionId.' },
+      extraResponses: { 201: 'Script saved.', 400: 'promptVersionId and promptRef sent together.', 404: 'Unknown persona or promptVersionId.' },
     },
     'GET /api/scripts/[id]': {
       description: 'Reads one script with its image prompt.',

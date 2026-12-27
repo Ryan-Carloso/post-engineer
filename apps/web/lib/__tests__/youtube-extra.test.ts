@@ -91,8 +91,8 @@ describe('youtube uploadYouTubeVideo with File', () => {
     const startHeaders = (fetchMock.mock.calls[0] as [string, RequestInit])[1].headers as Record<string, string>;
     expect(startHeaders['X-Upload-Content-Type']).toBe('video/quicktime');
     expect(startHeaders['X-Upload-Content-Length']).toBe('3');
-    const sent = (fetchMock.mock.calls[1] as [string, RequestInit])[1].body as Uint8Array;
-    expect([...sent]).toEqual([1, 2, 3]);
+    const sent = (fetchMock.mock.calls[1] as [string, RequestInit])[1].body as Blob;
+    expect([...new Uint8Array(await sent.arrayBuffer())]).toEqual([1, 2, 3]);
   });
 });
 

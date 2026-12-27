@@ -1,18 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FilterX } from 'lucide-react';
-import { useSchedulesQuery, usePersonaListQuery, type ScheduleConfig, type ScheduledSlot } from '@/lib/api';
+import { usePersonaListQuery, type ScheduledSlot } from '@/lib/api';
 import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useUrlState } from '@/hooks/use-url-state';
-import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useI18n } from '@/lib/i18n/provider';
-import { PROVIDER_LABELS, accountOption, type AccountOption } from '@/lib/account-options';
+import { PROVIDER_LABELS } from '@/lib/account-options';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { resolveSlotAccounts } from './post-card';
-import { PostRow } from './post-row';
+import PersonaAvatar from '@/components/persona-avatar';
+import { personaRing } from './slot-persona';
 import type { PersonaPhoto } from './calendar-days';
 import {
   CALENDAR_GROUP_KEY,
@@ -26,26 +25,16 @@ type ProviderFilter = 'all' | SocialProvider;
 export const POSTS_NO_PERSONA = '^@none';
 
 export interface PostJoins {
-  scheduleById: Map<string, ScheduleConfig>;
   personaNameById: Map<string, string>;
   personaPhotoById: Map<string, PersonaPhoto>;
-  accountOptions: AccountOption[];
   isLoading: boolean;
   isError: boolean;
-  accountsLoading: boolean;
-  accountsError: boolean;
   refetch: () => void;
 }
 
-export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean } = {}): PostJoins {
-  const schedulesQuery = useSchedulesQuery();
+export function usePostJoins(): PostJoins {
   const personasQuery = usePersonaListQuery();
-  const accountsQuery = useSocialAccountsQueryWhenEnabled(withAccounts);
 
-  const scheduleById = useMemo(
-    () => new Map((schedulesQuery.data ?? []).map((schedule) => [schedule.id, schedule])),
-    [schedulesQuery.data],
-  );
   const personaNameById = useMemo(
     () => new Map((personasQuery.data ?? []).map((persona) => [persona.id, persona.name])),
     [personasQuery.data],
@@ -60,45 +49,38 @@ export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean }
       ),
     [personasQuery.data],
   );
-  const accountOptions: AccountOption[] = useMemo(
-    () => (accountsQuery.data?.accounts ?? []).map(accountOption),
-    [accountsQuery.data],
-  );
-  const { refetch: refetchSchedules } = schedulesQuery;
   const { refetch: refetchPersonas } = personasQuery;
-  const { refetch: refetchAccounts } = accountsQuery;
   const refetch = useCallback(() => {
-    void refetchSchedules();
     void refetchPersonas();
-    void refetchAccounts();
-  }, [refetchSchedules, refetchPersonas, refetchAccounts]);
+  }, [refetchPersonas]);
 
   return {
-    scheduleById,
     personaNameById,
     personaPhotoById,
-    accountOptions,
-    isLoading: schedulesQuery.isLoading || personasQuery.isLoading,
-    isError: schedulesQuery.isError || personasQuery.isError,
-    accountsLoading: accountsQuery.isLoading,
-    accountsError: accountsQuery.isError,
+    isLoading: personasQuery.isLoading,
+    isError: personasQuery.isError,
     refetch,
   };
 }
 
 export function useJoinsCoverSlots(slots: ScheduledSlot[] | undefined, joins: PostJoins): void {
-  const { scheduleById, isLoading, isError, refetch } = joins;
+  const { personaNameById, isLoading, isError, refetch } = joins;
+  const askedPersonaIds = useRef(new Set<string>());
   useEffect(() => {
     if (slots === undefined || isLoading || isError) return;
-    if (slots.some((slot) => !scheduleById.has(slot.scheduleId))) refetch();
-  }, [slots, scheduleById, isLoading, isError, refetch]);
+    const unknownIds = slots
+      .map((slot) => slot.schedule?.personaId)
+      .filter((id): id is string => typeof id === 'string' && !personaNameById.has(id) && !askedPersonaIds.current.has(id));
+    if (unknownIds.length === 0) return;
+    for (const id of unknownIds) askedPersonaIds.current.add(id);
+    refetch();
+  }, [slots, personaNameById, isLoading, isError, refetch]);
 }
 
 export interface PostFilters {
   provider: ProviderFilter;
   persona: string;
   status: PostStatusFilter;
-  personas: { id: string; name: string }[];
   hasActiveFilter: boolean;
   setProvider: (next: ProviderFilter) => void;
   setPersona: (next: string) => void;
@@ -107,8 +89,7 @@ export interface PostFilters {
   passes: (slot: ScheduledSlot) => boolean;
 }
 
-export function usePostFilters(joins: PostJoins): PostFilters {
-  const { scheduleById, personaNameById } = joins;
+export function usePostFilters(): PostFilters {
   const url = useUrlState();
   const providerParam = url.get('provider');
   const provider: ProviderFilter = providerParam !== null && isSocialProvider(providerParam) ? providerParam : 'all';
@@ -124,13 +105,9 @@ export function usePostFilters(joins: PostJoins): PostFilters {
   const setStatus = useCallback((next: PostStatusFilter): void => {
     url.setParam('status', next === 'all' ? null : next);
   }, [url]);
-  const personas = useMemo(
-    () => [...personaNameById.entries()].map(([id, name]) => ({ id, name })),
-    [personaNameById],
-  );
   const passes = useCallback(
     (slot: ScheduledSlot): boolean => {
-      const schedule = scheduleById.get(slot.scheduleId);
+      const { schedule } = slot;
       if (!schedule) return false;
       if (status !== 'all' && calendarGroupOf(slot.status) !== status) return false;
       if (provider !== 'all' && !schedule.providers.includes(provider)) return false;
@@ -138,13 +115,13 @@ export function usePostFilters(joins: PostJoins): PostFilters {
       if (persona !== 'all' && schedule.personaId !== persona) return false;
       return true;
     },
-    [scheduleById, provider, persona, status],
+    [provider, persona, status],
   );
   const clear = useCallback((): void => {
     url.setParams({ provider: null, persona: null, status: null });
   }, [url]);
   const hasActiveFilter = provider !== 'all' || persona !== 'all' || status !== 'all';
-  return { provider, persona, status, personas, hasActiveFilter, setProvider, setPersona, setStatus, clear, passes };
+  return { provider, persona, status, hasActiveFilter, setProvider, setPersona, setStatus, clear, passes };
 }
 
 const TRIGGER_CLASS =
@@ -152,6 +129,40 @@ const TRIGGER_CLASS =
 const SELECT_DISABLED_CLASS = 'border-line bg-sunken/90 text-muted-foreground saturate-50';
 const SELECT_CHEVRON_HIDDEN_CLASS = '[&>svg]:hidden';
 const SELECT_ACTIVE_CLASS = 'border-primary bg-info-soft ring-1 ring-primary';
+
+export function PersonaChips({ joins, hasNoPersona, selected, onSelect }: { joins: PostJoins; hasNoPersona: boolean; selected: string; onSelect: (id: string) => void }) {
+  const { t } = useI18n();
+  const personaIds = [...joins.personaPhotoById.keys()];
+  if (personaIds.length + (hasNoPersona ? 1 : 0) < 2) return null;
+  const chipClass = (active: boolean): string => cn(
+    'h-11 shrink-0 gap-3 rounded-full border px-4 text-sm font-medium',
+    active ? 'border-ink bg-card text-ink' : 'border-transparent bg-sunken text-muted-text hover:text-ink',
+  );
+  return (
+    <div role="group" aria-label={t('home.personaFilter')} className="-mx-4 flex scrollbar-none gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+      <Button type="button" variant="ghost" aria-pressed={selected === 'all'} onClick={() => onSelect('all')} className={chipClass(selected === 'all')}>
+        {t('home.allPersonas')}
+      </Button>
+      {[...joins.personaPhotoById].map(([id, persona]) => (
+        <Button key={id} type="button" variant="ghost" aria-pressed={selected === id} onClick={() => onSelect(id)} className={cn(chipClass(selected === id), 'pl-2.5')}>
+          <PersonaAvatar
+            name={persona.name}
+            avatarUrl={persona.avatarUrl}
+            photoUrl={persona.photoUrl}
+            size={26}
+            className={cn('ring-2 ring-offset-1 ring-offset-card [&_span]:text-xs', personaRing(personaIds, id))}
+          />
+          {persona.name}
+        </Button>
+      ))}
+      {hasNoPersona && (
+        <Button type="button" variant="ghost" aria-pressed={selected === POSTS_NO_PERSONA} onClick={() => onSelect(POSTS_NO_PERSONA)} className={chipClass(selected === POSTS_NO_PERSONA)}>
+          {t('posts.noPersona')}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export function PostFiltersBar({
   filters,
@@ -167,30 +178,11 @@ export function PostFiltersBar({
   return (
     <div
       className={cn(
-        'mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center',
+        'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center',
         unavailable && 'pointer-events-none',
       )}
       aria-disabled={unavailable ? true : undefined}
     >
-      <SelectField
-        id="posts-filter-persona"
-        aria-label={t('posts.filterPersona')}
-        value={filters.persona}
-        disabled={inert}
-        onValueChange={filters.setPersona}
-        options={[
-          { value: 'all', label: t('posts.allPersonas') },
-          ...filters.personas.map((item) => ({ value: item.id, label: item.name })),
-          { value: POSTS_NO_PERSONA, label: t('posts.noPersona') },
-        ]}
-        className={cn(
-          TRIGGER_CLASS,
-          'col-span-2',
-          filters.persona !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
-          inert && SELECT_DISABLED_CLASS,
-          inert && SELECT_CHEVRON_HIDDEN_CLASS,
-        )}
-      />
       <SelectField
         id="posts-filter-provider"
         aria-label={t('posts.filterProvider')}
@@ -238,21 +230,5 @@ export function PostFiltersBar({
         </Button>
       )}
     </div>
-  );
-}
-
-export function SlotCard({ slot, joins, timeOnly = false }: { slot: ScheduledSlot; joins: PostJoins; timeOnly?: boolean }) {
-  const { t, locale } = useI18n();
-  const schedule = joins.scheduleById.get(slot.scheduleId);
-  const personaId = schedule?.personaId ?? null;
-  const personaName = personaId === null ? t('posts.noPersona') : joins.personaNameById.get(personaId) ?? t('posts.personaFallback');
-  return (
-    <PostRow
-      slot={slot}
-      personaName={personaName}
-      accounts={resolveSlotAccounts(schedule, joins.accountOptions)}
-      locale={locale}
-      timeOnly={timeOnly}
-    />
   );
 }

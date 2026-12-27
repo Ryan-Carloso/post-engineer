@@ -1,6 +1,6 @@
 'use client';
 
-import { ViewTransition, useState, type ReactNode } from 'react';
+import { ViewTransition, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -32,9 +32,18 @@ import {
 import { DeletePersonaModal } from '../delete-persona-modal';
 import { PersonaResults } from './persona-results';
 
-export function PersonaKit({ personaId }: { personaId: string }) {
+export function PersonaKit({ personaId, openWhop = false }: { personaId: string; openWhop?: boolean }) {
   const { methods, personasQuery, editingPersona } = usePersonaEditForm(personaId);
   const { t } = useI18n();
+  const personaLoaded = editingPersona !== undefined;
+
+  useEffect(() => {
+    if (!openWhop || !personaLoaded) return;
+    const section = document.getElementById('persona-whop');
+    if (section !== null && typeof section.scrollIntoView === 'function') {
+      section.scrollIntoView({ block: 'start' });
+    }
+  }, [openWhop, personaLoaded]);
 
   if (personasQuery.isError) {
     return <PersonaPageError onRetry={async () => { await personasQuery.refetch(); }} isRetrying={personasQuery.isFetching} />;
@@ -63,7 +72,7 @@ export function PersonaKit({ personaId }: { personaId: string }) {
               <Disclosure title={t('personaKit.voice')} testId="persona-voice">
                 <PersonaBibleSection key={personaId} personaId={personaId} />
               </Disclosure>
-              <Disclosure title={t('personaKit.whop')} testId="persona-whop">
+              <Disclosure title={t('personaKit.whop')} testId="persona-whop" open={openWhop || undefined}>
                 <PersonaWhopSection key={personaId} personaId={personaId} />
               </Disclosure>
             </div>
@@ -96,7 +105,7 @@ function PersonaHeader({ persona }: { persona: PersonaRecord }) {
 
 function Disclosure({ title, testId, open, children }: { title: string; testId: string; open?: boolean; children: ReactNode }) {
   return (
-    <details data-testid={testId} open={open} className="group/details">
+    <details id={testId} data-testid={testId} open={open} className="group/details">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-sunken px-5 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
         {title}
         <ChevronDown aria-hidden className="size-5 text-muted-text transition-transform group-open/details:rotate-180" />
@@ -110,7 +119,7 @@ function PersonaProfile() {
   const { t } = useI18n();
   const { formState: { errors } } = useFormContext();
   const result = usePersonaStore((s) => s.result);
-  const needsName = Boolean(errors.name) || (result?.success === false && result.error === t('persona.errName'));
+  const needsName = Boolean(errors.name) || (result?.success === false && result.code === 'PERSONA_NAME_REQUIRED');
   return (
     <Disclosure title={t('personaKit.profile')} testId="persona-profile" open={needsName || undefined}>
       <Card as="section" className="space-y-6">
@@ -141,7 +150,7 @@ function PersonaSaveBar({ persona }: { persona: PersonaRecord }) {
       <p role="status" data-testid="persona-kit-saved" className="mt-6 text-center text-sm font-medium text-success">{t('personaKit.saved')}</p>
     ) : null;
   }
-  const accountError = result?.success === false && result.error === t('publishing.mustSelectAccount');
+  const accountError = result?.success === false && result.code === 'PERSONA_ACCOUNT_REQUIRED';
   return (
     <div data-testid="persona-save-bar" className="sticky bottom-24 z-20 mt-6 md:bottom-6">
       <Card padding="none" className="flex flex-wrap items-center justify-between gap-3 py-3 pr-3 pl-5 shadow-lg">

@@ -107,7 +107,7 @@ async function restart<S extends ResumableStateBase, R>(
 
 interface DriveContext<S extends ResumableStateBase, R> {
   protocol: ResumableProtocol<S, R>;
-  bytes: Uint8Array;
+  bytes: Blob;
   clock: HopClock;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
@@ -230,7 +230,7 @@ export function createResumableUpload<S extends ResumableStateBase, R>(
     async continue(state, bytes, deadline) {
       const clock = hopClock(deadline, now);
       const context: DriveContext<S, R> = { protocol, bytes, clock, now, sleep, chunkTimeoutMs };
-      if (bytes.length !== protocol.totalOf(state)) {
+      if (bytes.size !== protocol.totalOf(state)) {
         const fresh = await protocol.start(bytes, clock.signal(START_TIMEOUT_MS));
         freshStates.add(fresh);
         return drive(context, fresh);
@@ -243,7 +243,7 @@ export function createResumableUpload<S extends ResumableStateBase, R>(
 export async function stepUpload<S, R>(
   upload: ResumableUpload<S, R>,
   state: S | undefined,
-  bytes: Uint8Array,
+  bytes: Blob,
   deadline?: UploadDeadline,
 ): Promise<ResumableStep<S, R>> {
   if (state !== undefined) return upload.continue(state, bytes, deadline);
@@ -252,7 +252,7 @@ export async function stepUpload<S, R>(
 
 export async function uploadToCompletion<S, R>(
   upload: ResumableUpload<S, R>,
-  bytes: Uint8Array,
+  bytes: Blob,
   deadline?: UploadDeadline,
 ): Promise<R> {
   const step = await stepUpload(upload, undefined, bytes, deadline);

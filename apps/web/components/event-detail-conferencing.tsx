@@ -313,9 +313,12 @@ export function EventDetailConferencing<
 
   const copyLink = () => {
     if (!conference) return;
-    void navigator.clipboard?.writeText(conference.url).then(() => {
-      setCopied(true);
-    });
+    const write = navigator.clipboard?.writeText(conference.url);
+    if (write === undefined) return;
+    void write.then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
   };
 
   const shown = pendingOption ?? preview;

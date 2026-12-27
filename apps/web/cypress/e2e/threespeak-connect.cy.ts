@@ -1,6 +1,9 @@
+import { missingNetwork, mockPersonaWithoutNetworks } from '../support/persona-network';
+
 describe('3Speak — conectar conta na página de contas', () => {
   beforeEach(() => {
     cy.loginE2EUser();
+    mockPersonaWithoutNetworks();
 
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
@@ -9,12 +12,9 @@ describe('3Speak — conectar conta na página de contas', () => {
   });
 
   function openConnectDialog(accountsConnected = false): void {
-    const label = accountsConnected ? '+ Conectar outra conta' : 'Conectar uma conta';
     cy.visit('/accounts');
     cy.wait(accountsConnected ? '@getAccountsThreespeak' : '@getAccounts');
-    cy.contains('section', '3Speak').within(() => {
-      cy.get(`button[aria-label="${label}"]`).click();
-    });
+    missingNetwork('3Speak').click();
     cy.get('[role="dialog"]').should('be.visible');
   }
 
@@ -80,9 +80,7 @@ describe('3Speak — conectar conta na página de contas', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('section', '3Speak').within(() => {
-      cy.get('button[aria-label="Conectar uma conta"]').click();
-    });
+    missingNetwork('3Speak').click();
     cy.get('[role="dialog"]').should('be.visible');
 
     cy.get('[data-testid="threespeak-handle-input"]').type('alice');

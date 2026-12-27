@@ -116,15 +116,18 @@ export default function MyPromptsSection(): React.ReactElement {
   const closeForm = (): void => {
     setForm(null);
     setFailure(null);
+    copier.clearFailure();
   };
 
   const openNew = (): void => {
     setFailure(null);
+    copier.clearFailure();
     setForm({ mode: 'new' });
   };
 
   const openEdit = async (prompt: PromptSummary): Promise<void> => {
     setFailure(null);
+    copier.clearFailure();
     setLoadingSlug(prompt.slug);
     const result = await fetchPrompt(prompt.slug);
     setLoadingSlug(null);

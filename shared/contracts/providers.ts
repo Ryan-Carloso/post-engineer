@@ -190,7 +190,7 @@ export const RESUMABLE_UPLOAD_PROVIDERS = ['youtube', 'linkedin', '3speak'] as c
 export const COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const satisfies readonly SocialProvider[];
 export type CommentProvider = (typeof COMMENT_PROVIDERS)[number];
 
-export const FIRST_COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads'] as const;
+export const FIRST_COMMENT_PROVIDERS = COMMENT_PROVIDERS;
 
 export function postsFirstComment(provider: string): boolean {
   return (FIRST_COMMENT_PROVIDERS as readonly string[]).includes(provider);
@@ -242,6 +242,8 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   devto: 'devto_account_ids',
   hashnode: 'hashnode_account_ids',
 } as const satisfies Record<SocialProvider, string>;
+
+export const NULLABLE_ACCOUNT_ID_PROVIDERS = ['tumblr', 'wordpress', 'blogger', 'mastodon', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
 
 export const MEDIA_KINDS = ['image', 'video'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
