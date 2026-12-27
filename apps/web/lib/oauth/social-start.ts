@@ -7,6 +7,7 @@ import { oauthRedirectEnvName, resolveOAuthRedirectUri } from '@/lib/oauth-utils
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { markApiErrorReported } from '@/lib/api-error-reporting';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { missingOAuthEnvVars } from '@/lib/oauth-provider-configured';
 import {
   PROVIDER_CONNECT_REQUIREMENT,
@@ -17,8 +18,6 @@ import {
 export interface SocialOAuthApp {
   provider: OAuthConnectProvider;
 }
-
-const PROVIDER_NOT_CONFIGURED_CODE = 'provider_not_configured';
 
 function notConfiguredResponse(
   request: NextRequest,
@@ -31,7 +30,7 @@ function notConfiguredResponse(
   const route = `GET ${request.nextUrl.pathname}`;
   return apiErrorResponse(409, message, {
     route,
-    code: PROVIDER_NOT_CONFIGURED_CODE,
+    code: ERROR_CODES.PROVIDER_NOT_CONFIGURED,
     extra: { provider },
     metadata: { provider, user_id: userId, missing_env_vars: missingEnvVars },
   });

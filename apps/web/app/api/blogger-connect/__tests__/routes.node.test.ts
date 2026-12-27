@@ -162,7 +162,7 @@ describe('GET /api/blogger-connect/start', () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: string; code: string; provider: string };
     expect(body.error).toBe('Blogger is not configured on this server yet.');
-    expect(body.code).toBe('provider_not_configured');
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('blogger');
     vi.unstubAllEnvs();
   });

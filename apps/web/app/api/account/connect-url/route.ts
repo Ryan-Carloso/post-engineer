@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { apiErrorResponse } from '@/lib/api-error';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { oauthRedirectEnvName, resolveOAuthRedirectUri } from '@/lib/oauth-utils';
@@ -34,7 +35,7 @@ export const CONNECT_URL_ERRORS = {
   DEVTO_REQUIRES_API_KEY: 'devto_requires_api_key',
   HASHNODE_REQUIRES_PERSONAL_ACCESS_TOKEN: 'hashnode_requires_personal_access_token',
   INVALID_PROVIDER: 'invalid_provider',
-  PROVIDER_NOT_CONFIGURED: 'provider_not_configured',
+  PROVIDER_NOT_CONFIGURED: ERROR_CODES.PROVIDER_NOT_CONFIGURED,
   STATE_STORE_FAILED: 'state_store_failed',
   INTERNAL_ERROR: 'internal_error',
 } as const;
@@ -68,9 +69,11 @@ function errorResponse(
 
 function notConfiguredResponse(provider: OAuthConnectProvider, userId: string, missingEnvVars: string[]): NextResponse {
   const displayName = PROVIDER_CONNECT_REQUIREMENT[provider].displayName;
-  return errorResponse(409, CONNECT_URL_ERRORS.PROVIDER_NOT_CONFIGURED, 'POST /api/account/connect-url', undefined, {
+  return apiErrorResponse(409, `${displayName} is not configured on this server yet.`, {
+    route: 'POST /api/account/connect-url',
+    code: ERROR_CODES.PROVIDER_NOT_CONFIGURED,
     metadata: { provider, user_id: userId, missing_env_vars: missingEnvVars },
-    extra: { provider, message: `${displayName} is not configured on this server yet.` },
+    extra: { provider },
   });
 }
 

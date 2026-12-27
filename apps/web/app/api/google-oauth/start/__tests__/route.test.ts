@@ -80,7 +80,7 @@ describe('/api/google-oauth/start', () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: string; code: string; provider: string };
     expect(body.error).toBe('YouTube is not configured on this server yet.');
-    expect(body.code).toBe('provider_not_configured');
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('youtube');
     expect(logger.logOAuthError).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
@@ -97,7 +97,7 @@ describe('/api/google-oauth/start', () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: string; code: string; provider: string };
     expect(body.error).toBe('YouTube is not configured on this server yet.');
-    expect(body.code).toBe('provider_not_configured');
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('youtube');
     expect(logger.logOAuthError).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(

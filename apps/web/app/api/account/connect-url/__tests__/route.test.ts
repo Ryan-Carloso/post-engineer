@@ -217,10 +217,10 @@ describe('POST /api/account/connect-url', () => {
     });
     const res = await POST(makeRequest({ provider: 'instagram' }));
     expect(res.status).toBe(409);
-    const body = (await res.json()) as { error: string; provider: string; message: string };
-    expect(body.error).toBe('provider_not_configured');
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('instagram');
-    expect(body.message).toBe('Instagram is not configured on this server yet.');
+    expect(body.error).toBe('Instagram is not configured on this server yet.');
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('409'),
@@ -258,10 +258,10 @@ describe('POST /api/account/connect-url', () => {
     delete process.env.INSTAGRAM_CLIENT_ID;
     const res = await POST(makeRequest({ provider: 'instagram' }));
     expect(res.status).toBe(409);
-    const body = (await res.json()) as { error: string; provider: string; message: string };
-    expect(body.error).toBe('provider_not_configured');
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('instagram');
-    expect(body.message).toBe('Instagram is not configured on this server yet.');
+    expect(body.error).toBe('Instagram is not configured on this server yet.');
     expect(buildOAuthConnectUrl).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
@@ -275,10 +275,10 @@ describe('POST /api/account/connect-url', () => {
     delete process.env.PINTEREST_CLIENT_SECRET;
     const res = await POST(makeRequest({ provider: 'pinterest' }));
     expect(res.status).toBe(409);
-    const body = (await res.json()) as { error: string; provider: string; message: string };
-    expect(body.error).toBe('provider_not_configured');
+    const body = (await res.json()) as { error: string; code: string; provider: string };
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('pinterest');
-    expect(body.message).toBe('Pinterest is not configured on this server yet.');
+    expect(body.error).toBe('Pinterest is not configured on this server yet.');
     expect(buildOAuthConnectUrl).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
   });

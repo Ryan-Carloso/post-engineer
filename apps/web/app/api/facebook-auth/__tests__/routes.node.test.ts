@@ -94,7 +94,7 @@ describe('GET /api/facebook-auth/start', () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as { error: string; code: string; provider: string };
     expect(body.error).toBe('Facebook is not configured on this server yet.');
-    expect(body.code).toBe('provider_not_configured');
+    expect(body.code).toBe('PROVIDER_NOT_CONFIGURED');
     expect(body.provider).toBe('facebook');
     expect(logger.logOAuthError).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
