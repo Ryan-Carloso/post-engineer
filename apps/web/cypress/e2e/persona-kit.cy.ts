@@ -12,7 +12,7 @@ function mockKit(): void {
     body: {
       authenticated: true,
       personas: [
-        { id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString(), avatarUrl: '/caracter-samples/file-3.png' },
+        { id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString(), avatarUrl: '/caracter-samples/file-3.png', boundAccounts: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } },
         { id: OTHER_ID, name: 'Lucas Kit', createdAt: new Date().toISOString() },
       ],
     },
@@ -29,7 +29,15 @@ function mockKit(): void {
     },
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
-  cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: { version: 1, summary: 'Coach de corrida' }, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' } });
+  cy.intercept('GET', '/api/metrics/persona-series*', {
+    statusCode: 200,
+    body: {
+      success: true, period: '24h', days: ['2026-12-26'],
+      networks: [{ provider: 'youtube', views: [159], interactions: [64] }],
+      posts: [],
+      whop: { connected: false, sales: [0], totalSales: 0, revenue: [] },
+    },
+  });
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
 }
 
@@ -52,14 +60,15 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       mockKit();
     });
 
-    it('shows the whole persona on one page without horizontal scroll', () => {
+    it('shows the header editor and the metrics panel without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
       });
-      cy.get('[data-testid="persona-voice"] summary').scrollIntoView().click();
-      cy.get('[data-testid="persona-bible-markdown"]').should('have.value', '# Personality\n\n## Summary\n\nCoach de corrida\n');
-      cy.get('[data-testid="persona-profile"] summary').scrollIntoView().click();
+      cy.get('[data-testid="persona-voice"]').should('not.exist');
+      cy.get('[data-testid="persona-profile"]').should('not.exist');
+      cy.get('[data-testid="persona-metrics-panel"]').should('be.visible');
+      cy.get('[data-testid="persona-metrics-chart"]').should('be.visible');
       cy.get('#persona-name').should('have.value', 'Emma Kit');
       cy.get('[data-testid="persona-save-bar"]').should('not.exist');
       cy.get('#persona-name').type(' Rose');

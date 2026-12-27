@@ -9,12 +9,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/personas/p-1',
   useRouter: () => ({ push, back: vi.fn() }),
 }));
-vi.mock('../persona-results', () => ({ PersonaResults: () => <section data-testid="results" /> }));
-vi.mock('../../../persona/persona-sections', () => ({ PersonaBibleSection: () => <section data-testid="bible-section" /> }));
+vi.mock('../persona-metrics-panel', () => ({ PersonaMetricsPanel: () => <section data-testid="results" /> }));
 vi.mock('../../../persona/persona-whop-section', () => ({ PersonaWhopSection: () => <section data-testid="whop-section" /> }));
-vi.mock('../../../persona/persona-publishing-accounts-section', () => ({
-  PersonaPublishingAccountsSection: () => <section data-testid="accounts-section" />,
-}));
 
 import { I18nProvider } from '@/lib/i18n/provider';
 import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
@@ -66,14 +62,18 @@ afterEach(() => {
 });
 
 describe('PersonaKit', () => {
-  it('keeps the whole persona on one page, with the rare settings folded', async () => {
+  it('shows only the header editor and the metrics panel on the page', async () => {
     show();
     expect(await screen.findByTestId('persona-kit-name')).toHaveTextContent('Emma');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     expect(screen.getByTestId('results')).toBeVisible();
-    expect(screen.getByTestId('accounts-section')).toBeVisible();
-    for (const id of ['persona-profile', 'persona-voice', 'persona-whop']) expect(screen.getByTestId(id)).not.toHaveAttribute('open');
+    expect(screen.queryByTestId('accounts-section')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('bible-section')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('persona-profile')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('persona-voice')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('persona-whop')).not.toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Nome/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Canais' })).toHaveAttribute('href', '/personas');
   });
 
@@ -96,16 +96,18 @@ describe('PersonaKit', () => {
     act(() => usePersonaStore.getState().setPublishingAccounts(emptyPersonaDefaultAccounts()));
     const bar = await screen.findByTestId('persona-save-bar');
     fireEvent.click(within(bar).getByRole('button', { name: 'Salvar alterações' }));
-    expect(await within(bar).findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(requests.filter((request) => !request.startsWith('GET'))).toEqual([]);
   });
 
-  it('opens the profile when the name is what blocks the save', async () => {
+  it('blocks the save in place when the name is cleared in the header', async () => {
     show();
     await screen.findByTestId('persona-kit');
     await rename('');
-    fireEvent.click(within(await screen.findByTestId('persona-save-bar')).getByRole('button', { name: 'Salvar alterações' }));
-    await waitFor(() => expect(screen.getByTestId('persona-profile')).toHaveAttribute('open'));
+    const bar = await screen.findByTestId('persona-save-bar');
+    fireEvent.click(within(bar).getByRole('button', { name: 'Salvar alterações' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(requests.filter((request) => !request.startsWith('GET'))).toEqual([]);
   });
 
   it('opens the Whop disclosure and scrolls to it when asked', async () => {
@@ -114,7 +116,8 @@ describe('PersonaKit', () => {
     show('p-1', true);
     await screen.findByTestId('persona-kit');
     expect(screen.getByTestId('persona-whop')).toHaveAttribute('open');
-    expect(screen.getByTestId('persona-profile')).not.toHaveAttribute('open');
+    expect(screen.getByTestId('whop-section')).toBeVisible();
+    expect(screen.queryByTestId('results')).not.toBeInTheDocument();
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
   });
 

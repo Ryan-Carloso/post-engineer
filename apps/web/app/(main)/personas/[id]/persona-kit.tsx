@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
-import { FormProvider, useFormContext } from 'react-hook-form';
+import { FormProvider } from 'react-hook-form';
 import type { PersonaRecord } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import { usePersonaStore } from '@/lib/store';
@@ -18,8 +18,6 @@ import { InlineFieldError } from '@/components/ui/form-field';
 import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaAiLabelField } from '../../persona/persona-ai-label-field';
 import { PersonaFormSync } from '../../persona/persona-form-sync';
-import { PersonaBibleSection } from '../../persona/persona-sections';
-import { PersonaPublishingAccountsSection } from '../../persona/persona-publishing-accounts-section';
 import { PersonaWhopSection } from '../../persona/persona-whop-section';
 import { PersonaSubmit } from '../../persona/persona-submit';
 import {
@@ -30,12 +28,21 @@ import {
   usePersonaEditForm,
 } from '../../persona/persona-form-parts';
 import { DeletePersonaModal } from '../delete-persona-modal';
-import { PersonaResults } from './persona-results';
+import { PersonaMetricsPanel } from './persona-metrics-panel';
 
 export function PersonaKit({ personaId, openWhop = false }: { personaId: string; openWhop?: boolean }) {
   const { methods, personasQuery, editingPersona } = usePersonaEditForm(personaId);
   const { t } = useI18n();
   const personaLoaded = editingPersona !== undefined;
+  const boundAccounts = editingPersona?.boundAccounts;
+
+  useEffect(() => {
+    if (boundAccounts === undefined) return;
+    const store = usePersonaStore.getState();
+    store.setPublishingAccounts(boundAccounts);
+    store.setLoadedPublishingAccounts(boundAccounts);
+    store.setPublishingAccountsLoaded(true);
+  }, [boundAccounts]);
 
   useEffect(() => {
     if (!openWhop || !personaLoaded) return;
@@ -62,20 +69,16 @@ export function PersonaKit({ personaId, openWhop = false }: { personaId: string;
     <FormProvider {...methods}>
       <PersonaFormSync />
       <ViewTransition name={personaTransitionName(personaId)} share="persona-expand" default="none">
-        <div className="mx-auto max-w-3xl" data-testid="persona-kit">
+        <div data-testid="persona-kit">
           <PersonaHeader persona={editingPersona} />
           <div className="mt-8 space-y-8">
-            <PersonaResults key={personaId} personaId={personaId} />
-            <PersonaPublishingAccountsSection personaId={personaId} />
-            <div className="space-y-3">
-              <PersonaProfile />
-              <Disclosure title={t('personaKit.voice')} testId="persona-voice">
-                <PersonaBibleSection key={personaId} personaId={personaId} />
-              </Disclosure>
-              <Disclosure title={t('personaKit.whop')} testId="persona-whop" open={openWhop || undefined}>
+            {openWhop ? (
+              <Disclosure title={t('personaKit.whop')} testId="persona-whop" open>
                 <PersonaWhopSection key={personaId} personaId={personaId} />
               </Disclosure>
-            </div>
+            ) : (
+              <PersonaMetricsPanel key={personaId} personaId={personaId} />
+            )}
             <PersonaDelete persona={editingPersona} />
           </div>
           <PersonaSaveBar persona={editingPersona} />
@@ -99,6 +102,13 @@ function PersonaHeader({ persona }: { persona: PersonaRecord }) {
           {persona.name}
         </h1>
       </div>
+      <div className="mt-6 grid items-start gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
+          <PersonaNameField />
+          <PersonaAiLabelField />
+        </div>
+        <PersonaAvatarSection />
+      </div>
     </header>
   );
 }
@@ -112,22 +122,6 @@ function Disclosure({ title, testId, open, children }: { title: string; testId: 
       </summary>
       <div className="pt-3">{children}</div>
     </details>
-  );
-}
-
-function PersonaProfile() {
-  const { t } = useI18n();
-  const { formState: { errors } } = useFormContext();
-  const result = usePersonaStore((s) => s.result);
-  const needsName = Boolean(errors.name) || (result?.success === false && result.code === 'PERSONA_NAME_REQUIRED');
-  return (
-    <Disclosure title={t('personaKit.profile')} testId="persona-profile" open={needsName || undefined}>
-      <Card as="section" className="space-y-6">
-        <PersonaNameField />
-        <PersonaAvatarSection />
-        <PersonaAiLabelField />
-      </Card>
-    </Disclosure>
   );
 }
 
