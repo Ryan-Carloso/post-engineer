@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 
@@ -61,7 +63,7 @@ export function DetailDisclosure({
   label,
   aside,
   testId,
-  open,
+  open = false,
   children,
 }: {
   label: string;
@@ -70,8 +72,10 @@ export function DetailDisclosure({
   open?: boolean;
   children: ReactNode;
 }) {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
   return (
-    <details data-testid={testId} open={open} className="group/details">
+    <details data-testid={testId} open={opened} className="group/details">
       <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
         {label}
         <span className="ml-auto flex items-center gap-2 text-muted-text">{aside}</span>
