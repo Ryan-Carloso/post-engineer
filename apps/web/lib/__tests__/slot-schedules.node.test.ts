@@ -63,6 +63,24 @@ describe('readSlotSchedules', () => {
     ]);
   });
 
+  it('skips legs of unknown networks, empty account ids and null account columns', async () => {
+    const rows = [
+      scheduleRow('s0', { providers: ['myspace'], youtube_account_ids: ['yt-1'] }),
+      scheduleRow('s1', { providers: ['youtube'], youtube_account_ids: [''] }),
+      scheduleRow('s2', { providers: ['tumblr'], tumblr_account_ids: null }),
+    ];
+    const { client } = fakeClient((ids) => ({ data: rows.filter((row) => ids.includes(row.id as string)), error: null }));
+
+    const read = await readSlotSchedulesAndLegs(client, 'user-1', slotsOf(3));
+
+    expect(read).not.toBeInstanceOf(Error);
+    if (read instanceof Error) throw read;
+    expect(read.targetLegs.get('s0')).toEqual([]);
+    expect(read.targetLegs.get('s1')).toEqual([]);
+    expect(read.targetLegs.get('s2')).toEqual([]);
+    expect(read.schedules.get('s0')?.accountIds).toEqual(['yt-1']);
+  });
+
   it('asks once per schedule and reads nothing without posts', async () => {
     const { client, reads } = fakeClient((ids) => ({ data: ids.map((id) => scheduleRow(id)), error: null }));
     await readSlotSchedules(client, 'user-1', [...slotsOf(2), ...slotsOf(2)]);
