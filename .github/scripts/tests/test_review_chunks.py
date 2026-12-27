@@ -166,14 +166,15 @@ def test_merge_keeps_distinct_findings_with_same_title():
     assert merged.count("### MAJOR: missing test") == 2
 
 
-def test_chunked_script_uses_30m_limit_smaller_chunks_and_hard_budget_prompt(tmp_path):
+def test_chunked_script_uses_15m_limit_smaller_chunks_and_hard_budget_prompt(tmp_path):
     import os
     import shutil
     import subprocess
 
     root = Path(__file__).resolve().parents[3]
     script_text = (root / ".github/scripts/review-chunked.sh").read_text()
-    assert "limit=30m" in script_text
+    assert "limit=15m" in script_text
+    assert "limit=30m" not in script_text
     assert "limit=12m" not in script_text
     assert "--target-bytes 25000 --max-chunks 6" in script_text
 
@@ -292,7 +293,7 @@ def test_chunked_script_single_chunk_writes_review_and_winner(tmp_path):
     assert (work / "attempt-winner.txt").read_text().strip() == "model"
 
 
-def test_chunked_script_second_tool_free_retry_recovers_empty_output(tmp_path):
+def test_chunked_script_single_tool_free_retry_recovers_empty_output(tmp_path):
     import os
     import shutil
     import subprocess
@@ -316,7 +317,7 @@ def test_chunked_script_second_tool_free_retry_recovers_empty_output(tmp_path):
         "printf '%s\\n' \"$*\" >> \"$STUB_CAPTURE\"\n"
         "count=$(cat \"$STUB_STATE/count\" 2>/dev/null || echo 0)\n"
         "count=$((count + 1)); echo \"$count\" > \"$STUB_STATE/count\"\n"
-        "if [ \"$count\" -lt 3 ]; then exit 0; fi\n"
+        "if [ \"$count\" -lt 2 ]; then exit 0; fi\n"
         "echo 'No material findings.'; echo; echo 'Verdict: APPROVE'\n"
     )
     (stub / "opencode").chmod(0o755)
@@ -329,8 +330,7 @@ def test_chunked_script_second_tool_free_retry_recovers_empty_output(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Verdict: APPROVE" in (work / "review.md").read_text()
     captured = capture.read_text()
-    assert captured.count("--agent reviewer-notools") == 2
-    assert "returned empty output" in captured
+    assert captured.count("--agent reviewer-notools") == 1
 
 
 def test_chunked_script_empty_diff_approves_without_model(tmp_path):

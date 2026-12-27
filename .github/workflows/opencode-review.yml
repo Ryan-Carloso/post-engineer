@@ -15,7 +15,7 @@ env:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 40
     permissions:
       contents: read
       pull-requests: write
@@ -309,7 +309,7 @@ jobs:
             unset REVIEW_FIRST_MODEL
             .github/scripts/review-race.sh .github/review/review-prompt-notools.md \
               "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
-              pr.diff pr-context.md .github/review/review-checklist.md
+              pr.diff pr-context.md .github/review/review-checklist.md .github/REVIEW_RUBRIC.md
             cp attempt-winner.md review-raw.md
             cp attempt-winner.stderr.txt review-stderr.txt
             cp review-raw.md review.md
