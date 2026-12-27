@@ -12,6 +12,7 @@ Guards the design decisions of the OpenCode review workflow:
 - least-privilege permissions, superseded-run cancellation
 - .env* cleanup before the agent runs (real secrets are gitignored and never committed)
 - the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR; the rubric is attached to every run; chunk 15m, one 10m retry, job 40m
+- the LLM review is advisory (tribunal 2026-12-27): its step is continue-on-error, its verdict and failure modes are logged but never fail the job, proven CRITICAL/MAJOR findings raise the ⚑ flag in the comment, and only the deterministic mechanical checks fail the job
 """
 from __future__ import annotations
 
@@ -441,14 +442,17 @@ def main() -> int:
     check("model chain comes from a repo variable", "vars.REVIEW_MODELS" in text)
     check("heuristic script invoked", "review-heuristics.py" in text)
     check("review context script invoked", "review-context.py" in text)
+    gate = text[text.index("Fail job on mechanical check failure") :]
+    review_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "review")
+    check("the LLM review step is advisory and cannot fail the job", review_step.get("continue-on-error") is True)
     check(
-        "fully dropped review fails the job after the comment is posted",
-        "review-grounding: not-reviewed" in text
-        and text.index("Post review as a new PR comment")
-        < text.index("Fail job on mechanical check failure")
-        and "review-grounding: not-reviewed"
-        in text[text.index("Fail job on mechanical check failure") :],
+        "only the deterministic mechanical checks fail the job",
+        gate.count("fail=1") == 1
+        and "STEPS_MECHANICAL_OUTPUTS_STATUS" in gate
+        and "advisory" in gate.lower()
+        and text.index("Post review as a new PR comment") < text.index("Fail job on mechanical check failure"),
     )
+    check("fully dropped review is advisory, flagged in the gate log", "review-grounding: not-reviewed" in gate)
     upload_uses = [item for item in uses if item.startswith("actions/upload-artifact@")]
     check(
         "upload-artifact pinned to a commit SHA",

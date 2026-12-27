@@ -135,3 +135,19 @@ def recompute_verdict(tail: str, blocking: bool) -> str:
     """Rewrite the Verdict line so only proven CRITICAL/MAJOR block."""
     verdict = "REQUEST_CHANGES" if blocking else "APPROVE"
     return VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
+
+
+def proven_flag(count: int) -> str:
+    """The advisory flag heading the posted comment, or "" when no
+    CRITICAL/MAJOR carried double proof. The review never blocks merge
+    (tribunal 2026-12-27); proven findings are flagged for the merge
+    decision instead of gating it."""
+    if count <= 0:
+        return ""
+    return f"⚑ proven findings: {count}"
+
+
+def with_flag(body: str, count: int) -> str:
+    """``body`` with the proven-findings flag on top, when any exist."""
+    flag = proven_flag(count)
+    return f"{flag}\n\n{body}" if flag else body

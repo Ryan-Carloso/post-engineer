@@ -563,7 +563,7 @@ def main(argv: list[str] | None = None) -> int:
 
     kept: list[str] = []
     unverified: list[tuple[str, Check]] = []
-    blocking = False
+    proven = 0
     for heading, body in findings:
         check = verify_finding(heading, body, root, context, changed)
         if check.ok:
@@ -577,7 +577,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 body_out = check.body.strip()
                 if severity in {"CRITICAL", "MAJOR"}:
-                    blocking = True
+                    proven += 1
             kept.append(f"### {heading}\n{body_out}")
         else:
             unverified.append((heading, check))
@@ -594,8 +594,8 @@ def main(argv: list[str] | None = None) -> int:
     if unverified:
         parts.append(render_unverified(unverified))
     if tail.strip():
-        parts.append(double_proof.recompute_verdict(tail.strip(), blocking) if kept else tail.strip())
-    body = "\n\n".join(parts) + "\n"
+        parts.append(double_proof.recompute_verdict(tail.strip(), proven > 0) if kept else tail.strip())
+    body = double_proof.with_flag("\n\n".join(parts), proven) + "\n"
     if not kept:
         _write_not_reviewed(dst, body)
         print(f"0 of {len(findings)} findings survived — treat as NOT reviewed")

@@ -287,6 +287,7 @@ jobs:
 
       - name: Run OpenCode review (parallel race)
         id: review
+        continue-on-error: true
         if: steps.check.outputs.has_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
@@ -453,23 +454,31 @@ jobs:
         if: steps.check.outputs.has_key == 'true'
         run: |
           set -euo pipefail
+          # Advisory review (tribunal 2026-12-27): the LLM review never
+          # fails this job. Its verdict is a PR comment, and every LLM-side
+          # failure mode below is only logged here for diagnosis, with its
+          # internal outcome kept in the step outputs above. The one
+          # blocking failure left in this job is deterministic: the
+          # mechanical checks (duplicate migration numbers, secret patterns
+          # in the diff).
           fail=0
           if [ "${{ steps.review.outcome }}" != "success" ]; then
-            echo "No model produced a review." >&2
-            fail=1
+            echo "Advisory: no model produced a review (review step outcome: ${{ steps.review.outcome }}). The LLM review is advisory; this does not fail the job." >&2
+          fi
+          if [ -n "${STEPS_GROUNDING_OUTPUTS_STATUS}" ] && [ "${STEPS_GROUNDING_OUTPUTS_STATUS}" != "0" ]; then
+            echo "Advisory: review grounding exited ${STEPS_GROUNDING_OUTPUTS_STATUS}. The LLM review is advisory; this does not fail the job." >&2
+          fi
+          if [ -f review.verified.md ] && head -n 1 review.verified.md | grep -q 'review-grounding: not-reviewed'; then
+            echo "Advisory: review-grounding: not-reviewed — grounding could not match any finding, so treat this PR as NOT reviewed. The LLM review is advisory; this does not fail the job." >&2
+          fi
+          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
+            echo "Advisory: no verified review was produced. The LLM review is advisory; this does not fail the job." >&2
           fi
           if [ "${STEPS_MECHANICAL_OUTPUTS_STATUS}" != "0" ]; then
             echo "Mechanical checks failed — see the posted review comment." >&2
             fail=1
           fi
-          if [ -f review.verified.md ] && head -n 1 review.verified.md | grep -q 'review-grounding: not-reviewed'; then
-            echo "Review grounding could not match any finding — see the unverified section in the posted comment. Treat this PR as NOT reviewed." >&2
-            fail=1
-          fi
-          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
-            echo "No verified review was produced." >&2
-            fail=1
-          fi
           exit "$fail"
         env:
           STEPS_MECHANICAL_OUTPUTS_STATUS: ${{ steps.mechanical.outputs.status }}
+          STEPS_GROUNDING_OUTPUTS_STATUS: ${{ steps.grounding.outputs.status }}
