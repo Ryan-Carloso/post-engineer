@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   boundProvidersOf,
+  composerMediaKindForSlot,
   personaCoverageGaps,
   postCoverageGaps,
 } from '../coverage-warning';
@@ -13,6 +14,17 @@ function boundWith(providers: string[]) {
   }
   return accounts;
 }
+
+describe('composerMediaKindForSlot', () => {
+  it('maps slot media to composer media kinds', () => {
+    expect(composerMediaKindForSlot(null)).toBeNull();
+    expect(composerMediaKindForSlot(undefined)).toBeNull();
+    expect(composerMediaKindForSlot({ kind: 'upload', url: 'https://x/v.mp4', contentType: 'video/mp4' })).toBe('video');
+    expect(composerMediaKindForSlot({ kind: 'upload', url: 'https://x/i.png', contentType: 'image/png' })).toBe('image');
+    expect(composerMediaKindForSlot({ kind: 'image', url: 'https://x/i.png', contentType: 'image/png' })).toBe('image');
+    expect(composerMediaKindForSlot({ kind: 'text', url: null, contentType: null })).toBe('text');
+  });
+});
 
 describe('boundProvidersOf', () => {
   it('lists only providers with at least one bound account, in registry order', () => {

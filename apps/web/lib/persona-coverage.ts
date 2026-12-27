@@ -9,7 +9,7 @@ import {
   type CoverageGap,
 } from './coverage-warning';
 
-export const PERSONA_COVERAGE_WINDOW_DAYS = 7;
+const PERSONA_COVERAGE_WINDOW_DAYS = 7;
 
 const ACTIVE_SLOT_STATUSES = new Set(['pending', 'generating', 'ready', 'publishing', 'published']);
 const SCHEDULE_SCAN_LIMIT = 200;
@@ -48,11 +48,15 @@ function recentProvidersFor(
   slots: SlotCoverageRow[],
   sinceIso: string,
 ): SocialProvider[] {
-  const providersBySchedule = new Map(schedules.map((row) => [row.id, row.providers ?? []]));
+  const providersBySchedule = new Map(
+    schedules.map((row) => [row.id, Array.isArray(row.providers) ? row.providers : []]),
+  );
   const recent = new Set<SocialProvider>();
   for (const slot of slots) {
     if (!slotCountsForCoverage(slot, sinceIso)) continue;
-    for (const provider of providersBySchedule.get(slot.schedule_id) ?? []) {
+    const providers = providersBySchedule.get(slot.schedule_id);
+    if (providers === undefined) continue;
+    for (const provider of providers) {
       if (isSocialProvider(provider)) recent.add(provider);
     }
   }
@@ -96,6 +100,7 @@ export async function getPersonaCoverage(
     .select('schedule_id, status, slot_at, published_at')
     .eq('user_id', userId)
     .in('schedule_id', schedules.map((row) => row.id))
+    .or(`published_at.gte.${sinceIso},slot_at.gte.${sinceIso}`)
     .limit(SLOT_SCAN_LIMIT);
   if (slotError) {
     throw new Error(`Failed to list persona posts: ${slotError.message}`);

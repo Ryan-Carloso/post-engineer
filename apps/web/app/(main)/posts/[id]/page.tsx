@@ -28,8 +28,8 @@ import { PostWhopRevenue } from './post-whop-revenue';
 import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
-import { displayMediaKind, type PostPromptFacts } from '@/lib/slot-detail';
-import type { ComposerMediaKind } from '@/lib/post-composer/compose';
+import type { PostPromptFacts } from '@/lib/slot-detail';
+import { composerMediaKindForSlot } from '@/lib/coverage-warning';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
 import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
@@ -202,14 +202,11 @@ export const SlotDetail = ({
     deleteSlot.mutate(slot.id, { onSuccess: () => router.push('/posts') });
   };
 
-  const displayKind = slot.media ? displayMediaKind(slot.media.kind, slot.media.contentType) : null;
-  const coverageMediaKind: ComposerMediaKind | null =
-    displayKind === 'image' ? 'image' : displayKind === 'text' ? 'text' : displayKind === 'upload' ? 'video' : null;
   const coverageNode = (
     <PostCoverageWarning
       personaId={personaId}
       postProviders={providers}
-      mediaKind={coverageMediaKind}
+      mediaKind={composerMediaKindForSlot(slot.media)}
       pinterestBoardId={pinterestBoardId}
     />
   );

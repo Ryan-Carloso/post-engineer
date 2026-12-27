@@ -42,6 +42,8 @@ describe('PersonaCoverageWarning', () => {
     });
     render(<PersonaCoverageWarning personaId="p1" />);
     const warning = screen.getByTestId('persona-coverage-warning');
+    expect(warning.className).toContain('bg-warning-soft');
+    expect(screen.getByText('personaKit.coverageTitle')).toBeInTheDocument();
     expect(warning).toHaveTextContent('personaKit.coverageIdle');
     expect(warning).toHaveTextContent('accounts.tumblrLabel');
     expect(warning).toHaveTextContent('accounts.bloggerLabel');
@@ -60,6 +62,15 @@ describe('PersonaCoverageWarning', () => {
     });
     const { container } = render(<PersonaCoverageWarning personaId="p1" />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('renders nothing when the coverage read failed or is still loading', () => {
+    mockQuery.mockReturnValue({ data: { success: false, error: 'status 500' } });
+    const failed = render(<PersonaCoverageWarning personaId="p1" />);
+    expect(failed.container).toBeEmptyDOMElement();
+    mockQuery.mockReturnValue({ data: undefined });
+    const loading = render(<PersonaCoverageWarning personaId="p1" />);
+    expect(loading.container).toBeEmptyDOMElement();
   });
 
   it('shows the no-board reason for an idle Pinterest', () => {

@@ -13,7 +13,7 @@ function fakeSupabase(tables: FakeTables): SupabaseClient {
   const from = vi.fn((table: string) => {
     const result = { data: tables[table as keyof FakeTables] ?? null, error: null };
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'in', 'limit']) {
+    for (const method of ['select', 'eq', 'in', 'limit', 'or']) {
       builder[method] = () => builder;
     }
     builder.maybeSingle = async () => ({ data: { id: 'p1' }, error: null });

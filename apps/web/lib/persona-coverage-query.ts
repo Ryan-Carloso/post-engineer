@@ -3,7 +3,7 @@ import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
 import type { CoverageGap } from '@/lib/coverage-warning';
 
-export interface PersonaCoverageResult {
+interface PersonaCoverageResult {
   success: true;
   boundProviders: SocialProvider[];
   recentProviders: SocialProvider[];
@@ -40,7 +40,7 @@ function narrowCoverage(body: unknown): PersonaCoverageResult | null {
   };
 }
 
-export async function fetchPersonaCoverage(personaId: string): Promise<PersonaCoverageFetchResult> {
+async function fetchPersonaCoverage(personaId: string): Promise<PersonaCoverageFetchResult> {
   try {
     const params = new URLSearchParams({ personaId });
     const response = await fetch(`/api/persona/coverage?${params.toString()}`, {

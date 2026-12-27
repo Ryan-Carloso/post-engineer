@@ -1,12 +1,20 @@
 import { providersForMedia, type ComposerMediaKind } from './post-composer/compose';
 import { SOCIAL_PROVIDERS, type SocialProvider } from './providers/registry';
 import type { PersonaDefaultAccounts } from './persona-publishing-accounts';
-
-export type CoverageGapReason = 'no-board';
+import { displayMediaKind, type SlotMedia } from './slot-detail';
 
 export interface CoverageGap {
   provider: SocialProvider;
-  reason: CoverageGapReason | null;
+  reason: 'no-board' | null;
+}
+
+export function composerMediaKindForSlot(media: SlotMedia | null | undefined): ComposerMediaKind | null {
+  if (media === null || typeof media !== 'object') return null;
+  const display = displayMediaKind(media.kind, media.contentType);
+  if (display === 'image') return 'image';
+  if (display === 'text') return 'text';
+  if (display === 'upload') return 'video';
+  return null;
 }
 
 export function boundProvidersOf(accounts: PersonaDefaultAccounts): SocialProvider[] {
@@ -16,7 +24,7 @@ export function boundProvidersOf(accounts: PersonaDefaultAccounts): SocialProvid
 function gapReason(
   provider: SocialProvider,
   pinterestBoardMissing: boolean,
-): CoverageGapReason | null {
+): 'no-board' | null {
   return provider === 'pinterest' && pinterestBoardMissing ? 'no-board' : null;
 }
 

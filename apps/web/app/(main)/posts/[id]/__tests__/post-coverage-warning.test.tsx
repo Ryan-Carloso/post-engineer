@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { PostCoverageWarning } from '../post-coverage-warning';
 import { usePersonaCoverageQuery } from '@/lib/persona-coverage-query';
 
@@ -41,7 +41,15 @@ describe('PostCoverageWarning', () => {
       <PostCoverageWarning personaId="p1" postProviders={['youtube']} mediaKind="video" pinterestBoardId={null} />,
     );
     expect(screen.getByTestId('post-coverage-warning')).toBeInTheDocument();
-    expect(screen.getByTestId('coverage-gap-bluesky')).toHaveTextContent('posts.coverageNotPosted');
+    expect(screen.getByTestId('post-coverage-warning').className).toContain('bg-warning-soft');
+    expect(screen.getByTestId('post-coverage-warning').className).toContain('ring-warning/30');
+    expect(screen.getByText('posts.coverageTitle')).toBeInTheDocument();
+    expect(screen.getByText('posts.coverageHint')).toBeInTheDocument();
+    const chip = screen.getByTestId('coverage-gap-bluesky');
+    expect(chip).toHaveTextContent('accounts.blueskyLabel');
+    expect(chip).toHaveTextContent('posts.coverageNotPosted');
+    expect(chip.className).toContain('text-warning');
+    expect(within(chip).getByRole('img', { name: 'bluesky' })).toBeInTheDocument();
     expect(screen.queryByTestId('coverage-gap-youtube')).toBeNull();
   });
 
@@ -67,6 +75,22 @@ describe('PostCoverageWarning', () => {
       <PostCoverageWarning personaId="p1" postProviders={['youtube']} mediaKind="video" pinterestBoardId={null} />,
     );
     expect(screen.getByTestId('coverage-gap-pinterest')).toHaveTextContent('posts.coverageNoBoard');
+  });
+
+  it('renders nothing when the coverage read failed', () => {
+    mockQuery.mockReturnValue({ data: { success: false, error: 'status 500' } });
+    const { container } = render(
+      <PostCoverageWarning personaId="p1" postProviders={[]} mediaKind="video" pinterestBoardId={null} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('renders nothing without a media kind', () => {
+    mockQuery.mockReturnValue(coverage(['bluesky']));
+    const { container } = render(
+      <PostCoverageWarning personaId="p1" postProviders={[]} mediaKind={null} pinterestBoardId={null} />,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('renders nothing without a persona or while coverage is loading', () => {
