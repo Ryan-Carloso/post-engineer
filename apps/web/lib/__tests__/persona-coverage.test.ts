@@ -9,15 +9,18 @@ interface FakeTables {
   scheduled_posts: unknown;
 }
 
-function fakeSupabase(tables: FakeTables): SupabaseClient {
+type FakeErrors = Partial<Record<keyof FakeTables, { code: string; message: string }>>;
+
+function fakeSupabase(tables: FakeTables, errors: FakeErrors = {}): SupabaseClient {
   const from = vi.fn((table: string) => {
-    const result = { data: tables[table as keyof FakeTables] ?? null, error: null };
+    const tableError = errors[table as keyof FakeTables] ?? null;
+    const result = { data: tableError ? null : (tables[table as keyof FakeTables] ?? null), error: tableError };
     const builder: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'in', 'limit', 'or']) {
       builder[method] = () => builder;
     }
-    builder.maybeSingle = async () => ({ data: { id: 'p1' }, error: null });
-    builder.single = async () => ({ data: { id: 'p1' }, error: null });
+    builder.maybeSingle = async () => (tableError ? { data: null, error: tableError } : { data: { id: 'p1' }, error: null });
+    builder.single = async () => (tableError ? { data: null, error: tableError } : { data: { id: 'p1' }, error: null });
     builder.then = (onFulfilled: (value: unknown) => unknown) => Promise.resolve(result).then(onFulfilled);
     return builder;
   });
@@ -80,6 +83,36 @@ describe('getPersonaCoverage', () => {
     });
     const coverage = await getPersonaCoverage(fakeSupabase(tables), 'u1', 'p1', NOW);
     expect(coverage.recentProviders).toEqual([]);
+  });
+
+  it('flags every bound network when the persona has no schedules', async () => {
+    const coverage = await getPersonaCoverage(fakeSupabase(baseTables({ schedules: [] })), 'u1', 'p1', NOW);
+    expect(coverage.recentProviders).toEqual([]);
+    expect(coverage.gaps.map((gap) => gap.provider)).toEqual(['youtube', 'pinterest', 'blogger']);
+  });
+
+  it('throws when the schedule read fails', async () => {
+    await expect(
+      getPersonaCoverage(fakeSupabase(baseTables(), { schedules: { code: 'X', message: 'boom' } }), 'u1', 'p1', NOW),
+    ).rejects.toThrow('Failed to list persona schedules: boom');
+  });
+
+  it('throws when the slot read fails', async () => {
+    await expect(
+      getPersonaCoverage(fakeSupabase(baseTables(), { scheduled_posts: { code: 'X', message: 'boom' } }), 'u1', 'p1', NOW),
+    ).rejects.toThrow('Failed to list persona posts: boom');
+  });
+
+  it('skips slots whose schedule is unknown and providers that are not social providers', async () => {
+    const tables = baseTables({
+      schedules: [{ id: 's1', providers: ['youtube', 'kick'], pinterest_board_id: null }],
+      scheduled_posts: [
+        { schedule_id: 'ghost', status: 'published', slot_at: RECENT, published_at: RECENT },
+        { schedule_id: 's1', status: 'published', slot_at: RECENT, published_at: RECENT },
+      ],
+    });
+    const coverage = await getPersonaCoverage(fakeSupabase(tables), 'u1', 'p1', NOW);
+    expect(coverage.recentProviders).toEqual(['youtube']);
   });
 
   it('drops the no-board reason when any persona schedule carries a board', async () => {
