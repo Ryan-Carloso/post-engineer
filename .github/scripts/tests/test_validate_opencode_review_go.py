@@ -43,6 +43,16 @@ def test_the_committed_workflow_passes():
             "fetch-depth: 1",
             "PR diff is measured from the merge-base with the base branch",
         ),
+        (
+            "continue-on-error: true",
+            "continue-on-error: false",
+            "the LLM review step is advisory and cannot fail the job",
+        ),
+        (
+            'if [ "${{ steps.review.outcome }}" != "success" ]; then',
+            'if [ "${{ steps.review.outcome }}" != "success" ]; then\n            fail=1',
+            "only the deterministic mechanical checks fail the job",
+        ),
     ],
 )
 def test_a_weakened_workflow_is_rejected(tmp_path, original, broken, expected):

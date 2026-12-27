@@ -475,6 +475,50 @@ def test_critical_with_double_proof_keeps_severity_and_blocks(
     assert "Verdict: REQUEST_CHANGES" in published
 
 
+def test_proven_finding_raises_the_flag_at_the_top(
+    verifier, repo_with_callee, tmp_path, monkeypatch, capsys
+):
+    rc, published, _ = run_main(
+        verifier, monkeypatch, capsys, DOUBLE_PROOF_FINDING, tmp_path
+    )
+    assert rc == 0
+    assert published.splitlines()[0] == "⚑ proven findings: 1"
+    assert "Verdict: REQUEST_CHANGES" in published
+
+
+def test_two_proven_findings_are_counted_in_the_flag(
+    verifier, repo_with_callee, tmp_path, monkeypatch, capsys
+):
+    one = DOUBLE_PROOF_FINDING.replace("Verdict: REQUEST_CHANGES\n", "")
+    two = one.replace(
+        "### CRITICAL: caller ignores the scrub contract",
+        "### MAJOR: second caller ignores the scrub contract",
+    )
+    rc, published, _ = run_main(
+        verifier, monkeypatch, capsys, one + "\n" + two + "\nVerdict: REQUEST_CHANGES\n", tmp_path
+    )
+    assert rc == 0
+    assert published.splitlines()[0] == "⚑ proven findings: 2"
+
+
+def test_demoted_finding_raises_no_flag(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = DOUBLE_PROOF_FINDING.replace("### CRITICAL:", "### MAJOR:").replace(
+        "**Definition:** apps/web/lib/callee.ts:1-3\n\n```ts\nexport function scrubbed(value: string) {\n  return value.trim();\n}\n```\n\n",
+        "",
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "⚑ proven findings" not in published
+
+
+def test_grounded_minor_raises_no_flag(verifier, repo, tmp_path, monkeypatch, capsys):
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, GROUNDED_FINDING, tmp_path)
+    assert rc == 0
+    assert "⚑ proven findings" not in published
+
+
 def test_major_without_double_proof_is_demoted_and_does_not_block(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
