@@ -14,14 +14,25 @@ type FakeErrors = Partial<Record<keyof FakeTables, { code: string; message: stri
 function fakeSupabase(tables: FakeTables, errors: FakeErrors = {}): SupabaseClient {
   const from = vi.fn((table: string) => {
     const tableError = errors[table as keyof FakeTables] ?? null;
-    const result = { data: tableError ? null : (tables[table as keyof FakeTables] ?? null), error: tableError };
+    const rawData = tableError ? null : (tables[table as keyof FakeTables] ?? null);
+    let rangeFrom = 0;
+    let rangeTo = Number.POSITIVE_INFINITY;
     const builder: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'in', 'limit', 'or', 'order']) {
       builder[method] = () => builder;
     }
+    builder.range = (fromIndex: number, toIndex: number) => {
+      rangeFrom = fromIndex;
+      rangeTo = toIndex;
+      return builder;
+    };
     builder.maybeSingle = async () => (tableError ? { data: null, error: tableError } : { data: { id: 'p1' }, error: null });
     builder.single = async () => (tableError ? { data: null, error: tableError } : { data: { id: 'p1' }, error: null });
-    builder.then = (onFulfilled: (value: unknown) => unknown) => Promise.resolve(result).then(onFulfilled);
+    builder.then = (onFulfilled: (value: unknown) => unknown) =>
+      Promise.resolve({
+        data: Array.isArray(rawData) ? rawData.slice(rangeFrom, rangeTo + 1) : rawData,
+        error: tableError,
+      }).then(onFulfilled);
     return builder;
   });
   return { from } as unknown as SupabaseClient;
@@ -83,6 +94,22 @@ describe('getPersonaCoverage', () => {
     });
     const coverage = await getPersonaCoverage(fakeSupabase(tables), 'u1', 'p1', NOW);
     expect(coverage.recentProviders).toEqual([]);
+  });
+
+  it('pages through schedules past the first page', async () => {
+    const schedules = Array.from({ length: 201 }, (_, index) => ({
+      id: `s${index}`,
+      providers: index === 200 ? ['blogger'] : ['youtube'],
+      pinterest_board_id: null,
+    }));
+    const tables = baseTables({
+      schedules,
+      scheduled_posts: [
+        { schedule_id: 's200', status: 'published', slot_at: RECENT, published_at: RECENT },
+      ],
+    });
+    const coverage = await getPersonaCoverage(fakeSupabase(tables), 'u1', 'p1', NOW);
+    expect(coverage.recentProviders).toEqual(['blogger']);
   });
 
   it('flags every bound network when the persona has no schedules', async () => {

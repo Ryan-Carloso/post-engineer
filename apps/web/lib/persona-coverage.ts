@@ -72,17 +72,22 @@ export async function getPersonaCoverage(
   const defaults = await getPersonaDefaultAccounts(supabase, personaId, userId);
   const boundProviders = boundProvidersOf(defaults);
 
-  const { data: scheduleData, error: scheduleError } = await supabase
-    .from('schedules')
-    .select('id, providers, pinterest_board_id')
-    .eq('user_id', userId)
-    .eq('persona_id', personaId)
-    .order('created_at', { ascending: false })
-    .limit(SCHEDULE_SCAN_LIMIT);
-  if (scheduleError) {
-    throw new Error(`Failed to list persona schedules: ${scheduleError.message}`);
+  const schedules: ScheduleCoverageRow[] = [];
+  for (let offset = 0; ; offset += SCHEDULE_SCAN_LIMIT) {
+    const { data: scheduleData, error: scheduleError } = await supabase
+      .from('schedules')
+      .select('id, providers, pinterest_board_id')
+      .eq('user_id', userId)
+      .eq('persona_id', personaId)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + SCHEDULE_SCAN_LIMIT - 1);
+    if (scheduleError) {
+      throw new Error(`Failed to list persona schedules: ${scheduleError.message}`);
+    }
+    const page = (Array.isArray(scheduleData) ? scheduleData : []) as ScheduleCoverageRow[];
+    schedules.push(...page);
+    if (page.length < SCHEDULE_SCAN_LIMIT) break;
   }
-  const schedules = (Array.isArray(scheduleData) ? scheduleData : []) as ScheduleCoverageRow[];
   const pinterestHasBoard = schedules.some(
     (row) => typeof row.pinterest_board_id === 'string' && row.pinterest_board_id.trim() !== '',
   );
@@ -96,18 +101,23 @@ export async function getPersonaCoverage(
   }
 
   const sinceIso = new Date(now.getTime() - PERSONA_COVERAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const { data: slotData, error: slotError } = await supabase
-    .from('scheduled_posts')
-    .select('schedule_id, status, slot_at, published_at')
-    .eq('user_id', userId)
-    .in('schedule_id', schedules.map((row) => row.id))
-    .or(`published_at.gte.${sinceIso},slot_at.gte.${sinceIso}`)
-    .order('slot_at', { ascending: false })
-    .limit(SLOT_SCAN_LIMIT);
-  if (slotError) {
-    throw new Error(`Failed to list persona posts: ${slotError.message}`);
+  const slots: SlotCoverageRow[] = [];
+  for (let offset = 0; ; offset += SLOT_SCAN_LIMIT) {
+    const { data: slotData, error: slotError } = await supabase
+      .from('scheduled_posts')
+      .select('schedule_id, status, slot_at, published_at')
+      .eq('user_id', userId)
+      .in('schedule_id', schedules.map((row) => row.id))
+      .or(`published_at.gte.${sinceIso},slot_at.gte.${sinceIso}`)
+      .order('slot_at', { ascending: false })
+      .range(offset, offset + SLOT_SCAN_LIMIT - 1);
+    if (slotError) {
+      throw new Error(`Failed to list persona posts: ${slotError.message}`);
+    }
+    const page = (Array.isArray(slotData) ? slotData : []) as SlotCoverageRow[];
+    slots.push(...page);
+    if (page.length < SLOT_SCAN_LIMIT) break;
   }
-  const slots = (Array.isArray(slotData) ? slotData : []) as SlotCoverageRow[];
   const recentProviders = recentProvidersFor(schedules, slots, sinceIso);
   return {
     boundProviders,
