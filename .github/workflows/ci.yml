@@ -164,7 +164,7 @@ jobs:
         run: pnpm exec vitest run --coverage --coverage.reporter=text --coverage.reporter=cobertura
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: apps/mcp/coverage/cobertura-coverage.xml
           flags: mcp
@@ -576,7 +576,7 @@ jobs:
 
       - name: Upload E2E coverage to Codecov
         if: hashFiles('apps/web/coverage/lcov.info') != ''
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: apps/web/coverage/lcov.info
           flags: cypress
