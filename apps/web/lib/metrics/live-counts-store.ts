@@ -345,7 +345,7 @@ export async function counterSeriesFor(
         .eq('user_id', uid)
         .in('post_id', postIds)
         .gte('day', cutoff)
-        .order('day', { ascending: true })
+        .order('day', { ascending: false })
         .limit(postIds.length * DAILY_SERIES_MAX_DAYS_PER_POST);
       if (error) throw new Error(`daily metrics lookup failed: ${error.message}`);
       const byKey = new Map<string, StoredDailyTotals>();

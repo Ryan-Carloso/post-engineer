@@ -258,6 +258,42 @@ describe('counterSeriesFor', () => {
       { date: '2026-12-10', views: 60, likes: 4, comments: 1 },
     ]);
   });
+
+  it('reads the snapshots newest first so a capped read keeps the newest days', async () => {
+    const orderCalls: Array<{ table: string; column: string; options: unknown }> = [];
+    const tables: Record<string, Result> = {
+      post_metrics_latest: { data: [], error: null },
+      post_metrics_snapshots: {
+        data: [
+          { post_id: 'ig-post', provider: 'instagram', external_id: 'ig-postext', day: '2026-12-10', views: 160, likes: 14, comments: 3 },
+          { post_id: 'ig-post', provider: 'instagram', external_id: 'ig-postext', day: '2026-12-09', views: 100, likes: 10, comments: 2 },
+        ],
+        error: null,
+      },
+    };
+    const builder = (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'not', 'in', 'gte']) chain[method] = () => chain;
+      chain.order = (column: string, options: unknown) => {
+        orderCalls.push({ table, column, options });
+        return chain;
+      };
+      chain.limit = async () => tables[table] ?? { data: [], error: null };
+      return chain;
+    };
+    const client = { from: vi.fn(builder), rpc: vi.fn(async () => ({ data: [], error: null })) } as unknown as SupabaseClient;
+    const series = await counterSeriesFor(client, 'user-1', [
+      {
+        id: 'ig-post', personaId: PERSONA, publishedAt: '2026-12-01T00:00:00.000Z',
+        outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: 'ig-postext' }],
+      },
+    ], { refresh: 'background' });
+    expect(orderCalls).toContainEqual({ table: 'post_metrics_snapshots', column: 'day', options: { ascending: false } });
+    expect(series[0]?.days).toEqual([
+      { date: '2026-12-09', views: null, likes: null, comments: null },
+      { date: '2026-12-10', views: 60, likes: 4, comments: 1 },
+    ]);
+  });
 });
 
 describe('youtubeSeriesFor', () => {
