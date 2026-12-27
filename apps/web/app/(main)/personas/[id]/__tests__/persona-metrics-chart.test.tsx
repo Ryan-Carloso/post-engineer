@@ -1,0 +1,67 @@
+import '@testing-library/jest-dom/vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import * as React from 'react';
+import type { ReactNode } from 'react';
+
+vi.mock('recharts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('recharts')>();
+  function ResponsiveContainerStub({ children }: { children: ReactNode }): React.ReactElement {
+    return (
+      <div>
+        {React.Children.map(children, (child) =>
+          React.isValidElement(child)
+            ? React.cloneElement(child as React.ReactElement<Record<string, unknown>>, { width: 600, height: 300 })
+            : child,
+        )}
+      </div>
+    );
+  }
+  return { ...actual, ResponsiveContainer: ResponsiveContainerStub };
+});
+
+import { PersonaMetricsChart, type PersonaChartSeries } from '../persona-metrics-chart';
+
+const SERIES: PersonaChartSeries[] = [
+  { key: 'youtube', label: 'YouTube', color: '#ff0033', values: [10, null, 30], total: 40 },
+  { key: 'whop', label: 'Whop', color: '#6741ff', values: [1, 2, 3], total: 6 },
+];
+
+function show(series: PersonaChartSeries[] = SERIES): void {
+  render(
+    <PersonaMetricsChart
+      days={['2026-12-24', '2026-12-25', '2026-12-26']}
+      series={series}
+      dayLabel={(date) => `day ${date}`}
+      formatNumber={(value) => `#${value}`}
+    />,
+  );
+}
+
+describe('PersonaMetricsChart', () => {
+  it('renders the chart with one coloured series per entry', () => {
+    show();
+    expect(screen.getByTestId('persona-metrics-chart')).toBeInTheDocument();
+    const styles = [...document.querySelectorAll('style')].map((el) => el.textContent ?? '');
+    expect(styles.some((css) => css.includes('--color-youtube: #ff0033;'))).toBe(true);
+    expect(styles.some((css) => css.includes('--color-whop: #6741ff;'))).toBe(true);
+  });
+
+  it('shows a legend under the chart with the colour dot, the name and the period total per series', () => {
+    show();
+    const legend = screen.getByTestId('persona-metrics-legend');
+    expect(legend).toHaveTextContent('YouTube');
+    expect(legend).toHaveTextContent('#40');
+    expect(legend).toHaveTextContent('Whop');
+    expect(legend).toHaveTextContent('#6');
+    const dots = legend.querySelectorAll('span[aria-hidden="true"]');
+    expect(dots).toHaveLength(2);
+    expect((dots[0] as HTMLElement).style.backgroundColor).toBe('rgb(255, 0, 51)');
+    expect((dots[1] as HTMLElement).style.backgroundColor).toBe('rgb(103, 65, 255)');
+  });
+
+  it('renders an empty legend when there are no series', () => {
+    show([]);
+    expect(screen.getByTestId('persona-metrics-legend')).toBeEmptyDOMElement();
+  });
+});

@@ -14,6 +14,7 @@ table['POST /api/experiments/tests/next-variant'] = 'experiment_variant_assigned
 table['POST /api/experiments/tests/[id]/stop'] = 'experiment_test_stopped';
 table['GET /api/metrics'] = 'post_metrics_fetched';
 table['GET /api/metrics/last-24h'] = 'last_24h_metrics_fetched';
+table['GET /api/metrics/persona-series'] = 'persona_series_metrics_fetched';
 table['GET /api/metrics/retention-curve'] = 'retention_curve_fetched';
 table['GET /api/metrics/publish-failures'] = 'publish_failures_fetched';
 table['GET /api/coverage'] = 'coverage_collected';

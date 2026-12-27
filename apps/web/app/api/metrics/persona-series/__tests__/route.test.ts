@@ -33,6 +33,7 @@ function get(query = ''): Promise<Response> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(applyRateLimit).mockResolvedValue(null as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: 'user-1', accessToken: 't' }, error: null } as never);
   vi.mocked(fetchPersonaSeries).mockResolvedValue(RESULT as never);
 });
@@ -58,6 +59,24 @@ describe('GET /api/metrics/persona-series', () => {
     const response = await get('?period=24h');
     expect(response.status).toBe(400);
     expect(fetchPersonaSeries).not.toHaveBeenCalled();
+  });
+
+  it('answers 429 when the rate limit trips and reads nothing', async () => {
+    const { NextResponse } = await import('next/server');
+    vi.mocked(applyRateLimit).mockResolvedValue(
+      NextResponse.json({ success: false }, { status: 429 }) as never,
+    );
+    const response = await get(`?persona=${PERSONA}&period=24h`);
+    expect(response.status).toBe(429);
+    expect(fetchPersonaSeries).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 when the series read fails', async () => {
+    vi.mocked(fetchPersonaSeries).mockRejectedValue(new Error('db down'));
+    const response = await get(`?persona=${PERSONA}&period=7d`);
+    expect(response.status).toBe(500);
+    const body = await response.json();
+    expect(body.success).toBe(false);
   });
 
   it('answers 401 without a session and reads nothing', async () => {

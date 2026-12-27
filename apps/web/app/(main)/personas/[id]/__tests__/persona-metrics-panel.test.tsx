@@ -97,6 +97,60 @@ describe('PersonaMetricsPanel', () => {
     await waitFor(() => expect(requests.some((request) => request.includes('period=7d'))).toBe(true));
   });
 
+  it('shows the views-now empty note when no post gained views', async () => {
+    body = { ...BODY, posts: [] };
+    show();
+    expect(await screen.findByText('Nenhum post ganhou visualizações neste período.')).toBeVisible();
+    expect(screen.getByTestId('chart-legend')).toHaveTextContent('YouTube 159');
+  });
+
+  it('falls back to the provider and publish date when a post has no title', async () => {
+    body = { ...BODY, posts: [{ ...BODY.posts[0], title: null }] };
+    show();
+    const row = await screen.findByRole('link', { name: /YouTube,/ });
+    expect(row).toHaveAttribute('href', '/posts/post-1');
+  });
+
+  it('caps the views-now list at five posts', async () => {
+    const posts = Array.from({ length: 7 }, (_, index) => ({
+      postId: `post-${index}`, provider: 'youtube', externalId: `ext-${index}`,
+      publishedAt: '2026-11-01T10:00:00.000Z', title: `Video ${index}`, views: 100 - index,
+    }));
+    body = { ...BODY, posts };
+    show();
+    expect(await screen.findByRole('link', { name: /Video 0/ })).toBeVisible();
+    expect(screen.getAllByRole('link', { name: /Video / })).toHaveLength(5);
+    expect(screen.queryByRole('link', { name: /Video 5/ })).not.toBeInTheDocument();
+  });
+
+  it('shows every revenue currency on the sales metric', async () => {
+    body = {
+      ...BODY,
+      whop: { connected: true, sales: [3], totalSales: 3, revenue: [{ currency: 'usd', gross: '58.00' }, { currency: 'eur', gross: '10.50' }] },
+    };
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Vendas Whop' }));
+    expect(await screen.findByText('58.00 USD')).toBeVisible();
+    expect(screen.getByText('10.50 EUR')).toBeVisible();
+  });
+
+  it('honours the metric and period from the URL', async () => {
+    search.value = new URLSearchParams('metric=sales&period=30d');
+    show();
+    expect(await screen.findByText('58.00 USD')).toBeVisible();
+    expect(requests[0]).toContain('period=30d');
+    expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('ignores an unknown metric in the URL and defaults to views', async () => {
+    search.value = new URLSearchParams('metric=bogus&period=year');
+    show();
+    expect((await screen.findAllByText('159')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Visualizações' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows the empty state for views when only Whop sales exist, and the sales when switched', async () => {
     body = { ...BODY, networks: [], posts: [] };
     show();
