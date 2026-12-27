@@ -374,6 +374,34 @@ describe('MyPromptsSection', () => {
     expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument();
   });
 
+  it('shows the copy-failed message when the clipboard write is rejected after the text loads', async () => {
+    stored = [own('mine', 'private')];
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const writeText = window.navigator.clipboard.writeText as unknown as ReturnType<typeof vi.fn>;
+    writeText.mockRejectedValue(new Error('clipboard denied'));
+    renderSection();
+    const row = await screen.findByTestId('user-prompt-mine');
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't copy. Select the text and copy it.");
+    expect(writeText).toHaveBeenCalledWith('Text of mine');
+    expect(within(row).queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
+  });
+
+  it('shows the load failure instead of the copy-failed message when both have failed', async () => {
+    stored = [own('mine', 'private')];
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const writeText = window.navigator.clipboard.writeText as unknown as ReturnType<typeof vi.fn>;
+    writeText.mockRejectedValue(new Error('clipboard denied'));
+    renderSection();
+    const row = await screen.findByTestId('user-prompt-mine');
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't copy. Select the text and copy it.");
+    failDetail = true;
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
+    expect(screen.queryByText("Couldn't copy. Select the text and copy it.")).not.toBeInTheDocument();
+  });
+
   it('shows a localized error and copies nothing when the prompt text cannot be loaded for copying', async () => {
     stored = [own('mine', 'private')];
     renderSection();
