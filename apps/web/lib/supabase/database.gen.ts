@@ -822,6 +822,48 @@ export interface Database {
         };
         Relationships: [];
       };
+      post_metrics_snapshots: {
+        Row: {
+        id: string;
+        post_id: string;
+        user_id: string;
+        provider: string;
+        account_id: string;
+        external_id: string;
+        day: string;
+        views: number | null;
+        likes: number | null;
+        comments: number | null;
+        saves: number | null;
+        };
+        Insert: {
+        id?: string;
+        post_id: string;
+        user_id: string;
+        provider: string;
+        account_id: string;
+        external_id: string;
+        day: string;
+        views?: number | null;
+        likes?: number | null;
+        comments?: number | null;
+        saves?: number | null;
+        };
+        Update: {
+        id?: string;
+        post_id?: string;
+        user_id?: string;
+        provider?: string;
+        account_id?: string;
+        external_id?: string;
+        day?: string;
+        views?: number | null;
+        likes?: number | null;
+        comments?: number | null;
+        saves?: number | null;
+        };
+        Relationships: [];
+      };
       post_thumbnail_tags: {
         Row: {
         scheduled_post_id: string;
