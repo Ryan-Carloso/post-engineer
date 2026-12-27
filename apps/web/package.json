@@ -94,7 +94,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react-swc": "^3.11.0",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "babel-plugin-istanbul": "^8.0.0",
     "cypress": "^16.5.1",
     "eslint": "^9.39.5",
