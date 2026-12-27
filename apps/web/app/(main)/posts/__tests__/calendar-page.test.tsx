@@ -69,6 +69,7 @@ function answer(url: string, method: string): { ok: boolean; body: unknown } {
     return { ok: backend.rangeOk, body: { success: backend.rangeOk, slots, truncated: backend.truncated } };
   }
   if (url.startsWith('/api/schedule/status')) return { ok: true, body: { success: true, upcoming: [], recent: [], hasAnyPost: backend.hasAnyPost } };
+  if (url === '/api/comment-notices') return { ok: true, body: { success: true, notices: [] } };
   if (url === '/api/schedule') return { ok: true, body: { success: true, schedules: backend.schedules } };
   if (url === '/api/persona/list') return { ok: backend.personasOk, body: { authenticated: true, personas: backend.personas } };
   if (url === '/api/account') return { ok: true, body: { authenticated: true, accounts: backend.accounts } };

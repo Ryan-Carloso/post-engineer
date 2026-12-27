@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AttentionSection } from './attention-section';
+import { CommentNoticesSection } from './comment-notices-section';
 import {
   FIRST_WEEKDAY,
   INTL_TAG,
@@ -258,6 +259,7 @@ export function CalendarView() {
     <div>
       <PageHeader title={t('home.viewCalendar')} actions={<PeriodTabs period={period} />} className="[&>div:last-child]:w-full sm:[&>div:last-child]:w-auto" />
       {!failed && <AttentionSection slots={attention} joins={joins} />}
+      <CommentNoticesSection />
       <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <PersonaChips joins={joins} hasNoPersona={hasNoPersona} selected={filters.persona} onSelect={filters.setPersona} />
         <PostFiltersBar filters={filters} disabled={loading} unavailable={failed} />
