@@ -24,8 +24,12 @@ export function CoverageGapChips({
         >
           <ProviderIcon provider={gap.provider} />
           {t(PROVIDER_LABEL_KEYS[gap.provider])}
-          {notPostedLabel !== undefined && <span className="font-medium">· {notPostedLabel}</span>}
-          {gap.reason === 'no-board' && <span className="font-medium">· {noBoardLabel}</span>}
+          {notPostedLabel !== undefined && (
+            <span className="rounded-full bg-warning/15 px-1.5 py-0.5 font-medium">{notPostedLabel}</span>
+          )}
+          {gap.reason === 'no-board' && (
+            <span className="rounded-full bg-warning/15 px-1.5 py-0.5 font-medium">{noBoardLabel}</span>
+          )}
         </li>
       ))}
     </ul>

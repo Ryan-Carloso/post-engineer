@@ -35,6 +35,30 @@ interface SlotCoverageRow {
   published_at: string | null;
 }
 
+function slotCountsForCoverage(slot: SlotCoverageRow, sinceIso: string): boolean {
+  if (!ACTIVE_SLOT_STATUSES.has(slot.status)) return false;
+  return (
+    (typeof slot.published_at === 'string' && slot.published_at >= sinceIso) ||
+    (typeof slot.slot_at === 'string' && slot.slot_at >= sinceIso)
+  );
+}
+
+function recentProvidersFor(
+  schedules: ScheduleCoverageRow[],
+  slots: SlotCoverageRow[],
+  sinceIso: string,
+): SocialProvider[] {
+  const providersBySchedule = new Map(schedules.map((row) => [row.id, row.providers ?? []]));
+  const recent = new Set<SocialProvider>();
+  for (const slot of slots) {
+    if (!slotCountsForCoverage(slot, sinceIso)) continue;
+    for (const provider of providersBySchedule.get(slot.schedule_id) ?? []) {
+      if (isSocialProvider(provider)) recent.add(provider);
+    }
+  }
+  return [...recent];
+}
+
 export async function getPersonaCoverage(
   supabase: SupabaseClient,
   userId: string,
@@ -76,19 +100,8 @@ export async function getPersonaCoverage(
   if (slotError) {
     throw new Error(`Failed to list persona posts: ${slotError.message}`);
   }
-  const providersBySchedule = new Map(schedules.map((row) => [row.id, row.providers ?? []]));
-  const recent = new Set<SocialProvider>();
-  for (const slot of (Array.isArray(slotData) ? slotData : []) as SlotCoverageRow[]) {
-    if (!ACTIVE_SLOT_STATUSES.has(slot.status)) continue;
-    const inWindow =
-      (typeof slot.published_at === 'string' && slot.published_at >= sinceIso) ||
-      (typeof slot.slot_at === 'string' && slot.slot_at >= sinceIso);
-    if (!inWindow) continue;
-    for (const provider of providersBySchedule.get(slot.schedule_id) ?? []) {
-      if (isSocialProvider(provider)) recent.add(provider);
-    }
-  }
-  const recentProviders = [...recent];
+  const slots = (Array.isArray(slotData) ? slotData : []) as SlotCoverageRow[];
+  const recentProviders = recentProvidersFor(schedules, slots, sinceIso);
   return {
     boundProviders,
     recentProviders,

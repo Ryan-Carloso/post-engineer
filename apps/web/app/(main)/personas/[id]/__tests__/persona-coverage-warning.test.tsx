@@ -6,8 +6,11 @@ import { usePersonaCoverageQuery } from '@/lib/persona-coverage-query';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
-    t: (key: string, vars?: Record<string, string>) =>
-      vars?.networks ? `${key}|${vars.networks}` : vars?.provider ? `${key}|${vars.provider}` : key,
+    t: (key: string, vars?: Record<string, string>) => {
+      if (vars?.networks) return `${key}|${vars.networks}`;
+      if (vars?.provider) return `${key}|${vars.provider}`;
+      return key;
+    },
     locale: 'pt',
     setLocale: vi.fn(),
   }),
