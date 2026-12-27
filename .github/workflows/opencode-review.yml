@@ -313,7 +313,7 @@ jobs:
         run: |
           set -euo pipefail
           is_free() {
-            [[ "$1" == *-free || "$1" == *:free ]]
+            [[ "$1" == *-free || "$1" == *:free || "$1" == groq/* ]]
           }
           if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
             export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"

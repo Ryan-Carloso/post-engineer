@@ -147,7 +147,7 @@ def main() -> int:
     )
     check(
         "free-model banner matches free ids",
-        '[[ "$1" == *-free || "$1" == *:free ]]' in text,
+        '[[ "$1" == *-free || "$1" == *:free || "$1" == groq/* ]]' in text,
     )
     check(
         "opencode run closes stdin",

@@ -324,6 +324,29 @@ def test_groq_models_are_skipped_without_its_key_and_the_skip_is_logged():
     assert "skipping the Groq race contestant" in result.stderr
 
 
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("groq/moonshotai/kimi-k2-instruct-0905", "free"),
+        ("groq/openai/gpt-oss-120b", "free"),
+        ("opencode/flint-v1.1-free", "free"),
+        ("opencode-go/iceman-contributor-free", "free"),
+        ("opencode-go/beam-contributor", "paid"),
+    ],
+)
+def test_free_classification_covers_the_groq_contestants(model, expected):
+    run = step("Run OpenCode review (parallel race)")["run"]
+    start = run.index("is_free() {")
+    function = run[start:run.index("}", start) + 1]
+    result = subprocess.run(
+        ["bash", "-c", f'{function}\nif is_free "{model}"; then echo free; else echo paid; fi'],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == expected
+
+
 def test_no_mistral_or_modal_reviewer_remains():
     import re
 
