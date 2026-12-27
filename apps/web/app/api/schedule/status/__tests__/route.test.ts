@@ -1174,13 +1174,12 @@ describe('GET range mode', () => {
       then: (resolve: (value: unknown) => void) =>
         resolve({ data: [{ provider_account_id: 'yt-1', account_name: 'Channel One' }], error: null }),
     };
-    return {
-      from: vi.fn((table: string) => (table === 'schedules' ? schedulesChain : table === 'slot_attention_dismissals' ? dismissalsChain : chain)),
-      chain,
-      schedulesChain,
-      dismissalsChain,
-      scheduleIdReads,
-    };
+    const from = vi.fn((table: string) => {
+      if (table === 'schedules') return schedulesChain;
+      if (table === 'slot_attention_dismissals') return dismissalsChain;
+      return chain;
+    });
+    return { from, chain, schedulesChain, dismissalsChain, scheduleIdReads };
   }
 
   beforeEach(() => {
