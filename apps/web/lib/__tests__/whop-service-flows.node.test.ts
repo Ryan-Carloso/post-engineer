@@ -124,6 +124,81 @@ describe('whop connect flow', () => {
     const service = new WhopService(fakeStore({ consumeOAuthState: async () => null }));
     await expect(service.completeConnect('code', 'state')).rejects.toThrow('invalid or expired');
   });
+
+  function connectService() {
+    return new WhopService(
+      fakeStore({
+        consumeOAuthState: async () => ({
+          owner_id: 'owner-1',
+          persona_id: 'persona-1',
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        }),
+        connectionForBusiness: async () => null,
+        connectionForPersona: async () => connection(),
+        upsertConnection: async (row: Record<string, unknown>) => row,
+      }),
+    );
+  }
+
+  it('completeConnect failure at the token exchange is named token_exchange with sanitized detail (#1305)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          { error: 'invalid_client', error_description: 'company mismatch', access_token: 'fake-access-token-value' },
+          403,
+        ),
+      ),
+    );
+    const error: unknown = await connectService()
+      .completeConnect('code-1', 'state-1')
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'token_exchange', businessId: 'biz_1' });
+    expect((error as Error).message).toContain('company mismatch');
+    expect((error as Error).message).not.toContain('fake-access-token-value');
+  });
+
+  it('completeConnect failure at the account fetch is named account_fetch, not token_exchange (#1305)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/oauth/token')) {
+          return jsonResponse({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 });
+        }
+        return jsonResponse({ error: 'insufficient_scope', error_description: 'member read missing' }, 403);
+      }),
+    );
+    const error: unknown = await connectService()
+      .completeConnect('code-1', 'state-1')
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'account_fetch', businessId: 'biz_1' });
+    expect((error as Error).message).toContain('GET /accounts/me');
+    expect((error as Error).message).toContain('insufficient_scope');
+  });
+
+  it('refresh failure keeps the sanitized upstream detail on the WhopServiceError cause', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          { error: 'invalid_grant', error_description: 'refresh token dead upstream', refresh_token: 'fake-refresh-token-value' },
+          401,
+        ),
+      ),
+    );
+    const service = new WhopService(fakeStore({ markNeedsReconnect: async () => undefined }));
+    const expired = connection({
+      persona_id: 'persona-refresh-cause',
+      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }),
+    });
+    const error: unknown = await service.accessToken(expired as never).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: 'WHOP_NEEDS_RECONNECT', status: 409 });
+    const cause = (error as { cause?: unknown }).cause;
+    expect(cause).toMatchObject({ name: 'WhopApiError', step: 'token_refresh', status: 401 });
+    expect((cause as Error).message).toContain('refresh token dead upstream');
+    expect((cause as Error).message).not.toContain('fake-refresh-token-value');
+  });
 });
 
 describe('whop status and disconnect', () => {

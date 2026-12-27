@@ -34,7 +34,7 @@ export function validateProviders(rawProviders: string[]): Checked<Provider[]> {
 }
 
 export function validatePinterestBoard(
-  providers: string[],
+  providers: readonly string[],
   boardId: string | undefined,
 ): Checked<string | null> {
   if (!providers.includes('pinterest')) return { ok: true, value: null };

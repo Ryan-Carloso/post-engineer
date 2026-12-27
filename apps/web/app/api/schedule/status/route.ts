@@ -17,14 +17,15 @@ import {
   parseStatusPersonaId,
   parseStatusRange,
   RANGE_MAX_SLOTS,
+  RANGE_MAX_SPAN_DAYS,
   RANGE_STATUSES,
 } from '@/lib/contracts/schedule';
+import { fetchPostsUpTo, selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
 import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
 import { resolvePublishLinks } from '@/lib/publish-links';
-import type { AttentionDismissal, SlotTargetLeg } from '@/lib/schedule-status';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
-import type { SlotSchedule } from '@/lib/schedule-status';
+import type { AttentionDismissal, SlotSchedule, SlotTargetLeg } from '@/lib/schedule-status';
 import { readSlotSchedulesAndLegs } from '@/lib/slot-schedules';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
@@ -95,48 +96,12 @@ function parseStatusFilter(params: URLSearchParams): StatusFilter {
   };
 }
 
-type VisibleSchedules = { kind: 'all' } | { kind: 'only'; scheduleIds: string[] } | { kind: 'error' };
-
-async function visibleSchedules(
-  supabase: SupabaseClient,
-  userId: string,
-  personaId: string | null,
-): Promise<VisibleSchedules> {
-  if (personaId === null) return { kind: 'all' };
-  const { data, error } = await supabase
-    .from('schedules')
-    .select('id, persona_id')
-    .eq('user_id', userId)
-    .eq('persona_id', personaId);
-  if (error) {
-    logger.error('[api/schedule/status] schedule lookup failed', error);
-    return { kind: 'error' };
-  }
-  const scheduleIds = (data ?? []).map((row: { id: string }) => row.id);
-  return { kind: 'only', scheduleIds };
+function statusScope(personaId: string | null): PersonaScope | null {
+  return personaId === null ? null : { personaIds: [personaId], withUnassigned: false };
 }
 
-function machineRangeError(params: URLSearchParams, isMachine: boolean, rangeKind: string): string | null {
-  if (!isMachine || rangeKind !== 'range') return null;
-  const machineRange = parseStatusRange(params, MACHINE_RANGE_MAX_SPAN_DAYS);
-  return machineRange.kind === 'error' ? machineRange.message : null;
-}
-
-function presentRangeRows(
-  capped: { schedule_id: string; status?: unknown; publish_outcomes?: unknown }[],
-  nativeAccounts: Awaited<ReturnType<typeof readNativeAccountsBatch>>,
-  schedules: ReadonlyMap<string, SlotSchedule> | null,
-): Record<string, unknown>[] {
-  return capped.map((row, index) => {
-    const accounts = nativeAccounts[index];
-    if (accounts === undefined) throw new Error('Native accounts missing for range row.');
-    return {
-      ...presentPublishRow({ ...row }),
-      publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
-      nativeAccounts: accounts,
-      ...(schedules === null ? {} : { schedule: schedules.get(row.schedule_id) ?? null }),
-    };
-  });
+function rangeSpanDays(isMachine: boolean): number {
+  return isMachine ? MACHINE_RANGE_MAX_SPAN_DAYS : RANGE_MAX_SPAN_DAYS;
 }
 
 function legsOrEmpty(legs: Map<string, SlotTargetLeg[]>, scheduleId: unknown): SlotTargetLeg[] {
@@ -169,26 +134,43 @@ async function rangeDismissals(
   }));
 }
 
+function presentRangeRows(
+  capped: { schedule_id: string; status?: unknown; publish_outcomes?: unknown }[],
+  nativeAccounts: Awaited<ReturnType<typeof readNativeAccountsBatch>>,
+  schedules: ReadonlyMap<string, SlotSchedule> | null,
+): Record<string, unknown>[] {
+  return capped.map((row, index) => {
+    const accounts = nativeAccounts[index];
+    if (accounts === undefined) throw new Error('Native accounts missing for range row.');
+    return {
+      ...presentPublishRow({ ...row }),
+      publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
+      nativeAccounts: accounts,
+      ...(schedules === null ? {} : { schedule: schedules.get(row.schedule_id) ?? null }),
+    };
+  });
+}
+
 async function rangeResponse(
   supabase: SupabaseClient,
   userId: string,
   isMachine: boolean,
-  scheduleIds: string[] | null,
+  scope: PersonaScope | null,
   range: { from: string; to: string },
   previewStatuses: PreviewStatuses,
 ): Promise<NextResponse> {
-  let rangeQuery = supabase
-    .from('scheduled_posts')
-    .select(RESULT_SELECT, { count: 'exact' })
-    .eq('user_id', userId)
-    .in('status', [...RANGE_STATUSES])
-    .gte('slot_at', range.from)
-    .lt('slot_at', range.to)
-    .order('slot_at', { ascending: true })
-    .order('id', { ascending: true });
-  if (scheduleIds) rangeQuery = rangeQuery.in('schedule_id', scheduleIds);
   const maxSlots = isMachine ? MACHINE_RANGE_MAX_SLOTS : RANGE_MAX_SLOTS;
-  const { data, error, count } = await rangeQuery.limit(maxSlots + 1);
+  const { data, error } = await fetchPostsUpTo(
+    () =>
+      selectPosts(supabase, scope, RESULT_SELECT)
+        .eq('user_id', userId)
+        .in('status', [...RANGE_STATUSES])
+        .gte('slot_at', range.from)
+        .lt('slot_at', range.to)
+        .order('slot_at', { ascending: true })
+        .order('id', { ascending: true }),
+    maxSlots + 1,
+  );
   if (error) {
     logger.error('[api/schedule/status] range query failed', error);
     return apiErrorResponse(500, 'Failed to load schedule status.', {
@@ -197,10 +179,15 @@ async function rangeResponse(
     });
   }
   const rows = data ?? [];
-  const truncated = (count ?? rows.length) > maxSlots;
-  const capped = rows.slice(0, maxSlots);
+  const truncated = rows.length > maxSlots;
+  const capped: { schedule_id: string; status?: unknown; publish_outcomes?: unknown }[] = rows
+    .slice(0, maxSlots)
+    .map((row) => ({
+      ...row,
+      schedule_id: typeof row.schedule_id === 'string' ? row.schedule_id : '',
+    }));
   const [nativeAccounts, scheduleRead] = await Promise.all([
-    readNativeAccountsBatch(supabase, userId, capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes)),
+    readNativeAccountsBatch(supabase, userId, capped.map((row) => row.publish_outcomes)),
     isMachine ? null : readSlotSchedulesAndLegs(supabase, userId, capped),
   ]);
   if (scheduleRead instanceof Error) {
@@ -212,17 +199,20 @@ async function rangeResponse(
   }
   const presented = presentRangeRows(capped, nativeAccounts, scheduleRead === null ? null : scheduleRead.schedules);
   const targetLegs: Map<string, SlotTargetLeg[]> = scheduleRead === null ? new Map() : scheduleRead.targetLegs;
-  const slotIds = capped.map((row: { id?: unknown }) => row.id).filter((id): id is string => typeof id === 'string');
+  const slotIds = capped.map((row) => (row as { id?: unknown }).id).filter((id): id is string => typeof id === 'string');
   const dismissals = await rangeDismissals(supabase, userId, slotIds);
   const withTargets = presented.map((row) => ({
     ...row,
     targetLegs: legsOrEmpty(targetLegs, row.schedule_id),
   }));
   const mediaRefById = new Map(
-    capped.map((row: { id?: unknown; media_ref?: unknown }) => [
-      typeof row.id === 'string' ? row.id : '',
-      typeof row.media_ref === 'string' && row.media_ref !== '' ? row.media_ref : null,
-    ]),
+    capped.map((row) => {
+      const raw = row as { id?: unknown; media_ref?: unknown };
+      return [
+        typeof raw.id === 'string' ? raw.id : '',
+        typeof raw.media_ref === 'string' && raw.media_ref !== '' ? raw.media_ref : null,
+      ] as const;
+    }),
   );
   const ranged: Record<string, unknown>[] = await withMedia(
     withTargets,
@@ -240,9 +230,9 @@ async function rangeResponse(
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const params = new URL(request.url).searchParams;
-  const range = parseStatusRange(params);
-  if (range.kind === 'error') {
-    return apiErrorResponse(400, range.message, { route: 'GET /api/schedule/status', field: 'range' });
+  const syntax = parseStatusRange(params, Number.POSITIVE_INFINITY);
+  if (syntax.kind === 'error') {
+    return apiErrorResponse(400, syntax.message, { route: 'GET /api/schedule/status', field: 'range' });
   }
   const filter = parseStatusFilter(params);
   if ('message' in filter) {
@@ -251,72 +241,48 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
   const isMachine = auth.isApiKey === true || auth.isOAuth === true;
-  const machineError = machineRangeError(params, isMachine, range.kind);
-  if (machineError !== null) {
-    return apiErrorResponse(400, machineError, { route: 'GET /api/schedule/status', field: 'range' });
+  const range = parseStatusRange(params, rangeSpanDays(isMachine));
+  if (range.kind === 'error') {
+    return apiErrorResponse(400, range.message, { route: 'GET /api/schedule/status', field: 'range' });
   }
   const limited = await applyRateLimit(request, profileForCaller(auth, CALLER_RATE_LIMITS.scheduleStatus), auth.userId);
   if (limited) return limited;
   const supabase = isMachine ? createSupabaseServiceClient() : await createSupabaseServerClient();
   const userId = auth.userId;
 
-  const visible = await visibleSchedules(
-    supabase,
-    userId,
-    filter.personaId,
-  );
-  if (visible.kind === 'error') {
-    return apiErrorResponse(500, 'Failed to load schedule status.', {
-      route: 'GET /api/schedule/status',
-      code: 'INTERNAL_ERROR',
-    });
-  }
-  const scheduleIds = visible.kind === 'only' ? visible.scheduleIds : null;
-  if (scheduleIds !== null && scheduleIds.length === 0) {
-    return range.kind === 'range'
-      ? NextResponse.json({ success: true, slots: [], truncated: false, dismissals: [] })
-      : NextResponse.json({ success: true, upcoming: [], recent: [], hasAnyPost: false });
-  }
+  const scope = statusScope(filter.personaId);
 
   if (range.kind === 'range') {
-    return rangeResponse(supabase, userId, isMachine, scheduleIds, range, filter.previewStatuses);
+    return rangeResponse(supabase, userId, isMachine, scope, range, filter.previewStatuses);
   }
 
   const limit = parseStatusLimit(
     request ? new URL(request.url).searchParams.get('limit') : null,
   );
-  let upcomingQuery = supabase
-    .from('scheduled_posts')
-    .select(`id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`)
+  const upcomingQuery = selectPosts(
+    supabase,
+    scope,
+    `id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`,
+  )
     .eq('user_id', userId)
     .in('status', ['ready'])
-    .order('slot_at', { ascending: true });
-  let recentQuery = supabase
-    .from('scheduled_posts')
-    .select(RESULT_SELECT)
+    .order('slot_at', { ascending: true })
+    .order('id', { ascending: true });
+  const recentQuery = selectPosts(supabase, scope, RESULT_SELECT)
     .eq('user_id', userId)
     .in('status', ['published', 'failed', 'expired'])
-    .order('slot_at', { ascending: false });
-  let publishingQuery = supabase
-    .from('scheduled_posts')
-    .select(RESULT_SELECT)
+    .order('slot_at', { ascending: false })
+    .order('id', { ascending: true });
+  const publishingQuery = selectPosts(supabase, scope, RESULT_SELECT)
     .eq('user_id', userId)
     .in('status', ['publishing'])
     .or(PUBLISHING_OUTCOME_OR_FILTER)
-    .order('slot_at', { ascending: true });
-  let anyPostQuery = supabase.from('scheduled_posts').select('id').eq('user_id', userId);
-  let publishingAnyQuery = supabase
-    .from('scheduled_posts')
-    .select('id')
+    .order('slot_at', { ascending: true })
+    .order('id', { ascending: true });
+  const anyPostQuery = selectPosts(supabase, scope, 'id').eq('user_id', userId);
+  const publishingAnyQuery = selectPosts(supabase, scope, 'id')
     .eq('user_id', userId)
     .in('status', ['publishing']);
-  if (scheduleIds) {
-    upcomingQuery = upcomingQuery.in('schedule_id', scheduleIds);
-    recentQuery = recentQuery.in('schedule_id', scheduleIds);
-    publishingQuery = publishingQuery.in('schedule_id', scheduleIds);
-    anyPostQuery = anyPostQuery.in('schedule_id', scheduleIds);
-    publishingAnyQuery = publishingAnyQuery.in('schedule_id', scheduleIds);
-  }
 
   const [upcoming, recent, publishing, anyPost, publishingAny] = await Promise.all([
     upcomingQuery.limit(limit),

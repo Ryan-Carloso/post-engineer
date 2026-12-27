@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 
 const repoRoot = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(repoRoot, 'supabase', 'migrations', '173_slot-attention-dismissals.sql'), 'utf8');
+const sql = readFileSync(join(repoRoot, 'supabase', 'migrations', '174_slot-attention-dismissals.sql'), 'utf8');
 
-describe('supabase/migrations/173_slot-attention-dismissals.sql', () => {
+describe('supabase/migrations/174_slot-attention-dismissals.sql', () => {
   it('creates the per-leg dismissal table keyed by user, slot, provider, account and code', () => {
     expect(sql).toContain('create table if not exists public.slot_attention_dismissals');
     expect(sql).toContain('unique (user_id, slot_id, provider, account_id, code)');

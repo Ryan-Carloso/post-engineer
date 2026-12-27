@@ -34,8 +34,8 @@ function normalizeBinding(raw: unknown): PublishingBinding {
   return out;
 }
 
-function describeFailure(fallback: string, body: BindingResponse): string {
-  return typeof body.error === 'string' && body.error !== '' ? body.error : fallback;
+function describeFailure(fallback: string, body: BindingResponse | null): string {
+  return body !== null && typeof body.error === 'string' && body.error !== '' ? body.error : fallback;
 }
 
 export const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,8 +49,13 @@ export async function fetchBinding(personaId: string, loadError: string): Promis
   }
   const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`);
   if (!res.ok) notifyIfSessionExpired(res);
-  const body = (await res.json()) as BindingResponse;
-  if (!res.ok || body.success !== true) throw new Error(describeFailure(loadError, body));
+  let body: BindingResponse | null;
+  try {
+    body = (await res.json()) as BindingResponse;
+  } catch {
+    body = null;
+  }
+  if (!res.ok || body === null || body.success !== true) throw new Error(describeFailure(loadError, body));
   return normalizeBinding(body.defaults);
 }
 

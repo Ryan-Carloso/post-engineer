@@ -24,12 +24,17 @@ export interface StoredNameAccount {
   accountName?: string | null;
 }
 
+function hasStoredName(account: StoredNameAccount): boolean {
+  return account.accountName !== null && account.accountName !== undefined && account.accountName !== '';
+}
+
 export function storedName(account: StoredNameAccount): string {
-  return account.accountName ?? account.providerAccountId;
+  const name = account.accountName;
+  return name !== null && name !== undefined && name !== '' ? name : account.providerAccountId;
 }
 
 export function storedLabelOrigin(account: StoredNameAccount): 'stored' | 'provider_id' {
-  return account.accountName ? 'stored' : 'provider_id';
+  return hasStoredName(account) ? 'stored' : 'provider_id';
 }
 
 interface ProviderAccountsSectionProps<Account> {

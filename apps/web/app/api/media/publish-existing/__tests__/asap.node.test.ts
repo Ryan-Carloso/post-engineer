@@ -422,6 +422,40 @@ describe('publishExistingMediaAsap near-duplicate copy warning', () => {
   });
 });
 
+describe('publishExistingMediaAsap partial publish failure', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockBuildExistingMediaForm.mockImplementation((provider: string) => {
+      if (provider === 'instagram') throw new Error('form failed');
+      return new FormData();
+    });
+  });
+
+  it('answers 500 with the providers that already published and the error', async () => {
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+    const response = await publishExistingMediaAsap(ctx, null);
+
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as {
+      success: boolean;
+      error: string;
+      mode: string;
+      mediaKind: string;
+      publishes: Array<{ provider: string; success: boolean; results: Array<{ accountId: string; success: boolean }> }>;
+    };
+    expect(body.success).toBe(false);
+    expect(body.error).toBe('form failed');
+    expect(body.mode).toBe('asap');
+    expect(body.mediaKind).toBe('image');
+    expect(body.publishes).toHaveLength(1);
+    expect(body.publishes[0]).toMatchObject({ provider: 'telegram', success: true });
+    expect(body.publishes[0]?.results[0]).toMatchObject({ accountId: 'tg-1', success: true });
+    expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+    expect(mockMarkVideoScriptUsed).toHaveBeenCalledWith(ctx.supabase, 'user-1', 'script-1', 'publish-existing');
+  });
+});
+
 describe('asapReplayResponse', () => {
   it('keeps the near-duplicate copy warning on a ledger replay', async () => {
     const copyWarning = {

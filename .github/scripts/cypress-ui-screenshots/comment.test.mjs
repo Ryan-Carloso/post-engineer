@@ -611,4 +611,39 @@ describe('request', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('returns null for a successful 204 response with an empty body', async () => {
+    const originalFetch = globalThis.fetch;
+    let jsonCalls = 0;
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 204,
+      text: async () => '',
+      json: async () => {
+        jsonCalls += 1;
+        throw new SyntaxError('Unexpected end of JSON input');
+      },
+    });
+    try {
+      assert.equal(
+        await request('https://api.example.test', 'token', '/repos/owner/repo/issues/comments/1', { method: 'DELETE' }),
+        null,
+      );
+      assert.equal(jsonCalls, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('returns null for an empty successful body and parses a JSON body', async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '  ' });
+      assert.equal(await request('https://api.example.test', 'token', '/repos/owner/repo/pulls/1'), null);
+      globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '{"id":7}' });
+      assert.deepEqual(await request('https://api.example.test', 'token', '/repos/owner/repo/pulls/1'), { id: 7 });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

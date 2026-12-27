@@ -24,7 +24,7 @@ export async function GET(): Promise<NextResponse> {
   } catch (error) {
     logger.error('[oauth] authorization server metadata failed', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'OAuth is not configured.' },
+      { error: 'OAuth is not configured.' },
       { status: 500 },
     );
   }

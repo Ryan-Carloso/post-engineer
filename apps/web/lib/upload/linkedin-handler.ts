@@ -1,7 +1,9 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import {
   LINKEDIN_VIDEO_MAX_BYTES,
+  LinkedinPublishResponseError,
   createLinkedInMemberPost,
   createLinkedInOrganizationPost,
   uploadLinkedInImage,
@@ -14,7 +16,7 @@ import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
-import { MAX_IMAGE_UPLOAD_BYTES, sniffPublishMedia } from '@/lib/upload/publish-media-file';
+import { MAX_IMAGE_UPLOAD_BYTES, detectPublishMedia } from '@/lib/upload/publish-media-file';
 
 const ORG_URN_PREFIX = 'urn:li:organization:';
 
@@ -30,6 +32,22 @@ interface LinkedinAccountResult {
 export interface LinkedinUploadResponse {
   success: boolean;
   results: LinkedinAccountResult[];
+}
+
+type LinkedinMediaCheck = { ok: true; isImage: boolean } | { ok: false; error: string };
+
+async function checkLinkedinMedia(rawFile: File): Promise<LinkedinMediaCheck> {
+  if (rawFile.size > LINKEDIN_VIDEO_MAX_BYTES) {
+    return { ok: false, error: 'LinkedIn video exceeds the 5 GB limit' };
+  }
+  const media = await detectPublishMedia(rawFile);
+  if (media === null) {
+    return { ok: false, error: 'File must be an MP4 or MOV video, or a JPEG or PNG image' };
+  }
+  if (media.kind === 'image' && rawFile.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return { ok: false, error: 'Image exceeds the 8 MB limit' };
+  }
+  return { ok: true, isImage: media.kind === 'image' };
 }
 
 export async function handleLinkedinUpload(
@@ -54,17 +72,11 @@ export async function handleLinkedinUpload(
   if (!(rawFile instanceof File)) {
     return { success: false, results: [accountFailure('', 'A video or image file is required', 'content_rejected')] };
   }
-
-  if (rawFile.size > LINKEDIN_VIDEO_MAX_BYTES) {
-    return { success: false, results: [accountFailure('', 'LinkedIn video exceeds the 5 GB limit', 'content_rejected')] };
+  const mediaCheck = await checkLinkedinMedia(rawFile);
+  if (!mediaCheck.ok) {
+    return { success: false, results: [accountFailure('', mediaCheck.error, 'content_rejected')] };
   }
-
-  const buffer = new Uint8Array(await rawFile.arrayBuffer());
-  const sniffed = sniffPublishMedia(Buffer.from(buffer), rawFile.type);
-  const isImage = sniffed !== null && sniffed.kind === 'image';
-  if (isImage && buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
-    return { success: false, results: [accountFailure('', 'Image exceeds the 8 MB limit', 'content_rejected')] };
-  }
+  const isImage = mediaCheck.isImage;
   const supabase = createSupabaseServiceClient();
   const results: LinkedinAccountResult[] = [];
 
@@ -89,17 +101,23 @@ export async function handleLinkedinUpload(
       const ownerUrn = isOrganization ? accountId : `urn:li:person:${accountId}`;
       let mediaUrn: string;
       if (isImage) {
-        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer, signal);
+        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, new Uint8Array(await rawFile.arrayBuffer()), signal);
       } else {
         const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
-        mediaUrn = (await uploadToCompletion(upload, buffer, signal)).video;
+        mediaUrn = (await uploadToCompletion(upload, rawFile, signal)).video;
       }
 
       const postId = isOrganization
         ? await createLinkedInOrganizationPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal)
         : await createLinkedInMemberPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal);
 
-      await touchSocialAccount(supabase, ownerUserId, 'linkedin', accountId);
+      await touchSocialAccountAfterPublish(
+        '[publish-linkedin] last_used_at touch failed after publishing',
+        supabase,
+        ownerUserId,
+        'linkedin',
+        accountId,
+      );
       results.push({
         accountId,
         success: true,
@@ -111,7 +129,8 @@ export async function handleLinkedinUpload(
       });
     } catch (error) {
       reportAccountUnauthorized('linkedin', accountId, ownerUserId, error);
-      results.push(accountFailure(accountId, error));
+      const code = error instanceof LinkedinPublishResponseError ? 'publish_unknown' : undefined;
+      results.push(accountFailure(accountId, error, code));
     }
   }
 

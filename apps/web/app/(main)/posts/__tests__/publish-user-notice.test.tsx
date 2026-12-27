@@ -59,6 +59,27 @@ describe('PublishAccountNotices', () => {
     expect(screen.queryByText('fallback notice')).not.toBeInTheDocument();
   });
 
+  it('localizes retries_exhausted instead of showing the raw server notice', () => {
+    render(
+      <I18nProvider>
+        <PublishAccountNotices
+          userNotices={[
+            {
+              provider: 'youtube',
+              accountId: 'UC1',
+              code: 'retries_exhausted',
+              requiresUser: true,
+              notice: 'YouTube did not publish after 3 attempts.',
+            },
+          ]}
+        />
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByText('YouTube did not publish after 3 attempts.'),
+    ).toBeInTheDocument();
+  });
+
   it('shows generic unreachable guidance for a non-WordPress provider', () => {
     render(
       <I18nProvider>

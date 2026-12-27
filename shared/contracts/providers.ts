@@ -190,7 +190,7 @@ export const RESUMABLE_UPLOAD_PROVIDERS = ['youtube', 'linkedin', '3speak'] as c
 export const COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const satisfies readonly SocialProvider[];
 export type CommentProvider = (typeof COMMENT_PROVIDERS)[number];
 
-export const FIRST_COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads'] as const;
+export const FIRST_COMMENT_PROVIDERS = COMMENT_PROVIDERS;
 
 export function postsFirstComment(provider: string): boolean {
   return (FIRST_COMMENT_PROVIDERS as readonly string[]).includes(provider);

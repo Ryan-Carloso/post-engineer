@@ -45,9 +45,11 @@ export function ResultPanel({
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-ink">{t('composer.successScheduledTitle')}</h2>
             <p className="mt-1 text-sm text-ink-soft">
-              {t('composer.successScheduledBody', {
-                date: formatSlot(first?.slotAt ?? new Date().toISOString(), timezone, locale),
-              })}
+              {first === undefined
+                ? t('composer.successScheduledBodyNoDate')
+                : t('composer.successScheduledBody', {
+                  date: formatSlot(first.slotAt, timezone, locale),
+                })}
             </p>
             {result.replayed ? (
               <SectionCaption>{t('composer.resultReplayed')}</SectionCaption>

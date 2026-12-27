@@ -7,6 +7,7 @@ import {
   revokeWhopToken,
   whopApi,
   whopConfig,
+  WhopApiError,
 } from '@/lib/whop/whop-client';
 import { validateCreateProductInput, variantRequestBody } from '@/lib/whop/whop-sales';
 
@@ -78,14 +79,167 @@ describe('whop client', () => {
     expect(headers.authorization).toBe('Bearer access-1');
     expect(headers['Api-Version-Date']).toBe('2026-12-23');
     expect(headers['Idempotency-Key']).toBe('key-1');
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ detail: 'secret provider text' }, 422)));
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ detail: 'plan limit reached' }, 422)));
     await expect(whopApi('access-1', 'GET', '/products')).rejects.toThrow('status 422');
-    await expect(whopApi('access-1', 'GET', '/products')).rejects.not.toThrow('secret provider text');
+    await expect(whopApi('access-1', 'GET', '/products')).rejects.toThrow('plan limit reached');
   });
 
   it('token response without tokens fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({})));
     await expect(exchangeWhopCode('code', 'verifier', 'biz_1')).rejects.toThrow('did not include tokens');
+  });
+});
+
+describe('whop error capture (#1305)', () => {
+  async function captureError(promise: Promise<unknown>): Promise<WhopApiError> {
+    try {
+      await promise;
+    } catch (error) {
+      expect(error).toBeInstanceOf(WhopApiError);
+      return error as WhopApiError;
+    }
+    throw new Error('expected the call to reject');
+  }
+
+  it('token exchange failure carries status, step, businessId and sanitized JSON detail', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            error: 'invalid_client',
+            error_description: 'company mismatch for this client',
+            access_token: 'fake-access-token-value',
+            refresh_token: 'fake-refresh-token-value',
+            client_secret: 'fake-client-secret-value',
+            code_verifier: 'fake-verifier-value',
+          },
+          403,
+        ),
+      ),
+    );
+    const error = await captureError(exchangeWhopCode('code-1', 'verifier-1', 'biz_1'));
+    expect(error.status).toBe(403);
+    expect(error.step).toBe('token_exchange');
+    expect(error.businessId).toBe('biz_1');
+    expect(error.operation).toContain('POST');
+    expect(error.operation).toContain('/oauth/token');
+    expect(error.upstreamDetail).toContain('invalid_client');
+    expect(error.upstreamDetail).toContain('company mismatch for this client');
+    expect(error.message).toContain('token_exchange');
+    expect(error.message).toContain('403');
+    const rendered = `${error.message} ${error.upstreamDetail ?? ''} ${JSON.stringify(error)}`;
+    expect(rendered).not.toContain('fake-access-token-value');
+    expect(rendered).not.toContain('fake-refresh-token-value');
+    expect(rendered).not.toContain('fake-client-secret-value');
+    expect(rendered).not.toContain('fake-verifier-value');
+  });
+
+  it('refresh and revoke failures are distinguishable by step', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: 'invalid_grant', error_description: 'refresh token revoked upstream' }, 401)),
+    );
+    const refreshError = await captureError(refreshWhopTokens('refresh-1', 'biz_9'));
+    expect(refreshError.step).toBe('token_refresh');
+    expect(refreshError.businessId).toBe('biz_9');
+    expect(refreshError.upstreamDetail).toContain('invalid_grant');
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'bad_request' }, 400)));
+    const revokeError = await captureError(revokeWhopToken('refresh-1'));
+    expect(revokeError.step).toBe('token_revoke');
+    expect(revokeError.operation).toContain('/oauth/revoke');
+  });
+
+  it('whopApi failure carries method and path and redacts secret fields in a JSON body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({ message: 'forbidden for this account', access_token: 'fake-access-token-value', nested: { client_secret: 'fake-client-secret-value' } }, 403),
+      ),
+    );
+    const error = await captureError(whopApi('access-1', 'GET', '/accounts/me'));
+    expect(error.status).toBe(403);
+    expect(error.operation).toBe('GET /accounts/me');
+    expect(error.upstreamDetail).toContain('forbidden for this account');
+    const rendered = `${error.message} ${error.upstreamDetail ?? ''}`;
+    expect(rendered).not.toContain('fake-access-token-value');
+    expect(rendered).not.toContain('fake-client-secret-value');
+  });
+
+  it('JSON body without known error fields falls back to the redacted body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            upstream: { access_token: 'fake-access-token-value', note: 'denied upstream' },
+            flags: ['alpha', 'beta'],
+            count: 3,
+          },
+          403,
+        ),
+      ),
+    );
+    const error = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(error.upstreamDetail).toContain('denied upstream');
+    expect(error.upstreamDetail).toContain('[redacted]');
+    expect(error.upstreamDetail).not.toContain('fake-access-token-value');
+  });
+
+  it('nested error object and numeric code are surfaced', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: { code: 'company_suspended', message: 'company is suspended' } }, 403)),
+    );
+    const nested = await captureError(whopApi('access-1', 'GET', '/accounts/me'));
+    expect(nested.upstreamDetail).toContain('company_suspended');
+    expect(nested.upstreamDetail).toContain('company is suspended');
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'invalid_request', code: 12345 }, 400)));
+    const numeric = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(numeric.upstreamDetail).toContain('invalid_request');
+    expect(numeric.upstreamDetail).toContain('12345');
+  });
+
+  it('empty and scalar bodies produce no invented detail; bearer and colon secrets are redacted in text', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+    const empty = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(empty.upstreamDetail).toBeNull();
+    expect(empty.message).not.toContain(': :');
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('"scalar failure"', { status: 400 })));
+    const scalar = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(scalar.upstreamDetail).toContain('scalar failure');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('denied Bearer fake-bearer-value and client_secret: fake-secret-value end', { status: 403 })),
+    );
+    const text = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(text.upstreamDetail).toContain('Bearer [redacted]');
+    expect(text.upstreamDetail).not.toContain('fake-bearer-value');
+    expect(text.upstreamDetail).not.toContain('fake-secret-value');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('prefix {"client_secret": "fake-secret-value", "note": "kept"} suffix', { status: 403 })),
+    );
+    const quoted = await captureError(whopApi('access-1', 'GET', '/products'));
+    expect(quoted.upstreamDetail).toContain('"client_secret": "[redacted]"');
+    expect(quoted.upstreamDetail).toContain('kept');
+    expect(quoted.upstreamDetail).not.toContain('fake-secret-value');
+  });
+
+  it('non-JSON failure body is truncated to 500 chars and key=value secrets are redacted', async () => {
+    const body = `denied access_token=fake-access-token-value code_verifier=fake-verifier-value ${'x'.repeat(600)}`;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 403 })));
+    const error = await captureError(whopApi('access-1', 'POST', '/products', { title: 'Alerts' }));
+    expect(error.upstreamDetail).not.toBeNull();
+    expect((error.upstreamDetail ?? '').length).toBeLessThanOrEqual(500);
+    expect(error.upstreamDetail).not.toContain('fake-access-token-value');
+    expect(error.upstreamDetail).not.toContain('fake-verifier-value');
+    expect(error.message).not.toContain('fake-access-token-value');
   });
 });
 
