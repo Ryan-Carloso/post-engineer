@@ -13,6 +13,7 @@ Guards the design decisions of the OpenCode review workflow:
 - .env* cleanup before the agent runs (real secrets are gitignored and never committed)
 - the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR; the rubric is attached to every run; chunk 15m, one 10m retry, job 40m
 - the LLM review is advisory (tribunal 2026-12-27): its step is continue-on-error, its verdict and failure modes are logged but never fail the job, proven CRITICAL/MAJOR findings raise the ⚑ flag in the comment, and only the deterministic mechanical checks fail the job
+- the Groq model joins the free race only when GROQ_API_KEY is set; a missing key logs the secret name and skips the contestant, never fails the review; the groq provider stays built-in, never redefined
 """
 from __future__ import annotations
 
@@ -147,7 +148,7 @@ def main() -> int:
     )
     check(
         "free-model banner matches free ids",
-        '[[ "$1" == *-free || "$1" == *:free ]]' in text,
+        '[[ "$1" == *-free || "$1" == *:free || "$1" == groq/* ]]' in text,
     )
     check(
         "opencode run closes stdin",
@@ -327,9 +328,12 @@ def main() -> int:
         "has_opencode_go_key=" in text
         and "has_zai_key=" in text
         and "has_openrouter_key=" in text
-        and "has_opencode_key=" in text,
+        and "has_opencode_key=" in text
+        and "has_groq_key=" in text,
         "the check step must record one output per provider key",
     )
+    check("the Groq contestant is conditional on its own key", "REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905" in text and 'if [ -n "${GROQ_API_KEY:-}" ]; then' in race_section and 'export REVIEW_MODELS="$REVIEW_MODELS,$groq_models"' in race_section and "GROQ_API_KEY secret is not set; skipping the Groq race contestant" in race_section, "with GROQ_API_KEY set the Groq models are appended to the race list; without it the skip is logged and the race runs unchanged")
+    check("built-in groq provider is not redefined", '"groq": (' not in text, "the Groq models run on OpenCode's built-in groq provider, which reads GROQ_API_KEY from the environment")
     check(
         "tiers skipped when their key is missing",
         '"${ZAI_API_KEY:-}"' in text and '"${OPENROUTER_API_KEY:-}"' in text,
@@ -370,7 +374,7 @@ def main() -> int:
         "masks every provider secret in logs",
         all(
             "::add-mask::${%s}" % name in text
-            for name in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY")
+            for name in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY", "GROQ_API_KEY")
         ),
         "every provider key must be masked",
     )
@@ -386,7 +390,7 @@ def main() -> int:
     )
     check(
         "scrubs every provider secret from review.md",
-        'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY"):' in text,
+        'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY", "GROQ_API_KEY"):' in text,
         "the scrub step must iterate over every provider secret env var",
     )
     check("concurrency cancels superseded runs", "cancel-in-progress: true" in text)
@@ -445,13 +449,7 @@ def main() -> int:
     gate = text[text.index("Fail job on mechanical check failure") :]
     review_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "review")
     check("the LLM review step is advisory and cannot fail the job", review_step.get("continue-on-error") is True)
-    check(
-        "only the deterministic mechanical checks fail the job",
-        gate.count("fail=1") == 1
-        and "STEPS_MECHANICAL_OUTPUTS_STATUS" in gate
-        and "advisory" in gate.lower()
-        and text.index("Post review as a new PR comment") < text.index("Fail job on mechanical check failure"),
-    )
+    check("only the deterministic mechanical checks fail the job", gate.count("fail=1") == 1 and "STEPS_MECHANICAL_OUTPUTS_STATUS" in gate and "advisory" in gate.lower() and text.index("Post review as a new PR comment") < text.index("Fail job on mechanical check failure"))
     check("fully dropped review is advisory, flagged in the gate log", "review-grounding: not-reviewed" in gate)
     upload_uses = [item for item in uses if item.startswith("actions/upload-artifact@")]
     check(

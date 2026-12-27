@@ -11,6 +11,7 @@ concurrency:
 env:
   REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
+  REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905
 
 jobs:
   review:
@@ -33,6 +34,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           if [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
@@ -56,22 +58,32 @@ jobs:
           else
             echo "has_opencode_key=true" >> "$GITHUB_OUTPUT"
           fi
+          if [ -z "${GROQ_API_KEY:-}" ]; then
+            echo "has_groq_key=false" >> "$GITHUB_OUTPUT"
+            echo "GROQ_API_KEY secret is not set. Add it in repo Settings > Secrets and variables > Actions to enable the Groq race contestant; the race will run without it."
+          else
+            echo "has_groq_key=true" >> "$GITHUB_OUTPUT"
+          fi
           echo "has_key=true" >> "$GITHUB_OUTPUT"
           if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ] && [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "No paid provider key is set. Review will use free models only."
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true'
+        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_groq_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "::add-mask::${OPENCODE_GO_API_KEY}"
+          fi
+          if [ -n "${GROQ_API_KEY:-}" ]; then
+            echo "::add-mask::${GROQ_API_KEY}"
           fi
           echo "::add-mask::${ZAI_API_KEY}"
           echo "::add-mask::${OPENROUTER_API_KEY}"
@@ -106,6 +118,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           cfg="${RUNNER_TEMP}/opencode-review"
@@ -126,6 +139,7 @@ jobs:
           groups = defaultdict(set)
           specs = os.environ["REVIEW_MODELS"].split(",")
           specs.append(os.environ.get("REVIEW_PRIMARY_MODEL", ""))
+          specs.extend(os.environ.get("REVIEW_GROQ_MODELS", "").split(","))
           for spec in specs:
               add(groups, spec.strip())
           providers = {}
@@ -294,17 +308,25 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
           is_free() {
-            [[ "$1" == *-free || "$1" == *:free ]]
+            [[ "$1" == *-free || "$1" == *:free || "$1" == groq/* ]]
           }
           if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
             export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
           else
             echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
+          fi
+          groq_models="${REVIEW_GROQ_MODELS:-groq/moonshotai/kimi-k2-instruct-0905}"
+          if [ -n "${GROQ_API_KEY:-}" ]; then
+            export REVIEW_MODELS="$REVIEW_MODELS,$groq_models"
+            echo "GROQ_API_KEY is set; Groq models join the free race: $groq_models"
+          else
+            echo "GROQ_API_KEY secret is not set; skipping the Groq race contestant ($groq_models)." >&2
           fi
           run_free_race() {
             unset REVIEW_FIRST_MODEL
@@ -357,6 +379,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           python3 - <<'EOF'
@@ -383,7 +406,7 @@ jobs:
                   continue
               text = open(path, encoding="utf-8").read()
               scrubbed = False
-              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY"):
+              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY", "GROQ_API_KEY"):
                   key = os.environ.get(var, "")
                   if key and key in text:
                       text = text.replace(key, "***REDACTED***")
