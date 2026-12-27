@@ -225,6 +225,105 @@ def test_no_head_start_and_no_go_claim_when_key_is_missing():
     assert "No OpenCode Go review will be claimed" in result.stderr
 
 
+GROQ_KEY = "groq-test-value"
+GROQ_MODEL = "groq/openai/gpt-oss-120b"
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ({"GROQ_API_KEY": GROQ_KEY}, "has_groq_key=true"),
+        ({}, "has_groq_key=false"),
+    ],
+)
+def test_check_step_records_whether_groq_is_configured(tmp_path, values, expected):
+    result, output = check_keys(tmp_path, **values)
+    assert result.returncode == 0
+    assert expected in output.splitlines()
+
+
+def test_missing_groq_key_is_logged_by_secret_name(tmp_path):
+    result, _ = check_keys(tmp_path)
+    assert result.returncode == 0
+    assert "GROQ_API_KEY secret is not set" in result.stdout
+
+
+def test_scrub_step_redacts_the_groq_key(tmp_path):
+    review = tmp_path / "review.verified.md"
+    review.write_text(f"call with {GROQ_KEY}")
+    subprocess.run(
+        [sys.executable, "-c", heredoc("Scrub secrets from review output")],
+        env=clean_env(GROQ_API_KEY=GROQ_KEY),
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    assert review.read_text() == "call with ***REDACTED***"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Check for review API keys",
+        "Mask provider secrets",
+        "Configure review providers",
+        "Run OpenCode review (parallel race)",
+        "Scrub secrets from review output",
+    ],
+)
+def test_every_step_that_needs_the_groq_secret_receives_it(name):
+    env = step(name)["env"]
+    assert env["GROQ_API_KEY"] == "${{ secrets.GROQ_API_KEY }}"
+
+
+def test_groq_secret_is_masked_when_configured():
+    mask = step("Mask provider secrets")
+    assert "steps.check.outputs.has_groq_key == 'true'" in mask["if"]
+    assert "::add-mask::${GROQ_API_KEY}" in mask["run"]
+
+
+def test_groq_provider_is_left_to_the_builtin_config(tmp_path):
+    providers = configure(
+        tmp_path,
+        REVIEW_MODELS="opencode/c",
+        REVIEW_PRIMARY_MODEL="opencode-go/iceman-contributor-free",
+        REVIEW_GROQ_MODEL=GROQ_MODEL,
+        OPENCODE_GO_API_KEY=GO_KEY,
+        GROQ_API_KEY=GROQ_KEY,
+    )
+    assert "groq" not in providers
+
+
+def groq_race_block() -> str:
+    run = step("Run OpenCode review (parallel race)")["run"]
+    start = run.index('groq_model="${REVIEW_GROQ_MODEL')
+    return run[start:run.index("run_free_race() {")]
+
+
+def test_groq_model_joins_the_race_when_its_key_is_set():
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail\n{groq_race_block()}\necho "models=$REVIEW_MODELS"'],
+        env=clean_env(REVIEW_MODELS="opencode/flint-v1.1-free", REVIEW_GROQ_MODEL=GROQ_MODEL, GROQ_API_KEY=GROQ_KEY),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines()[-1] == f"models=opencode/flint-v1.1-free,{GROQ_MODEL}"
+
+
+def test_groq_model_is_skipped_without_its_key_and_the_skip_is_logged():
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail\n{groq_race_block()}\necho "models=$REVIEW_MODELS"'],
+        env=clean_env(REVIEW_MODELS="opencode/flint-v1.1-free", REVIEW_GROQ_MODEL=GROQ_MODEL),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines()[-1] == "models=opencode/flint-v1.1-free"
+    assert "GROQ_API_KEY secret is not set" in result.stderr
+    assert "skipping the Groq race contestant" in result.stderr
+
+
 def test_no_mistral_or_modal_reviewer_remains():
     import re
 
