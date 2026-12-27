@@ -497,4 +497,110 @@ describe('handleDevtoUpload', () => {
       vi.useRealTimers();
     }
   });
+
+  it.each([
+    ['no Retry-After header', {}],
+    ['a zero Retry-After header', { 'retry-after': '0' }],
+  ])('retries a 429 with %s after the fallback delay', async (_label, headers) => {
+    vi.useFakeTimers();
+    try {
+      let articleAttempts = 0;
+      recordFetch((url) => {
+        if (url === 'https://dev.to/api/images') {
+          return jsonResponse({ url: 'https://media2.dev.to/uploaded/cover.png' }, 201);
+        }
+        articleAttempts += 1;
+        if (articleAttempts === 1) return jsonResponse({ error: 'slow down' }, 429, headers);
+        return jsonResponse(
+          { id: 987, url: 'https://dev.to/alice/my-devto-article-2j5', slug: 'my-devto-article-2j5' },
+          201,
+        );
+      });
+
+      const pending = handleDevtoUpload(formData(), USER_ID);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1198);
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/articles')).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      const res = await pending;
+
+      expect(res.success).toBe(true);
+      expect(res.results[0]).toMatchObject({ accountId: 'acct-1', success: true, postId: '987' });
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/articles')).toHaveLength(2);
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/images')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries after a short 429 when an AbortSignal is provided and never aborts', async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      let articleAttempts = 0;
+      recordFetch((url) => {
+        if (url === 'https://dev.to/api/images') {
+          return jsonResponse({ url: 'https://media2.dev.to/uploaded/cover.png' }, 201);
+        }
+        articleAttempts += 1;
+        if (articleAttempts === 1) return jsonResponse({ error: 'slow down' }, 429, { 'retry-after': '1' });
+        return jsonResponse(
+          { id: 987, url: 'https://dev.to/alice/my-devto-article-2j5', slug: 'my-devto-article-2j5' },
+          201,
+        );
+      });
+
+      const pending = handleDevtoUpload(formData(), USER_ID, controller.signal);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1200);
+      const res = await pending;
+
+      expect(res.success).toBe(true);
+      expect(res.results[0]).toMatchObject({ accountId: 'acct-1', success: true, postId: '987' });
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/articles')).toHaveLength(2);
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/images')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops the retry wait and does not retry when the signal aborts during the wait', async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      recordFetch((url) => {
+        if (url === 'https://dev.to/api/images') {
+          return jsonResponse({ url: 'https://media2.dev.to/uploaded/cover.png' }, 201);
+        }
+        return jsonResponse({ error: 'slow down' }, 429, { 'retry-after': '1' });
+      });
+
+      const pending = handleDevtoUpload(formData(), USER_ID, controller.signal);
+      await vi.advanceTimersByTimeAsync(1);
+      controller.abort(new Error('client disconnected'));
+      const res = await pending;
+
+      expect(res.success).toBe(false);
+      expect(res.results[0]).toMatchObject({ accountId: 'acct-1', success: false });
+      expect(res.results[0]?.error).toContain('client disconnected');
+      expect(calls.filter((call) => call.url === 'https://dev.to/api/articles')).toHaveLength(1);
+      expect(touchSocialAccount).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not retry when the signal is already aborted before the retry wait', async () => {
+    const controller = new AbortController();
+    controller.abort('halted by caller');
+    recordFetch(() => jsonResponse({ error: 'slow down' }, 429, { 'retry-after': '1' }));
+
+    const res = await handleDevtoUpload(formData(), USER_ID, controller.signal);
+
+    expect(res.success).toBe(false);
+    expect(res.results[0]).toMatchObject({ accountId: 'acct-1', success: false });
+    expect(res.results[0]?.error).toContain('The operation was aborted');
+    expect(calls.filter((call) => call.url === 'https://dev.to/api/images')).toHaveLength(1);
+    expect(calls.filter((call) => call.url === 'https://dev.to/api/articles')).toHaveLength(0);
+  });
 });
