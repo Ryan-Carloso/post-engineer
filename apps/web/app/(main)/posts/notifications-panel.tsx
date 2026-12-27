@@ -205,8 +205,7 @@ export function NotificationsBell({ slots, joins, notices, open, onOpenChange }:
     setSelectedIds(allSelected ? new Set() : new Set(slots.map((slot) => slot.id)));
   };
   const dismissSelected = (): void => {
-    dismiss.mutate(selectedSlots.flatMap(dismissalsForSlot));
-    setSelectedIds(new Set());
+    dismiss.mutate(selectedSlots.flatMap(dismissalsForSlot), { onSuccess: () => setSelectedIds(new Set()) });
   };
 
   return (

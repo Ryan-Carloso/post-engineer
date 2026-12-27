@@ -17,6 +17,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 
 import { POST } from '../route';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { logger } from '@/lib/logger';
 import { requireWebSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -167,6 +168,8 @@ describe('POST /api/schedule/attention/dismiss-batch', () => {
     state.slotError = { message: 'db down' };
     const response = await dismissBatch({ items: ITEMS });
     expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('dismiss batch slot lookup failed'), expect.anything(), expect.objectContaining({ user_id: USER_ID }));
     expect(await response.json()).toMatchObject({ success: false, code: 'INTERNAL_ERROR' });
     expect(state.upsertCalls).toEqual([]);
   });
@@ -175,6 +178,8 @@ describe('POST /api/schedule/attention/dismiss-batch', () => {
     state.upsertError = { message: 'db down' };
     const response = await dismissBatch({ items: ITEMS });
     expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('dismiss batch failed'), expect.anything(), expect.objectContaining({ user_id: USER_ID }));
     expect(await response.json()).toMatchObject({ success: false, code: 'INTERNAL_ERROR' });
   });
 

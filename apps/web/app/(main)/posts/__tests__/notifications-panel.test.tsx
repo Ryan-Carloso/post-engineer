@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 
 const hooks = vi.hoisted(() => ({
@@ -194,7 +194,7 @@ describe('NotificationsBell bulk select', () => {
     expect(hooks.dismiss.mutate).toHaveBeenCalledWith([
       { slotId: 's1', provider: 'youtube', accountId: 'a', code: 'upload_limit' },
       { slotId: 's2', provider: 'youtube', accountId: 'a', code: 'upload_limit' },
-    ]);
+    ], { onSuccess: expect.any(Function) });
   });
 
   it('shows the bulk bar only after a row is selected', () => {
@@ -213,7 +213,18 @@ describe('NotificationsBell bulk select', () => {
     fireEvent.click(panel.getByTestId('notifications-bulk-dismiss'));
     expect(hooks.dismiss.mutate).toHaveBeenCalledWith([
       { slotId: 's2', provider: 'youtube', accountId: 'a', code: 'upload_limit' },
-    ]);
+    ], { onSuccess: expect.any(Function) });
+  });
+
+  it('keeps the selection until the bulk dismissal succeeds', () => {
+    const panel = show([slot({ providerFailures: [ytFailure] })]);
+    fireEvent.click(panel.getByTestId('attention-select'));
+    fireEvent.click(panel.getByTestId('notifications-bulk-dismiss'));
+    expect(panel.getByTestId('attention-select')).toBeChecked();
+
+    const options = hooks.dismiss.mutate.mock.calls[0]?.[1] as { onSuccess: () => void };
+    act(() => options.onSuccess());
+    expect(panel.getByTestId('attention-select')).not.toBeChecked();
   });
 });
 

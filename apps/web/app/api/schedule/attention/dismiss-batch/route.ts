@@ -7,7 +7,6 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
-import { logger } from '@/lib/logger';
 
 const ROUTE = 'POST /api/schedule/attention/dismiss-batch';
 const MAX_ITEMS = 200;
@@ -55,8 +54,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
     .in('id', distinctSlotIds)
     .eq('user_id', auth.userId);
   if (slotError) {
-    logger.error('[api/schedule/attention] dismiss batch slot lookup failed', slotError, { user_id: auth.userId });
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      logMessage: 'dismiss batch slot lookup failed',
+      cause: slotError,
+      metadata: { user_id: auth.userId },
+    });
   }
   const ownedIds = new Set(slots.map((slot) => slot.id));
   if (distinctSlotIds.some((slotId) => !ownedIds.has(slotId))) {
@@ -74,8 +78,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
     .from('slot_attention_dismissals')
     .upsert(rows, { onConflict: 'user_id,slot_id,provider,account_id,code', ignoreDuplicates: true });
   if (error) {
-    logger.error('[api/schedule/attention] dismiss batch failed', error, { user_id: auth.userId });
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      logMessage: 'dismiss batch failed',
+      cause: error,
+      metadata: { user_id: auth.userId },
+    });
   }
   return NextResponse.json({ success: true });
 }
