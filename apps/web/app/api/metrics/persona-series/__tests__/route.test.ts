@@ -13,7 +13,7 @@ import { GET } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { fetchPersonaSeries } from '@/lib/metrics/persona-series-fetch';
-import { PersonaSeriesResponseSchema } from '@/lib/contracts/metrics';
+import { PersonaSeriesResponseSchema } from '@/lib/contracts/persona-series';
 
 const PERSONA = '11111111-2222-4333-8444-555555555555';
 

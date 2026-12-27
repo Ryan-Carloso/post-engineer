@@ -43,7 +43,8 @@ export function personaSeriesDays(periodDays: number, endDate: string): string[]
 function latestDate(series: readonly TargetSeries[]): string | null {
   let latest: string | null = null;
   for (const entry of series) {
-    for (const day of entry.days ?? []) {
+    if (entry.days === null) continue;
+    for (const day of entry.days) {
       if (latest === null || day.date > latest) latest = day.date;
     }
   }
@@ -77,12 +78,14 @@ export function aggregatePersonaSeries(
       byProvider.set(provider, network);
     }
     let gained = 0;
-    for (const day of entry.days ?? []) {
-      if (!inWindow.has(day.date)) continue;
-      const index = days.indexOf(day.date);
-      network.views[index] = addNullable(network.views[index], day.views);
-      network.interactions[index] = addNullable(network.interactions[index], engagementOf(day));
-      gained += day.views ?? 0;
+    if (entry.days !== null) {
+      for (const day of entry.days) {
+        if (!inWindow.has(day.date)) continue;
+        const index = days.indexOf(day.date);
+        network.views[index] = addNullable(network.views[index], day.views);
+        network.interactions[index] = addNullable(network.interactions[index], engagementOf(day));
+        gained += day.views ?? 0;
+      }
     }
     if (gained > 0) {
       const key = `${entry.target.postId}:${provider}:${entry.target.externalId}`;
@@ -127,9 +130,12 @@ export function aggregateWhopSales(
     if (index === -1) continue;
     sales[index] += 1;
     totalSales += 1;
-    const amounts = amountsByCurrency.get(row.currency) ?? [];
+    let amounts = amountsByCurrency.get(row.currency);
+    if (amounts === undefined) {
+      amounts = [];
+      amountsByCurrency.set(row.currency, amounts);
+    }
     amounts.push(row.amount);
-    amountsByCurrency.set(row.currency, amounts);
   }
   const revenue = [...amountsByCurrency.entries()]
     .map(([currency, amounts]) => ({ currency, gross: sumDecimalStrings(amounts) }))

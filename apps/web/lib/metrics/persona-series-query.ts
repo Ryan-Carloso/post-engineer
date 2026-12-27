@@ -4,7 +4,7 @@ import {
   personaSeriesSearchParams,
   type PersonaSeriesPeriod,
   type PersonaSeriesResponse,
-} from '@/lib/contracts/metrics';
+} from '@/lib/contracts/persona-series';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
 export type PersonaSeriesFetchResult = PersonaSeriesResponse | { success: false; error: string };

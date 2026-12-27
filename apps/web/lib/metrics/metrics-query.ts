@@ -10,10 +10,6 @@ export {
   METRICS_WINDOWS,
   metricsSearchParams,
   parseLast24hQuery,
-  parsePersonaSeriesQuery,
-  personaSeriesSearchParams,
-  PERSONA_SERIES_PERIOD_DAYS,
-  PERSONA_SERIES_PERIODS,
   parseMetricsQuery,
   parsePublishFailuresQuery,
   parseRetentionCurveQuery,
@@ -31,17 +27,25 @@ export type {
   MetricsResponse,
   MetricsRowView,
   MetricsWindow,
+  FailureCategory,
+  PublishFailureBar,
+  PublishFailuresQuery,
+  ReadableMetricsWindow,
+} from '@/lib/contracts/metrics';
+export {
+  parsePersonaSeriesQuery,
+  personaSeriesSearchParams,
+  PERSONA_SERIES_PERIOD_DAYS,
+  PERSONA_SERIES_PERIODS,
+} from '@/lib/contracts/persona-series';
+export type {
   PersonaSeriesNetworkView,
   PersonaSeriesPeriod,
   PersonaSeriesPostView,
   PersonaSeriesQuery,
   PersonaSeriesResponse,
   PersonaSeriesWhopView,
-  FailureCategory,
-  PublishFailureBar,
-  PublishFailuresQuery,
-  ReadableMetricsWindow,
-} from '@/lib/contracts/metrics';
+} from '@/lib/contracts/persona-series';
 import type { ReadableMetricsWindow } from '@/lib/contracts/metrics';
 
 export const METRICS_ROW_LIMIT = 500;
