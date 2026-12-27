@@ -58,7 +58,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     logger.error('[api/schedule/attention] dismiss batch slot lookup failed', slotError, { user_id: auth.userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
   }
-  const ownedIds = new Set((slots ?? []).map((slot) => slot.id));
+  const ownedIds = new Set(slots.map((slot) => slot.id));
   if (distinctSlotIds.some((slotId) => !ownedIds.has(slotId))) {
     return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });
   }

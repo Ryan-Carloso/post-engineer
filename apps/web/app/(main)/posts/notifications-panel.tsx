@@ -23,6 +23,7 @@ import { failureCopy, visibleFailures } from './[id]/post-failure-notice';
 
 const RECONNECT_CODES: ReadonlySet<string> = new Set(['token_expired', 'token_missing', 'disconnected', 'insufficient_scopes']);
 const MAX_ICONS = 4;
+const NO_NOTICES: CommentNotice[] = [];
 
 interface RowFacts {
   personaName: string | null;
@@ -43,7 +44,7 @@ function RowMeta({ facts }: { facts: RowFacts }) {
   );
 }
 
-export function dismissalsForSlot(slot: ScheduledSlot): AttentionDismissal[] {
+function dismissalsForSlot(slot: ScheduledSlot): AttentionDismissal[] {
   const legs = new Map<string, AttentionDismissal>();
   const add = (provider: string, accountId: string, code: string): void => {
     legs.set(`${provider}:${accountId}:${code}`, { slotId: slot.id, provider, accountId, code });
@@ -299,7 +300,8 @@ export function NotificationsBell({ slots, joins, notices }: { slots: ScheduledS
 
 export function NotificationsPanel() {
   const joins = usePostJoins();
-  const notices = useCommentNoticesQuery().data ?? [];
+  const loadedNotices = useCommentNoticesQuery().data;
+  const notices = loadedNotices === undefined ? NO_NOTICES : loadedNotices;
   const [now] = useState(() => new Date());
   const range = useMemo(() => homeRange(now), [now]);
   const query = useScheduleRangeQuery(range.key, range.from, range.to, true);
