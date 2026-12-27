@@ -47,6 +47,17 @@ function isIsolated(values: PersonaChartSeries['values'], index: number): boolea
   return (values[index] ?? null) !== null && (values[index - 1] ?? null) === null && (values[index + 1] ?? null) === null;
 }
 
+function IsolatedDot({ values, color, cx, cy, index }: {
+  values: PersonaChartSeries['values'];
+  color: string;
+  cx?: number;
+  cy?: number;
+  index?: number;
+}): React.ReactElement | null {
+  if (index === undefined || !isIsolated(values, index)) return null;
+  return <circle cx={cx} cy={cy} r={3} fill={color} />;
+}
+
 function groupByNote(series: readonly PersonaChartSeries[]): Array<{ note: string | undefined; labels: string[] }> {
   const groups: Array<{ note: string | undefined; labels: string[] }> = [];
   for (const entry of series) {
@@ -90,11 +101,7 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
               stroke={entry.color}
               strokeWidth={2}
               isAnimationActive={false}
-              dot={({ cx, cy, index }: { cx?: number; cy?: number; index?: number }) => (
-                index !== undefined && isIsolated(entry.values, index)
-                  ? <circle key={index} cx={cx} cy={cy} r={3} fill={entry.color} />
-                  : <g key={index} />
-              )}
+              dot={<IsolatedDot values={entry.values} color={entry.color} />}
             />
           ))}
         </LineChart>
