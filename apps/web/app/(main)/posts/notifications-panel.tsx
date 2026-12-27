@@ -171,16 +171,23 @@ function NoticeRow({ notice, failed, onSeen }: { notice: CommentNotice; failed: 
 function rowFacts(slot: ScheduledSlot, joins: PostJoins, removedLabel: string): RowFacts {
   const schedule = slot.schedule;
   if (schedule === undefined || schedule === null) return { personaName: null, providers: [] };
-  const personaName = schedule.personaId === null ? null : joins.personaNameById.get(schedule.personaId) ?? removedLabel;
+  const personaName = schedule.personaId === null || joins.isLoading ? null : joins.personaNameById.get(schedule.personaId) ?? removedLabel;
   return { personaName, providers: schedule.providers.filter(isSocialProvider) };
 }
 
-export function NotificationsBell({ slots, joins, notices }: { slots: ScheduledSlot[]; joins: PostJoins; notices: CommentNotice[] }) {
+interface NotificationsBellProps {
+  slots: ScheduledSlot[];
+  joins: PostJoins;
+  notices: CommentNotice[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function NotificationsBell({ slots, joins, notices, open, onOpenChange }: NotificationsBellProps) {
   const { t } = useI18n();
   const retry = useRetrySlotMutation();
   const dismiss = useDismissAttentionMutation();
   const seen = useCommentSeenMutation();
-  const [open, setOpen] = useState(false);
   const badgeCount = slots.length + notices.length;
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const selectedSlots = slots.filter((slot) => selectedIds.has(slot.id));
@@ -203,7 +210,7 @@ export function NotificationsBell({ slots, joins, notices }: { slots: ScheduledS
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -299,7 +306,8 @@ export function NotificationsBell({ slots, joins, notices }: { slots: ScheduledS
 }
 
 export function NotificationsPanel() {
-  const joins = usePostJoins();
+  const [open, setOpen] = useState(false);
+  const joins = usePostJoins(open);
   const loadedNotices = useCommentNoticesQuery().data;
   const notices = loadedNotices === undefined ? NO_NOTICES : loadedNotices;
   const [now] = useState(() => new Date());
@@ -307,8 +315,8 @@ export function NotificationsPanel() {
   const query = useScheduleRangeQuery(range.key, range.from, range.to, true);
   const slots = query.data?.slots;
   const attention = useMemo(
-    () => (slots === undefined || joins.isLoading ? [] : attentionSlots(slots, now, query.data?.dismissals)),
-    [slots, joins.isLoading, query.data?.dismissals, now],
+    () => (slots === undefined ? [] : attentionSlots(slots, now, query.data?.dismissals)),
+    [slots, query.data?.dismissals, now],
   );
-  return <NotificationsBell slots={attention} joins={joins} notices={notices} />;
+  return <NotificationsBell slots={attention} joins={joins} notices={notices} open={open} onOpenChange={setOpen} />;
 }

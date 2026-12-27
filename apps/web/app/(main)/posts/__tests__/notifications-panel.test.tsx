@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 const hooks = vi.hoisted(() => ({
   retry: { isPending: false, isError: false, variables: undefined as unknown, mutate: vi.fn() },
@@ -56,8 +56,13 @@ function notice(id: string, overrides: Partial<CommentNotice> = {}): CommentNoti
   return { id, postId: `post-${id}`, provider: 'youtube', title: `Video ${id}`, count: 1, url: `https://www.youtube.com/watch?v=${id}`, ...overrides };
 }
 
+function Bell({ slots, notices, loadedJoins = joins }: { slots: ScheduledSlot[]; notices: CommentNotice[]; loadedJoins?: PostJoins }) {
+  const [open, setOpen] = useState(false);
+  return <NotificationsBell slots={slots} joins={loadedJoins} notices={notices} open={open} onOpenChange={setOpen} />;
+}
+
 function show(slots: ScheduledSlot[], notices: CommentNotice[] = []): ReturnType<typeof within> {
-  render(<NotificationsBell slots={slots} joins={joins} notices={notices} />);
+  render(<Bell slots={slots} notices={notices} />);
   fireEvent.click(screen.getByTestId('notifications-trigger'));
   return within(screen.getByTestId('notifications-panel'));
 }
@@ -77,17 +82,17 @@ beforeEach(() => {
 
 describe('NotificationsBell badge', () => {
   it('shows the count of unresolved attention rows on the badge', () => {
-    render(<NotificationsBell slots={[slot(), slot({ id: 's2' })]} joins={joins} notices={[]} />);
+    render(<Bell slots={[slot(), slot({ id: 's2' })]} notices={[]} />);
     expect(screen.getByTestId('notifications-badge')).toHaveTextContent('2');
   });
 
   it('adds unseen comment notices to the badge count', () => {
-    render(<NotificationsBell slots={[slot()]} joins={joins} notices={[notice('a'), notice('b')]} />);
+    render(<Bell slots={[slot()]} notices={[notice('a'), notice('b')]} />);
     expect(screen.getByTestId('notifications-badge')).toHaveTextContent('3');
   });
 
   it('hides the badge when nothing needs attention', () => {
-    render(<NotificationsBell slots={[]} joins={joins} notices={[]} />);
+    render(<Bell slots={[]} notices={[]} />);
     expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
   });
 
@@ -257,6 +262,14 @@ describe('NotificationsBell row state', () => {
     ]);
     expect(panel.getByText('Viva Leve')).toBeInTheDocument();
     expect(panel.getByText('posts.personaFallback')).toBeInTheDocument();
+  });
+
+  it('leaves the persona out while the names load, instead of calling it removed', () => {
+    const loading: PostJoins = { ...joins, personaNameById: new Map(), isLoading: true };
+    render(<Bell slots={[slot({ schedule: { personaId: 'p1', providers: ['youtube'], accountIds: ['a'] } })]} notices={[]} loadedJoins={loading} />);
+    fireEvent.click(screen.getByTestId('notifications-trigger'));
+    expect(screen.getByTestId('attention-row')).toBeInTheDocument();
+    expect(screen.queryByText('posts.personaFallback')).not.toBeInTheDocument();
   });
 
   it('caps the provider icons at four and counts the rest', () => {
