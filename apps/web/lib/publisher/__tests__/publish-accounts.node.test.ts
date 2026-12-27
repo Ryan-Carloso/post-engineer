@@ -873,6 +873,48 @@ describe('publishSlotAccounts with Mastodon', () => {
     expect(result.providerFailures).toEqual([
       expect.objectContaining({ provider: 'mastodon', code: 'upload_limit' }),
     ]);
+    expect(result.providerFailures[0]?.detail).not.toContain('SECRET123');
+  });
+
+  it('scrubs the remote detail on a rejected publish before storing the provider failure', async () => {
+    const publish = vi.fn<PublishFn>(async () => ({
+      ok: false,
+      status: 422,
+      errorCode: 'content_rejected',
+      error: 'HTTP 422 validation failed',
+      cause: { detail: 'Mastodon 422 from https://user:pw@api.example.com/v1/statuses token=SECRET123' },
+    }) as PublishContentResult);
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    const result = await setup(slot, publish).run();
+    expect(result.providerFailures).toHaveLength(1);
+    expect(result.providerFailures[0]?.detail).not.toContain('SECRET123');
+    expect(result.providerFailures[0]?.detail).not.toContain('user:pw');
+    expect(result.outcomes[0]?.detail).not.toContain('SECRET123');
+  });
+
+  it('scrubs the remote detail when the publish call throws before storing the provider failure', async () => {
+    const failure = Object.assign(new Error('socket hang up token=SECRET123'), {
+      detail: 'POST https://user:pw@api.example.com/v1/statuses token=SECRET123',
+    });
+    const publish = vi.fn<PublishFn>(async () => {
+      throw failure;
+    });
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    const result = await setup(slot, publish).run();
+    expect(result.providerFailures).toHaveLength(1);
+    expect(result.providerFailures[0]?.detail).not.toContain('SECRET123');
+    expect(result.providerFailures[0]?.detail).not.toContain('user:pw');
+    expect(result.outcomes[0]?.detail).not.toContain('SECRET123');
   });
 
   it('fails a 422 content rejection at once and keeps the localized user notice without leaking the remote body', async () => {

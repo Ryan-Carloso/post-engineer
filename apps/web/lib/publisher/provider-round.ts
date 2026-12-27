@@ -376,8 +376,9 @@ async function noteCallFailure(
   }
   const message = errorMessageOf(error);
   const meta = publishFailureMeta(error);
+  const detail = meta.detail === null ? null : scrubErrorText(meta.detail, 500);
   for (const outcome of started) {
-    failOutcome(outcome, message, null, round.clock(), meta.detail, meta.retryAfterSeconds, meta.remoteTerminal);
+    failOutcome(outcome, message, null, round.clock(), detail, meta.retryAfterSeconds, meta.remoteTerminal);
   }
   round.result.providerFailures.push({
     provider,
@@ -385,7 +386,7 @@ async function noteCallFailure(
     message: '',
     code: started[0]?.code ?? 'transient',
     ...providerFailureState(started),
-    ...(meta.detail === null || meta.detail.trim() === '' ? {} : { detail: meta.detail }),
+    ...(detail === null || detail.trim() === '' ? {} : { detail }),
   });
   round.noteError(message);
   logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });
