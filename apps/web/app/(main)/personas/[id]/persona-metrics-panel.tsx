@@ -233,7 +233,9 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
     if (query.isLoading) return { kind: 'loading' };
     if (failed || data === null) return { kind: 'error', onRetry: () => { void query.refetch(); } };
     const series = chartSeries(data, metric);
-    const hasData = metric === 'sales' ? data.whop.totalSales > 0 : data.networks.length > 0;
+    const hasData = metric === 'sales'
+      ? data.whop.totalSales > 0
+      : series.some((entry) => entry.values.some((value) => value !== null));
     if (!hasData) return { kind: 'empty' };
     const bigTotal = metric === 'sales'
       ? data.whop.totalSales

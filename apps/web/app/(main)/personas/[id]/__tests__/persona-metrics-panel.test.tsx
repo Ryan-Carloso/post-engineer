@@ -160,6 +160,14 @@ describe('PersonaMetricsPanel', () => {
     expect(screen.getByTestId('chart-legend')).toHaveTextContent('Whop 2');
   });
 
+  it('shows the empty state for interactions when only views were recorded', async () => {
+    body = { ...BODY, networks: [{ provider: 'youtube', views: [159], interactions: [null] }] };
+    show();
+    expect((await screen.findAllByText('159')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Interações' }));
+    expect(await screen.findByText('Ainda não há métricas para esta persona.')).toBeVisible();
+  });
+
   it('shows an error with a retry when the series cannot be loaded', async () => {
     failNext = true;
     show();
