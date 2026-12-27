@@ -49,13 +49,16 @@ export class YouTubeApiError extends Error {
 
 export class InstagramApiError extends Error {
   readonly remoteTerminal?: boolean;
+  readonly ambiguousTransport?: boolean;
   constructor(
     message: string, public statusCode: number, public instagramError?: Error,
-    public providerCode?: number, public providerSubcode?: number, options?: { remoteTerminal?: boolean },
+    public providerCode?: number, public providerSubcode?: number,
+    options?: { remoteTerminal?: boolean; ambiguousTransport?: boolean },
   ) {
     super(message);
     this.name = 'InstagramApiError';
     if (options?.remoteTerminal === true) this.remoteTerminal = true;
+    if (options?.ambiguousTransport === true) this.ambiguousTransport = true;
   }
 }
 
