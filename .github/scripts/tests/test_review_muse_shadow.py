@@ -140,6 +140,8 @@ def test_shadow_script_uses_subscription_exec_without_meta_api_key():
     assert "--target-bytes 25000 --max-chunks 6" in text
     assert "limit=15m" in text
     assert "opencode" not in text
+    assert 'rc=$(cat "muse-shadow-chunk-$i.rc" 2>/dev/null || echo 1)' in text
+    assert 'if ! [[ "$rc" =~ ^[0-9]+$ ]]; then' in text
 
 
 def test_shadow_script_reviews_a_tiny_diff_with_a_stub_muse(tmp_path: Path):

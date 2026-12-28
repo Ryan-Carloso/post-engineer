@@ -64,7 +64,10 @@ run_chunk() {
 collect_chunk() {
   local i="$1"
   local rc
-  rc=$(cat "muse-shadow-chunk-$i.rc")
+  rc=$(cat "muse-shadow-chunk-$i.rc" 2>/dev/null || echo 1)
+  if ! [[ "$rc" =~ ^[0-9]+$ ]]; then
+    rc=1
+  fi
   echo "muse shadow chunk $((i + 1))/$count: exit $rc, $(wc -c < "muse-shadow-chunk-$i.md") bytes" >&2
   if [ "$rc" -ne 0 ] || [ ! -s "muse-shadow-chunk-$i.md" ]; then
     tail -c 2000 "muse-shadow-chunk-$i.stderr.txt" >&2 || true
