@@ -7,6 +7,13 @@ export const login = {
   passwordButton: 'Sign in with email',
   passwordPending: 'Signing in…',
   passwordError: 'Could not sign in. Check the email and password and try again.',
+  forgotPassword: 'Forgot your password?',
+  resetIntro: 'Enter your email and we will send you a link to set a new password.',
+  resetButton: 'Send reset link',
+  resetPending: 'Sending…',
+  resetSent: 'Check your email for the reset link. It may take a few minutes to arrive.',
+  resetError: 'Could not send the reset email. Check the email and try again.',
+  backToSignIn: 'Back to sign in',
   otherMethodsToggle: 'Other sign-in options',
   redirecting: 'Redirecting…',
   oauthRedirectDebug: 'Login redirect',
@@ -15,6 +22,19 @@ export const login = {
   authError: 'Could not sign you in. Please try again.',
   agreePrefix: 'By continuing, you agree to our',
   agreeAnd: 'and',
+} as const;
+
+export const resetPassword = {
+  title: 'Set a new password',
+  newPasswordLabel: 'New password',
+  confirmLabel: 'Confirm new password',
+  button: 'Save new password',
+  pending: 'Saving…',
+  mismatch: 'The passwords do not match.',
+  error: 'Could not save the new password. The reset link may have expired — request a new one.',
+  expiredTitle: 'This reset link is not valid anymore',
+  expiredBody: 'Request a new reset link from the sign-in page.',
+  backToLogin: 'Back to sign in',
 } as const;
 
 export const oauth = {

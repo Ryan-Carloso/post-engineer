@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
+import { useSignedIn } from '@/hooks/use-signed-in';
 import { useI18n } from '@/lib/i18n/provider';
 import ThemeSwitcher from '@/components/theme-switcher';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
@@ -15,6 +16,7 @@ const NAV_HREFS = ['#how', '#features', '#compare', '#pricing', '#faq'] as const
 
 export function LandingHeader(): ReactNode {
   const { t } = useI18n();
+  const signedIn = useSignedIn();
   const [menuOpen, setMenuOpen] = useState(false);
   const links = NAV_KEYS.map((key, index) => ({
     href: NAV_HREFS[index],
@@ -49,25 +51,36 @@ export function LandingHeader(): ReactNode {
           <span className="hidden xl:block">
             <ThemeSwitcher className="p-0.5" />
           </span>
-          <Link
-            href="/login"
-            className="inline-flex items-center rounded-xl bg-card px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
-          >
-            {t('landing.signIn')}
-          </Link>
-          <Link
-            href="/login"
-            className="inline-flex items-center rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
-          >
-            {t('landing.cta')}
-          </Link>
+          {signedIn ? (
+            <Link
+              href="/"
+              className="inline-flex items-center rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
+            >
+              {t('landing.openDashboard')}
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="inline-flex items-center rounded-xl bg-card px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
+              >
+                {t('landing.signIn')}
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
+              >
+                {t('landing.cta')}
+              </Link>
+            </>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2 lg:hidden">
           <Link
-            href="/login"
+            href={signedIn ? '/' : '/login'}
             className="inline-flex items-center rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
           >
-            {t('landing.cta')}
+            {signedIn ? t('landing.openDashboard') : t('landing.cta')}
           </Link>
           <Button
             type="button"
@@ -103,11 +116,11 @@ export function LandingHeader(): ReactNode {
               <ThemeSwitcher className="p-0.5" />
             </div>
             <Link
-              href="/login"
+              href={signedIn ? '/' : '/login'}
               onClick={() => setMenuOpen(false)}
               className="inline-flex items-center rounded-xl bg-card px-4 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline"
             >
-              {t('landing.signIn')}
+              {signedIn ? t('landing.openDashboard') : t('landing.signIn')}
             </Link>
           </div>
         </div>
