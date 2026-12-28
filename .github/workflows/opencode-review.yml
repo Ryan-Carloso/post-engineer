@@ -440,7 +440,7 @@ jobs:
 
       - name: Scrub secrets from review output
         id: scrub
-        if: always() && steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
+        if: always() && steps.check.outputs.has_key == 'true' && (steps.review.outcome == 'success' || steps.muse-shadow.outcome == 'success')
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

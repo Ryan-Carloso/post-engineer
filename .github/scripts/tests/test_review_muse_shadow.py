@@ -103,6 +103,11 @@ def test_shadow_step_is_gated_advisory_and_never_posts():
     assert "$GITHUB_STEP_SUMMARY" not in shadow["run"]
 
 
+def test_scrub_step_also_runs_on_shadow_success_when_the_main_review_fails():
+    scrub = step("Scrub secrets from review output")
+    assert "(steps.review.outcome == 'success' || steps.muse-shadow.outcome == 'success')" in scrub["if"]
+
+
 def test_shadow_summary_is_published_only_after_the_scrub_step():
     names = [s.get("name") for s in workflow()["jobs"]["review"]["steps"]]
     assert names.index("Scrub secrets from review output") < names.index("Publish Muse shadow to job summary")
