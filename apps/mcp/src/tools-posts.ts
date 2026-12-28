@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
-import { getLast24hMetrics, getPost, getPostMetrics, getPublishFailures, getYouTubeRetentionCurve, listPostsInRange } from './client-posts.js';
+import { getLast24hMetrics, getPersonaSummary, getPost, getPostMetrics, getPublishFailures, getYouTubeRetentionCurve, listPostsInRange } from './client-posts.js';
+import { PERSONA_SERIES_PERIODS, type PersonaSeriesResponse } from './contracts/persona-series.js';
 import { postImageSources } from './image-sources.js';
 import { ListPostsSchema } from './schedule-shapes.js';
 import {
@@ -88,6 +89,21 @@ export const GetPublishFailuresSchema = z.object({
   provider: GetPostMetricsShape.provider,
 });
 
+export const GetPersonaSummaryShape = {
+  persona: metricsFilter.describe(
+    'The persona to summarize: a persona name or id from personas (action: list). Required: the summary covers exactly one persona.',
+  ),
+  period: z
+    .enum(PERSONA_SERIES_PERIODS)
+    .optional()
+    .describe('Summary period: 24h (last day), 7d (last week, the default) or 30d (last four weeks).'),
+};
+
+export const GetPersonaSummarySchema = z.object({
+  persona: metricsFilter.refine((value) => UUID.test(value), { message: 'persona must be a uuid' }),
+  period: GetPersonaSummaryShape.period,
+});
+
 export const GetLast24hMetricsShape = {
   persona: personaRef,
   account: GetPostMetricsShape.account,
@@ -129,6 +145,7 @@ type ShapeArgs<TShape extends Record<string, z.ZodType>> = z.infer<z.ZodObject<T
 export type GetPostMetricsArgs = ShapeArgs<typeof GetPostMetricsShape>;
 export type GetLast24hMetricsArgs = ShapeArgs<typeof GetLast24hMetricsShape>;
 export type GetPublishFailuresArgs = ShapeArgs<typeof GetPublishFailuresShape>;
+export type GetPersonaSummaryArgs = ShapeArgs<typeof GetPersonaSummaryShape>;
 
 type ResolvedQuery<TSchema extends z.ZodType> = { kind: 'ok'; value: z.infer<TSchema> } | { kind: 'response'; response: McpToolResponse };
 
@@ -363,4 +380,38 @@ export async function handleGetLast24hMetrics(
   const query = await resolveMetricsQuery(client, GetLast24hMetricsSchema, args, 'insights', 'last_day');
   if (query.kind === 'response') return query.response;
   return handleLibraryCall('insights', 'last_day', () => getLast24hMetrics(client, query.value));
+}
+
+function sumIgnoringNulls(values: readonly (number | null)[]): number {
+  return values.reduce<number>((total, value) => (value === null ? total : total + value), 0);
+}
+
+function presentPersonaSummary(response: PersonaSeriesResponse) {
+  const networkTotals = response.networks.map((network) => ({
+    provider: network.provider,
+    views: sumIgnoringNulls(network.views),
+    interactions: sumIgnoringNulls(network.interactions),
+  }));
+  return {
+    ...response,
+    networkTotals,
+    totals: {
+      views: networkTotals.reduce((total, network) => total + network.views, 0),
+      interactions: networkTotals.reduce((total, network) => total + network.interactions, 0),
+      whopSales: response.whop.totalSales,
+    },
+  };
+}
+
+export async function handleGetPersonaSummary(
+  client: PostEngineerClient,
+  args: GetPersonaSummaryArgs,
+): Promise<McpToolResponse> {
+  const query = await resolveMetricsQuery(client, GetPersonaSummarySchema, args, 'insights', 'persona_summary');
+  if (query.kind === 'response') return query.response;
+  return handleLibraryCall('insights', 'persona_summary', async () =>
+    presentPersonaSummary(
+      await getPersonaSummary(client, { personaId: query.value.persona, period: query.value.period ?? '7d' }),
+    ),
+  );
 }
