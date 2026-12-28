@@ -11,20 +11,22 @@ vi.mock('@/lib/api-error-reporting', () => ({
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({ __mock: 'service' })) }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
-vi.mock('@/lib/pinterest-tokens', () => ({ getValidPinterestAccessToken: vi.fn(async () => 'at-1') }));
+vi.mock('@/lib/pinterest-tokens', () => ({ getValidPinterestAccessTokenForBoards: vi.fn(async () => 'at-1') }));
 vi.mock('@/lib/pinterest', () => ({ fetchPinterestBoards: vi.fn() }));
 
 import { GET } from '@/app/api/pinterest/boards/route';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { getValidPinterestAccessToken } from '@/lib/pinterest-tokens';
+import { getValidPinterestAccessTokenForBoards } from '@/lib/pinterest-tokens';
 import { fetchPinterestBoards } from '@/lib/pinterest';
-import { PinterestError } from '@/lib/errors';
+import { AccountNotFoundError, PinterestError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
 import { ListPinterestBoardsResponseSchema } from '@/lib/contracts/accounts';
 
 const BOARDS = 'https://app.example/api/pinterest/boards';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getValidPinterestAccessTokenForBoards).mockResolvedValue('at-1');
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: 'user-1' }, error: null } as never);
   vi.mocked(fetchPinterestBoards).mockResolvedValue([
     { id: 'b1', name: 'Board One', description: null },
@@ -45,8 +47,33 @@ describe('GET /api/pinterest/boards', () => {
         { id: 'b2', name: 'Board Two', description: 'd' },
       ],
     });
-    expect(getValidPinterestAccessToken).toHaveBeenCalledWith(expect.anything(), 'user-1', 'user-9');
+    expect(getValidPinterestAccessTokenForBoards).toHaveBeenCalledWith(expect.anything(), 'user-1', 'user-9');
     expect(fetchPinterestBoards).toHaveBeenCalledWith('at-1');
+  });
+
+  it('lists boards when the accountId is a social account record id', async () => {
+    const res = await GET(new NextRequest(`${BOARDS}?accountId=640faaf8-ea2c-4799-a8a7-34d4745a4a44`));
+    expect(res.status).toBe(200);
+    expect(getValidPinterestAccessTokenForBoards).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-1',
+      '640faaf8-ea2c-4799-a8a7-34d4745a4a44',
+    );
+    expect(fetchPinterestBoards).toHaveBeenCalledWith('at-1');
+  });
+
+  it('returns 404 with ACCOUNT_NOT_FOUND when the account does not exist', async () => {
+    vi.mocked(getValidPinterestAccessTokenForBoards).mockRejectedValue(
+      new AccountNotFoundError('Social account not found for pinterest/nope'),
+    );
+    const res = await GET(new NextRequest(`${BOARDS}?accountId=nope`));
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { success: boolean; code: string };
+    expect(body.success).toBe(false);
+    expect(body.code).toBe('ACCOUNT_NOT_FOUND');
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalled();
+    expect(fetchPinterestBoards).not.toHaveBeenCalled();
   });
 
   it('returns 400 without an accountId', async () => {
