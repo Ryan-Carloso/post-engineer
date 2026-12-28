@@ -39,6 +39,7 @@ export const persona = {
   whopPickVariant: 'Pick variant',
   whopPickedVariant: 'Picked variant: {variant}',
   whopRevenue: 'Revenue (30 days, gross before Whop fees and taxes)',
+  whopSalesCount: '{sales} new sales, {renewals} renewals',
   whopNoSales: 'No credited sales yet.',
   whopError: 'Whop action failed. Try again.',
 } as const;

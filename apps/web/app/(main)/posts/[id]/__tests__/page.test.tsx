@@ -276,7 +276,7 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Upcoming topic' })).toBeInTheDocument();
-    expect(screen.getByTestId('detail-rail')).toHaveTextContent('Viva Leve');
+    expect(screen.getByRole('banner')).toHaveTextContent('Viva Leve');
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
 
     await user.click(screen.getByTestId('detail-header-edit'));
@@ -395,7 +395,7 @@ describe('PostDetailPage', () => {
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
   });
 
-  it('shows each provider once, with publish links in the actions card', () => {
+  it('shows each provider once, with its publish link in the accounts list', () => {
     mockQueries({
       slot: slotPayload({
         id: 'r1',
@@ -412,14 +412,15 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const hrefs = within(screen.getByLabelText('posts.actionsLabel')).getAllByRole('link', { name: 'posts.openOnProvider' }).map((link) => link.getAttribute('href'));
+    const hrefs = within(screen.getByTestId('post-accounts')).getAllByRole('link', { name: 'posts.openOnProvider' }).map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual([
       'https://www.youtube.com/watch?v=abc',
       'https://www.instagram.com/p/xyz/',
       'https://bsky.app/profile/viva.bsky.social/post/1',
       'https://www.linkedin.com/feed/update/urn:li:activity:1',
     ]);
-    expect(within(screen.getByLabelText('posts.actionsLabel')).getAllByRole('link')).toHaveLength(4);
+    expect(within(screen.getByTestId('post-accounts')).getAllByRole('link')).toHaveLength(4);
+    expect(screen.queryByTestId('published-link')).toBeNull();
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Instagram' });
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Bluesky' });
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'LinkedIn' });
@@ -436,9 +437,13 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const link = screen.getByRole('link', { name: 'posts.openOnProvider' });
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link.getAttribute('rel')).toContain('noopener');
+    const links = screen.getAllByRole('link', { name: 'posts.openOnProvider' });
+    expect(links).toContain(screen.getByTestId('published-link'));
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link.getAttribute('rel')).toContain('noopener');
+    }
   });
 
   it('shows the account notice while the slot is still publishing', () => {
@@ -470,7 +475,7 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
 
     expect(screen.queryAllByRole('link', { name: 'posts.openOnProvider' })).toHaveLength(0);
-    expect(screen.queryByLabelText('posts.actionsLabel')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'posts.openOnProvider' })).toBeNull();
   });
 
   it('shows no publish link when no link was recorded', () => {
@@ -481,7 +486,7 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
 
     expect(screen.queryAllByRole('link', { name: 'posts.openOnProvider' })).toHaveLength(0);
-    expect(screen.queryByLabelText('posts.actionsLabel')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'posts.openOnProvider' })).toBeNull();
   });
 
   it('embeds the published image post when its file is gone', () => {
@@ -658,7 +663,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByTestId('detail-header-edit'));
+    await user.click(screen.getByTestId('detail-edit-post'));
     expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
     expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
 
@@ -679,7 +684,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByTestId('detail-header-edit'));
+    await user.click(screen.getByTestId('detail-edit-post'));
     expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
     expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
     const textarea = screen.getByDisplayValue('Old comment');
@@ -719,7 +724,7 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
-    await user.click(screen.getByTestId('detail-header-edit'));
+    await user.click(screen.getByTestId('detail-edit-post'));
     expect(screen.getByLabelText('posts.titleLabel')).toBeInTheDocument();
     expect(screen.getByLabelText('posts.descriptionLabel')).toBeInTheDocument();
     expect(screen.getByLabelText('posts.firstCommentLabel')).toBeInTheDocument();
@@ -741,7 +746,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByTestId('detail-header-edit'));
+    await user.click(screen.getByTestId('detail-edit-post'));
     expect(screen.getByText('posts.editFailedDescriptionEmpty')).toBeInTheDocument();
     const description = screen.getByLabelText('posts.descriptionLabel');
     expect(description).toHaveAttribute('aria-invalid', 'true');
@@ -814,7 +819,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
-  it('lays out the description and first comment under the media, rail cards on the side', () => {
+  it('keeps the description in view and folds the comment, accounts and details', () => {
     mockQueries({
       slot: slotPayload({ id: 'r1', status: 'published', publishedAt: '2020-01-01T10:05:00.000Z', firstComment: 'Link in bio' }),
     });
@@ -825,7 +830,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Upcoming topic');
     expect(main).toHaveTextContent('Line one');
     expect(main).toHaveTextContent('Link in bio');
-    expect(screen.getByTestId('detail-rail')).toBeInTheDocument();
+    for (const id of ['post-first-comment', 'post-accounts', 'post-details']) expect(screen.getByTestId(id)).not.toHaveAttribute('open');
     expect(screen.queryByTestId('detail-header-edit')).not.toBeInTheDocument();
   });
 
@@ -943,23 +948,19 @@ describe('PostDetailPage — post identity', () => {
     expect(await screen.findByText('posts.copied')).toBeInTheDocument();
   });
 
-  it('shows the scheduled date in the schedule timezone', () => {
+  it('shows the scheduled date once, in the schedule timezone, and names the timezone in the details', () => {
     render(<DetailPage />);
 
-    const section = screen.getByLabelText('posts.scheduleLabel');
-    expect(section).toHaveTextContent('posts.scheduledForLabel');
-    expect(section).toHaveTextContent('Jun');
-    expect(section).toHaveTextContent('11:00');
-    expect(section).toHaveTextContent('(Europe/Lisbon)');
+    expect(screen.getByRole('banner')).toHaveTextContent(/Jun 1, 2030, 11:00/);
+    expect(screen.getByLabelText('posts.scheduleLabel')).toHaveTextContent('Europe/Lisbon');
+    expect(screen.getAllByText(/11:00/)).toHaveLength(1);
   });
 
   it('renders the scheduled date in Portuguese when the locale is pt', () => {
     vi.mocked(useI18n).mockReturnValue({ t: (key: string) => key, locale: 'pt', setLocale: vi.fn() });
     render(<DetailPage />);
 
-    const section = screen.getByLabelText('posts.scheduleLabel');
-    expect(section).toHaveTextContent(/jun/i);
-    expect(section).not.toHaveTextContent('Jun');
+    expect(screen.getByRole('banner')).toHaveTextContent(/1 de jun/);
   });
 
   it('shows the published date in the schedule timezone for published posts', () => {
@@ -967,10 +968,23 @@ describe('PostDetailPage — post identity', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const section = screen.getByLabelText('posts.scheduleLabel');
-    expect(section).toHaveTextContent('posts.publishedOnLabel');
-    expect(section).toHaveTextContent('10:05');
-    expect(section).toHaveTextContent('(Europe/Lisbon)');
+    expect(screen.getByRole('banner')).toHaveTextContent(/Jan 1, 2020, 10:05/);
+  });
+
+  it('never passes the planned time off as the published one', () => {
+    mockQueries({ slot: slotPayload({ id: 'r1', status: 'published', publishedAt: null }) });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByRole('banner')).not.toHaveTextContent('2030');
+  });
+
+  it('leaves the date to the status when the network already holds the schedule', () => {
+    mockQueries({ slot: slotPayload({ dispatch: { scheduled: true, nativeYouTubeAt: '2030-06-01T10:00:00.000Z' } }) });
+    render(<DetailPage />);
+
+    expect(screen.getByRole('banner')).toHaveTextContent('posts.nativeScheduled');
+    expect(screen.getByRole('banner')).not.toHaveTextContent('2030');
   });
 
   it('explains ASAP instead of a scheduled time for an unpublished asap post', () => {
@@ -985,7 +999,7 @@ describe('PostDetailPage — post identity', () => {
     const section = screen.getByLabelText('posts.scheduleLabel');
     expect(section).toHaveTextContent('posts.asapLabel');
     expect(section).toHaveTextContent('posts.asapHint');
-    expect(section).not.toHaveTextContent('posts.scheduledForLabel');
+    expect(screen.getByRole('banner')).not.toHaveTextContent('2030');
   });
 
   it('still shows the published date for an asap post once published', () => {
@@ -998,9 +1012,8 @@ describe('PostDetailPage — post identity', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const section = screen.getByLabelText('posts.scheduleLabel');
-    expect(section).toHaveTextContent('posts.publishedOnLabel');
-    expect(section).not.toHaveTextContent('posts.asapHint');
+    expect(screen.getByRole('banner')).toHaveTextContent(/Jan 1, 2020/);
+    expect(screen.getByLabelText('posts.scheduleLabel')).not.toHaveTextContent('posts.asapHint');
   });
 
   it('falls back to the viewer timezone on a garbage schedule timezone and warns', () => {
@@ -1015,8 +1028,8 @@ describe('PostDetailPage — post identity', () => {
       render(<DetailPage />);
 
       const section = screen.getByLabelText('posts.scheduleLabel');
-      expect(section).toHaveTextContent('posts.scheduledForLabel');
-      expect(section).toHaveTextContent('(Not/AZone)');
+      expect(section).toHaveTextContent('Not/AZone');
+      expect(screen.getByRole('banner')).toHaveTextContent('2030');
       expect(warn).toHaveBeenCalledWith('Ignoring invalid schedule timezone: Not/AZone');
     } finally {
       warn.mockRestore();
@@ -1026,7 +1039,7 @@ describe('PostDetailPage — post identity', () => {
   it('lists the target accounts by name', () => {
     render(<DetailPage />);
 
-    expect(screen.getByText('posts.accountLabel')).toBeInTheDocument();
+    expect(screen.getByTestId('post-accounts')).toBeInTheDocument();
     expect(screen.getByText('Europa Na Estrada')).toBeInTheDocument();
   });
 
@@ -1111,7 +1124,7 @@ describe('PostDetailPage — first comment', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    expect(screen.getByText('posts.firstCommentNone')).toBeInTheDocument();
+    expect(screen.queryByTestId('post-first-comment')).toBeNull();
     await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' })).toHaveValue('');
     expect(mockT).toHaveBeenCalledWith('posts.firstCommentHint', {
@@ -1186,12 +1199,12 @@ describe('PostDetailPage — first comment', () => {
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).not.toBeInTheDocument();
   });
 
-  it('shows the first comment section on a published slot without one', () => {
+  it('leaves the first comment out of a published slot without one', () => {
     mockQueries({ slot: slotPayload({ id: 'r1', status: 'published', firstComment: null }) });
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    expect(screen.getByText('posts.firstCommentNone')).toBeInTheDocument();
+    expect(screen.queryByTestId('post-first-comment')).toBeNull();
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).not.toBeInTheDocument();
   });
 
@@ -1273,12 +1286,14 @@ describe('PostDetailPage — script and metrics', () => {
     expect(screen.queryByLabelText('posts.scriptTitle')).not.toBeInTheDocument();
   });
 
-  it('shows the published moment in the header', () => {
-    mockQueries({ slot: PUBLISHED_PAYLOAD });
-    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+  it('links the persona from the header, and only when it still exists', () => {
+    const { unmount } = render(<DetailPage />);
+    expect(screen.getByRole('link', { name: 'Viva Leve' })).toHaveAttribute('href', '/personas/p1');
+    unmount();
+    mockQueries({ slot: slotPayload({}, { persona: null }) });
     render(<DetailPage />);
-
-    expect(screen.getByText(/posts.publishedAtLabel/)).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('posts.personaFallback');
+    expect(screen.queryByRole('link', { name: 'posts.personaFallback' })).toBeNull();
   });
 
   it('shows the collection due date for a published post with no metrics', () => {

@@ -19,8 +19,8 @@ export function MediaUnavailable({ posterUrl }: { posterUrl: string | null }): R
       width={1280}
       height={720}
       unoptimized
-      className="aspect-video w-full object-cover opacity-90"
+      className="aspect-video w-full object-cover"
     />
   );
-  return <div className="mt-4 overflow-hidden rounded-2xl bg-black">{poster}</div>;
+  return <div className="overflow-hidden rounded-xl bg-black">{poster}</div>;
 }

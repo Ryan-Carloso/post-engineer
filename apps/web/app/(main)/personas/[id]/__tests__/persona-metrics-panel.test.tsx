@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const search = vi.hoisted(() => ({ value: new URLSearchParams() }));
@@ -80,6 +80,25 @@ describe('PersonaMetricsPanel', () => {
     expect(requests[0]).toContain('/api/metrics/persona-series?persona=p-1&period=24h');
   });
 
+  it('shows every metric total at once and a dash for a metric nobody reported', async () => {
+    body = { ...BODY, networks: [{ provider: 'youtube', views: [159], interactions: [null], dataThrough: '2026-12-26' }] };
+    show();
+    await screen.findByRole('link', { name: /Old video/ });
+    expect(screen.getByRole('button', { name: 'Visualizações' })).toHaveAccessibleDescription('159');
+    expect(screen.getByRole('button', { name: 'Interações' })).toHaveAccessibleDescription('—');
+    expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAccessibleDescription('2');
+  });
+
+  it('shows zero sales only when Whop is connected', async () => {
+    body = { ...BODY, whop: { connected: false, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    show();
+    expect(await screen.findByRole('button', { name: /Vendas Whop/ })).toHaveTextContent('—');
+    cleanup();
+    body = { ...BODY, whop: { connected: true, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    show();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Vendas Whop/ })).toHaveTextContent('0'));
+  });
+
   it('switches the big number and the chart to Whop sales with revenue', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Vendas Whop' }));
@@ -157,9 +176,19 @@ describe('PersonaMetricsPanel', () => {
     body = { ...BODY, networks: [], posts: [] };
     show();
     expect(await screen.findByText('Ainda não há métricas para esta persona.')).toBeVisible();
+    expect(screen.queryByText('Nenhum post ganhou visualizações neste período.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Vendas Whop' }));
     expect(await screen.findByText('58.00 USD')).toBeVisible();
     expect(screen.getByTestId('chart-legend')).toHaveTextContent('Whop 2');
+  });
+
+  it('shows the sales chart instead of the empty state when Whop is connected with zero sales', async () => {
+    body = { ...BODY, whop: { connected: true, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    search.value = new URLSearchParams('metric=sales');
+    show();
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent('Whop 0');
+    expect(screen.queryByText('Ainda não há métricas para esta persona.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAccessibleDescription('0');
   });
 
   it('shows the empty state for interactions when only views were recorded', async () => {

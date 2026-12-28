@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DetailGroup } from '@/components/ui/detail-page';
 import { useI18n } from '@/lib/i18n/provider';
 
 interface PostSales {
@@ -33,19 +34,19 @@ export function PostWhopRevenue({ personaId, postId }: { personaId: string | nul
 
   if (personaId === null || sales === null) return null;
   return (
-    <section aria-label={t('persona.whopTitle')} className="space-y-2">
-      <h2 className="text-base font-semibold">{t('persona.whopRevenue')}</h2>
+    <DetailGroup label={t('persona.whopRevenue')}>
       {Array.isArray(sales.byCurrency) && sales.byCurrency.length > 0 ? (
-        <ul className="text-sm">
+        <ul className="space-y-2">
           {sales.byCurrency.map((row) => (
-            <li key={row.currency}>
-              <span>{row.gross} {row.currency.toUpperCase()}</span> <span>{row.newSales} new</span> <span>{row.renewals} renewals</span>
+            <li key={row.currency} className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="text-sm font-semibold text-ink tabular-nums">{row.gross} {row.currency.toUpperCase()}</span>
+              <span className="text-xs text-muted-text">{t('persona.whopSalesCount', { sales: row.newSales, renewals: row.renewals })}</span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">{t('persona.whopNoSales')}</p>
+        <p className="text-sm text-muted-text">{t('persona.whopNoSales')}</p>
       )}
-    </section>
+    </DetailGroup>
   );
 }
