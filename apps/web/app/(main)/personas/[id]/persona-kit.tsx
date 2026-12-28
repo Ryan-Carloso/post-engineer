@@ -29,6 +29,7 @@ import {
 } from '../../persona/persona-form-parts';
 import { DeletePersonaModal } from '../delete-persona-modal';
 import { PersonaMetricsPanel } from './persona-metrics-panel';
+import { PersonaCoverageWarning } from './persona-coverage-warning';
 
 export function PersonaKit({ personaId, openWhop = false }: { personaId: string; openWhop?: boolean }) {
   const { methods, personasQuery, editingPersona } = usePersonaEditForm(personaId);
@@ -72,6 +73,7 @@ export function PersonaKit({ personaId, openWhop = false }: { personaId: string;
         <div data-testid="persona-kit">
           <PersonaHeader persona={editingPersona} />
           <div className="mt-8 space-y-8">
+            <PersonaCoverageWarning key={`coverage-${personaId}`} personaId={personaId} />
             {openWhop ? (
               <Disclosure title={t('personaKit.whop')} testId="persona-whop" open>
                 <PersonaWhopSection key={personaId} personaId={personaId} />
