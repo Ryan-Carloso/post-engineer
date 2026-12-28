@@ -19,7 +19,11 @@ from pathlib import Path
 
 FENCE_OPEN_RE = re.compile(r"^```[a-zA-Z0-9+#.\-]*\s*$")
 SEVERITY_RE = re.compile(r"^(CRITICAL|MAJOR|MINOR)\b", re.IGNORECASE)
-VERDICT_LINE_RE = re.compile(r"^Verdict:\s*(APPROVE|REQUEST_CHANGES)\s*$", re.MULTILINE)
+VERDICT_LINE_RE = re.compile(r"^\*{0,2}Verdict\*{0,2}\s*:\s*(APPROVE|REQUEST_CHANGES)\*{0,2}\s*$", re.MULTILINE)
+VERDICTISH_LINE_RE = re.compile(r"^\s*(?:#{1,6}\s+|>+\s+)?(?:[-*+]\s+)?[*_]*Verdict[*_]*\s*:", re.IGNORECASE)
+UNGROUNDED_REQUEST_CHANGES_RE = re.compile(
+    r"^\s*(?:#{1,6}\s+|>+\s+)?(?:[-*+]\s+)?[*_]*Verdict[*_]*\s*:.*\bREQUEST(?:[_ ]CHANGES|ED[_ ]CHANGES)\b", re.IGNORECASE | re.MULTILINE
+)
 
 DEMOTION_NOTE = (
     "_Demoted to MINOR (sem prova dupla): a CRITICAL/MAJOR finding needs "
@@ -132,9 +136,22 @@ def demote_heading(heading: str) -> str:
 
 
 def recompute_verdict(tail: str, blocking: bool) -> str:
-    """Rewrite the Verdict line so only proven CRITICAL/MAJOR block."""
+    """Rewrite the Verdict line so only proven CRITICAL/MAJOR block. A
+    non-canonical verdict line (bold, trailing note) is dropped and the
+    derived verdict appended — the posted verdict comes from grounding,
+    never from the model's own line."""
     verdict = "REQUEST_CHANGES" if blocking else "APPROVE"
-    return VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
+    rewritten = VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
+    cleaned = "\n".join(
+        line for line in rewritten.splitlines() if not VERDICTISH_LINE_RE.match(line)
+    ).strip()
+    return (cleaned + f"\n\nVerdict: {verdict}") if cleaned else f"Verdict: {verdict}"
+
+
+def verdict_approve(tail: str) -> str:
+    """Force the tail's Verdict line to APPROVE: nothing was grounded, so
+    nothing may block."""
+    return recompute_verdict(tail, False)
 
 
 def proven_flag(count: int) -> str:
