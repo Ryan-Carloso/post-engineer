@@ -132,6 +132,7 @@ PUT    /api/posts/{id}/thumbnail-tags                         set what a YouTube
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
+GET    /api/metrics/persona-series                            get persona views, interactions and Whop sales by network and day
 GET    /api/metrics/publish-failures                          get publish failures by network and category
 GET    /api/scripts                                           list video scripts
 POST   /api/scripts                                           create a video script
