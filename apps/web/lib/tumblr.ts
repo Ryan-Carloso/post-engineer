@@ -264,11 +264,12 @@ export function buildTumblrNpfContent(text: string, mediaContentType?: string | 
   if (mediaContentType !== undefined && mediaContentType !== null && mediaContentType !== '') {
     const kind = assertTumblrMediaAllowed(mediaContentType);
     const identifier = 'media-1';
-    blocks.push(
-      kind === 'video'
-        ? { type: kind, media: { type: mediaContentType, identifier } }
-        : { type: kind, media: [{ type: mediaContentType, identifier }] },
-    );
+    const media = { type: mediaContentType, identifier };
+    if (kind === 'video') {
+      blocks.push({ type: kind, media });
+    } else {
+      blocks.push({ type: kind, media: [media] });
+    }
   }
   if (trimmed !== '') blocks.push({ type: 'text', text: trimmed });
   return blocks;
