@@ -149,8 +149,6 @@ def test_shadow_script_reviews_a_tiny_diff_with_a_stub_muse(tmp_path: Path):
     stub = stub_dir / "muse"
     stub.write_text("#!/bin/sh\nprintf 'No material findings.\\n\\nVerdict: APPROVE\\n'\n")
     stub.chmod(0o755)
-    # The script writes chunk artifacts next to its inputs; run it in a
-    # copied tree so the repo stays clean.
     scripts = tmp_path / ".github" / "scripts"
     review = tmp_path / ".github" / "review"
     scripts.mkdir(parents=True)

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Muse shadow review: same chunking, prompt, checklist and rubric as the
-# OpenCode chunked review, but the inference is `muse exec` on the owner's
-# Muse subscription (auth.json restored by the workflow, never META_API_KEY).
-# Advisory only: writes muse-shadow-review.md for the job summary and the
-# uploaded artifacts; it never posts a comment and never replaces review.md.
 set -euo pipefail
 
 model="${1:-muse-ember-1.1}"

@@ -13,8 +13,7 @@ Guards the design decisions of the OpenCode review workflow:
 - .env* cleanup before the agent runs (real secrets are gitignored and never committed)
 - the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR; the rubric is attached to every run; chunk 15m, one 10m retry, job 40m
 - the LLM review is advisory (tribunal 2026-12-27): its step is continue-on-error, its verdict and failure modes are logged but never fail the job, proven CRITICAL/MAJOR findings raise the ⚑ flag in the comment, and only the deterministic mechanical checks fail the job
-- the Groq model joins the free race only when GROQ_API_KEY is set; a missing key logs the secret name and skips the contestant, never fails the review; the groq provider stays built-in, never redefined
-- the Muse shadow review (2026-12-28 owner test) runs only when MUSE_AUTH_JSON (the owner's Muse subscription auth.json, restored on the runner — never a META_API_KEY, which would not bill the subscription) is set; it is advisory (continue-on-error, job summary + artifacts only, never posted and never replaces the OpenCode verdict) and a missing secret logs the name and skips it
+- the Groq model joins the free race only when GROQ_API_KEY is set; a missing key logs the secret name and skips the contestant, never fails the review; the groq provider stays built-in, never redefined; the Muse shadow review (2026-12-28 owner test) runs only when MUSE_AUTH_JSON (the owner's Muse subscription auth.json, restored on the runner — never a META_API_KEY, which would not bill the subscription) is set; it is advisory (continue-on-error, job summary + artifacts only, never posted and never replaces the OpenCode verdict) and a missing secret logs the name and skips it
 """
 from __future__ import annotations
 
@@ -211,11 +210,7 @@ def main() -> int:
     required_minutes = 15 + 10 + 12 + 15 + 3
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
-    check(
-        "job timeout covers the chunked review plus the race fallback",
-        timeout_minutes >= required_minutes,
-        f"timeout-minutes is {timeout_minutes}; chunk 15m + retry 10m + race 12m + Muse shadow 15m + overhead needs at least {required_minutes}m",
-    )
+    check("job timeout covers chunked + race + Muse shadow", timeout_minutes >= required_minutes, f"timeout-minutes is {timeout_minutes}; chunk 15m + retry 10m + race 12m + Muse shadow 15m + overhead needs at least {required_minutes}m")
     check(
         "review is not skipped when paid keys are missing",
         "has_key=false" not in text,
@@ -484,14 +479,9 @@ def main() -> int:
     check("retry reviewer is primary with every read tool denied", re.search(r"^mode:\s*primary\s*$", notools_fm, re.M) is not None and all(re.search(rf"^  {t}:\s*deny\s*$", notools_fm, re.M) is not None for t in ("read", "grep", "glob", "list", "edit", "bash", "task")) and "Do not call any tool" in notools, "Beam leaks tool-call markup into read paths and the chunk dies with no verdict; the retry must have no tool surface to poison")
     check("both reviewer agents are installed and asserted loaded", 'cp .opencode/agent/reviewer-notools.md "$cfg/agent/reviewer-notools.md"' in text and "grep -E '^reviewer-notools \\(primary\\)$' agent-list.txt" in text)
     check("free race fallback runs only after the chunked primary fails", "if ! .github/scripts/review-chunked.sh" in race_step and race_step.index("if ! .github/scripts/review-chunked.sh") < race_step.index("falling back to the free race") and "unset REVIEW_FIRST_MODEL" in race_step and race_step.count(".github/scripts/review-race.sh") == 1, "a reserve verdict must never replace a Beam verdict that exists, and the fallback race must not re-run Beam as its first model")
-    check("muse shadow gated on its own secret output", "has_muse_key=" in text and "steps.check.outputs.has_muse_key == 'true'" in text and "MUSE_AUTH_JSON secret is not set" in text, "without MUSE_AUTH_JSON the shadow is skipped by name and the OpenCode review runs unchanged")
-    check("muse installed via official launcher with auto-update off", "https://api.meta.ai/muse-launcher.sh" in text and "MUSE_LAUNCHER_INSTALL=1" in text and "MUSE_NO_AUTO_UPDATE=1" in text)
-    check("muse subscription auth restored without META_API_KEY and never printed", "dest.chmod(0o600)" in text and "contents not printed" in text and "has no providers.meta.access_token" in text)
-    shadow_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "muse-shadow")
-    check("muse shadow is advisory and never replaces the posted review", shadow_step.get("continue-on-error") is True and ".github/scripts/review-muse-shadow.sh" in shadow_step["run"] and "gh pr comment" not in shadow_step["run"] and "review.md" not in shadow_step["run"].replace("muse-shadow-review.md", ""))
-    muse_script = (Path(__file__).resolve().parent / "review-muse-shadow.sh").read_text()
-    check("muse shadow uses subscription exec tool-free with a verdict gate", "muse exec" in muse_script and '--model "$model"' in muse_script and "--preset empty" in muse_script and "--disable-write" in muse_script and "--disable-shell" in muse_script and "env -u META_API_KEY" in muse_script and "grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)' \"muse-shadow-chunk-$i.md\"" in muse_script and "limit=15m" in muse_script, "the shadow must review from the attached chunk only and fail on a missing Verdict line, like the chunked review")
-    check("muse shadow chunks match the chunked review budget", "--target-bytes 25000 --max-chunks 6" in muse_script)
+    shadow_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "muse-shadow"); muse_script = (Path(__file__).resolve().parent / "review-muse-shadow.sh").read_text()
+    check("muse shadow gated on MUSE_AUTH_JSON, subscription restore never prints, advisory step", "has_muse_key=" in text and "steps.check.outputs.has_muse_key == 'true'" in text and "MUSE_AUTH_JSON secret is not set" in text and "https://api.meta.ai/muse-launcher.sh" in text and "MUSE_LAUNCHER_INSTALL=1" in text and "MUSE_NO_AUTO_UPDATE=1" in text and "dest.chmod(0o600)" in text and "contents not printed" in text and "has no providers.meta.access_token" in text and shadow_step.get("continue-on-error") is True and ".github/scripts/review-muse-shadow.sh" in shadow_step["run"] and "gh pr comment" not in shadow_step["run"] and "review.md" not in shadow_step["run"].replace("muse-shadow-review.md", ""), "without MUSE_AUTH_JSON the shadow is skipped by name and the OpenCode review runs unchanged; the shadow never posts or replaces the verdict")
+    check("muse shadow uses subscription exec tool-free with verdict gate and chunk budget", "muse exec" in muse_script and '--model "$model"' in muse_script and "--preset empty" in muse_script and "--disable-write" in muse_script and "--disable-shell" in muse_script and "env -u META_API_KEY" in muse_script and "grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)' \"muse-shadow-chunk-$i.md\"" in muse_script and "limit=15m" in muse_script and "--target-bytes 25000 --max-chunks 6" in muse_script, "the shadow must review from the attached chunk only and fail on a missing Verdict line, like the chunked review")
     print()
     if FAILURES:
         print(f"{len(FAILURES)} check(s) failed.")
