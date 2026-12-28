@@ -608,6 +608,28 @@ def test_grounded_review_bold_verdict_line_is_recomputed(
     assert "REQUEST_CHANGES" not in published
 
 
+def test_grounded_review_noted_verdict_line_is_recomputed(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = GROUNDED_FINDING + "\nVerdict: REQUEST_CHANGES (model note)\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "REQUEST_CHANGES" not in published
+
+
+def test_proven_critical_overrides_noted_model_approve(
+    verifier, repo_with_callee, tmp_path, monkeypatch, capsys
+):
+    review = DOUBLE_PROOF_FINDING.replace(
+        "Verdict: REQUEST_CHANGES", "Verdict: APPROVE (model note)"
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert "Verdict: APPROVE" not in published
+
+
 def test_model_approve_is_overridden_by_proven_critical(
     verifier, repo_with_callee, tmp_path, monkeypatch, capsys
 ):

@@ -132,17 +132,12 @@ def demote_heading(heading: str) -> str:
 
 
 def recompute_verdict(tail: str, blocking: bool) -> str:
-    """Rewrite the Verdict line so only proven CRITICAL/MAJOR block."""
+    """Rewrite the Verdict line so only proven CRITICAL/MAJOR block. A
+    non-canonical verdict line (bold, trailing note) is dropped and the
+    derived verdict appended — the posted verdict comes from grounding,
+    never from the model's own line."""
     verdict = "REQUEST_CHANGES" if blocking else "APPROVE"
-    return VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
-
-
-def verdict_approve(tail: str) -> str:
-    """Force the tail's Verdict line to APPROVE: nothing was grounded, so
-    nothing may block. A non-canonical verdict line (bold, trailing note)
-    is dropped first — left in place it would post an ungrounded
-    REQUEST_CHANGES next to the derived APPROVE."""
-    rewritten = recompute_verdict(tail, False)
+    rewritten = VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
     if VERDICT_LINE_RE.search(rewritten):
         return rewritten
     cleaned = "\n".join(
@@ -150,7 +145,13 @@ def verdict_approve(tail: str) -> str:
         for line in rewritten.splitlines()
         if not re.match(r"(?i)^\s*\**Verdict\s*:", line)
     ).strip()
-    return (cleaned + "\n\nVerdict: APPROVE") if cleaned else "Verdict: APPROVE"
+    return (cleaned + f"\n\nVerdict: {verdict}") if cleaned else f"Verdict: {verdict}"
+
+
+def verdict_approve(tail: str) -> str:
+    """Force the tail's Verdict line to APPROVE: nothing was grounded, so
+    nothing may block."""
+    return recompute_verdict(tail, False)
 
 
 def proven_flag(count: int) -> str:
