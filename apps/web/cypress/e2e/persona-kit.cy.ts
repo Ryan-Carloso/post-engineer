@@ -78,7 +78,9 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       cy.get('[data-testid="persona-metrics-chart"] .recharts-line').should('exist');
       cy.get('[data-testid="persona-metrics-chart"] .recharts-wrapper').trigger('mousemove', 'center');
       cy.get('.recharts-tooltip-wrapper').should('contain', '25 de dez').and('contain', 'ainda sem dados deste dia');
-      cy.get('[data-testid="persona-metrics-chart"] .recharts-wrapper').trigger('mousemove', 'right');
+      cy.get<HTMLElement>('[data-testid="persona-metrics-chart"] .recharts-wrapper').then(($chart) => {
+        cy.wrap($chart).trigger('mousemove', $chart[0].clientWidth - 24, 100);
+      });
       cy.get('.recharts-tooltip-wrapper').should('contain', '26 de dez').and('contain', '59');
     });
 
