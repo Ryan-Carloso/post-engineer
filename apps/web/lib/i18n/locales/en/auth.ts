@@ -34,6 +34,9 @@ export const resetPassword = {
   error: 'Could not save the new password. The reset link may have expired — request a new one.',
   expiredTitle: 'This reset link is not valid anymore',
   expiredBody: 'Request a new reset link from the sign-in page.',
+  checkFailedTitle: 'We could not check this reset link',
+  checkFailedBody: 'Something went wrong while checking the link. Try again — if it keeps failing, request a new reset link from the sign-in page.',
+  retryButton: 'Try again',
   backToLogin: 'Back to sign in',
 } as const;
 

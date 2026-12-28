@@ -65,6 +65,23 @@ describe('app/reset-password/page', () => {
     expect(screen.getByRole('link', { name: 'resetPassword.backToLogin' })).toHaveAttribute('href', '/login');
   });
 
+  it('shows a retryable check-failed state, not the expired state, when the session check errors', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: new Error('network down') });
+    render(<ResetPassword />);
+    expect(await screen.findByText('resetPassword.checkFailedTitle')).toBeInTheDocument();
+    expect(screen.queryByText('resetPassword.expiredTitle')).not.toBeInTheDocument();
+    mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
+    fireEvent.click(screen.getByRole('button', { name: 'resetPassword.retryButton' }));
+    expect(await screen.findByLabelText('resetPassword.newPasswordLabel')).toBeInTheDocument();
+  });
+
+  it('shows the check-failed state when the session check rejects', async () => {
+    mockGetSession.mockRejectedValue(new Error('storage unavailable'));
+    render(<ResetPassword />);
+    expect(await screen.findByText('resetPassword.checkFailedTitle')).toBeInTheDocument();
+    expect(screen.queryByText('resetPassword.expiredTitle')).not.toBeInTheDocument();
+  });
+
   it('shows a fixed error when Supabase rejects the new password', async () => {
     mockUpdateUser.mockResolvedValue({ error: new Error('weak password for ada@example.com') });
     render(<ResetPassword />);

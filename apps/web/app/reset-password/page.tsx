@@ -12,7 +12,7 @@ import { INPUT_CLASS } from '@/lib/ui';
 import { LoginCard, LoginTopBar } from '../login/login-chrome';
 import AppLogo from '@/components/ui/app-logo';
 
-type State = 'checking' | 'ready' | 'expired';
+type State = 'checking' | 'ready' | 'expired' | 'failed';
 
 export default function ResetPassword(): ReactElement {
   const { t } = useI18n();
@@ -21,6 +21,7 @@ export default function ResetPassword(): ReactElement {
   const passwordId = useId();
   const confirmId = useId();
   const [state, setState] = useState<State>('checking');
+  const [attempt, setAttempt] = useState(0);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,15 +32,19 @@ export default function ResetPassword(): ReactElement {
     const check = async (): Promise<void> => {
       const { data, error: sessionError } = await supabase.auth.getSession();
       if (cancelled) return;
-      setState(sessionError === null && data.session !== null ? 'ready' : 'expired');
+      if (sessionError !== null) {
+        setState('failed');
+        return;
+      }
+      setState(data.session !== null ? 'ready' : 'expired');
     };
     check().catch(() => {
-      if (!cancelled) setState('expired');
+      if (!cancelled) setState('failed');
     });
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [supabase, attempt]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -81,6 +86,30 @@ export default function ResetPassword(): ReactElement {
               <Link
                 href="/login"
                 className="inline-flex h-12 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
+              >
+                {t('resetPassword.backToLogin')}
+              </Link>
+            </div>
+          ) : null}
+          {state === 'failed' ? (
+            <div className="grid gap-3">
+              <p className="rounded-xl bg-brand-soft px-4 py-3 text-center text-sm font-medium text-destructive ring-1 ring-destructive/30">
+                {t('resetPassword.checkFailedTitle')}
+              </p>
+              <p className="text-center text-sm text-ink-soft">{t('resetPassword.checkFailedBody')}</p>
+              <Button
+                type="button"
+                className="h-12 w-full"
+                onClick={() => {
+                  setState('checking');
+                  setAttempt((value) => value + 1);
+                }}
+              >
+                {t('resetPassword.retryButton')}
+              </Button>
+              <Link
+                href="/login"
+                className="inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold text-ink transition-colors hover:bg-brand-soft"
               >
                 {t('resetPassword.backToLogin')}
               </Link>

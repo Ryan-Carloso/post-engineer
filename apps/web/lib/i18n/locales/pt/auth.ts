@@ -34,6 +34,9 @@ export const resetPassword = {
   error: 'Não foi possível salvar a nova senha. O link de redefinição pode ter expirado — peça um novo.',
   expiredTitle: 'Este link de redefinição não é mais válido',
   expiredBody: 'Peça um novo link de redefinição na página de login.',
+  checkFailedTitle: 'Não foi possível verificar este link de redefinição',
+  checkFailedBody: 'Algo deu errado ao verificar o link. Tente de novo — se continuar falhando, peça um novo link de redefinição na página de login.',
+  retryButton: 'Tentar de novo',
   backToLogin: 'Voltar para o login',
 } as const;
 
