@@ -138,12 +138,19 @@ def recompute_verdict(tail: str, blocking: bool) -> str:
 
 
 def verdict_approve(tail: str) -> str:
-    """Force the tail's Verdict line to APPROVE, appending one when the
-    model left none: nothing was grounded, so nothing may block."""
+    """Force the tail's Verdict line to APPROVE: nothing was grounded, so
+    nothing may block. A non-canonical verdict line (bold, trailing note)
+    is dropped first — left in place it would post an ungrounded
+    REQUEST_CHANGES next to the derived APPROVE."""
     rewritten = recompute_verdict(tail, False)
-    if "Verdict:" in rewritten:
+    if VERDICT_LINE_RE.search(rewritten):
         return rewritten
-    return rewritten + "\n\nVerdict: APPROVE"
+    cleaned = "\n".join(
+        line
+        for line in rewritten.splitlines()
+        if not re.match(r"(?i)^\s*\**Verdict\s*:", line)
+    ).strip()
+    return (cleaned + "\n\nVerdict: APPROVE") if cleaned else "Verdict: APPROVE"
 
 
 def proven_flag(count: int) -> str:

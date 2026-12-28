@@ -586,6 +586,18 @@ def test_all_unverified_review_verdict_becomes_approve(
     assert "Verdict: REQUEST_CHANGES" not in published
 
 
+def test_all_unverified_noncanonical_verdict_line_becomes_approve(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    base = GROUNDED_FINDING.replace("return 42;", "return 99;")
+    for bad_tail in ("**Verdict: REQUEST_CHANGES**", "Verdict: REQUEST_CHANGES (model note)"):
+        review = base + f"\n{bad_tail}\n"
+        rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+        assert rc == 0
+        assert published.rstrip().endswith("Verdict: APPROVE")
+        assert "\nVerdict: REQUEST_CHANGES" not in published
+
+
 def test_model_approve_is_overridden_by_proven_critical(
     verifier, repo_with_callee, tmp_path, monkeypatch, capsys
 ):
