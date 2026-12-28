@@ -14,7 +14,7 @@ export const ScheduleSection = ({
   publishMode: SlotDetailPayload['schedule']['publishMode'];
 }) => {
   const { t } = useI18n();
-  if (publishMode === 'asap' && slot.publishedAt === null) {
+  if (publishMode === 'asap' && slot.status !== 'published') {
     return (
       <PropertyRow label={t('posts.asapLabel')} groupLabel={t('posts.scheduleLabel')}>
         {t('posts.asapHint')}

@@ -74,7 +74,7 @@ function MetricTile({ label, value, amount, selected, onSelect }: {
 
 function metricTotal(data: PersonaSeriesResponse | null, metric: PersonaMetric): number | null {
   if (data === null) return null;
-  if (metric === 'sales') return data.whop.totalSales;
+  if (metric === 'sales') return data.whop.connected || data.whop.totalSales > 0 ? data.whop.totalSales : null;
   const values = data.networks.flatMap((network) => (metric === 'views' ? network.views : network.interactions));
   return values.some((value) => value !== null) ? sum(values) : null;
 }

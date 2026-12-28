@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const search = vi.hoisted(() => ({ value: new URLSearchParams() }));
@@ -87,6 +87,16 @@ describe('PersonaMetricsPanel', () => {
     expect(screen.getByRole('button', { name: 'Visualizações' })).toHaveAccessibleDescription('159');
     expect(screen.getByRole('button', { name: 'Interações' })).toHaveAccessibleDescription('—');
     expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAccessibleDescription('2');
+  });
+
+  it('shows zero sales only when Whop is connected', async () => {
+    body = { ...BODY, whop: { connected: false, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    show();
+    expect(await screen.findByRole('button', { name: /Vendas Whop/ })).toHaveTextContent('—');
+    cleanup();
+    body = { ...BODY, whop: { connected: true, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    show();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Vendas Whop/ })).toHaveTextContent('0'));
   });
 
   it('switches the big number and the chart to Whop sales with revenue', async () => {
