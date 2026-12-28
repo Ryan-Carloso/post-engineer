@@ -94,22 +94,44 @@ describe('readCounterSeries', () => {
   });
 });
 
-function series(provider: 'youtube' | 'instagram', externalId: string, days: Array<[string, number | null]>): TargetSeries {
+function series(provider: 'youtube' | 'instagram', externalId: string, days: Array<[string, number | null]>, fetchedAt: string | null = null): TargetSeries {
   return {
     target: { postId: externalId, personaId: 'persona-1', publishedAt: PUBLISHED, provider, accountId: 'acc', externalId, title: null },
     days: days.map(([date, views]) => ({ date, views, likes: 0, comments: 0 })),
-    fetchedAt: null,
+    fetchedAt,
   };
 }
 
 describe('withProvisionalYouTubeDays', () => {
   it('adds only the days YouTube has not reported on the account yet', () => {
-    const reported = [series('youtube', 'old', [['2026-12-24', 9], ['2026-12-25', 5]]), series('youtube', 'new', [])];
+    const reported = [
+      series('youtube', 'old', [['2026-12-24', 9], ['2026-12-25', 5]], '2026-12-28T10:00:00.000Z'),
+      series('youtube', 'new', [], '2026-12-28T10:00:00.000Z'),
+    ];
     const [, , recent] = withProvisionalYouTubeDays(reported, [
       series('youtube', 'new', [['2026-12-24', 1], ['2026-12-25', 2], ['2026-12-26', 3], ['2026-12-27', 4]]),
     ]);
     expect(recent.provisional).toBe(true);
     expect(recent.days?.map((day) => [day.date, day.views])).toEqual([['2026-12-26', 3], ['2026-12-27', 4]]);
+  });
+
+  it('keeps the recent days of a video read before YouTube reported them on another video', () => {
+    const recentDays: Array<[string, number]> = [['2026-12-24', 1], ['2026-12-25', 2], ['2026-12-26', 3]];
+    const [, , , early, unread] = withProvisionalYouTubeDays([
+      series('youtube', 'fresh', [['2026-12-25', 5]], '2026-12-28T10:00:00.000Z'),
+      series('youtube', 'early', [['2026-12-24', 1]], '2026-12-27T10:00:00.000Z'),
+      series('youtube', 'unread', []),
+    ], [series('youtube', 'early', recentDays), series('youtube', 'unread', recentDays)]);
+    expect(early.days?.map((day) => day.date)).toEqual(['2026-12-25', '2026-12-26']);
+    expect(unread.days?.map((day) => day.date)).toEqual(['2026-12-24', '2026-12-25', '2026-12-26']);
+  });
+
+  it('never repeats a day the video itself has reported', () => {
+    const [, recent] = withProvisionalYouTubeDays(
+      [series('youtube', 'own', [['2026-12-25', 5]])],
+      [series('youtube', 'own', [['2026-12-25', 6], ['2026-12-26', 3]])],
+    );
+    expect(recent.days?.map((day) => day.date)).toEqual(['2026-12-26']);
   });
 
   it('drops a gain that spans several days, which would land on the wrong day', () => {

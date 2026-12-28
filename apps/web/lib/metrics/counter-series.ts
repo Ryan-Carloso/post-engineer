@@ -70,25 +70,46 @@ function singleDayDeltas(days: readonly DailySeriesPoint[]): DailySeriesPoint[] 
   return days.filter((day, index) => index === 0 || isNextDay(day.date, days[index - 1].date));
 }
 
-function lastReportedDays(youtube: readonly TargetSeries[]): Map<string, string> {
-  const lastDays = new Map<string, string>();
-  for (const { target, days } of youtube) {
-    const last = days?.filter((day) => day.views !== null).at(-1)?.date;
-    const known = lastDays.get(target.accountId);
-    if (last !== undefined && (known === undefined || last > known)) lastDays.set(target.accountId, last);
-  }
-  return lastDays;
+interface ReportedReading {
+  key: string;
+  accountId: string;
+  readAt: number;
+  lastDay: string;
+}
+
+function readingTime(entry: TargetSeries): number {
+  return entry.fetchedAt === null ? Number.NEGATIVE_INFINITY : Date.parse(entry.fetchedAt);
+}
+
+function reportedReadings(youtube: readonly TargetSeries[]): ReportedReading[] {
+  return youtube.flatMap((entry) => {
+    const lastDay = entry.days?.filter((day) => day.views !== null).at(-1)?.date;
+    if (lastDay === undefined) return [];
+    return [{ key: liveKey(entry.target), accountId: entry.target.accountId, readAt: readingTime(entry), lastDay }];
+  });
+}
+
+function lastKnownDay(video: TargetSeries, readings: readonly ReportedReading[]): string | undefined {
+  const key = liveKey(video.target);
+  const readAt = readingTime(video);
+  return readings
+    .filter((reading) => reading.key === key || (reading.accountId === video.target.accountId && reading.readAt <= readAt))
+    .map((reading) => reading.lastDay)
+    .sort()
+    .at(-1);
 }
 
 export function withProvisionalYouTubeDays(
   youtube: readonly TargetSeries[],
   counters: readonly TargetSeries[],
 ): TargetSeries[] {
-  const lastDays = lastReportedDays(youtube);
+  const readings = reportedReadings(youtube);
+  const videos = new Map(youtube.map((entry) => [liveKey(entry.target), entry]));
   const recent = counters.map((entry): TargetSeries => {
     if (entry.target.provider !== 'youtube') return entry;
     if (entry.days === null) return { ...entry, provisional: true };
-    const lastDay = lastDays.get(entry.target.accountId);
+    const video = videos.get(liveKey(entry.target));
+    const lastDay = video === undefined ? undefined : lastKnownDay(video, readings);
     const days = singleDayDeltas(entry.days)
       .filter((day) => lastDay === undefined || day.date > lastDay);
     return { ...entry, days, provisional: true };
