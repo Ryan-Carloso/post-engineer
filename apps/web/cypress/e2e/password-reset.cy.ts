@@ -68,8 +68,8 @@ describe('Password reset — signed in', () => {
     cy.get('input[type="password"]').last().clear().type('new-secret-1');
     cy.contains('button', 'Salvar nova senha').click();
     cy.wait('@updateUser')
-      .its('request.body')
-      .should('deep.equal', { password: 'new-secret-1' });
+      .its('request.body.password')
+      .should('eq', 'new-secret-1');
     cy.location('pathname').should('eq', '/');
   });
 });

@@ -19,6 +19,7 @@ const PUBLIC_TOP_LEVEL_DIRECTORIES: readonly string[] = [
   '/oauth',
   '/privacy',
   '/recipes',
+  '/reset-password',
   '/terms',
 ];
 
