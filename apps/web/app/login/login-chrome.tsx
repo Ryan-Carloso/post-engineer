@@ -7,6 +7,12 @@ import ThemeSwitcher from '@/components/theme-switcher';
 import { useI18n } from '@/lib/i18n/provider';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import AppLogo from '@/components/ui/app-logo';
+import { DocumentTitle } from '@/components/ui/document-title';
+
+export const LoginDocumentTitle = () => {
+  const { t } = useI18n();
+  return <DocumentTitle title={`${t('login.title')} — Post Engineer`} />;
+};
 
 export const LoginTopBar = () => (
   <div className="flex items-center justify-end gap-4 px-5 pt-5 sm:px-8">
