@@ -14,7 +14,7 @@ import {
 import {
   getPersonaSeries as getPersonaSeriesContract,
   personaSeriesSearchParams,
-  type PersonaSeriesPeriod,
+  type PersonaSeriesQuery,
 } from './contracts/persona-series.js';
 import type { SocialProvider } from './contracts/providers.js';
 import { getPost as getPostContract } from './contracts/posts.js';
@@ -106,16 +106,11 @@ export async function getPublishFailures(
   return parseContractResponse(getPublishFailuresContract, raw);
 }
 
-export interface PersonaSummaryQuery {
-  personaId: string;
-  period: PersonaSeriesPeriod;
-}
-
 export async function getPersonaSummary(
   client: PostEngineerClient,
-  query: PersonaSummaryQuery,
+  query: PersonaSeriesQuery,
 ): Promise<ResponseOf<typeof getPersonaSeriesContract>> {
-  const params = personaSeriesSearchParams({ personaId: query.personaId, period: query.period });
+  const params = personaSeriesSearchParams(query);
   const raw = await client.request(
     `/api/metrics/persona-series?${params.toString()}`,
     { method: 'GET', headers: client.getHeaders() },

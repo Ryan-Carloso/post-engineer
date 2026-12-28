@@ -64,6 +64,16 @@ describe('getPersonaSummary', () => {
     );
   });
 
+  it('requests a custom range with from and to parameters', async () => {
+    const request = vi.fn().mockResolvedValue({ ...PERSONA_SERIES_RESPONSE, period: 'custom' });
+    await getPersonaSummary(fakeClient(request), { personaId: PERSONA, period: 'custom', from: '2026-12-01', to: '2026-12-15' });
+    expect(request).toHaveBeenCalledWith(
+      `/api/metrics/persona-series?persona=${PERSONA}&period=custom&from=2026-12-01&to=2026-12-15`,
+      { method: 'GET', headers: HEADERS },
+      'get persona summary',
+    );
+  });
+
   it('returns the parsed body', async () => {
     const request = vi.fn().mockResolvedValue(PERSONA_SERIES_RESPONSE);
     expect(await getPersonaSummary(fakeClient(request), { personaId: PERSONA, period: '7d' })).toEqual(PERSONA_SERIES_RESPONSE);
@@ -79,15 +89,29 @@ describe('getPersonaSummary', () => {
 
 describe('persona_summary tool schema agrees with the shared contract', () => {
   it('accepts a uuid persona with each period and rejects bad input', () => {
-    for (const period of ['24h', '7d', '30d'] as const) {
+    for (const period of ['7d', '30d'] as const) {
       expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, period }).success).toBe(true);
       expect(parsePersonaSeriesQuery(personaSeriesSearchParams({ personaId: PERSONA, period })).ok).toBe(true);
     }
     expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA }).success).toBe(true);
+    expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, period: '24h' }).success).toBe(false);
     expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, period: '14d' }).success).toBe(false);
     expect(GetPersonaSummarySchema.safeParse({ period: '7d' }).success).toBe(false);
     expect(GetPersonaSummarySchema.safeParse({ persona: '' }).success).toBe(false);
     expect(GetPersonaSummarySchema.safeParse({ persona: 'a'.repeat(201) }).success).toBe(false);
+  });
+
+  it('accepts a custom range only with both from and to', () => {
+    const custom = { persona: PERSONA, period: 'custom', from: '2026-12-01', to: '2026-12-15' } as const;
+    expect(GetPersonaSummarySchema.safeParse(custom).success).toBe(true);
+    expect(
+      parsePersonaSeriesQuery(personaSeriesSearchParams({ personaId: PERSONA, period: 'custom', from: '2026-12-01', to: '2026-12-15' })).ok,
+    ).toBe(true);
+    expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, period: 'custom' }).success).toBe(false);
+    expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, period: 'custom', from: '2026-12-01' }).success).toBe(false);
+    expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, period: 'custom', to: '2026-12-15' }).success).toBe(false);
+    expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, period: '7d', from: '2026-12-01', to: '2026-12-15' }).success).toBe(false);
+    expect(GetPersonaSummarySchema.safeParse({ persona: PERSONA, from: '2026-12-01', to: '2026-12-15' }).success).toBe(false);
   });
 
   it('the contract rejects a missing persona and an unknown period', () => {
@@ -124,13 +148,46 @@ describe('handleGetPersonaSummary', () => {
   it('resolves a persona name through the personas listing before requesting', async () => {
     const request = vi.fn().mockResolvedValue(PERSONA_SERIES_RESPONSE);
     const listPersonas = vi.fn().mockResolvedValue({ personas: [{ id: PERSONA, name: 'CheckTheFilings' }] });
-    const result = await handleGetPersonaSummary(fakeClient(request, { listPersonas }), { persona: 'CheckTheFilings', period: '24h' });
+    const result = await handleGetPersonaSummary(fakeClient(request, { listPersonas }), { persona: 'CheckTheFilings', period: '30d' });
     expect(result.isError).not.toBe(true);
     expect(request).toHaveBeenCalledWith(
-      `/api/metrics/persona-series?persona=${PERSONA}&period=24h`,
+      `/api/metrics/persona-series?persona=${PERSONA}&period=30d`,
       { method: 'GET', headers: HEADERS },
       'get persona summary',
     );
+  });
+
+  it('passes a custom range through as from and to parameters', async () => {
+    const request = vi.fn().mockResolvedValue({ ...PERSONA_SERIES_RESPONSE, period: 'custom' });
+    const result = await handleGetPersonaSummary(fakeClient(request), {
+      persona: PERSONA,
+      period: 'custom',
+      from: '2026-12-01',
+      to: '2026-12-15',
+    });
+    expect(result.isError).not.toBe(true);
+    expect(request).toHaveBeenCalledWith(
+      `/api/metrics/persona-series?persona=${PERSONA}&period=custom&from=2026-12-01&to=2026-12-15`,
+      { method: 'GET', headers: HEADERS },
+      'get persona summary',
+    );
+  });
+
+  it('rejects a custom range without from and to without calling the API', async () => {
+    const request = vi.fn();
+    const result = await handleGetPersonaSummary(fakeClient(request), { persona: PERSONA, period: 'custom' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('Error in insights · persona_summary:');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('rejects the retired 24h period without calling the API', async () => {
+    const request = vi.fn();
+    const result = await handleGetPersonaSummary(fakeClient(request), { persona: PERSONA, period: '24h' } as never);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('Error in insights · persona_summary:');
+    expect(textOf(result)).toContain('period');
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('maps failures to an error response naming the tool and action', async () => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
 import { getLast24hMetrics, getPersonaSummary, getPost, getPostMetrics, getPublishFailures, getYouTubeRetentionCurve, listPostsInRange } from './client-posts.js';
-import { PERSONA_SERIES_PERIODS, type PersonaSeriesResponse } from './contracts/persona-series.js';
+import type { PersonaSeriesQuery, PersonaSeriesResponse } from './contracts/persona-series.js';
 import { postImageSources } from './image-sources.js';
 import { ListPostsSchema } from './schedule-shapes.js';
 import {
@@ -94,15 +94,38 @@ export const GetPersonaSummaryShape = {
     'The persona to summarize: a persona name or id from personas (action: list). Required: the summary covers exactly one persona.',
   ),
   period: z
-    .enum(PERSONA_SERIES_PERIODS)
+    .enum(['7d', '30d', 'custom'])
     .optional()
-    .describe('Summary period: 24h (last day), 7d (last week, the default) or 30d (last four weeks).'),
+    .describe('Summary period: 7d (last week, the default), 30d (last four weeks), or custom with from and to.'),
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'from must be a YYYY-MM-DD date')
+    .optional()
+    .describe('First day (YYYY-MM-DD), required with period custom.'),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'to must be a YYYY-MM-DD date')
+    .optional()
+    .describe('Last day (YYYY-MM-DD), required with period custom.'),
 };
 
-export const GetPersonaSummarySchema = z.object({
-  persona: metricsFilter.refine((value) => UUID.test(value), { message: 'persona must be a uuid' }),
-  period: GetPersonaSummaryShape.period,
-});
+export const GetPersonaSummarySchema = z
+  .object({
+    persona: metricsFilter.refine((value) => UUID.test(value), { message: 'persona must be a uuid' }),
+    period: GetPersonaSummaryShape.period,
+    from: GetPersonaSummaryShape.from,
+    to: GetPersonaSummaryShape.to,
+  })
+  .refine(
+    (value) =>
+      value.period === 'custom'
+        ? value.from !== undefined && value.to !== undefined
+        : value.from === undefined && value.to === undefined,
+    {
+      message: 'period custom needs both from and to, and from/to need period custom',
+      path: ['period'],
+    },
+  );
 
 export const GetLast24hMetricsShape = {
   persona: personaRef,
@@ -409,9 +432,12 @@ export async function handleGetPersonaSummary(
 ): Promise<McpToolResponse> {
   const query = await resolveMetricsQuery(client, GetPersonaSummarySchema, args, 'insights', 'persona_summary');
   if (query.kind === 'response') return query.response;
+  const { persona, period, from, to } = query.value;
+  const summaryQuery: PersonaSeriesQuery =
+    period === 'custom' && from !== undefined && to !== undefined
+      ? { personaId: persona, period: 'custom', from, to }
+      : { personaId: persona, period: period === '30d' ? '30d' : '7d' };
   return handleLibraryCall('insights', 'persona_summary', async () =>
-    presentPersonaSummary(
-      await getPersonaSummary(client, { personaId: query.value.persona, period: query.value.period ?? '7d' }),
-    ),
+    presentPersonaSummary(await getPersonaSummary(client, summaryQuery)),
   );
 }
