@@ -25,6 +25,13 @@ function delta(current: number | null, previous: number | null): number | null {
   return current >= previous ? current - previous : null;
 }
 
+const AFTER_DAILY_READ_MS = 75 * 60 * 1000;
+
+function firstReadableDays(publishedAt: string): string[] {
+  const readAfter = new Date(Date.parse(publishedAt) + AFTER_DAILY_READ_MS);
+  return [publishedAt.slice(0, 10), readAfter.toISOString().slice(0, 10)];
+}
+
 export function dailyDeltasFromTotals(
   days: readonly DailyTotalsPoint[],
   publishedAt: string,
@@ -32,12 +39,12 @@ export function dailyDeltasFromTotals(
   const byDate = new Map<string, DailyTotalsPoint>();
   for (const point of days) byDate.set(point.date, point);
   const sorted = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  const publishDate = publishedAt.slice(0, 10);
+  const firstDays = firstReadableDays(publishedAt);
   const out: DailySeriesPoint[] = [];
   let previous: DailyTotalsPoint | null = null;
   for (const point of sorted) {
     if (previous === null) {
-      out.push(point.date === publishDate
+      out.push(firstDays.includes(point.date)
         ? { date: point.date, views: point.views, likes: point.likes, comments: point.comments }
         : { date: point.date, views: null, likes: null, comments: null });
     } else {

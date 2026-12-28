@@ -1,8 +1,10 @@
 import type { SocialProvider } from '@/lib/providers/registry';
 import { sumDecimalStrings } from '@/lib/whop/whop-core';
+import { PERSONA_SERIES_CUSTOM, PERSONA_SERIES_PRESET_DAYS } from './metrics-query';
 import type {
   PersonaSeriesNetworkView,
   PersonaSeriesPostView,
+  PersonaSeriesRange,
   PersonaSeriesWhopView,
 } from './metrics-query';
 import type { TargetSeries } from './youtube-series';
@@ -38,6 +40,13 @@ export function personaSeriesDays(periodDays: number, endDate: string): string[]
     days.push(dateOf(end - offset * DAY_MS));
   }
   return days;
+}
+
+export function personaSeriesWindow(range: PersonaSeriesRange, today: string): { periodDays: number; endDate: string } {
+  if (range.period !== PERSONA_SERIES_CUSTOM) {
+    return { periodDays: PERSONA_SERIES_PRESET_DAYS[range.period], endDate: today };
+  }
+  return { periodDays: (dayStart(range.to) - dayStart(range.from)) / DAY_MS + 1, endDate: range.to };
 }
 
 function latestByProvider(series: readonly TargetSeries[]): Map<SocialProvider, string | null> {

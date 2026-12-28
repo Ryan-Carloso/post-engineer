@@ -9,6 +9,7 @@ import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { analyticsDate, queryVideoDailySeries } from '@/lib/youtube-analytics';
 import {
   METRICS_REFRESH_MIN_AGE_MS,
+  liveKey,
   readLiveCounts,
   type LiveCountsDeps,
   type LiveFilter,
@@ -19,7 +20,10 @@ import {
   type LiveTarget,
 } from './live-counts';
 import { METRICS_NONE, numericOrNull, type LiveCountView } from './metrics-query';
-import { fetchLiveCounters } from './provider-counters';
+import { YOUTUBE_STATISTICS_MAX_IDS } from '@/lib/youtube';
+import { collectDailySnapshots } from './daily-snapshots';
+import { fetchLiveCounters, fetchYouTubeCounters } from './provider-counters';
+import { createCounterBatch, type CounterBatch } from './youtube-counter-batch';
 import { readCounterSeries, type DailyTotalsPoint, type StoredDailyTotals } from './counter-series';
 import { parseDailySeries, readYouTubeSeries, type SeriesDeps, type TargetSeries } from './youtube-series';
 import { resolveYouTubeMetricsTarget } from './youtube-account-resolution';
@@ -39,7 +43,8 @@ export interface LiveCountsOptions {
 }
 
 export interface CounterSeriesOptions extends LiveCountsOptions {
-  lookbackDays?: number;
+  since: string;
+  until: string;
 }
 
 function scheduleRefresh(task: () => Promise<void>): void {
@@ -199,9 +204,51 @@ function targetMatch(supabase: SupabaseClient, userId: string, target: LiveTarge
     .eq('external_id', target.externalId);
 }
 
+function counterBatch(): CounterBatch {
+  return createCounterBatch(fetchYouTubeCounters, fetchLiveCounters, YOUTUBE_STATISTICS_MAX_IDS);
+}
+
+const SNAPSHOT_KEY = 'post_id,provider,external_id';
+
+export async function storeDailySnapshots(supabase: SupabaseClient, userId: string): Promise<number> {
+  return collectDailySnapshots({
+    loadPosts: (owner) => loadLivePosts(supabase, owner, { personaId: null }),
+    counters: counterBatch(),
+    resolveTarget: resolveYouTubeMetricsTarget,
+    async save(owner, rows, fetchedAt) {
+      const readings = rows.map(({ target, counters }) => ({
+        post_id: target.postId,
+        user_id: owner,
+        provider: target.provider,
+        account_id: target.accountId,
+        external_id: target.externalId,
+        views: counters.views,
+        likes: counters.likes,
+        comments: counters.comments,
+        saves: counters.saves,
+      }));
+      const day = fetchedAt.toISOString().slice(0, 10);
+      const { error } = await supabase.from('post_metrics_snapshots')
+        .upsert(readings.map((reading) => ({ ...reading, day })), { onConflict: `${SNAPSHOT_KEY},day` });
+      if (error) throw new Error(`daily snapshots write failed: ${error.message}`);
+      const { error: latestError } = await supabase.from('post_metrics_latest')
+        .upsert(readings.map((reading) => ({ ...reading, fetched_at: fetchedAt.toISOString() })), { onConflict: SNAPSHOT_KEY });
+      if (latestError) throw new Error(`latest counts write failed: ${latestError.message}`);
+    },
+    now: () => new Date(),
+    logger,
+  }, userId);
+}
+
 function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
+  const batch = counterBatch();
+  const claim = claimFor(supabase, false);
   return {
-    claim: claimFor(supabase, false),
+    async claim(userId, targets, now) {
+      const claimed = await claim(userId, targets, now);
+      batch.plan(targets.filter((target) => claimed.has(liveKey(target))));
+      return claimed;
+    },
     async readLatest(userId, postIds) {
       const rows = await readLatestRows(
         supabase, userId, postIds, 'post_id, provider, account_id, external_id, views, likes, comments, saves, fetched_at',
@@ -224,7 +271,7 @@ function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
       }
       return readings;
     },
-    fetchCounters: fetchLiveCounters,
+    fetchCounters: batch.fetch,
     resolveTarget: resolveYouTubeMetricsTarget,
     async save(userId, target, counters, fetchedAt) {
       const { error } = await targetMatch(supabase, userId, target, {
@@ -246,7 +293,7 @@ function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
         likes: counters.likes,
         comments: counters.comments,
         saves: counters.saves,
-      }, { onConflict: 'post_id,provider,external_id,day' });
+      }, { onConflict: `${SNAPSHOT_KEY},day` });
       if (dailyError) {
         logger.warn('[metrics-live] daily metrics snapshot write failed', {
           post_id: target.postId,
@@ -344,28 +391,24 @@ export async function youtubeSeriesFor(
   return readYouTubeSeries(seriesDeps(supabase), userId, posts, { accountId }, refreshOptions(options));
 }
 
-const DAILY_SERIES_LOOKBACK_DAYS = 62;
-
 export async function counterSeriesFor(
   supabase: SupabaseClient,
   userId: string,
   posts: readonly LivePost[],
-  options: CounterSeriesOptions = {},
+  options: CounterSeriesOptions,
 ): Promise<TargetSeries[]> {
-  const lookbackDays = options.lookbackDays ?? DAILY_SERIES_LOOKBACK_DAYS;
   await liveCountsForPosts(supabase, userId, posts, { provider: null, accountId: null }, refreshOptions(options));
   try {
     return await readCounterSeries({
       async readDaily(uid, postIds) {
         if (postIds.length === 0) return [];
-        const cutoff = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000)
-          .toISOString().slice(0, 10);
         const rows = await readAllRows('daily metrics lookup', (from, to) => supabase
           .from('post_metrics_snapshots')
           .select('post_id, provider, external_id, day, views, likes, comments')
           .eq('user_id', uid)
           .in('post_id', postIds)
-          .gte('day', cutoff)
+          .gte('day', options.since)
+          .lte('day', options.until)
           .in('provider', [...DAILY_METRICS_COUNTER_PROVIDERS])
           .order('day', { ascending: false })
           .order('id', { ascending: true })

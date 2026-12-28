@@ -34,12 +34,14 @@ export type {
 } from '@/lib/contracts/metrics';
 export {
   parsePersonaSeriesQuery,
-  PERSONA_SERIES_PERIOD_DAYS,
-  PERSONA_SERIES_PERIODS,
+  PERSONA_SERIES_CUSTOM,
+  PERSONA_SERIES_MAX_DAYS,
+  PERSONA_SERIES_PRESET_DAYS,
+  parsePersonaSeriesRange,
 } from '@/lib/contracts/persona-series';
 export type {
   PersonaSeriesNetworkView,
-  PersonaSeriesPeriod,
+  PersonaSeriesRange,
   PersonaSeriesPostView,
   PersonaSeriesQuery,
   PersonaSeriesResponse,

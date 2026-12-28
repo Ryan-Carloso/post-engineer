@@ -4,10 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { WhopStore, type WhopLedgerRow } from '@/lib/whop/whop-store';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
-import { PERSONA_SERIES_PERIOD_DAYS, type PersonaSeriesQuery, type PersonaSeriesResponse } from './metrics-query';
+import type { PersonaSeriesQuery, PersonaSeriesResponse } from './metrics-query';
 import { counterSeriesFor, loadLivePosts, youtubeSeriesFor } from './live-counts-store';
 import { withProvisionalYouTubeDays } from './counter-series';
-import { aggregatePersonaSeries, aggregateWhopSales, personaSeriesDays } from './persona-series';
+import { aggregatePersonaSeries, aggregateWhopSales, personaSeriesDays, personaSeriesWindow } from './persona-series';
 
 export type PersonaSeriesComputed = Omit<PersonaSeriesResponse, 'success' | 'period'>;
 
@@ -43,7 +43,8 @@ export async function fetchPersonaSeries(
   userId: string,
   query: PersonaSeriesQuery,
 ): Promise<PersonaSeriesComputed> {
-  const periodDays = PERSONA_SERIES_PERIOD_DAYS[query.period];
+  const { periodDays, endDate } = personaSeriesWindow(query, new Date().toISOString().slice(0, 10));
+  const days = personaSeriesDays(periodDays, endDate);
   const posts = await loadLivePosts(supabase, userId, { personaId: query.personaId });
   const maxPosts = posts.length;
   const [youtubeSeries, counterSeries, boundProviders] = await Promise.all([
@@ -51,25 +52,24 @@ export async function fetchPersonaSeries(
     counterSeriesFor(supabase, userId, posts, {
       refresh: 'background',
       maxPosts,
-      lookbackDays: periodDays + SNAPSHOT_BASELINE_DAYS,
+      since: personaSeriesDays(periodDays + SNAPSHOT_BASELINE_DAYS, endDate)[0],
+      until: endDate,
     }),
     expectedProviders(supabase, userId, query.personaId),
   ]);
-  const today = new Date().toISOString().slice(0, 10);
   const computed = aggregatePersonaSeries(
     withProvisionalYouTubeDays(youtubeSeries, counterSeries),
     periodDays,
-    today,
+    endDate,
     boundProviders,
   );
 
-  const whopDays = personaSeriesDays(periodDays, today);
   const store = new WhopStore();
   const owned = await store.personaIdsOwnedBy(userId, [query.personaId]);
   if (owned.length === 0) {
-    return { ...computed, whop: aggregateWhopSales([], whopDays, false) };
+    return { ...computed, whop: aggregateWhopSales([], days, false) };
   }
   const connection = await store.connectionForPersona(query.personaId);
-  const rows = await allSalesRows(store, owned, `${whopDays[0]}T00:00:00.000Z`);
-  return { ...computed, whop: aggregateWhopSales(rows, whopDays, connection !== null) };
+  const rows = await allSalesRows(store, owned, `${days[0]}T00:00:00.000Z`);
+  return { ...computed, whop: aggregateWhopSales(rows, days, connection !== null) };
 }

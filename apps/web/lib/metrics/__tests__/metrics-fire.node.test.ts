@@ -14,6 +14,7 @@ function deps(claim: MetricsClaim, rearm: MetricsAlarmResult | 'interval' = 'sch
   return {
     claim: vi.fn(async () => claim),
     purgeCaptionText: vi.fn(async () => 0),
+    snapshotDay: vi.fn(async () => 4),
     collect: vi.fn(async () => ({ checked: 3, recorded: 5, errors: [], truncated: false })),
     collectCaptions: vi.fn(async () => ({ saved: 1, deferred: 0, errors: 0 })),
     evaluateExperiments: vi.fn(async () => ({ running: 1, finished: 0, errors: 0, deferred: 0 })),
@@ -44,6 +45,17 @@ describe('answerMetricsFire', () => {
     expect(d.flush).toHaveBeenCalled();
     expect(d.rearm).toHaveBeenCalledWith(USER, true);
     expect(vi.mocked(d.collect).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(d.rearm).mock.invocationCallOrder[0]);
+  });
+
+  it('stores the views of the day first, and a failed read stops nothing else', async () => {
+    const d = deps({ outcome: 'claimed' });
+    vi.mocked(d.snapshotDay).mockRejectedValue(new Error('db down'));
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await answer.work();
+    expect(vi.mocked(d.snapshotDay).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(d.collect).mock.invocationCallOrder[0]);
+    expect(d.logger.error).toHaveBeenCalledWith(expect.stringContaining('daily views not stored'), expect.any(Error), { user_id: USER });
+    expect(d.rearm).toHaveBeenCalledWith(USER, true);
   });
 
   it('accepts a cancel as the next alarm when no mark is left', async () => {

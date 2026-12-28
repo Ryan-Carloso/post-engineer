@@ -13,12 +13,14 @@ import { useI18n } from '@/lib/i18n/provider';
 import { LANGUAGE_TAGS } from '@/lib/relative-time';
 import { usePersonaSeriesQuery } from '@/lib/metrics/persona-series-query';
 import {
-  PERSONA_SERIES_PERIODS,
-  type PersonaSeriesPeriod,
+  PERSONA_SERIES_CUSTOM,
+  parsePersonaSeriesRange,
   type PersonaSeriesPostView,
+  type PersonaSeriesRange,
   type PersonaSeriesResponse,
 } from '@/lib/metrics/metrics-query';
 import { cn } from '@/lib/utils';
+import { PersonaDateRange } from './persona-date-range';
 import {
   PersonaMetricsChart,
   PROVIDER_CHART_COLORS,
@@ -34,8 +36,11 @@ function isMetric(value: string | null): value is PersonaMetric {
   return value === 'views' || value === 'interactions' || value === 'sales';
 }
 
-function isPeriod(value: string | null): value is PersonaSeriesPeriod {
-  return value !== null && (PERSONA_SERIES_PERIODS as readonly string[]).includes(value);
+const DEFAULT_RANGE: PersonaSeriesRange = { period: '7d' };
+
+function rangeFromUrl(get: (key: string) => string | null): PersonaSeriesRange {
+  const parsed = parsePersonaSeriesRange(get('period'), get('from'), get('to'));
+  return parsed.ok ? parsed.range : DEFAULT_RANGE;
 }
 
 function sum(values: readonly (number | null)[]): number {
@@ -47,11 +52,13 @@ function Selector<T extends string>({
   options,
   value,
   onChange,
+  children,
 }: {
   label: string;
   options: ReadonlyArray<{ value: T; label: string }>;
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
+  children?: React.ReactNode;
 }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-1 rounded-xl bg-sunken p-1">
@@ -70,6 +77,7 @@ function Selector<T extends string>({
           {option.label}
         </Button>
       ))}
+      {children}
     </div>
   );
 }
@@ -211,10 +219,9 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
   const { t, locale } = useI18n();
   const url = useUrlState();
   const metricParam = url.get('metric');
-  const periodParam = url.get('period');
   const metric: PersonaMetric = isMetric(metricParam) ? metricParam : 'views';
-  const period: PersonaSeriesPeriod = isPeriod(periodParam) ? periodParam : '24h';
-  const query = usePersonaSeriesQuery(personaId, period);
+  const range = rangeFromUrl(url.get);
+  const query = usePersonaSeriesQuery(personaId, range);
 
   const helpers: PanelHelpers = {
     formatNumber: useMemo(
@@ -237,7 +244,6 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
     { value: 'sales' as const, label: t('personaKit.metricSales') },
   ];
   const periodOptions = [
-    { value: '24h' as const, label: t('personaKit.period24h') },
     { value: '7d' as const, label: t('personaKit.period7d') },
     { value: '30d' as const, label: t('personaKit.period30d') },
   ];
@@ -277,9 +283,15 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
           <Selector
             label={t('personaKit.periodLabel')}
             options={periodOptions}
-            value={period}
-            onChange={(value) => url.setParam('period', value === '24h' ? null : value)}
-          />
+            value={range.period === PERSONA_SERIES_CUSTOM ? null : range.period}
+            onChange={(value) => url.setParams({ period: value === DEFAULT_RANGE.period ? null : value, from: null, to: null })}
+          >
+            <PersonaDateRange
+              value={range.period === PERSONA_SERIES_CUSTOM ? range : null}
+              onChange={({ from, to }) => url.setParams({ period: PERSONA_SERIES_CUSTOM, from, to })}
+              dayLabel={helpers.dayLabel}
+            />
+          </Selector>
         </div>
         <PanelBody state={body} helpers={helpers} />
       </Card>

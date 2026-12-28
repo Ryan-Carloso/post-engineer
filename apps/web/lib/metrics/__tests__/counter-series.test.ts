@@ -28,6 +28,12 @@ describe('dailyDeltasFromTotals', () => {
     ]);
   });
 
+  it('keeps the first views of a post published after the reading of that day', () => {
+    const next = [{ date: '2026-12-02', views: 7, likes: 1, comments: 0 }];
+    expect(dailyDeltasFromTotals(next, '2026-12-01T23:20:00.000Z')).toEqual(next);
+    expect(dailyDeltasFromTotals(next, '2026-12-01T21:00:00.000Z')[0]?.views).toBeNull();
+  });
+
   it('returns null for a field whose total went down or is missing on either side', () => {
     expect(dailyDeltasFromTotals([
       { date: '2026-12-08', views: 100, likes: 10, comments: null },

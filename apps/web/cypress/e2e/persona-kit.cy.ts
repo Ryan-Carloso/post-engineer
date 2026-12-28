@@ -32,7 +32,7 @@ function mockKit(): void {
   cy.intercept('GET', '/api/metrics/persona-series*', {
     statusCode: 200,
     body: {
-      success: true, period: '24h', days: ['2026-12-26'],
+      success: true, period: '7d', days: ['2026-12-26'],
       networks: [{ provider: 'youtube', views: [159], interactions: [64], dataThrough: '2026-12-26' }],
       posts: [],
       whop: { connected: false, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] },
