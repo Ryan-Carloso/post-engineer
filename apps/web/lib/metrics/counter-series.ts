@@ -67,7 +67,8 @@ function lastReportedDays(youtube: readonly TargetSeries[]): Map<string, string>
   const lastDays = new Map<string, string>();
   for (const { target, days } of youtube) {
     const last = days?.filter((day) => day.views !== null).at(-1)?.date;
-    if (last !== undefined && last > (lastDays.get(target.accountId) ?? '')) lastDays.set(target.accountId, last);
+    const known = lastDays.get(target.accountId);
+    if (last !== undefined && (known === undefined || last > known)) lastDays.set(target.accountId, last);
   }
   return lastDays;
 }
@@ -79,8 +80,9 @@ export function withProvisionalYouTubeDays(
   const lastDays = lastReportedDays(youtube);
   const recent = counters.map((entry): TargetSeries => {
     if (entry.target.provider !== 'youtube') return entry;
+    if (entry.days === null) return { ...entry, provisional: true };
     const lastDay = lastDays.get(entry.target.accountId);
-    const days = singleDayDeltas(entry.days ?? [])
+    const days = singleDayDeltas(entry.days)
       .filter((day) => lastDay === undefined || day.date > lastDay);
     return { ...entry, days, provisional: true };
   });
