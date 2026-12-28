@@ -32,8 +32,8 @@ export interface PostJoins {
   refetch: () => void;
 }
 
-export function usePostJoins(): PostJoins {
-  const personasQuery = usePersonaListQuery();
+export function usePostJoins(enabled = true): PostJoins {
+  const personasQuery = usePersonaListQuery(enabled);
 
   const personaNameById = useMemo(
     () => new Map((personasQuery.data ?? []).map((persona) => [persona.id, persona.name])),

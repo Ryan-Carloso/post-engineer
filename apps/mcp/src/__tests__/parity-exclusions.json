@@ -149,7 +149,13 @@
     "POST /api/mastodon-connect/start": {
       "kind": "web-only"
     },
-    "POST /api/schedule/slots/[slotId]/dismiss-attention": {
+    "GET /api/comment-notices": {
+      "kind": "web-session-only"
+    },
+    "POST /api/comment-notices/seen": {
+      "kind": "web-session-only"
+    },
+    "POST /api/schedule/attention/dismiss-batch": {
       "kind": "web-session-only"
     },
     "POST /api/persona/bible/proposals/[id]/approve": {

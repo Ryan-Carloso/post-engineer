@@ -105,7 +105,7 @@ function accessTokens(userId: string, provider: MeasuredProvider, accountId: str
     : getSocialAccountTokens(supabase, userId, provider, accountId);
 }
 
-async function ownerAccessToken(userId: string, provider: MeasuredProvider, accountId: string): Promise<string> {
+export async function ownerAccessToken(userId: string, provider: MeasuredProvider, accountId: string): Promise<string> {
   const label = PROVIDER_LABELS[provider];
   const { tokens } = await accessTokens(userId, provider, accountId);
   if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {

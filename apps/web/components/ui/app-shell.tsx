@@ -6,6 +6,7 @@ import { Bot, House, Plus, Share2, type LucideIcon } from 'lucide-react';
 import { useAccessQuery } from '@/lib/access-query';
 import { useI18n } from '@/lib/i18n/provider';
 import { AccountMenu } from '@/components/ui/account-menu';
+import { NotificationsPanel } from '@/app/(main)/posts/notifications-panel';
 import { Button } from '@/components/ui/button';
 import { SlidingHighlight } from '@/components/motion/sliding-highlight';
 import AppLogo from '@/components/ui/app-logo';
@@ -85,6 +86,7 @@ function TopBar({ selfHosted }: { selfHosted: boolean }) {
               {t('posts.newPostAction')}
             </Link>
           </Button>}
+          <NotificationsPanel />
           <AccountMenu selfHosted={selfHosted} />
         </div>
       </div>
