@@ -73,9 +73,18 @@ export function DetailDisclosure({
   children: ReactNode;
 }) {
   const [opened, setOpened] = useState(open);
-  if (open && !opened) setOpened(true);
+  const [askedOpen, setAskedOpen] = useState(open);
+  if (open !== askedOpen) {
+    setAskedOpen(open);
+    if (open) setOpened(true);
+  }
   return (
-    <details data-testid={testId} open={opened} className="group/details">
+    <details
+      data-testid={testId}
+      open={opened}
+      onToggle={(event) => setOpened(event.currentTarget.open)}
+      className="group/details"
+    >
       <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
         {label}
         <span className="ml-auto flex items-center gap-2 text-muted-text">{aside}</span>
