@@ -182,6 +182,15 @@ describe('PersonaMetricsPanel', () => {
     expect(screen.getByTestId('chart-legend')).toHaveTextContent('Whop 2');
   });
 
+  it('shows the sales chart instead of the empty state when Whop is connected with zero sales', async () => {
+    body = { ...BODY, whop: { connected: true, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    search.value = new URLSearchParams('metric=sales');
+    show();
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent('Whop 0');
+    expect(screen.queryByText('Ainda não há métricas para esta persona.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAccessibleDescription('0');
+  });
+
   it('shows the empty state for interactions when only views were recorded', async () => {
     body = { ...BODY, networks: [{ provider: 'youtube', views: [159], interactions: [null], dataThrough: '2026-12-26' }] };
     show();

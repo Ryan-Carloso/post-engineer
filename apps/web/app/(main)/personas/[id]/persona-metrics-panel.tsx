@@ -241,7 +241,7 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
       dataThrough: (date) => t('personaKit.dataThrough', { date: helpers.dayLabel(date) }),
     });
     const hasData = metric === 'sales'
-      ? data.whop.totalSales > 0
+      ? data.whop.connected || data.whop.totalSales > 0
       : series.some((entry) => entry.values.some((value) => value !== null));
     const hasAwaitingNetwork = metric !== 'sales' && data.networks.some((network) => network.dataThrough === null);
     if (!hasData && !hasAwaitingNetwork) return { kind: 'empty' };
