@@ -126,6 +126,24 @@ describe('ChartTooltipContent', () => {
     expect(screen.getByText('0')).toBeInTheDocument();
   });
 
+  it('says a missing value is missing only when it has words for it, and never on a measured one', () => {
+    renderWithConfig(
+      <ChartTooltipContent
+        active
+        emptyValueLabel="no data"
+        payload={[tooltipItem({ value: null }), tooltipItem({ dataKey: 'other', value: 0 })] as never}
+        label="Alpha"
+      />,
+    );
+    expect(screen.getAllByText('no data')).toHaveLength(1);
+    expect(screen.getByText('0')).toBeInTheDocument();
+  });
+
+  it('leaves a missing value blank without words for it', () => {
+    renderWithConfig(<ChartTooltipContent active payload={[tooltipItem({ value: null })] as never} label="Alpha" />);
+    expect(screen.getByText('Views').parentElement?.nextElementSibling).toBeNull();
+  });
+
   it('uses a custom labelFormatter and formatter when provided', () => {
     renderWithConfig(
       <ChartTooltipContent

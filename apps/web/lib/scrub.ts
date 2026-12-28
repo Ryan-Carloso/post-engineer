@@ -73,6 +73,6 @@ export function redactCredentialFragments(text: string): string {
   return redactUploadSessionUrls(text)
     .replace(/\bBearer\s+[^\s]+/gi, 'Bearer [redacted]')
     .replace(/(https?:\/\/)[^\s/@]+@/gi, '$1[redacted]@')
-    .replace(/([?&](?:api[_-]?key|access[_-]?token|token)=)[^\s&]+/gi, '$1[redacted]')
+    .replace(/([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|token)=)[^\s&]+/gi, '$1[redacted]')
     .replace(/\bsk-[A-Za-z0-9_-]{20,}/g, '[redacted]');
 }

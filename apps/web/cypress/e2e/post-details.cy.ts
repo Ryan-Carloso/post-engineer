@@ -77,6 +77,10 @@ function stubClipboard(): void {
   });
 }
 
+function openSection(testId: string): void {
+  cy.get(`[data-testid="${testId}"] > summary`).scrollIntoView().click();
+}
+
 describe('Post details page', () => {
   beforeEach(() => {
     cy.loginE2EUser();
@@ -90,7 +94,7 @@ describe('Post details page', () => {
   it('shows the post ID and copies it to the clipboard', () => {
     stubClipboard();
 
-    cy.contains('summary', /Informações técnicas|Technical info/).scrollIntoView().click();
+    openSection('post-details');
     cy.contains(/ID do post|Post ID/).scrollIntoView().should('be.visible');
     cy.contains('code', POST_DETAIL_SLOT_ID).scrollIntoView().should('be.visible');
 
@@ -105,13 +109,13 @@ describe('Post details page', () => {
   });
 
   it('shows the scheduled date in the schedule timezone', () => {
-    cy.contains(/Agendado para|Scheduled for/).scrollIntoView().should('be.visible');
     cy.contains('11:00').scrollIntoView().should('be.visible');
-    cy.contains('(Europe/Lisbon)').scrollIntoView().should('be.visible');
+    openSection('post-details');
+    cy.contains('Europe/Lisbon').scrollIntoView().should('be.visible');
   });
 
   it('lists the target accounts by name', () => {
-    cy.contains(/Conta|Account/).scrollIntoView().should('be.visible');
+    openSection('post-accounts');
     cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
     cy.contains('@e2e.insta').scrollIntoView().should('be.visible');
   });
@@ -124,6 +128,7 @@ describe('Post details page', () => {
 
     cy.contains('E2E caption for the post details page').scrollIntoView().should('be.visible');
     cy.contains('E2E description for the post details page').scrollIntoView().should('be.visible');
+    openSection('post-first-comment');
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
 
@@ -147,6 +152,7 @@ describe('Post details page', () => {
   it('deletes the post after holding the button and goes back to the list', () => {
     cy.intercept('DELETE', '/api/schedule/slots/*', { success: true }).as('deleteSlot');
 
+    openSection('post-details');
     cy.contains('button', /Segure para apagar|Hold to delete/).trigger('pointerdown', { button: 0 });
 
     cy.wait('@deleteSlot');
@@ -211,6 +217,7 @@ describe('Published post details page', () => {
   });
 
   it('shows one account row with the publish link, thumbnail facade and dated metrics', () => {
+    openSection('post-accounts');
     cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
     cy.contains('a', /Ver no YouTube|View on YouTube/)
       .should('have.attr', 'href', 'https://www.youtube.com/watch?v=e2e-video');
@@ -219,6 +226,7 @@ describe('Published post details page', () => {
     cy.contains('button', '7D').scrollIntoView().click();
     cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
     cy.contains('button', '28D').should('be.visible');
+    openSection('post-first-comment');
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
     cy.contains(/^Sucesso$|^Success$/).scrollIntoView().should('be.visible');
     cy.get('[data-testid="published-success"]').should('not.exist');
@@ -255,7 +263,7 @@ describe('Failed post recovery', () => {
     cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
 
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled');
-    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
+    cy.contains('button', /Editar publicação|Edit post/).scrollIntoView().click();
     cy.contains('button', /^Salvar$|^Save$/).should('not.exist');
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled');
     cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
@@ -280,7 +288,7 @@ describe('Failed post recovery', () => {
     cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
     cy.wait('@emptyDescriptionDetail');
 
-    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
+    cy.contains('button', /Editar publicação|Edit post/).scrollIntoView().click();
     cy.contains(/Falhou porque a descrição está vazia|It failed because the description is empty/)
       .scrollIntoView()
       .should('be.visible');

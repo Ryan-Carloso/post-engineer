@@ -32,12 +32,12 @@ function mockKit(): void {
   cy.intercept('GET', '/api/metrics/persona-series*', {
     statusCode: 200,
     body: {
-      success: true, period: '7d', days: ['2026-12-26'],
-      networks: [{ provider: 'youtube', views: [159], interactions: [64], dataThrough: '2026-12-26' }],
+      success: true, period: '7d', days: ['2026-12-24', '2026-12-25', '2026-12-26'],
+      networks: [{ provider: 'youtube', views: [100, null, 59], interactions: [40, null, 24], dataThrough: '2026-12-26' }],
       posts: [],
-      whop: { connected: false, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] },
+      whop: { connected: false, days: ['2026-12-24', '2026-12-25', '2026-12-26'], sales: [0, 0, 0], totalSales: 0, revenue: [] },
     },
-  });
+  }).as('series');
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
 }
 
@@ -60,7 +60,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       mockKit();
     });
 
-    it('shows the header editor and the metrics panel without horizontal scroll', () => {
+    it('shows the results, without an editor, without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
@@ -69,10 +69,36 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       cy.get('[data-testid="persona-profile"]').should('not.exist');
       cy.get('[data-testid="persona-metrics-panel"]').should('be.visible');
       cy.get('[data-testid="persona-metrics-chart"]').should('be.visible');
-      cy.get('#persona-name').should('have.value', 'Emma Kit');
-      cy.get('[data-testid="persona-save-bar"]').should('not.exist');
-      cy.get('#persona-name').type(' Rose');
-      cy.get('[data-testid="persona-save-bar"]').should('be.visible');
+      cy.get('[data-testid="persona-edit"]').should('not.exist');
+      cy.get('#persona-name').should('not.exist');
+    });
+
+    it('says a day has no data when pointing at it on the chart', () => {
+      visitKit(`/personas/${PERSONA_ID}`);
+      cy.get('[data-testid="persona-metrics-chart"] .recharts-line').should('exist');
+      cy.get('[data-testid="persona-metrics-chart"] .recharts-wrapper').trigger('mousemove', 'center');
+      cy.get('.recharts-tooltip-wrapper').should('contain', '25 de dez').and('contain', 'ainda sem dados deste dia');
+      cy.get('[data-testid="persona-metrics-chart"] .recharts-wrapper').trigger('mousemove', 'right');
+      cy.get('.recharts-tooltip-wrapper').should('contain', '26 de dez').and('contain', '59');
+    });
+
+    it('loads the dates picked in the calendar', () => {
+      visitKit(`/personas/${PERSONA_ID}`);
+      cy.wait('@series').its('request.query.period').should('eq', '7d');
+      cy.contains('button', 'Escolher datas').click();
+      cy.get('[data-slot="calendar"] .rdp-button_previous').click();
+      cy.contains('[data-slot="calendar"] button', /^20$/).click();
+      cy.contains('Agora escolha o último dia.').should('be.visible');
+      cy.contains('[data-slot="calendar"] button', /^10$/).click();
+      cy.wait('@series').its('request.query').should((query) => {
+        expect(query.period).to.equal('custom');
+        expect(query.from).to.match(/-10$/);
+        expect(query.to).to.match(/-20$/);
+      });
+      cy.get('[data-slot="calendar"]').should('not.exist');
+      cy.get('button[aria-pressed="true"]').contains(/^10 de .* – 20 de /).should('be.visible').click();
+      cy.get('[data-slot="calendar"] [data-range-start="true"]').should('have.text', '10');
+      cy.get('[data-slot="calendar"] [data-range-end="true"]').should('have.text', '20');
     });
 
     it('redirects the old edit links into the kit', () => {
@@ -93,7 +119,7 @@ describe('Personas list and create page', () => {
     mockKit();
   });
 
-  it('shows bound accounts, warns on unbound personas and deletes from the persona page after typing the name', () => {
+  it('shows bound accounts, warns on unbound personas and opens a persona from the list', () => {
     cy.intercept('GET', '/api/persona/list', {
       statusCode: 200,
       body: {
@@ -109,11 +135,6 @@ describe('Personas list and create page', () => {
         ],
       },
     });
-    cy.intercept('GET', '/api/persona/delete-preview*', {
-      statusCode: 200,
-      body: { success: true, counts: { schedules: 1, upcomingSlots: 2, publishedSlots: 3, failedSlots: 0 } },
-    });
-    cy.intercept('DELETE', '/api/persona?personaId=*', { statusCode: 200, body: { success: true } }).as('deletePersona');
     cy.visit('/personas');
     cy.contains('h1', 'Canais').should('be.visible');
     cy.contains('Emma Kit').should('be.visible');
@@ -121,13 +142,8 @@ describe('Personas list and create page', () => {
     cy.contains('Faltam 16 redes').should('be.visible');
     cy.contains('Nenhuma conta ligada').should('be.visible');
     cy.contains('a', 'Emma Kit').click();
-    cy.contains('button', 'Deletar persona', { timeout: 15_000 }).scrollIntoView().click();
-    cy.get('[role="alertdialog"]').should('be.visible');
-    cy.get('#delete-persona-confirm-name').type('Emma Kit');
-    cy.contains('[role="alertdialog"] button', 'Deletar').click();
-    cy.wait('@deletePersona');
-    cy.location('pathname').should('eq', '/personas');
-    cy.get('[role="alertdialog"]').should('not.exist');
+    cy.location('pathname', { timeout: 15_000 }).should('eq', `/personas/${PERSONA_ID}`);
+    cy.get('[data-testid="persona-kit"]').should('contain', 'Emma Kit');
   });
 
   it('adds a free account to a persona from the list', () => {

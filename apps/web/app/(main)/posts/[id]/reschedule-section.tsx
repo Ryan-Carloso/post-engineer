@@ -44,7 +44,7 @@ export const RescheduleSection = ({
   if (!canReschedule) return null;
 
   return (
-    <section className="mt-6">
+    <div className="mt-2">
       {failed && !editing && <p className="mt-2 text-xs text-muted-foreground">{t('posts.rescheduleFailedHint')}</p>}
       {editing ? (
         <RescheduleEditor
@@ -60,14 +60,16 @@ export const RescheduleSection = ({
           initialError={saveFailed}
         />
       ) : (
-        <Button variant="ghost"
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           onClick={() => setEditing(true)}
-          className="mt-2 rounded-xl border border-input px-4 py-2 text-sm font-semibold text-primary hover:bg-background"
+          className="mt-1 min-h-0"
         >
           {t('posts.reschedule')}
         </Button>
       )}
-    </section>
+    </div>
   );
 };

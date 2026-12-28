@@ -65,8 +65,8 @@ export function PersonaDateRange({ value, onChange, dayLabel }: {
           variant="ghost"
           aria-pressed={value !== null}
           className={cn(
-            'min-h-9 gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
-            value === null ? 'text-muted-text hover:text-ink' : 'bg-card text-ink shadow-sm hover:bg-card',
+            'h-10 min-h-0 gap-2 px-3 md:h-8 md:text-xs',
+            value === null ? 'text-muted-text hover:text-ink' : 'bg-sunken text-ink',
           )}
         >
           <CalendarDays aria-hidden className="size-4" />
