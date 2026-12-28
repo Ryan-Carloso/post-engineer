@@ -559,7 +559,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             print("unparseable findings format — treat as NOT reviewed")
             return 1
-        normalized = double_proof.verdict_approve(text) if "REQUEST_CHANGES" in text else text
+        normalized = double_proof.verdict_approve(text) if re.search(r"(?im)^\s*\*{0,2}Verdict:\s*REQUEST_CHANGES\b", text) else text
         dst.write_text(normalized, encoding="utf-8")
         print("no findings — published unchanged" if normalized is text else "no findings — ungrounded verdict normalized to APPROVE")
         return 0

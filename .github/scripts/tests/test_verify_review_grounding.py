@@ -628,6 +628,12 @@ def test_prose_only_review_verdict_is_normalized_to_approve(
     assert published.rstrip().endswith("Verdict: APPROVE")
     assert "REQUEST_CHANGES" not in published
 
+    review = "Prose only again.\n\nVerdict: request_changes\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "request_changes" not in published
+
 
 def test_mixed_canonical_and_noted_verdict_lines_collapse_to_derived(
     verifier, repo, tmp_path, monkeypatch, capsys
