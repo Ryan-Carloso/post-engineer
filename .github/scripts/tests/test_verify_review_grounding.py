@@ -618,6 +618,20 @@ def test_grounded_review_noted_verdict_line_is_recomputed(
     assert "REQUEST_CHANGES" not in published
 
 
+def test_mixed_canonical_and_noted_verdict_lines_collapse_to_derived(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = (
+        GROUNDED_FINDING
+        + "\nVerdict: REQUEST_CHANGES (model note)\n\nVerdict: REQUEST_CHANGES\n"
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "REQUEST_CHANGES" not in published
+    assert published.count("Verdict:") == 1
+
+
 def test_proven_critical_overrides_noted_model_approve(
     verifier, repo_with_callee, tmp_path, monkeypatch, capsys
 ):

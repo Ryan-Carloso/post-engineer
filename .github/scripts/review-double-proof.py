@@ -138,8 +138,6 @@ def recompute_verdict(tail: str, blocking: bool) -> str:
     never from the model's own line."""
     verdict = "REQUEST_CHANGES" if blocking else "APPROVE"
     rewritten = VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
-    if VERDICT_LINE_RE.search(rewritten):
-        return rewritten
     cleaned = "\n".join(
         line
         for line in rewritten.splitlines()
