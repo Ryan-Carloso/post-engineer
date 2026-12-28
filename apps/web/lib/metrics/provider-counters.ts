@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { getYouTubeVideoInfo } from '@/lib/youtube';
+import { getYouTubeVideoInfo, getYouTubeVideoStatistics } from '@/lib/youtube';
 import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
@@ -171,6 +171,20 @@ export async function fetchProviderCounters(
   context: CounterContext,
 ): Promise<MetricsCounters> {
   return COUNTER_FETCHERS[target.provider](userId, target, context);
+}
+
+export async function fetchYouTubeCounters(
+  userId: string,
+  accountId: string,
+  videoIds: readonly string[],
+): Promise<Map<string, MetricsCounters>> {
+  const client = await getAuthenticatedClient(userId, accountId);
+  const counters = new Map<string, MetricsCounters>();
+  for (const video of await getYouTubeVideoStatistics(client, videoIds)) {
+    if (typeof video !== 'object' || video === null || !('id' in video) || typeof video.id !== 'string') continue;
+    counters.set(video.id, youtubeCounters(video));
+  }
+  return counters;
 }
 
 export async function fetchLiveCounters(userId: string, target: MetricsTarget): Promise<MetricsCounters> {

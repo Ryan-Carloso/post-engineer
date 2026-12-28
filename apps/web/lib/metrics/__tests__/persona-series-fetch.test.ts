@@ -23,7 +23,7 @@ vi.mock('@/lib/persona-publishing-accounts', () => ({
 }));
 
 import { fetchPersonaSeries } from '../persona-series-fetch';
-import { counterSeriesFor, youtubeSeriesFor } from '../live-counts-store';
+import { counterSeriesFor, loadLivePosts, youtubeSeriesFor } from '../live-counts-store';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 
 const PERSONA = '11111111-2222-4333-8444-555555555555';
@@ -49,7 +49,7 @@ describe('fetchPersonaSeries Whop sales', () => {
       if (offset === 500) return Array.from({ length: 500 }, (_, index) => sale(index));
       return [sale(0), sale(1)];
     });
-    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });
     expect(salesRows).toHaveBeenCalledTimes(3);
     expect(salesRows.mock.calls.map((call) => call[0].offset)).toEqual([0, 500, 1000]);
     expect(result.whop.totalSales).toBe(1002);
@@ -72,7 +72,7 @@ describe('fetchPersonaSeries Whop sales', () => {
     }] as never);
     vi.mocked(getPersonaDefaultAccounts).mockResolvedValue({ youtube: ['yt'] } as never);
     salesRows.mockResolvedValue([sale(0)]);
-    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: 'custom', from: today, to: today });
     expect(result.days).toEqual([today]);
     expect(result.networks).toEqual([
       { provider: 'youtube', views: [null], interactions: [null], dataThrough: '2020-01-01' },
@@ -92,12 +92,33 @@ describe('fetchPersonaSeries Whop sales', () => {
       fetchedAt: null,
     }] as never);
     salesRows.mockResolvedValue([]);
-    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: 'custom', from: today, to: today });
     expect(result.days).toEqual([today]);
     expect(result.networks).toEqual([
       { provider: 'instagram', views: [42], interactions: [4], dataThrough: today },
     ]);
     expect(result.posts.map((post) => [post.postId, post.views])).toEqual([['p-2', 42]]);
+  });
+
+  it('fills the days YouTube has not reported and counts every loaded post', async () => {
+    const dayAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const target = { postId: 'p-3', personaId: PERSONA, publishedAt: '2026-11-01T10:00:00.000Z', provider: 'youtube', accountId: 'yt', externalId: 'vid-3', title: null };
+    vi.mocked(loadLivePosts).mockResolvedValue(Array.from({ length: 80 }, () => ({})) as never);
+    vi.mocked(getPersonaDefaultAccounts).mockResolvedValue({} as never);
+    vi.mocked(youtubeSeriesFor).mockResolvedValue([{ target, days: [{ date: dayAgo(3), views: 10, likes: 0, comments: 0 }], fetchedAt: null }] as never);
+    vi.mocked(counterSeriesFor).mockResolvedValue([{
+      target,
+      days: [
+        { date: dayAgo(1), views: null, likes: null, comments: null },
+        { date: dayAgo(0), views: 7, likes: 0, comments: 0 },
+      ],
+      fetchedAt: null,
+    }] as never);
+    salesRows.mockResolvedValue([]);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });
+    expect(result.networks[0]).toMatchObject({ views: [null, null, null, 10, null, null, 7], dataThrough: dayAgo(3) });
+    expect(vi.mocked(youtubeSeriesFor).mock.calls[0]?.[4]).toMatchObject({ maxPosts: 80 });
+    expect(vi.mocked(counterSeriesFor).mock.calls[0]?.[3]).toMatchObject({ maxPosts: 80, since: dayAgo(13), until: dayAgo(0) });
   });
 
   it('surfaces no bound providers when the persona is not owned by the caller', async () => {
@@ -108,14 +129,14 @@ describe('fetchPersonaSeries Whop sales', () => {
     vi.mocked(counterSeriesFor).mockResolvedValue([]);
     personaIdsOwnedBy.mockResolvedValue([]);
     const client = {} as never;
-    const result = await fetchPersonaSeries(client, 'user-1', { personaId: PERSONA, period: '24h' });
+    const result = await fetchPersonaSeries(client, 'user-1', { personaId: PERSONA, period: '7d' });
     expect(getPersonaDefaultAccounts).toHaveBeenCalledWith(client, PERSONA, 'user-1');
     expect(result.networks).toEqual([]);
   });
 
   it('reports no connection and reads no sales when the persona is not owned', async () => {
     personaIdsOwnedBy.mockResolvedValue([]);
-    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '24h' });
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });
     expect(salesRows).not.toHaveBeenCalled();
     expect(result.whop).toMatchObject({ connected: false, totalSales: 0 });
   });

@@ -1,8 +1,10 @@
 import type { SocialProvider } from '@/lib/providers/registry';
 import { sumDecimalStrings } from '@/lib/whop/whop-core';
+import { PERSONA_SERIES_CUSTOM, PERSONA_SERIES_PRESET_DAYS } from './metrics-query';
 import type {
   PersonaSeriesNetworkView,
   PersonaSeriesPostView,
+  PersonaSeriesRange,
   PersonaSeriesWhopView,
 } from './metrics-query';
 import type { TargetSeries } from './youtube-series';
@@ -40,6 +42,13 @@ export function personaSeriesDays(periodDays: number, endDate: string): string[]
   return days;
 }
 
+export function personaSeriesWindow(range: PersonaSeriesRange, today: string): { periodDays: number; endDate: string } {
+  if (range.period !== PERSONA_SERIES_CUSTOM) {
+    return { periodDays: PERSONA_SERIES_PRESET_DAYS[range.period], endDate: today };
+  }
+  return { periodDays: (dayStart(range.to) - dayStart(range.from)) / DAY_MS + 1, endDate: range.to };
+}
+
 function latestByProvider(series: readonly TargetSeries[]): Map<SocialProvider, string | null> {
   const latest = new Map<SocialProvider, string | null>();
   for (const entry of series) {
@@ -54,6 +63,11 @@ function latestByProvider(series: readonly TargetSeries[]): Map<SocialProvider, 
     latest.set(provider, current);
   }
   return latest;
+}
+
+function reportedByProvider(series: readonly TargetSeries[]): Array<[SocialProvider, string | null]> {
+  return [...latestByProvider(series.filter((entry) => entry.provisional !== true))]
+    .filter(([, latest]) => latest !== null);
 }
 
 function addNullable(total: number | null, value: number | null): number | null {
@@ -120,7 +134,10 @@ export function aggregatePersonaSeries(
 
   for (const entry of series) accumulateEntry(entry, days, inWindow, byProvider, postViews);
 
-  const dataThrough = latestByProvider(series);
+  const dataThrough = new Map([
+    ...latestByProvider(series.filter((entry) => entry.provisional === true)),
+    ...reportedByProvider(series),
+  ]);
   const expected = new Set(expectedProviders);
   const networks: PersonaSeriesNetworkView[] = [];
   for (const [provider, values] of byProvider) {

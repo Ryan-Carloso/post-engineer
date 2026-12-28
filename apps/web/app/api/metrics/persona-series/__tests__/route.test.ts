@@ -40,7 +40,7 @@ beforeEach(() => {
 
 describe('GET /api/metrics/persona-series', () => {
   it('returns the persona series in the contract shape', async () => {
-    const response = await get(`?persona=${PERSONA}&period=24h`);
+    const response = await get(`?persona=${PERSONA}&period=7d`);
     expect(response.status).toBe(200);
     expect(applyRateLimit).toHaveBeenCalledWith(
       expect.anything(),
@@ -49,14 +49,40 @@ describe('GET /api/metrics/persona-series', () => {
     );
     const body = await response.json();
     expect(PersonaSeriesResponseSchema.safeParse(body).success).toBe(true);
-    expect(body).toMatchObject({ success: true, period: '24h', whop: { totalSales: 1 } });
+    expect(body).toMatchObject({ success: true, period: '7d', whop: { totalSales: 1 } });
     expect(fetchPersonaSeries).toHaveBeenCalledWith(
-      { marker: 'service' }, 'user-1', { personaId: PERSONA, period: '24h' },
+      { marker: 'service' }, 'user-1', { personaId: PERSONA, period: '7d' },
     );
   });
 
+  it('takes a range of chosen dates', async () => {
+    const response = await get(`?persona=${PERSONA}&period=custom&from=2026-12-01&to=2026-12-20`);
+    expect(response.status).toBe(200);
+    expect(vi.mocked(fetchPersonaSeries).mock.calls[0]?.[2]).toEqual({
+      personaId: PERSONA, period: 'custom', from: '2026-12-01', to: '2026-12-20',
+    });
+  });
+
+  it.each([
+    ['period=24h', 'period'],
+    ['period=custom&to=2026-12-20', 'from'],
+    ['period=custom&from=2026-02-30&to=2026-03-02', 'from'],
+    ['period=custom&from=2026-12-20', 'to'],
+    ['period=custom&from=2026-12-20&to=2026-12-01', 'to'],
+    ['period=custom&from=2026-09-01&to=2026-12-20', 'to'],
+    ['period=custom&from=2026-12-01&from=2026-12-02&to=2026-12-20', 'from'],
+    ['period=custom&from=2026-12-01&to=', 'to'],
+    ['period=7d&from=2026-12-01', 'from'],
+    ['period=7d&to=2026-12-01', 'to'],
+  ])('answers 400 naming the field for %s', async (query, field) => {
+    const response = await get(`?persona=${PERSONA}&${query}`);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ field });
+    expect(fetchPersonaSeries).not.toHaveBeenCalled();
+  });
+
   it('answers 400 for an invalid query and reads nothing', async () => {
-    const response = await get('?period=24h');
+    const response = await get('?period=7d');
     expect(response.status).toBe(400);
     expect(fetchPersonaSeries).not.toHaveBeenCalled();
   });
@@ -66,7 +92,7 @@ describe('GET /api/metrics/persona-series', () => {
     vi.mocked(applyRateLimit).mockResolvedValue(
       NextResponse.json({ success: false }, { status: 429 }) as never,
     );
-    const response = await get(`?persona=${PERSONA}&period=24h`);
+    const response = await get(`?persona=${PERSONA}&period=7d`);
     expect(response.status).toBe(429);
     expect(fetchPersonaSeries).not.toHaveBeenCalled();
   });
@@ -85,7 +111,7 @@ describe('GET /api/metrics/persona-series', () => {
       auth: null,
       error: NextResponse.json({ success: false }, { status: 401 }),
     } as never);
-    const response = await get(`?persona=${PERSONA}&period=24h`);
+    const response = await get(`?persona=${PERSONA}&period=7d`);
     expect(response.status).toBe(401);
     expect(fetchPersonaSeries).not.toHaveBeenCalled();
   });
