@@ -76,6 +76,11 @@ function readPromptSearch(url: UrlState): string {
 
 const FILTER_THRESHOLD = 8;
 
+function resolveSectionError(errorMessage: string | null, copyFailed: boolean, copyFailedMessage: string): string | null {
+  if (errorMessage !== null) return errorMessage;
+  return copyFailed ? copyFailedMessage : null;
+}
+
 function scrollToHash(section: HTMLElement | null): void {
   if (section === null || window.location.hash !== '#prompts') return;
   if (typeof section.scrollIntoView === 'function') section.scrollIntoView({ block: 'start' });
@@ -187,6 +192,7 @@ export default function MyPromptsSection(): React.ReactElement {
   const formPending = createMutation.isPending || updateMutation.isPending;
   const shownFailure = failure ?? copier.failure;
   const errorMessage = shownFailure === null ? null : t(promptFailureKey(shownFailure));
+  const displayError = resolveSectionError(errorMessage, copier.copyFailed, t('recipes.copyFailed'));
 
   return (
     <section ref={scrollToHash} id="prompts" className="flex scroll-mt-24 flex-col gap-4" data-testid="my-prompts-section">
@@ -210,8 +216,8 @@ export default function MyPromptsSection(): React.ReactElement {
         />
       )}
 
-      {form === null && errorMessage !== null ? (
-        <InlineFieldError className="mt-0" message={errorMessage} />
+      {form === null && displayError !== null ? (
+        <InlineFieldError className="mt-0" message={displayError} />
       ) : null}
 
       {listing === null || (displayable.length <= FILTER_THRESHOLD && !searching) ? null : (

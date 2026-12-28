@@ -1,7 +1,7 @@
 import { logger } from '@/lib/logger';
 import type { PublishContentRejected } from '@/lib/upload/publish-content';
 import { failOutcome, providerFailureState } from '@/lib/publisher/outcomes';
-import { diagnosticOf } from '@/lib/publisher/scrub-error';
+import { diagnosticOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { AccountOutcome } from '@/lib/publisher/types';
 import type { ProviderRound } from '@/lib/publisher/provider-round';
 
@@ -33,8 +33,10 @@ export function notePublishRejection(
   publishResult: PublishContentRejected,
   now: Date,
 ): void {
-  const { detail, retryAfterSeconds: causeRetryAfterSeconds, remoteTerminal } = publishFailureMeta(publishResult.cause);
-  const retryAfterSeconds = publishResult.retryAfterSeconds ?? causeRetryAfterSeconds;
+  const meta = publishFailureMeta(publishResult.cause);
+  const detail = meta.detail === null ? null : scrubErrorText(meta.detail, 500);
+  const retryAfterSeconds = publishResult.retryAfterSeconds ?? meta.retryAfterSeconds;
+  const remoteTerminal = meta.remoteTerminal;
   for (const outcome of started) {
     failOutcome(outcome, publishResult.error, publishResult.errorCode, now, detail, retryAfterSeconds, remoteTerminal);
   }

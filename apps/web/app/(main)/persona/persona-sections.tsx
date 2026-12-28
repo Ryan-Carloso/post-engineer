@@ -94,7 +94,6 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
   const writing = usePersonaBibleWriting(personaId);
   const [status, setStatus] = useState<BibleStatus>({ kind: 'idle' });
   const [draftDirty, setDraftDirty] = useState(false);
-  const [editorVersion, setEditorVersion] = useState(0);
   const notice = saveFirstNotice(personaId, t('personaBible.saveFirst'), 'persona-bible-save-first', t('personaBible.loading'), query.isPending);
   return (
     <PersonaSection
@@ -110,14 +109,13 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
     >
       {personaId !== null && query.isSuccess ? (
         <PersonaBibleMarkdownEditor
-          key={`${personaId}:${editorVersion}`}
+          key={personaId}
           stored={query.data}
           mutation={mutation}
           writing={writing}
           status={status}
           onStatus={setStatus}
           onDirtyChange={setDraftDirty}
-          onSaved={() => setEditorVersion((version) => version + 1)}
         />
       ) : null}
       {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
@@ -134,10 +132,9 @@ interface PersonaBibleMarkdownEditorProps {
   status: BibleStatus;
   onStatus: (status: BibleStatus) => void;
   onDirtyChange: (dirty: boolean) => void;
-  onSaved: () => void;
 }
 
-function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange, onSaved }: PersonaBibleMarkdownEditorProps) {
+function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange }: PersonaBibleMarkdownEditorProps) {
   const { t, locale } = useI18n();
   const [initial, setInitial] = useState<string>(() => renderPersonaPersonalityMarkdown(stored.bible));
   const [text, setText] = useState<string>(initial);
@@ -169,7 +166,7 @@ function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatu
     onStatus({ kind: 'idle' });
     mutation.mutate(parsed.value, {
       onSuccess: () => {
-        onSaved();
+        setInitial(text);
         onStatus({ kind: 'saved' });
       },
       onError: (error) => {

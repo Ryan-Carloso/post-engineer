@@ -65,6 +65,39 @@ describe('fetchScheduleRange', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => { throw new Error('bad'); } }) as unknown as Response));
     await expect(fetchScheduleRange('a', 'b')).rejects.toThrow('Failed to fetch schedule range');
   });
+
+  it('maps the dismissals of the range, dropping malformed entries', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, {
+      success: true,
+      truncated: false,
+      slots: [],
+      dismissals: [
+        { slotId: 'a', provider: 'youtube', accountId: 'yt-1', code: 'upload_limit' },
+        { slotId: 'b', provider: 'slot', code: 'slot_failed' },
+        { slotId: 'c', provider: 'youtube', accountId: 42, code: 'token_expired' },
+        { slotId: 'd', provider: 'youtube', accountId: 'yt-1' },
+        { provider: 'youtube', accountId: 'yt-1', code: 'upload_limit' },
+        'nope',
+        null,
+      ],
+    })));
+
+    const result = await fetchScheduleRange('a', 'b');
+
+    expect(result.dismissals).toEqual([
+      { slotId: 'a', provider: 'youtube', accountId: 'yt-1', code: 'upload_limit' },
+      { slotId: 'b', provider: 'slot', accountId: '', code: 'slot_failed' },
+      { slotId: 'c', provider: 'youtube', accountId: '', code: 'token_expired' },
+    ]);
+  });
+
+  it('answers no dismissals when the payload omits them or sends a non-list', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { success: true, truncated: false, slots: [] })));
+    expect((await fetchScheduleRange('a', 'b')).dismissals).toEqual([]);
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { success: true, truncated: false, slots: [], dismissals: 'nope' })));
+    expect((await fetchScheduleRange('a', 'b')).dismissals).toEqual([]);
+  });
 });
 
 describe('RANGE_MAX_SLOTS sync', () => {
@@ -100,7 +133,7 @@ describe('scheduleRangeQueryOptions', () => {
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(30_000);
     const refetchInterval = options.refetchInterval as (query: { state: { data: ScheduleRange | undefined } }) => number | false;
-    expect(refetchInterval({ state: { data: { slots: [], truncated: false } } })).toBe(false);
+    expect(refetchInterval({ state: { data: { slots: [], truncated: false, dismissals: [] } } })).toBe(false);
     expect(refetchInterval({
       state: {
         data: {
@@ -114,6 +147,7 @@ describe('scheduleRangeQueryOptions', () => {
             },
           ],
           truncated: false,
+          dismissals: [],
         },
       },
     })).toBe(MAX_TIMER_DELAY_MS);

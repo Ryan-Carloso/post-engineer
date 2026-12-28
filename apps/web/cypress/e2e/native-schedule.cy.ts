@@ -95,6 +95,10 @@ function openPost(slotId: string, alias: string): void {
   cy.wait(`@${alias}`);
 }
 
+function openSection(testId: string): void {
+  cy.get(`[data-testid="${testId}"] > summary`).scrollIntoView().click();
+}
+
 describe('Native scheduling on the network', () => {
   before(() => {
     if (Cypress.expose('fakeNetworks') !== true) {
@@ -187,7 +191,9 @@ describe('Native scheduling on the network', () => {
       cy.task('fakeNetwork:failNext', { network: 'facebook', method: 'DELETE', delayMs: 3000 });
       openPost(slotId, 'postDetail');
 
+      openSection('post-native-accounts');
       cy.get(nativeAccountTestId('youtube', accountOf(0).accountId)).scrollIntoView().should('be.visible');
+      openSection('post-details');
       cy.contains('button', DELETE_BUTTON).trigger('pointerdown', { button: 0 });
 
       cy.request(`/api/posts/${slotId}`).its('status').should('eq', 200);
@@ -214,6 +220,7 @@ describe('Native scheduling on the network', () => {
       });
       openPost(slotId, 'postDetail');
 
+      openSection('post-details');
       cy.contains('button', DELETE_BUTTON).trigger('pointerdown', { button: 0 });
 
       cy.contains(REFUSAL_ALERT, FACEBOOK_STILL_LIVE, LONG_WAIT).scrollIntoView().should('be.visible');

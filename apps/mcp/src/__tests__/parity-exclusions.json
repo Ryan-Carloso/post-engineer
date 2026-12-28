@@ -71,6 +71,9 @@
     "GET /api/persona/bible/proposals": {
       "kind": "bearer-rejected"
     },
+    "GET /api/persona/coverage": {
+      "kind": "web-only"
+    },
     "GET /api/pinterest-auth/callback": {
       "kind": "oauth-redirect"
     },
@@ -145,6 +148,15 @@
     },
     "POST /api/mastodon-connect/start": {
       "kind": "web-only"
+    },
+    "GET /api/comment-notices": {
+      "kind": "web-session-only"
+    },
+    "POST /api/comment-notices/seen": {
+      "kind": "web-session-only"
+    },
+    "POST /api/schedule/attention/dismiss-batch": {
+      "kind": "web-session-only"
     },
     "POST /api/persona/bible/proposals/[id]/approve": {
       "kind": "bearer-rejected"

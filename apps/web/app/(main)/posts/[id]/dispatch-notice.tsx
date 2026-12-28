@@ -8,6 +8,7 @@ import { InlineFieldError } from '@/components/ui/form-field';
 import type { Locale, TranslationKey } from '@/lib/i18n';
 import { statusKey, statusStyle } from '../status';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 export function detailStatusView(
   status: string | undefined,
@@ -59,10 +60,12 @@ export const NativeYouTubeScheduleNotice = ({
 }) => {
   const { t } = useI18n();
   return (
-    <section
+    <Card
+      as="section"
+      padding="sm"
       data-testid="native-youtube-schedule"
       aria-label={t('posts.nativeAccountsLabel')}
-      className="mt-6 rounded-xl bg-card px-3.5 py-3 text-sm text-primary"
+      className="text-sm text-primary"
     >
       <p className="font-semibold">
         {t('posts.nativeScheduled', {
@@ -70,7 +73,7 @@ export const NativeYouTubeScheduleNotice = ({
           time: formatDateTime(publishAt, locale, timezone),
         })}
       </p>
-    </section>
+    </Card>
   );
 };
 
@@ -79,26 +82,29 @@ export const DispatchNotice = ({ slotId }: { slotId: string }) => {
   const retry = useSlotDispatchRetryMutation(slotId);
 
   return (
-    <section
+    <Card
+      as="section"
+      padding="sm"
       role="alert"
       data-testid="dispatch-notice"
       aria-label={t('posts.dispatchMissingLabel')}
-      className="mt-6 rounded-xl bg-sunken px-3.5 py-3 text-sm text-primary"
+      className="text-sm text-primary"
     >
       <p className="font-semibold">{t('posts.dispatchMissingLabel')}</p>
       <p className="mt-1 text-muted-foreground">{t('posts.dispatchMissingHint')}</p>
-      <Button variant="ghost"
+      <Button
+        size="sm"
         type="button"
         data-testid="dispatch-retry"
         disabled={retry.isPending}
         onClick={() => retry.mutate()}
-        className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-ink hover:bg-accent-hover disabled:opacity-50"
+        className="mt-3"
       >
         {retry.isPending ? t('posts.dispatchRetryPending') : t('posts.dispatchRetry')}
       </Button>
       {retry.isError && (
         <InlineFieldError data-testid="dispatch-retry-error" message={t('posts.dispatchRetryError')} />
       )}
-    </section>
+    </Card>
   );
 };

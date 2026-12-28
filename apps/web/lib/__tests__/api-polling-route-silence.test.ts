@@ -8,6 +8,7 @@ const apiDir = join(findRepoRoot(import.meta.url), 'apps', 'web', 'app', 'api');
 const POLLING_ROUTE_LABELS = new Set([
   'GET /api/account',
   'GET /api/api-keys',
+  'GET /api/comment-notices',
   'GET /api/metrics',
   'GET /api/persona/list',
   'GET /api/posts/[id]',

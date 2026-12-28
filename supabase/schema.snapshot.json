@@ -1219,6 +1219,12 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "comments_checked_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -2862,6 +2868,79 @@
                 "whop_webhook_events_pkey": "PRIMARY KEY (webhook_id)"
             }
         },
+        "post_comment_notices": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "post_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "external_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "seen_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "new_count",
+                    "type": "integer",
+                    "default": "0",
+                    "notNull": true
+                },
+                {
+                    "name": "latest_comment_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+                "post_comment_notices_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "post_comment_notices_pkey": "PRIMARY KEY (id)",
+                "post_comment_notices_target_key": "UNIQUE (post_id, provider, external_id)",
+                "post_comment_notices_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
+                "post_comment_notices_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "post_comment_notices_new_count_check": "CHECK ((new_count >= 0))"
+            }
+        },
         "test_deploy_supabase": {
             "rls": true,
             "columns": [
@@ -3140,6 +3219,89 @@
                 "persona_bible_versions_restored_from_check": "CHECK (((restored_from IS NULL) OR ((restored_from > 0) AND (restored_from < version))))"
             }
         },
+        "post_metrics_snapshots": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "post_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "external_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "day",
+                    "type": "date",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "views",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "likes",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "comments",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "saves",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+                "post_metrics_snapshots_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "post_metrics_snapshots_pkey": "PRIMARY KEY (id)",
+                "post_metrics_snapshots_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
+                "post_metrics_snapshots_post_id_provider_external_id_day_key": "UNIQUE (post_id, provider, external_id, day)"
+            }
+        },
         "persona_bible_proposals": {
             "rls": true,
             "columns": [
@@ -3335,6 +3497,79 @@
             "constraints": {
                 "persona_default_accounts_pkey": "PRIMARY KEY (persona_id, provider, provider_account_id)",
                 "persona_default_accounts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
+            }
+        },
+        "slot_attention_dismissals": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "slot_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": "''::text",
+                    "notNull": true
+                },
+                {
+                    "name": "code",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "slot_attention_dismissals_delete_own": {
+                    "cmd": "d",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                },
+                "slot_attention_dismissals_insert_own": {
+                    "cmd": "a",
+                    "qual": null,
+                    "withCheck": "(auth.uid() = user_id)"
+                },
+                "slot_attention_dismissals_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "slot_attention_dismissals_pkey": "PRIMARY KEY (id)",
+                "slot_attention_dismissals_leg_key": "UNIQUE (user_id, slot_id, provider, account_id, code)",
+                "slot_attention_dismissals_code_check": "CHECK (((char_length(code) >= 1) AND (char_length(code) <= 128)))",
+                "slot_attention_dismissals_slot_id_fkey": "FOREIGN KEY (slot_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
+                "slot_attention_dismissals_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "slot_attention_dismissals_provider_check": "CHECK (((char_length(provider) >= 1) AND (char_length(provider) <= 64)))",
+                "slot_attention_dismissals_account_id_check": "CHECK ((char_length(account_id) <= 256))"
             }
         },
         "post_metrics_daily_attempts": {

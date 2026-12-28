@@ -36,17 +36,13 @@ const EMPTY = [
 ];
 
 describe('PostMetricsSection', () => {
-  it('renders clean Penpot-style day pills with no offset focus outline', () => {
+  it('switches the metrics window through one shared segmented control', () => {
     render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
-    const selected = screen.getByRole('tab', { name: 'posts.metricsRange3d' });
-    const unselected = screen.getByRole('tab', { name: 'posts.metricsRange7d' });
-    expect(selected.className).toContain('h-9');
-    expect(selected).toHaveAttribute('aria-selected', 'true');
-    expect(selected.parentElement?.querySelector('[data-sliding-highlight]')).toHaveClass('bg-primary');
-    expect(selected.className).toContain('focus:outline-none');
-    expect(unselected.className).toContain('h-9');
-    expect(unselected.className).toContain('bg-muted');
-    expect(selected.parentElement?.className).toContain('gap-1.5');
+    const list = screen.getByRole('tablist', { name: 'posts.metricsWindows' });
+    expect(list.querySelector('[data-sliding-highlight]')).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+    fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange7d' }));
+    expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
   });
 
   it('shows the due date of each empty window, never a dateless not-collected', () => {
@@ -177,5 +173,35 @@ describe('PostMetricsSection', () => {
   it('shows no live block when nothing was read', () => {
     render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
     expect(screen.queryByText('posts.metricsLive')).toBeNull();
+  });
+
+  const LIVE = {
+    postId: 'u1', personaId: null, provider: 'youtube' as const, accountId: 'ch1', externalId: 'vid-1',
+    publishedAt: '2026-12-08T12:00:00.000Z', views: 900, likes: 3, comments: 1, saves: null,
+    fetchedAt: '2026-12-10T12:00:00.000Z', viewsPerDay: 450,
+  };
+
+  it('says when a single account was read and how fast it grows', () => {
+    render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" live={[LIVE]} />);
+    expect(screen.getByText('posts.metricsLive')).toBeInTheDocument();
+    expect(screen.getByText(/posts\.metricsLiveRead/)).toBeInTheDocument();
+    expect(screen.getByText(/posts\.metricsLivePerDay/)).toBeInTheDocument();
+  });
+
+  it('still says a single account was not read yet', () => {
+    render(<PostMetricsSection windows={EMPTY} accounts={[]} live={[{ ...LIVE, views: null, fetchedAt: null }]} />);
+    expect(screen.getByText('posts.metricsLiveUnread')).toBeInTheDocument();
+  });
+
+  it('names the network when two accounts share one name', () => {
+    render(
+      <PostMetricsSection
+        windows={EMPTY}
+        accounts={[{ id: 'ch1', type: 'youtube', name: '@luna' }, { id: 'ig1', type: 'instagram', name: '@luna' }]}
+        live={[LIVE, { ...LIVE, provider: 'instagram', accountId: 'ig1', externalId: 'ig-1' }]}
+      />,
+    );
+    expect(screen.getByText('@luna, YouTube')).toBeInTheDocument();
+    expect(screen.getByText('@luna, Instagram')).toBeInTheDocument();
   });
 });

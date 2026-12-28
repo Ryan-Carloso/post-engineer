@@ -12,7 +12,7 @@ function mockKit(): void {
     body: {
       authenticated: true,
       personas: [
-        { id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString(), avatarUrl: '/caracter-samples/file-3.png' },
+        { id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString(), avatarUrl: '/caracter-samples/file-3.png', boundAccounts: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } },
         { id: OTHER_ID, name: 'Lucas Kit', createdAt: new Date().toISOString() },
       ],
     },
@@ -29,7 +29,15 @@ function mockKit(): void {
     },
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
-  cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: { version: 1, summary: 'Coach de corrida' }, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' } });
+  cy.intercept('GET', '/api/metrics/persona-series*', {
+    statusCode: 200,
+    body: {
+      success: true, period: '7d', days: ['2026-12-24', '2026-12-25', '2026-12-26'],
+      networks: [{ provider: 'youtube', views: [100, null, 59], interactions: [40, null, 24], dataThrough: '2026-12-26' }],
+      posts: [],
+      whop: { connected: false, days: ['2026-12-24', '2026-12-25', '2026-12-26'], sales: [0, 0, 0], totalSales: 0, revenue: [] },
+    },
+  }).as('series');
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
 }
 
@@ -52,18 +60,53 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       mockKit();
     });
 
-    it('shows the whole persona on one page without horizontal scroll', () => {
+    it('shows the header editor and the metrics panel without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
       });
-      cy.get('[data-testid="persona-voice"] summary').scrollIntoView().click();
-      cy.get('[data-testid="persona-bible-markdown"]').should('have.value', '# Personality\n\n## Summary\n\nCoach de corrida\n');
-      cy.get('[data-testid="persona-profile"] summary').scrollIntoView().click();
+      cy.get('[data-testid="persona-voice"]').should('not.exist');
+      cy.get('[data-testid="persona-profile"]').should('not.exist');
+      cy.get('[data-testid="persona-metrics-panel"]').should('be.visible');
+      cy.get('[data-testid="persona-metrics-chart"]').should('be.visible');
+      cy.get('[data-testid="persona-edit"]').click();
       cy.get('#persona-name').should('have.value', 'Emma Kit');
       cy.get('[data-testid="persona-save-bar"]').should('not.exist');
       cy.get('#persona-name').type(' Rose');
       cy.get('[data-testid="persona-save-bar"]').should('be.visible');
+    });
+
+    it('says a day has no data when pointing at it on the chart', () => {
+      visitKit(`/personas/${PERSONA_ID}`);
+      cy.get('[data-testid="persona-metrics-chart"] .recharts-line').should('exist');
+      cy.get('[data-testid="persona-metrics-chart"] .recharts-wrapper').trigger('mousemove', 'center');
+      cy.get('.recharts-tooltip-wrapper').should('contain', '25 de dez').and('contain', 'ainda sem dados deste dia');
+      cy.get<HTMLElement>('[data-testid="persona-metrics-chart"] .recharts-wrapper').then(($chart) => {
+        cy.wrap($chart).trigger('mousemove', $chart[0].clientWidth - 24, 100);
+      });
+      cy.get('.recharts-tooltip-wrapper').should('contain', '26 de dez').and('contain', '59');
+    });
+
+    it('loads the dates picked in the calendar', () => {
+      visitKit(`/personas/${PERSONA_ID}`);
+      cy.contains('button', 'Escolher datas').click();
+      cy.get('[data-slot="calendar"] .rdp-button_previous').click();
+      cy.contains('[data-slot="calendar"] button', /^20$/).click();
+      cy.contains('Agora escolha o último dia.').should('be.visible');
+      cy.contains('[data-slot="calendar"] button', /^10$/).click();
+      cy.location('search').should((search) => {
+        const query = new URLSearchParams(search);
+        expect(query.get('period')).to.equal('custom');
+        expect(query.get('from')).to.match(/-10$/);
+        expect(query.get('to')).to.match(/-20$/);
+      });
+      cy.get('@series.all').should((calls) => {
+        expect(JSON.stringify(calls)).to.contain('period=custom');
+      });
+      cy.get('[data-slot="calendar"]').should('not.exist');
+      cy.get('button[aria-pressed="true"]').contains(/^10 de .* – 20 de /).should('be.visible').click();
+      cy.get('[data-slot="calendar"] [data-range-start="true"]').should('have.text', '10');
+      cy.get('[data-slot="calendar"] [data-range-end="true"]').should('have.text', '20');
     });
 
     it('redirects the old edit links into the kit', () => {
@@ -112,7 +155,8 @@ describe('Personas list and create page', () => {
     cy.contains('Faltam 16 redes').should('be.visible');
     cy.contains('Nenhuma conta ligada').should('be.visible');
     cy.contains('a', 'Emma Kit').click();
-    cy.contains('button', 'Deletar persona', { timeout: 15_000 }).scrollIntoView().click();
+    cy.get('[data-testid="persona-edit"]', { timeout: 15_000 }).click();
+    cy.contains('button', 'Deletar persona').scrollIntoView().click();
     cy.get('[role="alertdialog"]').should('be.visible');
     cy.get('#delete-persona-confirm-name').type('Emma Kit');
     cy.contains('[role="alertdialog"] button', 'Deletar').click();

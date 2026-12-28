@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { RotateCcw, TriangleAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
 import { useUpdateSlotMutation } from '@/lib/api';
 import { useRetrySlotMutation } from '@/lib/api-slot-retry';
@@ -118,13 +119,13 @@ const EditorField = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={fieldId}
-          className={`text-xs font-semibold ${invalid ? 'text-destructive' : 'text-muted-foreground'}`}
+          className={`text-xs font-medium ${invalid ? 'text-destructive' : 'text-ink-soft'}`}
         >
           {t(FIELD_LABEL_KEYS[field])}
-          {dirty && <span aria-hidden className="ml-2 inline-block size-2 rounded-full bg-amber-400" />}
+          {dirty && <span aria-hidden className="ml-2 inline-block size-2 rounded-full bg-warning" />}
         </label>
         {dirty && (
-          <span className="text-xs font-semibold text-amber-400">{t('posts.editFieldChanged')}</span>
+          <span className="text-xs font-semibold text-warning">{t('posts.editFieldChanged')}</span>
         )}
       </div>
       <textarea
@@ -136,10 +137,10 @@ const EditorField = ({
         placeholder={placeholder}
         aria-invalid={invalid}
         aria-describedby={invalid ? errorId : undefined}
-        className={`mt-2 w-full rounded-xl border bg-card px-3 py-2 text-sm text-primary focus:outline-none ${
+        className={`mt-2 w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm leading-relaxed text-ink focus:outline-none ${
           invalid
             ? 'border-destructive focus:border-destructive'
-            : 'border-input focus:border-sky-400'
+            : 'border-input focus:border-ink'
         }`}
       />
       {hint !== undefined && <FieldHint>{hint}</FieldHint>}
@@ -248,7 +249,7 @@ export const PostEditor = ({
   const networks = COMMENT_PROVIDERS.map((provider) => PROVIDER_LABELS[provider]).join(', ');
   const fields: { field: EditField; rows: number; maxLength?: number; placeholder?: string }[] = [
     { field: 'title', rows: 2 },
-    { field: 'description', rows: 6, maxLength: DESCRIPTION_MAX_LENGTH, placeholder: t('posts.editDescriptionPlaceholder') },
+    { field: 'description', rows: 12, maxLength: DESCRIPTION_MAX_LENGTH, placeholder: t('posts.editDescriptionPlaceholder') },
     { field: 'firstComment', rows: 2, maxLength: FIRST_COMMENT_MAX_LENGTH },
   ];
 
@@ -262,7 +263,7 @@ export const PostEditor = ({
   else if (anyDirty) stickyHint = t('posts.editUnsavedChanges');
 
   return (
-    <div className="mt-6" id="post-editor" data-testid="post-editor">
+    <div id="post-editor" data-testid="post-editor">
       {failed && (
         <p
           role="alert"
@@ -299,18 +300,17 @@ export const PostEditor = ({
       {failure !== null && (
         <InlineFieldError className="mt-4" message={failure === 'retry' ? t('posts.retryError') : t('posts.editSaveError')} />
       )}
-      <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-line bg-background/95 py-3 backdrop-blur">
+      <Card padding="none" className="sticky bottom-24 z-10 mt-6 flex flex-wrap items-center gap-3 py-3 pr-3 pl-5 shadow-lg md:bottom-6">
         {stickyHint !== '' && (
-          <span className="basis-full text-sm font-semibold text-amber-400 sm:flex-1">{stickyHint}</span>
+          <span className="basis-full text-sm font-medium text-ink sm:flex-1">{stickyHint}</span>
         )}
         <div className="ml-auto flex gap-3">
-          <Button type="button" size="sm" variant="outline" className="rounded-full px-5" onClick={() => onDone()} disabled={saving}>
+          <Button type="button" size="sm" variant="outline" onClick={() => onDone()} disabled={saving}>
             {t('posts.cancel')}
           </Button>
           <Button
             type="button"
             size="sm"
-            className="rounded-full px-6"
             data-testid={retryAfterSave ? 'detail-retry' : undefined}
             onClick={() => void handlePrimary()}
             disabled={primaryDisabled}
@@ -319,7 +319,7 @@ export const PostEditor = ({
             {retryAfterSave ? t('posts.retryButton') : t('posts.save')}
           </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

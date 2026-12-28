@@ -14,12 +14,14 @@ export interface LivePost {
   personaId: string | null;
   publishedAt: string;
   outcomes: unknown[];
+  title?: string | null;
 }
 
 export interface LiveTarget extends MetricsTarget {
   postId: string;
   personaId: string | null;
   publishedAt: string;
+  title?: string | null;
 }
 
 export interface LiveReading {
@@ -59,6 +61,7 @@ export type LiveRefresh = 'inline' | 'background';
 export interface LiveRefreshOptions {
   refresh?: LiveRefresh;
   schedule?: (task: () => Promise<void>) => void;
+  maxPosts?: number;
 }
 
 export async function dispatchRefresh(refresh: () => Promise<void>, options: LiveRefreshOptions): Promise<void> {
@@ -83,7 +86,7 @@ export function liveTargets(posts: readonly LivePost[], filter: LiveFilter = NO_
     for (const target of metricsTargets(post.outcomes).targets) {
       if (filter.provider !== null && target.provider !== filter.provider) continue;
       if (filter.accountId !== null && target.accountId !== filter.accountId) continue;
-      const live = { ...target, postId: post.id, personaId: post.personaId, publishedAt: post.publishedAt };
+      const live = { ...target, postId: post.id, personaId: post.personaId, publishedAt: post.publishedAt, title: post.title ?? null };
       if (seen.has(liveKey(live))) continue;
       seen.add(liveKey(live));
       targets.push(live);
@@ -176,7 +179,7 @@ export async function readLiveCounts(
   filter: LiveFilter = NO_FILTER,
   options: LiveRefreshOptions = {},
 ): Promise<LiveCountView[]> {
-  const targets = liveTargets(posts.slice(0, LIVE_MAX_POSTS), filter);
+  const targets = liveTargets(posts.slice(0, options.maxPosts ?? LIVE_MAX_POSTS), filter);
   if (targets.length === 0) return [];
   const startedAt = deps.now();
   const claimed = await deps.claim(userId, targets, startedAt);

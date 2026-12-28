@@ -101,6 +101,7 @@ describe('web post composer', () => {
     cy.get('[data-testid=composer-when]').contains('button', 'Publicar agora').click();
     cy.get('#composer-caption').should('be.visible');
     cy.get('#composer-tags').should('not.exist');
+    cy.get('#composer-first-comment').type('Primeiro!');
     cy.get('[data-testid=composer-submit]').should('contain', 'Publicar agora').and('be.enabled');
     cy.screenshot('post-composer-filled-pt', { capture: 'viewport' });
   });
@@ -133,11 +134,19 @@ describe('web post composer', () => {
     cy.screenshot('post-composer-schedule-mode-pt', { capture: 'viewport' });
   });
 
-  it('reports the missing media instead of publishing', () => {
+  it('reports what is missing instead of publishing', () => {
     visitComposer();
-    cy.get('[data-testid=composer-submit]').click();
-    cy.get('[data-testid=composer-media]').should('contain', 'Escolha um arquivo para publicar.');
+    cy.get('[data-testid=composer-submit]').should('be.disabled');
+    cy.get('[data-testid=composer-submit-hint]').should('contain', 'Escolha um arquivo para publicar.');
+    cy.get('[data-testid=composer-submit-hint]').should('contain', 'Escreva um título.');
     cy.get('[data-testid=composer-form]').should('be.visible');
+  });
+
+  it('shows the create-persona call to action when the account has no personas', () => {
+    cy.intercept('GET', '/api/persona/list', { authenticated: true, personas: [] }).as('noPersonas');
+    visitComposer();
+    cy.get('[data-testid=composer-persona]').should('contain', 'Você ainda não tem personas.');
+    cy.get('[data-testid=composer-persona] a').contains('Criar uma persona').should('have.attr', 'href', '/personas');
   });
 
   it('stacks the sections on mobile', () => {

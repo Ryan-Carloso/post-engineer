@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { getYouTubeVideoInfo } from '@/lib/youtube';
+import { getYouTubeVideoInfo, getYouTubeVideoStatistics } from '@/lib/youtube';
 import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
@@ -105,7 +105,7 @@ function accessTokens(userId: string, provider: MeasuredProvider, accountId: str
     : getSocialAccountTokens(supabase, userId, provider, accountId);
 }
 
-async function ownerAccessToken(userId: string, provider: MeasuredProvider, accountId: string): Promise<string> {
+export async function ownerAccessToken(userId: string, provider: MeasuredProvider, accountId: string): Promise<string> {
   const label = PROVIDER_LABELS[provider];
   const { tokens } = await accessTokens(userId, provider, accountId);
   if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
@@ -118,6 +118,10 @@ async function ownerAccessToken(userId: string, provider: MeasuredProvider, acco
 }
 
 type CounterFetcher = (userId: string, target: MetricsTarget, context: CounterContext) => Promise<MetricsCounters>;
+
+export const NO_COUNTERS_FETCHER: CounterFetcher = async () => ({
+  views: null, likes: null, comments: null, saves: null,
+});
 
 export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
   async youtube(userId, target, context) {
@@ -148,39 +152,17 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
     const token = await ownerAccessToken(userId, 'facebook', target.accountId);
     return facebookCounters(await getFacebookVideoInsights(token, target.externalId));
   },
-  async pinterest() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async '3speak'() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async fanvue() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async telegram() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async tumblr() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async ghost() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async wordpress() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async blogger() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async devto() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async mastodon() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
-  async hashnode() {
-    return { views: null, likes: null, comments: null, saves: null };
-  },
+  pinterest: NO_COUNTERS_FETCHER,
+  '3speak': NO_COUNTERS_FETCHER,
+  fanvue: NO_COUNTERS_FETCHER,
+  telegram: NO_COUNTERS_FETCHER,
+  tumblr: NO_COUNTERS_FETCHER,
+  ghost: NO_COUNTERS_FETCHER,
+  wordpress: NO_COUNTERS_FETCHER,
+  blogger: NO_COUNTERS_FETCHER,
+  devto: NO_COUNTERS_FETCHER,
+  mastodon: NO_COUNTERS_FETCHER,
+  hashnode: NO_COUNTERS_FETCHER,
 };
 
 export async function fetchProviderCounters(
@@ -189,6 +171,20 @@ export async function fetchProviderCounters(
   context: CounterContext,
 ): Promise<MetricsCounters> {
   return COUNTER_FETCHERS[target.provider](userId, target, context);
+}
+
+export async function fetchYouTubeCounters(
+  userId: string,
+  accountId: string,
+  videoIds: readonly string[],
+): Promise<Map<string, MetricsCounters>> {
+  const client = await getAuthenticatedClient(userId, accountId);
+  const counters = new Map<string, MetricsCounters>();
+  for (const video of await getYouTubeVideoStatistics(client, videoIds)) {
+    if (typeof video !== 'object' || video === null || !('id' in video) || typeof video.id !== 'string') continue;
+    counters.set(video.id, youtubeCounters(video));
+  }
+  return counters;
 }
 
 export async function fetchLiveCounters(userId: string, target: MetricsTarget): Promise<MetricsCounters> {

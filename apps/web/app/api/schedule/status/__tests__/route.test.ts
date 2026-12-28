@@ -1141,7 +1141,7 @@ describe('GET range mode', () => {
     youtube_account_ids: ['yt-1'],
   };
 
-  function mockRangeClient(rows: unknown[], error: unknown = null, schedulesError: unknown = null) {
+  function mockRangeClient(rows: unknown[], error: unknown = null, schedulesError: unknown = null, dismissalsResult: { data: unknown; error: unknown } = { data: [], error: null }) {
     const scheduleIdReads: string[][] = [];
     const schedulesChain = {
       select: vi.fn().mockReturnThis(),
@@ -1151,6 +1151,11 @@ describe('GET range mode', () => {
         if (schedulesError !== null) return { data: null, error: schedulesError };
         return { data: ids.filter((id) => id !== 'gone').map((id) => ({ ...SCHEDULE_ROW, id })), error: null };
       }),
+    };
+    const dismissalsChain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      in: vi.fn(async () => dismissalsResult),
     };
     const chain = {
       select: vi.fn().mockReturnThis(),
@@ -1169,7 +1174,12 @@ describe('GET range mode', () => {
       then: (resolve: (value: unknown) => void) =>
         resolve({ data: [{ provider_account_id: 'yt-1', account_name: 'Channel One' }], error: null }),
     };
-    return { from: vi.fn((table: string) => (table === 'schedules' ? schedulesChain : chain)), chain, schedulesChain, scheduleIdReads };
+    const from = vi.fn((table: string) => {
+      if (table === 'schedules') return schedulesChain;
+      if (table === 'slot_attention_dismissals') return dismissalsChain;
+      return chain;
+    });
+    return { from, chain, schedulesChain, dismissalsChain, scheduleIdReads };
   }
 
   beforeEach(() => {
@@ -1223,6 +1233,76 @@ describe('GET range mode', () => {
     expect(body.slots.map((row: { schedule: unknown }) => row.schedule)).toEqual([schedule, schedule, null]);
     expect(client.scheduleIdReads).toEqual([['s1', 'gone']]);
     expect(client.schedulesChain.eq).toHaveBeenCalledWith('user_id', USER_ID);
+  });
+
+  it('sends a browser the target legs of each post schedule and the legs of a missing schedule as empty', async () => {
+    const slot = { slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', error: null, published_at: null };
+    const client = mockRangeClient([
+      { ...slot, id: 'a', schedule_id: 's1' },
+      { ...slot, id: 'c', schedule_id: 'gone' },
+    ]);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+
+    const body = await (await GET(new Request(url))).json();
+
+    expect(body.slots.map((row: { targetLegs: unknown }) => row.targetLegs)).toEqual([
+      [{ provider: 'youtube', accountId: 'yt-1' }],
+      [],
+    ]);
+  });
+
+  it('sends machine callers no target legs and reads no schedules for them', async () => {
+    const rows = [{ id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', schedule_id: 's1', error: null, published_at: null }];
+    const client = mockRangeClient(rows);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const body = await (await GET(new Request(url))).json();
+
+    expect(body.slots[0].targetLegs).toEqual([]);
+    expect(client.from).not.toHaveBeenCalledWith('schedules');
+  });
+
+  it('serves the dismissals of the returned slots mapped to camelCase', async () => {
+    const rows = [{ id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'failed', title: 'A', schedule_id: 's1', error: null, published_at: null }];
+    const client = mockRangeClient(rows, null, null, {
+      data: [{ slot_id: 'a', provider: 'youtube', account_id: 'yt-1', code: 'upload_limit' }],
+      error: null,
+    });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+
+    const body = await (await GET(new Request(url))).json();
+
+    expect(body.dismissals).toEqual([{ slotId: 'a', provider: 'youtube', accountId: 'yt-1', code: 'upload_limit' }]);
+    expect(client.dismissalsChain.eq).toHaveBeenCalledWith('user_id', USER_ID);
+    expect(client.dismissalsChain.in).toHaveBeenCalledWith('slot_id', ['a']);
+  });
+
+  it('answers empty dismissals when the dismissals read fails or returns nothing', async () => {
+    const rows = [{ id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'failed', title: 'A', schedule_id: 's1', error: null, published_at: null }];
+    const failing = mockRangeClient(rows, null, null, { data: null, error: { message: 'boom' } });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(failing as never);
+    const failedBody = await (await GET(new Request(url))).json();
+    expect(failedBody.dismissals).toEqual([]);
+
+    const empty = mockRangeClient(rows, null, null, { data: null, error: null });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(empty as never);
+    const emptyBody = await (await GET(new Request(url))).json();
+    expect(emptyBody.dismissals).toEqual([]);
+  });
+
+  it('serves the mediaRef of each range row and nulls an empty or missing one', async () => {
+    const base = { slot_at: '2026-11-02T10:00:00Z', status: 'failed', title: 'A', schedule_id: 's1', error: null, published_at: null, media_kind: null, media_content_type: null };
+    const client = mockRangeClient([
+      { ...base, id: 'a', media_ref: 'upload-9' },
+      { ...base, id: 'b', media_ref: '' },
+      { ...base, id: 'c', media_ref: null },
+    ]);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+
+    const body = await (await GET(new Request(url))).json();
+
+    expect(body.slots.map((row: { mediaRef: unknown }) => row.mediaRef)).toEqual(['upload-9', null, null]);
   });
 
   it('answers 500 when the schedules of the posts cannot be read', async () => {
@@ -1403,7 +1483,7 @@ describe('GET range mode', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const response = await GET(new Request(url));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ success: true, slots: [], truncated: false });
+    expect(await response.json()).toEqual({ success: true, slots: [], truncated: false, dismissals: [] });
   });
 
   it('says the month is cut when the database itself stops at 1000 rows', async () => {
@@ -1472,7 +1552,7 @@ describe('GET range mode', () => {
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const body = await (await GET(new Request(`${url}&personaId=11111111-2222-4333-8444-555555555555`))).json();
-    expect(body).toEqual({ success: true, slots: [], truncated: false });
+    expect(body).toEqual({ success: true, slots: [], truncated: false, dismissals: [] });
   });
 });
 

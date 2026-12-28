@@ -32,6 +32,21 @@ export type {
   PublishFailuresQuery,
   ReadableMetricsWindow,
 } from '@/lib/contracts/metrics';
+export {
+  parsePersonaSeriesQuery,
+  PERSONA_SERIES_CUSTOM,
+  PERSONA_SERIES_MAX_DAYS,
+  PERSONA_SERIES_PRESET_DAYS,
+  parsePersonaSeriesRange,
+} from '@/lib/contracts/persona-series';
+export type {
+  PersonaSeriesNetworkView,
+  PersonaSeriesRange,
+  PersonaSeriesPostView,
+  PersonaSeriesQuery,
+  PersonaSeriesResponse,
+  PersonaSeriesWhopView,
+} from '@/lib/contracts/persona-series';
 import type { ReadableMetricsWindow } from '@/lib/contracts/metrics';
 
 export const METRICS_ROW_LIMIT = 500;

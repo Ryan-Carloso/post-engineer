@@ -17,12 +17,12 @@ import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
-import { errorMessageOf } from '@/lib/publisher/scrub-error';
+import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import { notePublishRejection, publishFailureMeta } from '@/lib/publisher/provider-round-failure';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type { AccountPublishResult, NativeUploadTarget, PersistOutcomes, PublishFn, PublishWait, SlotMedia } from '@/lib/publisher/publish-accounts';
-import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import { parsePendingRemote, PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
 import { accountIdsFor, addOutcomeWarning, buildForm, processingRemote } from '@/lib/publisher/provider-round-form';
 export { providerOrder, URL_INGEST_PROVIDERS } from '@/lib/publisher/provider-round-form';
 import type { PendingUpload } from '@/lib/upload/resumable/hop';
@@ -112,13 +112,15 @@ function finishOutcome(
     return;
   }
   const source = target === undefined ? {} : target.source;
+  const sourceRemote = parsePendingRemote(source.pendingRemote);
+  if (sourceRemote !== null) outcome.pendingRemote = sourceRemote;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
   failOutcome(
     outcome,
     message,
     typeof source.errorCode === 'string' ? source.errorCode : null,
     context.now,
-    typeof source.detail === 'string' ? source.detail : null,
+    typeof source.detail === 'string' ? scrubErrorText(source.detail, 500) : null,
     typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
     source.remoteTerminal === true,
   );
@@ -374,8 +376,9 @@ async function noteCallFailure(
   }
   const message = errorMessageOf(error);
   const meta = publishFailureMeta(error);
+  const detail = meta.detail === null ? null : scrubErrorText(meta.detail, 500);
   for (const outcome of started) {
-    failOutcome(outcome, message, null, round.clock(), meta.detail, meta.retryAfterSeconds, meta.remoteTerminal);
+    failOutcome(outcome, message, null, round.clock(), detail, meta.retryAfterSeconds, meta.remoteTerminal);
   }
   round.result.providerFailures.push({
     provider,
@@ -383,7 +386,7 @@ async function noteCallFailure(
     message: '',
     code: started[0]?.code ?? 'transient',
     ...providerFailureState(started),
-    ...(meta.detail === null || meta.detail.trim() === '' ? {} : { detail: meta.detail }),
+    ...(detail === null || detail.trim() === '' ? {} : { detail }),
   });
   round.noteError(message);
   logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });

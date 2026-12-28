@@ -75,6 +75,46 @@ function makeDb(initial: Record<string, Row[]> = {}) {
   return db;
 }
 
+function dbWithDeleteFailures(failures: Record<string, string>) {
+  const db = baseDb();
+  const realFrom = db.from.bind(db);
+  const wrapped = {
+    from(table: string) {
+      const chain = realFrom(table) as Record<string, unknown>;
+      if (table === 'persona_default_accounts') {
+        chain.delete = () => {
+          const filters: Record<string, unknown> = {};
+          const delChain: Record<string, unknown> = {
+            eq(col: string, val: unknown) {
+              filters[col] = val;
+              return delChain;
+            },
+            then(resolve: (v: { data: null; error: { message: string } | null }) => unknown) {
+              const key = `${String(filters.provider)}:${String(filters.provider_account_id)}`;
+              const message = failures[key];
+              if (message !== undefined) {
+                return Promise.resolve({ data: null, error: { message } }).then(resolve);
+              }
+              db.tables.persona_default_accounts = db.tables.persona_default_accounts.filter(
+                (row) =>
+                  !(
+                    row.persona_id === filters.persona_id &&
+                    row.provider === filters.provider &&
+                    row.provider_account_id === filters.provider_account_id
+                  ),
+              );
+              return Promise.resolve({ data: null, error: null }).then(resolve);
+            },
+          };
+          return delChain;
+        };
+      }
+      return chain;
+    },
+  };
+  return { db, wrapped };
+}
+
 const USER = 'user-1';
 const PERSONA = 'persona-1';
 
@@ -299,6 +339,89 @@ describe('setPersonaDefaultAccounts', () => {
         accounts: { bluesky: 'did:plc:a' as unknown as string[] },
       })
     ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+  });
+});
+
+describe('setPersonaDefaultAccounts — removal failure rolls back the additions', () => {
+  it('removes the newly added rows and reports only the removal error when the rollback succeeds', async () => {
+    const { db, wrapped } = dbWithDeleteFailures({ 'youtube:UC-1': 'delete down' });
+    db.tables.persona_default_accounts = [
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+    ];
+
+    const error = await setPersonaDefaultAccounts({
+      supabase: wrapped as never,
+      userId: USER,
+      personaId: PERSONA,
+      accounts: { bluesky: ['did:plc:a'] },
+    }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('Failed to replace persona default accounts: delete down');
+    expect(db.tables.persona_default_accounts).toEqual([
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+    ]);
+  });
+
+  it('names the rollback failure in the thrown error when an added row cannot be removed either', async () => {
+    const { db, wrapped } = dbWithDeleteFailures({
+      'youtube:UC-1': 'delete down',
+      'bluesky:did:plc:a': 'rollback down',
+    });
+    db.tables.persona_default_accounts = [
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+    ];
+
+    const error = await setPersonaDefaultAccounts({
+      supabase: wrapped as never,
+      userId: USER,
+      personaId: PERSONA,
+      accounts: { bluesky: ['did:plc:a'] },
+    }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      'Failed to replace persona default accounts: delete down; rollback failed: rollback down',
+    );
+    expect(db.tables.persona_default_accounts).toEqual([
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+      { persona_id: PERSONA, provider: 'bluesky', provider_account_id: 'did:plc:a' },
+    ]);
+  });
+
+  it('keeps rolling back the remaining additions after one rollback delete fails', async () => {
+    const { db, wrapped } = dbWithDeleteFailures({
+      'youtube:UC-1': 'delete down',
+      'bluesky:did:plc:a': 'rollback a down',
+    });
+    db.tables.persona_default_accounts = [
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+    ];
+
+    const error = await setPersonaDefaultAccounts({
+      supabase: wrapped as never,
+      userId: USER,
+      personaId: PERSONA,
+      accounts: { bluesky: ['did:plc:a', 'did:plc:b'] },
+    }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      'Failed to replace persona default accounts: delete down; rollback failed: rollback a down',
+    );
+    expect(db.tables.persona_default_accounts).toEqual([
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+      { persona_id: PERSONA, provider: 'bluesky', provider_account_id: 'did:plc:a' },
+    ]);
   });
 });
 

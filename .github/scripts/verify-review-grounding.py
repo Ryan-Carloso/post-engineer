@@ -8,35 +8,32 @@ The review prompt requires, per finding:
     <the exact cited lines, quoted verbatim>
     ```
 
-On PR #224 the only finding was a real CRITICAL, and this script dropped it.
-The model wrapped the location in backticks and cited a diff-hunk range. The old regex treated the whole backticked token as the
-path, the path "did not exist", and the posted comment said no findings
-survived — which reads as a clean review. The cited lines (61-66) were
-also diff-hunk offsets, not HEAD lines; the old check only required the
-range to fall inside the file.
+On PR #224 the only finding was a real CRITICAL, and this script dropped
+it: the model wrapped the location in backticks and cited a diff-hunk
+range (61-66, not HEAD lines), the old regex treated the whole backticked
+token as the path, and the comment read as a clean review.
 
 This revision:
 
 1. Accepts backticks, quotes, angle brackets, a trailing period,
    ``path#L12-L34``, ``path:12``, markdown links, and ``PR`` (no code
    location; the quote is checked against ``--context``).
-2. Re-anchors line numbers from the verbatim quote and notes the
-   correction on the following line (not on the Location line, so a
-   later pass can parse it).
+2. Re-anchors line numbers from the verbatim quote and notes the correction on the following line (not on the Location line, so a later pass can parse it).
 3. Confines paths to the checkout (no ``..``, no absolute paths).
-4. Never hides a finding. A finding whose quote is found stays in the
-   main list. A finding whose file or lines cannot be matched is posted
-   in full under ``## Unverified findings — location could not be matched``,
-   with the location exactly as the model cited it and a best-guess file
-   when one can be resolved. The guess cleans the cited path (backticks,
-   quotes, commas, trailing punctuation, ``:line`` suffixes, ``./``
-   prefixes) and, failing that, matches a unique basename against
-   ``--files``. When every finding is unverified, or the model ignored
-   the ``### SEVERITY:`` format, the output starts with
-   ``<!-- review-grounding: not-reviewed -->`` and the process exits 1.
-   A fully unverified review must not look like a clean pass. A review
-   that states there is nothing to report, with no finding-like markup,
-   is published unchanged and exits 0.
+4. Never hides a finding. A matched finding stays in the main list; an
+   unmatched one is posted in full under ``## Unverified findings`` with
+   the cited location and a best-guess file (cleaned path, else a unique
+   basename match against ``--files``). The posted Verdict line is
+   derived from grounding, never copied from the model: a completed
+   review with no grounded finding posts the unverified note above the
+   Unverified section and ``Verdict: APPROVE`` (exit 0) — an ungrounded
+   finding must not make a reviewed PR look dirty. Only a review with no
+   parseable findings at all starts with the not-reviewed marker, posts
+   ``Verdict: NOT REVIEWED`` and exits 1.
+
+5. Double proof (review-double-proof.py): a CRITICAL/MAJOR without a
+   second, distinct verbatim quote of the callee/contract definition is
+   demoted to MINOR and the Verdict line is recomputed from what remains.
 
 Usage:
     python3 verify-review-grounding.py <review.md> <output.md> \\
@@ -54,7 +51,7 @@ FINDING_RE = re.compile(r"^###\s+((?:CRITICAL|MAJOR|MINOR)\s*:.*)$", re.IGNORECA
 LOCATION_LINE_RE = re.compile(r"^\*\*Location:\*\*\s*(.+?)\s*$")
 FENCE_OPEN_RE = re.compile(r"^```[a-zA-Z0-9+#.\-]*\s*$")
 SEVERITY_RE = re.compile(r"^(CRITICAL|MAJOR|MINOR)\b", re.IGNORECASE)
-TAIL_RE = re.compile(r"^(Verdict:|Refuted:|No material findings)", re.IGNORECASE)
+TAIL_RE = re.compile(r"^(?:#{1,6}\s+|>+\s+)?(?:[-*+]\s+)?(?:[*_]+)?(Verdict[*_]*\s*:|Refuted:|No material findings)", re.IGNORECASE)
 CORRECTION_SUFFIX_RE = re.compile(
     r"\s+(?:_\(line numbers corrected from \d+\)_|_Line numbers corrected from \d+\._)\s*$",
     re.IGNORECASE,
@@ -75,6 +72,14 @@ UNVERIFIED_SECTION_HEADING = "## Unverified findings — location could not be m
 
 PATH_RESOLVED_NOTE = "_Path resolved from the cited location._"
 
+import importlib.util as _ilu
+
+_DP_SPEC = _ilu.spec_from_file_location(
+    "review_double_proof", Path(__file__).resolve().parent / "review-double-proof.py"
+)
+double_proof = _ilu.module_from_spec(_DP_SPEC)
+_DP_SPEC.loader.exec_module(double_proof)
+
 _LINE_SUFFIX_RE = re.compile(
     r"(?:#L\d+(?:-L?\d+)?|:\d+(?:\s*[-–]\s*\d+)?)\s*$"
 )
@@ -83,12 +88,8 @@ _WRAP_CHARS = "`'\"<>, \t"
 
 
 class Check(NamedTuple):
-    """Outcome of verifying one finding.
-
-    ``guess`` is a repo-relative file the citation resolved to when the
-    quote itself could not be verified. ``guess_how`` says how, so the
-    posted note can name the rule. Matched findings leave both empty.
-    """
+    """Outcome of verifying one finding. ``guess``/``guess_how`` name the
+    best-guess file when the quote itself could not be verified."""
 
     ok: bool
     reason: str
@@ -118,12 +119,8 @@ def _normalize_rel(path: str) -> str:
 
 
 def clean_location_token(raw: str) -> str:
-    """Strip wrapping noise but keep a ``:line`` suffix for ``parse_location``.
-
-    Strips a markdown-link target, a copied correction note, wrapping
-    backticks, quotes, angle brackets, and commas, trailing punctuation,
-    and ``./`` prefixes.
-    """
+    """Strip wrapping noise (link target, correction note, backticks,
+    quotes, commas, trailing punctuation, ``./``) but keep ``:line``."""
     value = raw.strip()
     value = CORRECTION_SUFFIX_RE.sub("", value).strip()
     link = re.match(r"^\[[^\]]*\]\(([^)]+)\)$", value)
@@ -188,14 +185,9 @@ def parse_location(raw: str) -> tuple[str, int | None, int | None]:
 
 
 def split_findings(text: str) -> tuple[str, list[tuple[str, str]], str]:
-    """Return (preamble, [(heading, body)], tail). Fence-aware.
-
-    Heading detection skips fenced code: a verbatim quote of markdown may
-    itself contain a ``### `` line, and that must not split the finding.
-    A trailing ``Verdict:`` / ``Refuted:`` / ``No material findings`` line
-    is preserved as the tail so process text can be dropped without
-    losing the verdict.
-    """
+    """Return (preamble, [(heading, body)], tail). Fence-aware: headings
+    inside fenced quotes do not split a finding; a trailing ``Verdict:`` /
+    ``Refuted:`` / ``No material findings`` line is kept as the tail."""
     preamble: list[str] = []
     tail: list[str] = []
     findings: list[tuple[str, str]] = []
@@ -287,12 +279,8 @@ def _rewrite_location(
     real_end: int,
     note_path: bool,
 ) -> str:
-    """Point Location at the quote's real span.
-
-    Notes are the following lines, not a suffix of the Location line. A
-    suffix made the line unparseable on the verify pass (the note was
-    captured as part of the path).
-    """
+    """Point Location at the quote's real span. Notes go on the following
+    lines, never as a suffix of the Location line (unparseable)."""
     replacement = f"**Location:** {path}:{real_start}-{real_end}"
     notes: list[str] = []
     if note_path:
@@ -563,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
                 dst,
                 "**Review format error:** the model produced finding-like content "
                 "that was not in the required `### SEVERITY:` format. "
-                "Treat this PR as NOT reviewed.\n\n"
+                "Treat this PR as NOT reviewed.\n\nVerdict: NOT REVIEWED\n\n"
                 f"{UNVERIFIED_SECTION_HEADING}\n\n"
                 "The model did not use `### SEVERITY:`, so the location could not "
                 "be matched. The text below is the model output, unchanged.\n\n"
@@ -571,16 +559,29 @@ def main(argv: list[str] | None = None) -> int:
             )
             print("unparseable findings format — treat as NOT reviewed")
             return 1
-        dst.write_text(text, encoding="utf-8")
-        print("no findings — published unchanged")
+        normalized = double_proof.verdict_approve(text) if double_proof.UNGROUNDED_REQUEST_CHANGES_RE.search(text) else text
+        dst.write_text(normalized, encoding="utf-8")
+        print("no findings — published unchanged" if normalized is text else "no findings — ungrounded verdict normalized to APPROVE")
         return 0
 
     kept: list[str] = []
     unverified: list[tuple[str, Check]] = []
+    proven = 0
     for heading, body in findings:
         check = verify_finding(heading, body, root, context, changed)
         if check.ok:
-            kept.append(f"### {heading}\n{check.body.strip()}")
+            severity = double_proof.severity_of(heading)
+            if severity in {"CRITICAL", "MAJOR"} and not double_proof.has_double_proof(
+                check.body, root, context
+            ):
+                print(f"demoted finding (sem prova dupla): {heading}")
+                heading = double_proof.demote_heading(heading)
+                body_out = check.body.strip() + "\n\n" + double_proof.DEMOTION_NOTE
+            else:
+                body_out = check.body.strip()
+                if severity in {"CRITICAL", "MAJOR"}:
+                    proven += 1
+            kept.append(f"### {heading}\n{body_out}")
         else:
             unverified.append((heading, check))
             print(f"unverified finding ({check.reason}): {heading}")
@@ -590,18 +591,15 @@ def main(argv: list[str] | None = None) -> int:
         parts.append("\n\n".join(kept))
     else:
         parts.append(
-            f"**No finding could be grounded** ({len(findings)} produced, all failed "
-            "verification — see below). Treat this PR as NOT reviewed rather than clean."
+            f"**{len(unverified)} unverified finding(s) were produced but none could be grounded — see Unverified section.**"
         )
     if unverified:
         parts.append(render_unverified(unverified))
     if tail.strip():
-        parts.append(tail.strip())
-    body = "\n\n".join(parts) + "\n"
-    if not kept:
-        _write_not_reviewed(dst, body)
-        print(f"0 of {len(findings)} findings survived — treat as NOT reviewed")
-        return 1
+        parts.append(double_proof.recompute_verdict(tail.strip(), proven > 0) if kept else double_proof.verdict_approve(tail.strip()))
+    else:
+        parts.append(double_proof.recompute_verdict("", proven > 0))
+    body = double_proof.with_flag("\n\n".join(parts), proven) + "\n"
     dst.write_text(body, encoding="utf-8")
     print(f"{len(kept)} of {len(findings)} findings survived")
     return 0

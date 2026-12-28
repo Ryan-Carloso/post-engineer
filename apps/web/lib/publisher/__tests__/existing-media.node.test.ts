@@ -51,7 +51,7 @@ describe('resolveExistingMedia', () => {
         return readyUpload({ status: 'consumed', consumed_at: now.toISOString() });
       }),
     });
-    const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW);
     expect(order).toEqual(['download', 'claim']);
     expect(resolved?.media).toMatchObject({ name: `${UPLOAD_ID}.mp4`, contentType: 'video/mp4' });
     expect(resolved?.cleanup).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
@@ -67,7 +67,7 @@ describe('resolveExistingMedia', () => {
       claimVideoUpload: vi.fn(async (_id: string, now: Date) => readyUpload({ status: 'consumed', consumed_at: now.toISOString() })),
     });
     const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'threads', 'facebook'] }) });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(inspectVideoUpload).toHaveBeenCalledWith(`${USER_ID}/${UPLOAD_ID}.mp4`);
     expect(store.openVideoUpload).not.toHaveBeenCalled();
     expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
@@ -81,7 +81,7 @@ describe('resolveExistingMedia', () => {
     const inspectVideoUpload = vi.fn(async () => ({ sizeBytes: 42, header: MP4_HEADER }));
     const store = makeStore({ inspectVideoUpload });
     const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'youtube'] }) });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(store.openVideoUpload).toHaveBeenCalled();
     expect(inspectVideoUpload).not.toHaveBeenCalled();
     expect(resolved?.media.bytes).not.toBeNull();
@@ -95,7 +95,7 @@ describe('resolveExistingMedia', () => {
       inspectVideoUpload,
     });
     const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'threads', 'facebook'] }) });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(inspectVideoUpload).not.toHaveBeenCalled();
     expect(store.openVideoUpload).toHaveBeenCalledWith('legacy/other.mp4', 200 * 1024 * 1024);
     expect(resolved?.media.bytes).not.toBeNull();
@@ -107,7 +107,7 @@ describe('resolveExistingMedia', () => {
   it('omits the reference on a mixed slot when the stored path is not owner-scoped', async () => {
     const store = makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ storage_path: 'legacy/other.mp4' })) });
     const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'youtube'] }) });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(store.openVideoUpload).toHaveBeenCalledWith('legacy/other.mp4', 200 * 1024 * 1024);
     expect(resolved?.media.bytes).not.toBeNull();
     expect(resolved?.media.storageRef).toBeUndefined();
@@ -116,14 +116,14 @@ describe('resolveExistingMedia', () => {
   it('fails permanently when the inspected upload is gone or oversized, without claiming', async () => {
     const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram'] }) });
     const gone = makeStore({ inspectVideoUpload: vi.fn(async () => null) });
-    expect(await resolveExistingMedia(gone, fail, slot, NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(gone, fail, slot, NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled upload file is gone');
     expect(gone.claimVideoUpload).not.toHaveBeenCalled();
 
     const oversized = makeStore({
       inspectVideoUpload: vi.fn(async () => ({ sizeBytes: 201 * 1024 * 1024, header: MP4_HEADER })),
     });
-    expect(await resolveExistingMedia(oversized, fail, slot, NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(oversized, fail, slot, NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled upload file is invalid: video exceeds the maximum size');
     expect(oversized.claimVideoUpload).not.toHaveBeenCalled();
   });
@@ -136,7 +136,7 @@ describe('resolveExistingMedia', () => {
       schedule: makeSchedule({ providers: ['facebook'] }),
     });
     const gone = makeStore({ headStorageObject: vi.fn(async () => null) });
-    expect(await resolveExistingMedia(gone, fail, slot, NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(gone, fail, slot, NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled image file is gone');
     expect(gone.downloadStorageObject).not.toHaveBeenCalled();
 
@@ -146,7 +146,7 @@ describe('resolveExistingMedia', () => {
         throw new Error('r2 down');
       }),
     });
-    expect(await resolveExistingMedia(down, fail, slot, NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(down, fail, slot, NOW)).toBeNull();
     expect(fail).not.toHaveBeenCalled();
   });
 
@@ -159,7 +159,7 @@ describe('resolveExistingMedia', () => {
       schedule: makeSchedule({ providers: ['facebook'] }),
       userId: USER_ID,
     });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(store.downloadStorageObject).not.toHaveBeenCalled();
     expect(resolved?.media.bytes).toBeNull();
     expect(resolved?.media.storageRef).toEqual({ bucket: 'uploads', path: IMAGE_REF });
@@ -175,7 +175,7 @@ describe('resolveExistingMedia', () => {
       schedule: makeSchedule({ providers: ['facebook'] }),
       userId: USER_ID,
     });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(store.downloadStorageObject).toHaveBeenCalledWith('uploads', IMAGE_REF);
     expect(resolved?.media.bytes).not.toBeNull();
     expect(resolved?.media.storageRef).toEqual({ bucket: 'uploads', path: IMAGE_REF });
@@ -190,7 +190,7 @@ describe('resolveExistingMedia', () => {
       getVideoUpload: vi.fn(async () => readyUpload({ declared_content_type: type })),
       openVideoUpload: vi.fn(async () => mediaFile(bytes)),
     });
-    const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW);
     expect(resolved?.media.name).toBe(`${UPLOAD_ID}.${extension}`);
   });
 
@@ -199,23 +199,23 @@ describe('resolveExistingMedia', () => {
       getVideoUpload: vi.fn(async () => readyUpload({ declared_content_type: null, detected_content_type: 'video/quicktime' })),
       openVideoUpload: vi.fn(async () => mediaFile(QUICKTIME_BYTES)),
     });
-    expect((await resolveExistingMedia(detected, fail, makeSlot(), NOW, false))?.media.contentType).toBe('video/quicktime');
+    expect((await resolveExistingMedia(detected, fail, makeSlot(), NOW))?.media.contentType).toBe('video/quicktime');
     const none = makeStore({
       getVideoUpload: vi.fn(async () => readyUpload({ declared_content_type: null, detected_content_type: null })),
     });
-    expect((await resolveExistingMedia(none, fail, makeSlot(), NOW, false))?.media.contentType).toBe('video/mp4');
+    expect((await resolveExistingMedia(none, fail, makeSlot(), NOW))?.media.contentType).toBe('video/mp4');
   });
 
   it('fails permanently without a download when the upload id is missing', async () => {
     const store = makeStore();
-    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaRef: null }), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaRef: null }), NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled video upload id is missing');
     expect(store.getVideoUpload).not.toHaveBeenCalled();
   });
 
   it('fails permanently without querying when media_ref is a legacy storage path', async () => {
     const store = makeStore();
-    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaRef: 'review-demo/1.mp4' }), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaRef: 'review-demo/1.mp4' }), NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
     expect(store.getVideoUpload).not.toHaveBeenCalled();
   });
@@ -223,7 +223,7 @@ describe('resolveExistingMedia', () => {
   it('uses the row the plan already loaded instead of reading it again', async () => {
     const store = makeStore();
     const loaded = readyUpload({ storage_path: `${USER_ID}/loaded.mp4` });
-    const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW, false, loaded);
+    const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW, loaded);
     expect(resolved?.cleanup).toEqual({ bucket: 'videos', path: `${USER_ID}/loaded.mp4` });
     expect(store.getVideoUpload).not.toHaveBeenCalled();
     expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
@@ -231,11 +231,11 @@ describe('resolveExistingMedia', () => {
 
   it('treats a loaded null as a missing row, and an absent row as one still to read', async () => {
     const store = makeStore();
-    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false, null)).toBeNull();
+    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, null)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
     expect(store.getVideoUpload).not.toHaveBeenCalled();
 
-    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false, undefined)).not.toBeNull();
+    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, undefined)).not.toBeNull();
     expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
   });
 
@@ -246,43 +246,52 @@ describe('resolveExistingMedia', () => {
         throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false, readyUpload())).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, readyUpload())).rejects.toThrow('db down');
     expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
     expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
   });
 
   it('fails permanently for a missing row and for a row of another user', async () => {
-    expect(await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled video upload not found');
     expect(
-      await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ user_id: 'other' })) }), fail, makeSlot(), NOW, false),
+      await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ user_id: 'other' })) }), fail, makeSlot(), NOW),
     ).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled video upload not found');
   });
 
-  it('fails permanently for a consumed row on a first attempt and for a foreign claim on a resume', async () => {
+  it('fails permanently for a consumed row without the slot own claim and for a foreign claim', async () => {
     const consumed = readyUpload({ status: 'consumed', consumed_at: '2026-11-27T11:00:00.000Z' });
     const store = makeStore({ getVideoUpload: vi.fn(async () => consumed) });
-    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false)).toBeNull();
-    expect(fail).toHaveBeenLastCalledWith('scheduled video upload is no longer ready');
-    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: '2026-11-27T10:00:00.000Z' }), NOW, true)).toBeNull();
-    expect(fail).toHaveBeenLastCalledWith('scheduled video upload is no longer ready');
-    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: null }), NOW, true)).toBeNull();
+    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW)).toBeNull();
+    expect(fail).toHaveBeenLastCalledWith('scheduled video upload is no longer ready (upload status: consumed)');
+    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: '2026-11-27T10:00:00.000Z' }), NOW)).toBeNull();
+    expect(fail).toHaveBeenLastCalledWith('scheduled video upload is no longer ready (upload status: consumed)');
+    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: null }), NOW)).toBeNull();
     expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
 
   it('trusts a consumed row on a resume when the claim is the slot own, without claiming again', async () => {
     const consumed = readyUpload({ status: 'consumed', consumed_at: '2026-11-27T11:00:00.000Z' });
     const store = makeStore({ getVideoUpload: vi.fn(async () => consumed) });
-    const resolved = await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: '2026-11-27T11:00:00+00:00' }), NOW, true);
+    const resolved = await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: '2026-11-27T11:00:00+00:00' }), NOW);
     expect(resolved?.media.name).toBe(`${UPLOAD_ID}.mp4`);
     expect(store.claimVideoUpload).not.toHaveBeenCalled();
     expect(store.updateSlot).not.toHaveBeenCalled();
   });
 
+  it('trusts a consumed row the slot itself claimed even when the slot went back to ready before the next claim', async () => {
+    const consumed = readyUpload({ status: 'consumed', consumed_at: '2026-12-20T23:35:30.000Z' });
+    const store = makeStore({ getVideoUpload: vi.fn(async () => consumed) });
+    const resolved = await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: '2026-12-20T23:35:30.000Z' }), NOW);
+    expect(resolved?.media.name).toBe(`${UPLOAD_ID}.mp4`);
+    expect(fail).not.toHaveBeenCalled();
+    expect(store.claimVideoUpload).not.toHaveBeenCalled();
+  });
+
   it('fails permanently when the row has no stored file', async () => {
     const store = makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ storage_path: null })) });
-    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled video upload has no stored file');
     expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
@@ -293,7 +302,7 @@ describe('resolveExistingMedia', () => {
         throw new StorageNotFoundError('videos');
       }),
     });
-    expect(await resolveExistingMedia(gone, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(gone, fail, makeSlot(), NOW)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled upload file is gone');
     expect(gone.claimVideoUpload).not.toHaveBeenCalled();
 
@@ -303,7 +312,7 @@ describe('resolveExistingMedia', () => {
         throw new Error('storage 503 token=abc');
       }),
     });
-    expect(await resolveExistingMedia(flaky, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(flaky, fail, makeSlot(), NOW)).toBeNull();
     expect(fail).not.toHaveBeenCalled();
     expect(flaky.claimVideoUpload).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('[publisher] scheduled upload download failed, retrying later', {
@@ -315,7 +324,7 @@ describe('resolveExistingMedia', () => {
   it('fails permanently when the stored file is not what was declared or is too large, never claiming', async () => {
     const junk = mediaFile(new TextEncoder().encode('not a video at all......'));
     const swapped = makeStore({ openVideoUpload: vi.fn(async () => junk) });
-    expect(await resolveExistingMedia(swapped, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(swapped, fail, makeSlot(), NOW)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith(
       'scheduled upload file is invalid: The uploaded file is not an MP4 or MOV video, or a JPEG or PNG image.',
     );
@@ -327,17 +336,17 @@ describe('resolveExistingMedia', () => {
         throw new VideoUploadError('Video is too large. Maximum is 200 MB.', 413, 'VIDEO_UPLOAD_TOO_LARGE');
       }),
     });
-    expect(await resolveExistingMedia(huge, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(huge, fail, makeSlot(), NOW)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled upload file is invalid: Video is too large. Maximum is 200 MB.');
   });
 
   it('releases the downloaded file when the claim is lost and keeps it for the publish otherwise', async () => {
     const lost = mediaFile();
-    await resolveExistingMedia(makeStore({ openVideoUpload: vi.fn(async () => lost), claimVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW, false);
+    await resolveExistingMedia(makeStore({ openVideoUpload: vi.fn(async () => lost), claimVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW);
     expect(lost.release).toHaveBeenCalledTimes(1);
 
     const kept = mediaFile();
-    const resolved = await resolveExistingMedia(makeStore({ openVideoUpload: vi.fn(async () => kept) }), fail, makeSlot(), NOW, false);
+    const resolved = await resolveExistingMedia(makeStore({ openVideoUpload: vi.fn(async () => kept) }), fail, makeSlot(), NOW);
     expect(kept.release).not.toHaveBeenCalled();
     await resolved?.release?.();
     expect(kept.release).toHaveBeenCalledTimes(1);
@@ -345,7 +354,7 @@ describe('resolveExistingMedia', () => {
 
   it('fails permanently when the claim is lost', async () => {
     const store = makeStore({ claimVideoUpload: vi.fn(async () => null) });
-    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(store, fail, makeSlot(), NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled video upload was already used');
   });
 
@@ -360,7 +369,7 @@ describe('resolveExistingMedia', () => {
         if ('media_claimed_at' in fields) throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(store.getSlotMediaClaimedAt).toHaveBeenCalledWith(SLOT_ID);
     expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
     expect(fail).not.toHaveBeenCalled();
@@ -378,7 +387,7 @@ describe('resolveExistingMedia', () => {
         if ('media_claimed_at' in fields) throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(fail).not.toHaveBeenCalled();
   });
@@ -392,7 +401,7 @@ describe('resolveExistingMedia', () => {
         if ('media_claimed_at' in fields) throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('[publisher] claim-stamp lookup failed after a stamp error, leaving the bytes in place', {
       slotId: SLOT_ID,
@@ -411,7 +420,7 @@ describe('resolveExistingMedia', () => {
         throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
     expect(fail).not.toHaveBeenCalled();
   });
@@ -422,7 +431,7 @@ describe('resolveExistingMedia', () => {
         throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(fail).not.toHaveBeenCalled();
   });
@@ -438,7 +447,7 @@ describe('resolveExistingMedia', () => {
         throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(fail).not.toHaveBeenCalled();
   });
@@ -451,7 +460,7 @@ describe('resolveExistingMedia', () => {
         throw new Error('db down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('[publisher] claimed-upload lookup failed after a claim error, leaving the bytes in place', {
       slotId: SLOT_ID,
@@ -473,7 +482,7 @@ describe('resolveExistingMedia', () => {
         throw new Error('bucket down');
       }),
     });
-    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW, false)).rejects.toThrow('db down');
+    await expect(resolveExistingMedia(store, fail, makeSlot(), NOW)).rejects.toThrow('db down');
     expect(logger.warn).toHaveBeenCalledWith('[publisher] claimed-upload cleanup failed after a claim error', {
       slotId: SLOT_ID,
       reason: 'bucket down',
@@ -482,28 +491,28 @@ describe('resolveExistingMedia', () => {
 
   it('does not record a claim time when the claim returned none', async () => {
     const store = makeStore({ claimVideoUpload: vi.fn(async () => readyUpload({ status: 'consumed', consumed_at: null })) });
-    await resolveExistingMedia(store, fail, makeSlot(), NOW, false);
+    await resolveExistingMedia(store, fail, makeSlot(), NOW);
     expect(store.updateSlot).not.toHaveBeenCalled();
   });
 
   it('resolves an image from the uploads bucket with its content type', async () => {
     const store = makeStore();
     const slot = makeSlot({ mediaKind: 'image', mediaRef: IMAGE_REF, mediaContentType: 'image/png' });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(store.downloadStorageObject).toHaveBeenCalledWith('uploads', IMAGE_REF);
     expect(resolved).toMatchObject({ media: { name: 'image.png', contentType: 'image/png' }, cleanup: null });
   });
 
   it('defaults an image to jpeg', async () => {
     const slot = makeSlot({ mediaKind: 'image', mediaRef: IMAGE_REF, mediaContentType: null });
-    const resolved = await resolveExistingMedia(makeStore(), fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(makeStore(), fail, slot, NOW);
     expect(resolved?.media).toMatchObject({ name: 'image.jpg', contentType: 'image/jpeg' });
   });
 
   it('fails an image outside the slot prefix without downloading', async () => {
     const store = makeStore();
     const slot = makeSlot({ mediaKind: 'image', mediaRef: 'scheduled-media/other/x.png' });
-    expect(await resolveExistingMedia(store, fail, slot, NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(store, fail, slot, NOW)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled image path is invalid');
     expect(store.downloadStorageObject).not.toHaveBeenCalled();
   });
@@ -515,7 +524,7 @@ describe('resolveExistingMedia', () => {
         throw new StorageNotFoundError('uploads');
       }),
     });
-    expect(await resolveExistingMedia(gone, fail, slot, NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(gone, fail, slot, NOW)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled image file is gone');
     fail.mockClear();
     const flaky = makeStore({
@@ -523,12 +532,12 @@ describe('resolveExistingMedia', () => {
         throw new Error('timeout');
       }),
     });
-    expect(await resolveExistingMedia(flaky, fail, slot, NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(flaky, fail, slot, NOW)).toBeNull();
     expect(fail).not.toHaveBeenCalled();
   });
 
   it('returns nothing for a slot without a media kind', async () => {
-    expect(await resolveExistingMedia(makeStore(), fail, makeSlot({ mediaKind: null }), NOW, false)).toBeNull();
+    expect(await resolveExistingMedia(makeStore(), fail, makeSlot({ mediaKind: null }), NOW)).toBeNull();
   });
 });
 
@@ -543,7 +552,7 @@ describe('resolveExistingMedia text', () => {
       mediaRef: null,
       schedule: makeSchedule({ providers: ['blogger'], accountIds: { ...emptyAccountIds(), blogger: ['blog-1'] } }),
     });
-    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(resolved).toEqual({
       media: { name: 'post.txt', bytes: null, contentType: 'text/plain' },
       cleanup: null,

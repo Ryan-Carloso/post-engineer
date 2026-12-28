@@ -69,6 +69,7 @@ function answer(url: string, method: string): { ok: boolean; body: unknown } {
     return { ok: backend.rangeOk, body: { success: backend.rangeOk, slots, truncated: backend.truncated } };
   }
   if (url.startsWith('/api/schedule/status')) return { ok: true, body: { success: true, upcoming: [], recent: [], hasAnyPost: backend.hasAnyPost } };
+  if (url === '/api/comment-notices') return { ok: true, body: { success: true, notices: [] } };
   if (url === '/api/schedule') return { ok: true, body: { success: true, schedules: backend.schedules } };
   if (url === '/api/persona/list') return { ok: backend.personasOk, body: { authenticated: true, personas: backend.personas } };
   if (url === '/api/account') return { ok: true, body: { authenticated: true, accounts: backend.accounts } };
@@ -315,58 +316,12 @@ describe('month', () => {
 });
 
 describe('what needs the person', () => {
-  const openReasons = async (): Promise<ReturnType<typeof within>> => {
-    const strip = within(await screen.findByTestId('home-attention'));
-    fireEvent.click(strip.getByRole('button', { name: 'Ver os motivos' }));
-    return strip;
-  };
-
-  it('counts the problems and keeps the reasons folded until asked', async () => {
+  it('no longer renders the attention list on the posts page — it lives in the notifications panel', async () => {
     backend.slots = [row('ok'), row('bad', { status: 'failed', slot_at: at(-1), providerFailures: [{ ...FAILURE, code: 'transient', requiresUser: false }] })];
     show();
-    const strip = within(await screen.findByTestId('home-attention'));
-    expect(strip.getByRole('heading', { name: '1 post precisa de você' })).toBeInTheDocument();
-    expect(strip.queryByTestId('attention-row')).not.toBeInTheDocument();
-    fireEvent.click(strip.getByRole('button', { name: 'Ver os motivos' }));
-    expect(strip.getByTestId('attention-row')).toHaveTextContent('Post bad');
-    fireEvent.click(strip.getByRole('button', { name: 'Fechar motivos' }));
-    expect(strip.queryByTestId('attention-row')).not.toBeInTheDocument();
-  });
-
-  it('retries a post in place', async () => {
-    backend.slots = [row('ok'), row('bad', { status: 'failed', slot_at: at(-1) })];
-    show();
-    const strip = await openReasons();
-    backend.slots = [row('ok'), row('bad', { slot_at: at(-1) })];
-    fireEvent.click(strip.getByRole('button', { name: 'Tentar de novo' }));
-    await waitFor(() => expect(requests).toContain('POST /api/schedule/slots/bad/retry'));
-    await waitFor(() => expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument());
-  });
-
-  it('says so when the retry is refused, with the reasons still open', async () => {
-    backend.retryOk = false;
-    backend.slots = [row('bad', { status: 'failed', slot_at: at(-1) }), row('bad2', { status: 'failed', slot_at: at(-2) })];
-    show();
-    const strip = await openReasons();
-    fireEvent.click(strip.getAllByRole('button', { name: 'Tentar de novo' })[0]);
-    expect(await within(await screen.findByTestId('home-attention')).findByRole('alert')).toBeInTheDocument();
-  });
-
-  it('sends a dead connection to the networks instead of offering a retry', async () => {
-    backend.slots = [row('bad', { status: 'failed', slot_at: at(-1), userNotices: [{ provider: 'youtube', accountId: 'a1', code: 'token_expired', requiresUser: true, notice: '' }] })];
-    show();
-    const strip = await openReasons();
-    expect(strip.getByRole('link', { name: 'Reconectar' })).toHaveAttribute('href', '/personas#networks');
-    expect(strip.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
-  });
-
-  it('shows three problems and reveals the others on request', async () => {
-    backend.slots = Array.from({ length: 5 }, (_, index) => row(`f${index}`, { status: 'failed', slot_at: at(-1, index) }));
-    show();
-    const strip = await openReasons();
-    expect(strip.getAllByTestId('attention-row')).toHaveLength(3);
-    fireEvent.click(strip.getByRole('button', { name: 'Mostrar mais 2' }));
-    expect(strip.getAllByTestId('attention-row')).toHaveLength(5);
+    await openWeek();
+    expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('attention-row')).not.toBeInTheDocument();
   });
 });
 
@@ -375,11 +330,38 @@ describe('filters', () => {
     backend.slots = [row('a'), row('b', { schedule_id: 's2' }), row('bad', { status: 'failed', slot_at: at(-1) })];
     show();
     await openWeek();
-    expect(screen.getByTestId('home-attention')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Atlas/, pressed: false }));
     expect(navigation.replace).toHaveBeenLastCalledWith('/posts?persona=p2', { scroll: false });
     expect(screen.getByText('Post b')).toBeInTheDocument();
     expect(screen.queryByText('Post a')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
+  });
+
+  it('keeps a covered failure hidden when the covering twin belongs to a filtered-out persona', async () => {
+    backend.slots = [
+      row('a'),
+      row('bad', {
+        status: 'failed',
+        slot_at: at(-1),
+        title: 'Same video',
+        mediaRef: 'upload-1',
+        providerFailures: [{ ...FAILURE, code: 'upload_limit', requiresUser: true }],
+      }),
+      row('twin', {
+        schedule_id: 's2',
+        status: 'published',
+        slot_at: at(-1),
+        title: 'Same video',
+        mediaRef: 'upload-1',
+        publishLinks: [{ provider: 'youtube', accountId: 'a1', url: 'https://youtube.com/watch?v=1' }],
+      }),
+    ];
+    show();
+    await openWeek();
+    expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Luna/, pressed: false }));
+    expect(navigation.replace).toHaveBeenLastCalledWith('/posts?persona=p1', { scroll: false });
     expect(screen.queryByTestId('home-attention')).not.toBeInTheDocument();
   });
 

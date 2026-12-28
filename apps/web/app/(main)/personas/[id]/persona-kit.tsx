@@ -4,38 +4,51 @@ import { ViewTransition, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
-import { FormProvider, useFormContext } from 'react-hook-form';
+import { ChevronDown } from 'lucide-react';
+import { FormProvider } from 'react-hook-form';
 import type { PersonaRecord } from '@/lib/api';
+import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { usePersonaStore } from '@/lib/store';
 import { personaTransitionName } from '@/lib/persona-transition';
 import { samePublishingAccounts } from '@/lib/persona-publishing-accounts';
+import { LANGUAGE_TAGS } from '@/lib/relative-time';
+import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import PersonaAvatar from '@/components/persona-avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DetailPage, DetailPageHeader } from '@/components/ui/detail-page';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaAiLabelField } from '../../persona/persona-ai-label-field';
 import { PersonaFormSync } from '../../persona/persona-form-sync';
-import { PersonaBibleSection } from '../../persona/persona-sections';
-import { PersonaPublishingAccountsSection } from '../../persona/persona-publishing-accounts-section';
 import { PersonaWhopSection } from '../../persona/persona-whop-section';
+import { PersonaPhotoRow } from '../../persona/persona-photo-picker';
 import { PersonaSubmit } from '../../persona/persona-submit';
 import {
-  PersonaAvatarSection,
   PersonaFeedback,
   PersonaNameField,
   PersonaPageError,
   usePersonaEditForm,
 } from '../../persona/persona-form-parts';
 import { DeletePersonaModal } from '../delete-persona-modal';
-import { PersonaResults } from './persona-results';
+import { PersonaMetricsPanel } from './persona-metrics-panel';
+import { PersonaCoverageWarning } from './persona-coverage-warning';
 
 export function PersonaKit({ personaId, openWhop = false }: { personaId: string; openWhop?: boolean }) {
   const { methods, personasQuery, editingPersona } = usePersonaEditForm(personaId);
   const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
   const personaLoaded = editingPersona !== undefined;
+  const boundAccounts = editingPersona?.boundAccounts;
+
+  useEffect(() => {
+    if (boundAccounts === undefined) return;
+    const store = usePersonaStore.getState();
+    store.setPublishingAccounts(boundAccounts);
+    store.setLoadedPublishingAccounts(boundAccounts);
+    store.setPublishingAccountsLoaded(true);
+  }, [boundAccounts]);
 
   useEffect(() => {
     if (!openWhop || !personaLoaded) return;
@@ -62,72 +75,92 @@ export function PersonaKit({ personaId, openWhop = false }: { personaId: string;
     <FormProvider {...methods}>
       <PersonaFormSync />
       <ViewTransition name={personaTransitionName(personaId)} share="persona-expand" default="none">
-        <div className="mx-auto max-w-3xl" data-testid="persona-kit">
-          <PersonaHeader persona={editingPersona} />
-          <div className="mt-8 space-y-8">
-            <PersonaResults key={personaId} personaId={personaId} />
-            <PersonaPublishingAccountsSection personaId={personaId} />
-            <div className="space-y-3">
-              <PersonaProfile />
-              <Disclosure title={t('personaKit.voice')} testId="persona-voice">
-                <PersonaBibleSection key={personaId} personaId={personaId} />
-              </Disclosure>
-              <Disclosure title={t('personaKit.whop')} testId="persona-whop" open={openWhop || undefined}>
-                <PersonaWhopSection key={personaId} personaId={personaId} />
-              </Disclosure>
+        <div data-testid="persona-kit">
+          <DetailPage>
+            <PersonaHeader persona={editingPersona} editing={editing} onToggleEdit={() => setEditing((current) => !current)} />
+            <div className="mt-8">
+              {editing ? <PersonaSettings persona={editingPersona} /> : null}
+              {editing ? null : <PersonaResults key={personaId} personaId={personaId} openWhop={openWhop} />}
             </div>
-            <PersonaDelete persona={editingPersona} />
-          </div>
-          <PersonaSaveBar persona={editingPersona} />
+            <PersonaSaveBar persona={editingPersona} />
+          </DetailPage>
         </div>
       </ViewTransition>
     </FormProvider>
   );
 }
 
-function PersonaHeader({ persona }: { persona: PersonaRecord }) {
+function PersonaResults({ personaId, openWhop }: { personaId: string; openWhop: boolean }) {
   const { t } = useI18n();
   return (
-    <header>
-      <Link href="/personas" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-muted-text hover:text-ink">
-        <ArrowLeft aria-hidden className="size-4" />
-        {t('personaKit.back')}
-      </Link>
-      <div className="mt-2 flex items-center gap-4">
-        <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={72} />
-        <h1 className="min-w-0 text-3xl leading-tight font-semibold tracking-tight wrap-break-word text-ink sm:text-5xl sm:leading-tight" data-testid="persona-kit-name">
-          {persona.name}
-        </h1>
+    <div className="space-y-8">
+      <PersonaCoverageWarning personaId={personaId} />
+      {openWhop ? (
+        <Disclosure title={t('personaKit.whop')} testId="persona-whop" open>
+          <PersonaWhopSection personaId={personaId} />
+        </Disclosure>
+      ) : (
+        <PersonaMetricsPanel personaId={personaId} />
+      )}
+    </div>
+  );
+}
+
+function boundProviders(persona: PersonaRecord): SocialProvider[] {
+  const accounts = persona.boundAccounts;
+  return accounts === undefined ? [] : SOCIAL_PROVIDERS.filter((provider) => accounts[provider].length > 0);
+}
+
+function networkCount(persona: PersonaRecord, t: (key: TranslationKey, vars?: Record<string, string | number>) => string): string {
+  const count = boundProviders(persona).length;
+  return count === 1 ? t('personas.connectedNetwork') : t('personas.connectedNetworks', { count });
+}
+
+function PersonaHeader({ persona, editing, onToggleEdit }: { persona: PersonaRecord; editing: boolean; onToggleEdit: () => void }) {
+  const { t } = useI18n();
+  const unsaved = useUnsavedChanges(persona);
+  return (
+    <DetailPageHeader
+      backHref="/personas"
+      backLabel={t('personaKit.back')}
+      leading={<PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={56} />}
+      title={persona.name}
+      titleTestId="persona-kit-name"
+      meta={<span>{networkCount(persona, t)}</span>}
+      actions={editing && unsaved ? undefined : (
+        <Button type="button" variant="outline" className="h-9 min-h-0 px-3" data-testid="persona-edit" aria-expanded={editing} onClick={onToggleEdit}>
+          {t(editing ? 'personaKit.viewResults' : 'personaKit.edit')}
+        </Button>
+      )}
+    />
+  );
+}
+
+function PersonaSettings({ persona }: { persona: PersonaRecord }) {
+  const { t, locale } = useI18n();
+  const createdOn = new Date(persona.createdAt).toLocaleDateString(LANGUAGE_TAGS[locale], { dateStyle: 'medium' });
+  return (
+    <section aria-label={t('personaKit.profile')} className="divide-y divide-line *:py-6 [&>*:first-child]:pt-0">
+      <PersonaNameField />
+      <PersonaPhotoRow />
+      <PersonaAiLabelField className="flex-nowrap items-start" />
+      <div className="flex items-center justify-between gap-3 text-sm text-muted-text">
+        <span>{t('personas.createdAt')} {createdOn}</span>
+        <PersonaDelete persona={persona} />
       </div>
-    </header>
+    </section>
   );
 }
 
 function Disclosure({ title, testId, open, children }: { title: string; testId: string; open?: boolean; children: ReactNode }) {
   return (
     <details id={testId} data-testid={testId} open={open} className="group/details">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-sunken px-5 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-line bg-card px-5 text-sm font-semibold text-ink transition-colors hover:bg-sunken [&::-webkit-details-marker]:hidden">
         {title}
-        <ChevronDown aria-hidden className="size-5 text-muted-text transition-transform group-open/details:rotate-180" />
+        <ChevronDown aria-hidden className="size-4 text-muted-text transition-transform group-open/details:rotate-180" />
       </summary>
       <div className="pt-3">{children}</div>
     </details>
-  );
-}
-
-function PersonaProfile() {
-  const { t } = useI18n();
-  const { formState: { errors } } = useFormContext();
-  const result = usePersonaStore((s) => s.result);
-  const needsName = Boolean(errors.name) || (result?.success === false && result.code === 'PERSONA_NAME_REQUIRED');
-  return (
-    <Disclosure title={t('personaKit.profile')} testId="persona-profile" open={needsName || undefined}>
-      <Card as="section" className="space-y-6">
-        <PersonaNameField />
-        <PersonaAvatarSection />
-        <PersonaAiLabelField />
-      </Card>
-    </Disclosure>
   );
 }
 
@@ -170,8 +203,8 @@ function PersonaDelete({ persona }: { persona: PersonaRecord }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   return (
-    <>
-      <Button type="button" variant="ghost" className="text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => setConfirming(true)}>
+    <div>
+      <Button type="button" variant="ghost" size="sm" className="-mr-3 text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => setConfirming(true)}>
         {t('personas.delete')}
       </Button>
       <DeletePersonaModal
@@ -182,6 +215,6 @@ function PersonaDelete({ persona }: { persona: PersonaRecord }) {
           router.push('/personas');
         }}
       />
-    </>
+    </div>
   );
 }

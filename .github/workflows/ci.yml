@@ -164,7 +164,7 @@ jobs:
         run: pnpm exec vitest run --coverage --coverage.reporter=text --coverage.reporter=cobertura
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: apps/mcp/coverage/cobertura-coverage.xml
           flags: mcp
@@ -268,6 +268,26 @@ jobs:
       WHOP_WEBHOOK_SECRET: ws_dummy_whop_webhook
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
+      GOOGLE_CLIENT_ID: e2e-google-client-id
+      GOOGLE_CLIENT_SECRET: e2e-google-client-secret
+      INSTAGRAM_CLIENT_ID: e2e-instagram-client-id
+      INSTAGRAM_CLIENT_SECRET: e2e-instagram-client-secret
+      LINKEDIN_CLIENT_ID: e2e-linkedin-client-id
+      LINKEDIN_CLIENT_SECRET: e2e-linkedin-client-secret
+      THREADS_CLIENT_ID: e2e-threads-client-id
+      THREADS_CLIENT_SECRET: e2e-threads-client-secret
+      FACEBOOK_CLIENT_ID: e2e-facebook-client-id
+      FACEBOOK_CLIENT_SECRET: e2e-facebook-client-secret
+      PINTEREST_CLIENT_ID: e2e-pinterest-client-id
+      PINTEREST_CLIENT_SECRET: e2e-pinterest-client-secret
+      FANVUE_CLIENT_ID: e2e-fanvue-client-id
+      FANVUE_CLIENT_SECRET: e2e-fanvue-client-secret
+      TUMBLR_CLIENT_ID: e2e-tumblr-client-id
+      TUMBLR_CLIENT_SECRET: e2e-tumblr-client-secret
+      BLOGGER_CLIENT_ID: e2e-blogger-client-id
+      BLOGGER_CLIENT_SECRET: e2e-blogger-client-secret
+      KICK_CLIENT_ID: e2e-kick-client-id
+      KICK_CLIENT_SECRET: e2e-kick-client-secret
     defaults:
       run:
         working-directory: apps/web
@@ -371,6 +391,26 @@ jobs:
       WHOP_WEBHOOK_SECRET: ws_dummy_whop_webhook
       WAKEUP_API_TOKEN: e2e-wakeup-token
       WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
+      GOOGLE_CLIENT_ID: e2e-google-client-id
+      GOOGLE_CLIENT_SECRET: e2e-google-client-secret
+      INSTAGRAM_CLIENT_ID: e2e-instagram-client-id
+      INSTAGRAM_CLIENT_SECRET: e2e-instagram-client-secret
+      LINKEDIN_CLIENT_ID: e2e-linkedin-client-id
+      LINKEDIN_CLIENT_SECRET: e2e-linkedin-client-secret
+      THREADS_CLIENT_ID: e2e-threads-client-id
+      THREADS_CLIENT_SECRET: e2e-threads-client-secret
+      FACEBOOK_CLIENT_ID: e2e-facebook-client-id
+      FACEBOOK_CLIENT_SECRET: e2e-facebook-client-secret
+      PINTEREST_CLIENT_ID: e2e-pinterest-client-id
+      PINTEREST_CLIENT_SECRET: e2e-pinterest-client-secret
+      FANVUE_CLIENT_ID: e2e-fanvue-client-id
+      FANVUE_CLIENT_SECRET: e2e-fanvue-client-secret
+      TUMBLR_CLIENT_ID: e2e-tumblr-client-id
+      TUMBLR_CLIENT_SECRET: e2e-tumblr-client-secret
+      BLOGGER_CLIENT_ID: e2e-blogger-client-id
+      BLOGGER_CLIENT_SECRET: e2e-blogger-client-secret
+      KICK_CLIENT_ID: e2e-kick-client-id
+      KICK_CLIENT_SECRET: e2e-kick-client-secret
     defaults:
       run:
         working-directory: apps/web
@@ -536,7 +576,7 @@ jobs:
 
       - name: Upload E2E coverage to Codecov
         if: hashFiles('apps/web/coverage/lcov.info') != ''
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: apps/web/coverage/lcov.info
           flags: cypress
@@ -759,6 +799,11 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-beta-seats.sql
+
+      - name: Check daily metrics alarm behaviour
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-daily-metrics-alarm.sql
 
       - name: Check publish slot claim behaviour
         run: |

@@ -410,6 +410,39 @@ describe('publishExistingMediaAsap near-duplicate copy warning', () => {
     expect(mockMarkVideoScriptUsed).toHaveBeenCalledWith(ctx.supabase, 'user-1', 'script-1', 'publish-existing');
   });
 
+  it('still answers success when marking the script used fails after a publish, and logs a warning', async () => {
+    mockMarkVideoScriptUsed.mockRejectedValueOnce(new Error('scripts table down'));
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+
+    const response = await publishExistingMediaAsap(ctx, null);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ success: true, mode: 'asap' });
+    expect(logger.warn).toHaveBeenCalledWith('[publish-existing] script-used bookkeeping failed after publish', {
+      script_id: 'script-1',
+      log_id: 'log-1',
+      user_id: 'user-1',
+      error: 'scripts table down',
+    });
+  });
+
+  it('logs the stringified cause when marking the script used rejects with a non-Error', async () => {
+    mockMarkVideoScriptUsed.mockRejectedValueOnce('plain failure');
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+
+    const response = await publishExistingMediaAsap(ctx, null);
+
+    expect(response.status).toBe(200);
+    expect(logger.warn).toHaveBeenCalledWith('[publish-existing] script-used bookkeeping failed after publish', {
+      script_id: 'script-1',
+      log_id: 'log-1',
+      user_id: 'user-1',
+      error: 'plain failure',
+    });
+  });
+
   it('leaves the linked script in production when every provider failed', async () => {
     const failed = (provider: string) => ({ provider, success: false, results: [{ accountId: 'UC1', success: false }] });
     mockDispatchPublish.mockResolvedValueOnce(failed('telegram') as never).mockResolvedValueOnce(failed('instagram') as never);
@@ -453,6 +486,26 @@ describe('publishExistingMediaAsap partial publish failure', () => {
     expect(body.publishes[0]?.results[0]).toMatchObject({ accountId: 'tg-1', success: true });
     expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
     expect(mockMarkVideoScriptUsed).toHaveBeenCalledWith(ctx.supabase, 'user-1', 'script-1', 'publish-existing');
+  });
+
+  it('still answers 500 with the partial publishes when marking the script used fails on the partial path', async () => {
+    mockMarkVideoScriptUsed.mockRejectedValueOnce(new Error('scripts table down'));
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+
+    const response = await publishExistingMediaAsap(ctx, null);
+
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { success: boolean; publishes: Array<{ provider: string }> };
+    expect(body.success).toBe(false);
+    expect(body.publishes).toHaveLength(1);
+    expect(body.publishes[0]).toMatchObject({ provider: 'telegram' });
+    expect(logger.warn).toHaveBeenCalledWith('[publish-existing] script-used bookkeeping failed after publish', {
+      script_id: 'script-1',
+      log_id: 'log-1',
+      user_id: 'user-1',
+      error: 'scripts table down',
+    });
   });
 });
 

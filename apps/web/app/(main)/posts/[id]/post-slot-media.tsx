@@ -15,28 +15,28 @@ const MediaFacade = ({ src, posterUrl }: { src: string; posterUrl: string | null
   const [playing, setPlaying] = useState(false);
   if (posterUrl === null || playing) {
     return (
-      <div className="mt-4 overflow-hidden rounded-2xl bg-black">
+      <div className="overflow-hidden rounded-xl bg-black">
         <video src={src} controls autoPlay={playing} className="mx-auto h-auto max-h-[70vh] w-full" />
       </div>
     );
   }
   return (
-    <div className="relative mt-4 overflow-hidden rounded-2xl bg-black">
+    <div className="relative overflow-hidden rounded-xl bg-black">
       <Image
         src={posterUrl}
         alt={t('posts.youtubeThumbnailTitle')}
         width={1280}
         height={720}
         unoptimized
-        className="aspect-video w-full object-cover opacity-90"
+        className="aspect-video w-full object-cover"
       />
       <button
         type="button"
         aria-label={t('posts.playVideo')}
         onClick={() => setPlaying(true)}
-        className="absolute inset-0 flex items-center justify-center"
+        className="group absolute inset-0 flex items-center justify-center"
       >
-        <span className="flex size-16 items-center justify-center rounded-full bg-black/65 text-white">
+        <span className="flex size-16 items-center justify-center rounded-full bg-black/65 text-white transition-colors group-hover:bg-black/80">
           <Play className="size-7 fill-current" aria-hidden />
         </span>
       </button>

@@ -4,7 +4,7 @@ import { RATE_LIMITS } from '@/lib/rate-limit';
 import { resolveReportingUserId, withApiErrorReporting } from '@/lib/api-error-reporting';
 import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-start';
 
-const APP = { label: 'Tumblr', envPrefix: 'TUMBLR' };
+const APP = { provider: 'tumblr' } as const;
 
 async function getHandler(request: NextRequest) {
   return startSocialOAuth(request, RATE_LIMITS.tumblrOAuthStart, APP, async (redirectUri) => {

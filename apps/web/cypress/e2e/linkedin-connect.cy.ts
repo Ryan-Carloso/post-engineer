@@ -17,12 +17,14 @@ describe('LinkedIn — accounts page section', () => {
     cy.get('button[aria-label="Adicionar LinkedIn a Ana"]').scrollIntoView().should('be.visible').and('not.be.disabled');
   });
 
-  it('start OAuth calls /api/linkedin-auth/start and surfaces missing-credentials error', () => {
+  it('start OAuth calls /api/linkedin-auth/start and surfaces not-configured warning', () => {
     cy.intercept('GET', '/api/linkedin-auth/start', {
-      statusCode: 500,
+      statusCode: 409,
       body: {
         success: false,
-        error: 'LinkedIn credentials are not configured (LINKEDIN_CLIENT_ID / LINKEDIN_CLIENT_SECRET).',
+        error: 'LinkedIn is not configured on this server yet.',
+        code: 'PROVIDER_NOT_CONFIGURED',
+        provider: 'linkedin',
       },
     }).as('linkedinStart');
 
@@ -30,7 +32,9 @@ describe('LinkedIn — accounts page section', () => {
     cy.wait('@getAccounts');
     missingNetwork('LinkedIn').click();
     cy.wait('@linkedinStart');
-    cy.contains('LinkedIn credentials are not configured').should('be.visible');
+    cy.contains('section', 'LinkedIn').within(() => {
+      cy.contains('LinkedIn is not configured on this server yet.').should('be.visible');
+    });
   });
 });
 

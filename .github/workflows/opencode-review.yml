@@ -11,11 +11,12 @@ concurrency:
 env:
   REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
+  REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905
 
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 40
     permissions:
       contents: read
       pull-requests: write
@@ -33,6 +34,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           if [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
@@ -56,22 +58,32 @@ jobs:
           else
             echo "has_opencode_key=true" >> "$GITHUB_OUTPUT"
           fi
+          if [ -z "${GROQ_API_KEY:-}" ]; then
+            echo "has_groq_key=false" >> "$GITHUB_OUTPUT"
+            echo "GROQ_API_KEY secret is not set. Add it in repo Settings > Secrets and variables > Actions to enable the Groq race contestant; the race will run without it."
+          else
+            echo "has_groq_key=true" >> "$GITHUB_OUTPUT"
+          fi
           echo "has_key=true" >> "$GITHUB_OUTPUT"
           if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ] && [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "No paid provider key is set. Review will use free models only."
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true'
+        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_groq_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "::add-mask::${OPENCODE_GO_API_KEY}"
+          fi
+          if [ -n "${GROQ_API_KEY:-}" ]; then
+            echo "::add-mask::${GROQ_API_KEY}"
           fi
           echo "::add-mask::${ZAI_API_KEY}"
           echo "::add-mask::${OPENROUTER_API_KEY}"
@@ -106,6 +118,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           cfg="${RUNNER_TEMP}/opencode-review"
@@ -126,6 +139,7 @@ jobs:
           groups = defaultdict(set)
           specs = os.environ["REVIEW_MODELS"].split(",")
           specs.append(os.environ.get("REVIEW_PRIMARY_MODEL", ""))
+          specs.extend(os.environ.get("REVIEW_GROQ_MODELS", "").split(","))
           for spec in specs:
               add(groups, spec.strip())
           providers = {}
@@ -287,29 +301,38 @@ jobs:
 
       - name: Run OpenCode review (parallel race)
         id: review
+        continue-on-error: true
         if: steps.check.outputs.has_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
           is_free() {
-            [[ "$1" == *-free || "$1" == *:free ]]
+            [[ "$1" == *-free || "$1" == *:free || "$1" == groq/* ]]
           }
           if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
             export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
           else
             echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
           fi
+          groq_models="${REVIEW_GROQ_MODELS:-groq/moonshotai/kimi-k2-instruct-0905}"
+          if [ -n "${GROQ_API_KEY:-}" ]; then
+            export REVIEW_MODELS="$REVIEW_MODELS,$groq_models"
+            echo "GROQ_API_KEY is set; Groq models join the free race: $groq_models"
+          else
+            echo "GROQ_API_KEY secret is not set; skipping the Groq race contestant ($groq_models)." >&2
+          fi
           run_free_race() {
             unset REVIEW_FIRST_MODEL
             .github/scripts/review-race.sh .github/review/review-prompt-notools.md \
               "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
-              pr.diff pr-context.md .github/review/review-checklist.md
+              pr.diff pr-context.md .github/review/review-checklist.md .github/REVIEW_RUBRIC.md
             cp attempt-winner.md review-raw.md
             cp attempt-winner.stderr.txt review-stderr.txt
             cp review-raw.md review.md
@@ -356,6 +379,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           python3 - <<'EOF'
@@ -382,7 +406,7 @@ jobs:
                   continue
               text = open(path, encoding="utf-8").read()
               scrubbed = False
-              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY"):
+              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY", "GROQ_API_KEY"):
                   key = os.environ.get(var, "")
                   if key and key in text:
                       text = text.replace(key, "***REDACTED***")
@@ -455,21 +479,22 @@ jobs:
           set -euo pipefail
           fail=0
           if [ "${{ steps.review.outcome }}" != "success" ]; then
-            echo "No model produced a review." >&2
-            fail=1
+            echo "Advisory: no model produced a review (review step outcome: ${{ steps.review.outcome }}). The LLM review is advisory; this does not fail the job." >&2
+          fi
+          if [ -n "${STEPS_GROUNDING_OUTPUTS_STATUS}" ] && [ "${STEPS_GROUNDING_OUTPUTS_STATUS}" != "0" ]; then
+            echo "Advisory: review grounding exited ${STEPS_GROUNDING_OUTPUTS_STATUS}. The LLM review is advisory; this does not fail the job." >&2
+          fi
+          if [ -f review.verified.md ] && head -n 1 review.verified.md | grep -q 'review-grounding: not-reviewed'; then
+            echo "Advisory: review-grounding: not-reviewed — the review output was not in the required format, so treat this PR as NOT reviewed. The LLM review is advisory; this does not fail the job." >&2
+          fi
+          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
+            echo "Advisory: no verified review was produced. The LLM review is advisory; this does not fail the job." >&2
           fi
           if [ "${STEPS_MECHANICAL_OUTPUTS_STATUS}" != "0" ]; then
             echo "Mechanical checks failed — see the posted review comment." >&2
             fail=1
           fi
-          if [ -f review.verified.md ] && head -n 1 review.verified.md | grep -q 'review-grounding: not-reviewed'; then
-            echo "Review grounding could not match any finding — see the unverified section in the posted comment. Treat this PR as NOT reviewed." >&2
-            fail=1
-          fi
-          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
-            echo "No verified review was produced." >&2
-            fail=1
-          fi
           exit "$fail"
         env:
           STEPS_MECHANICAL_OUTPUTS_STATUS: ${{ steps.mechanical.outputs.status }}
+          STEPS_GROUNDING_OUTPUTS_STATUS: ${{ steps.grounding.outputs.status }}

@@ -89,7 +89,6 @@ export const postsCalendarStrings = {
     firstCommentLabel: 'Primeiro comentário',
     firstCommentHint:
       'Publicado como comentário logo após o post sair em {networks}. As outras redes ignoram este campo. Máximo de {max} caracteres.',
-    firstCommentNone: 'Sem primeiro comentário',
     firstCommentRequired: 'O primeiro comentário é obrigatório nas redes selecionadas e não pode ficar vazio.',
     editFirstComment: 'Editar primeiro comentário',
     firstCommentSaveError: 'Não foi possível salvar o primeiro comentário. Tente de novo.',

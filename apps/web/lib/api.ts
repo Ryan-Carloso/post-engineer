@@ -188,10 +188,11 @@ export function useUpdatePersonaMutation() {
   });
 }
 
-export function usePersonaListQuery() {
+export function usePersonaListQuery(enabled = true) {
   return useQuery<PersonaRecord[]>({
     queryKey: ['persona-list'],
     queryFn: fetchPersonaList,
+    enabled,
     staleTime: 30_000,
   });
 }
@@ -300,7 +301,7 @@ export {
 
 export { fetchScheduleStatus, mapSlot } from './schedule-status';
 export { deleteSlot, updateSlotTitle, useDeleteSlotMutation, useUpdateSlotMutation } from './api-slot-mutations';
-export type { ScheduledSlot, SlotRow } from './schedule-status';
+export type { AttentionDismissal, ScheduledSlot, SlotRow } from './schedule-status';
 
 export function useScheduleStatusQuery(limit?: number) {
   return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; hasPublishing?: boolean }>({

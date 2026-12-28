@@ -333,6 +333,14 @@ function resolveSchedule(
   return { publishAt: draft.publishAt.trim(), timezone: draft.timezone, scheduleMode: 'site' };
 }
 
+export function missingSubmissionIssues(
+  draft: ComposerDraft,
+  options: BuildSubmissionOptions,
+): ComposerIssue[] {
+  const result = buildSubmission(draft, options);
+  return result.ok ? [] : result.issues;
+}
+
 export function buildSubmission(
   draft: ComposerDraft,
   options: BuildSubmissionOptions,
