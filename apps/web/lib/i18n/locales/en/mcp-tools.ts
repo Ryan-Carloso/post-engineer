@@ -15,7 +15,7 @@ export const mcpToolDescEn = {
   toolDescSchedules: 'Your publishing schedules, newest first: the recurring rules and one post in full',
   toolDescSchedulesWrite: 'Change a post: cancel a schedule (with a preview), retitle, retry, replace the media, resync and tag a YouTube thumbnail',
   toolDescPosts: 'Your upcoming and published posts',
-  toolDescInsights: 'Post metrics, YouTube retention curves and publish failures',
+  toolDescInsights: 'Post metrics, persona summaries, YouTube retention curves and publish failures',
   toolDescScripts: 'Video scripts: the drafts a prompt wrote, to list and read',
   toolDescScriptsWrite: 'Write video scripts, and take the next ready one',
   toolDescExperiments: 'Compare your prompts in each account and read the A/B tests of a persona',

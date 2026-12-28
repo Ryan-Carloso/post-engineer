@@ -26,6 +26,18 @@ describe('terms of use — beta paragraph matches the beta rules', () => {
     expect(legalI18nPt.privacyBody).toContain('revogar nas configurações dessa rede');
   });
 
+  it('names every sign-in method in the English privacy policy', () => {
+    expect(legalI18nEn.privacyBody).toContain('GitHub');
+    expect(legalI18nEn.privacyBody).toContain('Google');
+    expect(legalI18nEn.privacyBody).toContain('email and password');
+  });
+
+  it('names every sign-in method in the Portuguese privacy policy', () => {
+    expect(legalI18nPt.privacyBody).toContain('GitHub');
+    expect(legalI18nPt.privacyBody).toContain('Google');
+    expect(legalI18nPt.privacyBody).toContain('email e senha');
+  });
+
   it('states the enforced seats and monthly post limit in Portuguese', () => {
     expect(legalI18nPt.termsBody).toContain(`beta grátis com ${BETA_SEATS} vagas`);
     expect(legalI18nPt.termsBody).toContain('ocupam uma vaga automaticamente');

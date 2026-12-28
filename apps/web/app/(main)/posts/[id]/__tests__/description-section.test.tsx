@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -50,5 +50,16 @@ describe('DescriptionSection', () => {
     render(<DescriptionSection description="Read only" />);
     expect(screen.getByText('Read only')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
+  });
+
+  it('folds a long description and opens it on demand', () => {
+    render(<DescriptionSection description={'word '.repeat(200).trim()} />);
+    const toggle = screen.getByRole('button', { name: 'posts.showMore' });
+    const text = screen.getByText(/^word word/);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(text.className).toContain('line-clamp-3');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'posts.showLess' })).toHaveAttribute('aria-expanded', 'true');
+    expect(text.className).not.toContain('line-clamp-3');
   });
 });

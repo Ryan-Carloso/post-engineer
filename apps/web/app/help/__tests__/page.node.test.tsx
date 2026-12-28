@@ -32,6 +32,15 @@ describe('app/help — bilingual help pages from one content model', () => {
     expect(markup).toContain('href="/en/help/primeiros-passos"');
   });
 
+  it('offers the other language version on the index and article pages', async () => {
+    expect(renderToStaticMarkup(<HelpPage />)).toContain('href="/en/help"');
+    expect(renderToStaticMarkup(<EnHelpPage />)).toContain('href="/help"');
+    const ptElement = await HelpSlugPage({ params: Promise.resolve({ slug: 'primeiros-passos' }) });
+    expect(renderToStaticMarkup(ptElement)).toContain('href="/en/help/primeiros-passos"');
+    const enElement = await EnHelpSlugPage({ params: Promise.resolve({ slug: 'primeiros-passos' }) });
+    expect(renderToStaticMarkup(enElement)).toContain('href="/help/primeiros-passos"');
+  });
+
   it('renders the first steps guide in both locales', async () => {
     const ptElement = await HelpSlugPage({ params: Promise.resolve({ slug: 'primeiros-passos' }) });
     expect(renderToStaticMarkup(ptElement)).toContain('Primeiros passos');

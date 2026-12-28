@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import {
+  findProviderAccountIdByRowId,
   getSocialAccountTokens,
   updateSocialAccountTokens,
 } from '@/lib/social-accounts';
 import { refreshPinterestAccessToken } from '@/lib/pinterest';
-import { PinterestError } from '@/lib/errors';
+import { AccountNotFoundError, PinterestError } from '@/lib/errors';
 
 export async function getValidPinterestAccessToken(
   supabase: SupabaseClient<Database>,
@@ -34,4 +35,19 @@ export async function getValidPinterestAccessToken(
   }
 
   return accessToken;
+}
+
+export async function getValidPinterestAccessTokenForBoards(
+  supabase: SupabaseClient<Database>,
+  ownerUserId: string,
+  accountId: string,
+): Promise<string> {
+  try {
+    return await getValidPinterestAccessToken(supabase, ownerUserId, accountId);
+  } catch (error) {
+    if (!(error instanceof AccountNotFoundError)) throw error;
+    const providerAccountId = await findProviderAccountIdByRowId(supabase, ownerUserId, 'pinterest', accountId);
+    if (providerAccountId === null) throw error;
+    return getValidPinterestAccessToken(supabase, ownerUserId, providerAccountId);
+  }
 }

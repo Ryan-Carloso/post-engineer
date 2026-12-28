@@ -26,10 +26,12 @@ import {
 } from './tools.js';
 import {
   GetLast24hMetricsShape,
+  GetPersonaSummaryShape,
   GetPostMetricsShape,
   GetPostShape,
   GetPublishFailuresShape,
   GetYouTubeRetentionCurveShape,
+  handleGetPersonaSummary,
   handleGetPost,
   handleGetLast24hMetrics,
   handleGetPostMetrics,
@@ -59,6 +61,7 @@ const INSIGHTS_SPECS = {
   last_day: GetLast24hMetricsShape,
   retention_curve: GetYouTubeRetentionCurveShape,
   publish_failures: GetPublishFailuresShape,
+  persona_summary: GetPersonaSummaryShape,
 };
 
 export function registerLibraryTools(server: McpServer, client: PostEngineerClient): void {
@@ -121,10 +124,10 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'insights',
     actionDescription(
-      'Performance. post_metrics: per-network snapshots at 3, 7 and 28 days (views, likes, comments, average view duration, published date, ageHours: real age at reading), filter by post, persona, network, account, window; live: last count of up to 50 recent posts with fetchedAt and viewsPerDay. Pass a post id to read one post; its metrics also come from posts (action: get). last_day: YouTube only, views and engagement of the latest full day YouTube Analytics reports per video, with totals, filter by persona, account, provider (other networks answer empty); a video published that day counts everything since publishing, and a video with no reported day yet lands in skipped.noBaseline. publish_failures: publish failures of the 7d or 28d period (28d by default) grouped by network and failure category (auth, rate_limit, provider, validation, other), each bar with count, cumulativePct and a total, filter by persona, account, provider. ' +
+      'Performance. post_metrics: per-network snapshots at 3, 7 and 28 days (views, likes, comments, average view duration, published date, ageHours: real age at reading), filter by post, persona, network, account, window; live: last count of up to 50 recent posts with fetchedAt and viewsPerDay. Pass a post id to read one post; its metrics also come from posts (action: get). last_day: YouTube only, views and engagement of the latest full day YouTube Analytics reports per video, with totals, filter by persona, account, provider (other networks answer empty); a video published that day counts everything since publishing, and a video with no reported day yet lands in skipped.noBaseline. publish_failures: publish failures of the 7d or 28d period (28d by default) grouped by network and failure category (auth, rate_limit, provider, validation, other), each bar with count, cumulativePct and a total, filter by persona, account, provider. persona_summary: one persona over 7d (the default), 30d, or a custom date range (from/to, up to 90 days), from the daily metric snapshots: daily views and interactions per network, per-network totals (networkTotals) and overall totals, its top posts, and Whop sales and revenue (whop). ' +
         RETENTION_CURVE_DESCRIPTION,
       INSIGHTS_SPECS,
-      { retention_curve: 'postId, or account and video' },
+      { retention_curve: 'postId, or account and video', persona_summary: 'persona' },
     ),
     INSIGHTS_SPECS,
     titled(READ_ONLY_LOCAL, 'Read post insights'),
@@ -133,6 +136,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       last_day: async (args) => handleGetLast24hMetrics(client, args),
       retention_curve: async (args) => handleGetYouTubeRetentionCurve(client, args),
       publish_failures: async (args) => handleGetPublishFailures(client, args),
+      persona_summary: async (args) => handleGetPersonaSummary(client, args),
     },
     { synonyms: SLOT_ID_SYNONYMS },
   );

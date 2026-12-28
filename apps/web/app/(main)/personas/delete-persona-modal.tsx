@@ -76,10 +76,7 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
     setPhase('deleting');
     void deletePersona(persona.id)
       .then((result) => {
-        if (result.success) {
-          onDeleted();
-          onClose();
-        } else if (result.code === 'PERSONA_NOT_FOUND') {
+        if (result.success || result.code === 'PERSONA_NOT_FOUND') {
           onDeleted();
           onClose();
         } else {

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import type { ReactNode } from 'react';
 
@@ -20,6 +20,7 @@ vi.mock('recharts', async (importOriginal) => {
   return { ...actual, ResponsiveContainer: ResponsiveContainerStub };
 });
 
+import { I18nProvider } from '@/lib/i18n/provider';
 import { PersonaMetricsChart, type PersonaChartSeries } from '../persona-metrics-chart';
 
 const SERIES: PersonaChartSeries[] = [
@@ -29,12 +30,12 @@ const SERIES: PersonaChartSeries[] = [
 
 function show(series: PersonaChartSeries[] = SERIES): void {
   render(
-    <PersonaMetricsChart
+    <I18nProvider><PersonaMetricsChart
       days={['2026-12-24', '2026-12-25', '2026-12-26']}
       series={series}
       dayLabel={(date) => `day ${date}`}
       formatNumber={(value) => `#${value}`}
-    />,
+    /></I18nProvider>,
   );
 }
 
@@ -60,8 +61,47 @@ describe('PersonaMetricsChart', () => {
     expect((dots[1] as HTMLElement).style.backgroundColor).toBe('rgb(103, 65, 255)');
   });
 
+  it('says a day has no data instead of showing nothing for it', () => {
+    show([SERIES[0]]);
+    const chart = screen.getByTestId('persona-metrics-chart').querySelector('.recharts-wrapper');
+    if (chart === null) throw new Error('chart not rendered');
+    fireEvent.mouseMove(chart, { clientX: 316, clientY: 100 });
+    expect(screen.getAllByText('day 2026-12-25').length).toBeGreaterThan(0);
+    expect(screen.getByText('ainda sem dados deste dia')).toBeInTheDocument();
+  });
+
   it('renders an empty legend when there are no series', () => {
     show([]);
     expect(screen.getByTestId('persona-metrics-legend')).toBeEmptyDOMElement();
+  });
+
+  it('groups networks that share a note into one line instead of repeating it', () => {
+    show([
+      ...SERIES,
+      { key: 'tumblr', label: 'Tumblr', color: '#36465d', values: [null, null, null], total: 0, hasData: false, note: 'no data yet' },
+      { key: 'blogger', label: 'Blogger', color: '#ff5722', values: [null, null, null], total: 0, hasData: false, note: 'no data yet' },
+    ]);
+    expect(screen.getByText('Tumblr, Blogger no data yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('draws and lists only networks with a total, and folds the rest', () => {
+    show([...SERIES, { key: 'bluesky', label: 'Bluesky', color: '#0285ff', values: [0, 0, 0], total: 0 }]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(document.querySelectorAll('.recharts-line')).toHaveLength(2);
+    const others = screen.getByText('Outras redes (1)').closest('details');
+    expect(others).not.toHaveAttribute('open');
+    expect(others).toHaveTextContent('Bluesky #0');
+  });
+
+  it('keeps every measured network when none has a total yet', () => {
+    show([{ key: 'bluesky', label: 'Bluesky', color: '#0285ff', values: [0, 0, 0], total: 0 }]);
+    expect(screen.getByRole('listitem')).toHaveTextContent('Bluesky#0');
+    expect(screen.queryByText(/Outras redes/)).toBeNull();
+  });
+
+  it('marks a day with no neighbours, which a line alone cannot draw', () => {
+    show([{ key: 'youtube', label: 'YouTube', color: '#ff0033', values: [null, 12, null], total: 12 }]);
+    expect(screen.getByTestId('persona-metrics-chart').querySelectorAll('circle')).toHaveLength(1);
   });
 });

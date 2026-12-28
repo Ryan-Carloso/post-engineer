@@ -64,8 +64,8 @@ export function PublishedEmbed({
 
   if (posterUrl !== null && (!playing || failed)) {
     return (
-      <div className="mt-4">
-        <div className="relative overflow-hidden rounded-2xl bg-black">
+      <div>
+        <div className="relative overflow-hidden rounded-xl bg-black">
           <Image
             src={posterUrl}
             alt={t('posts.postThumbnailTitle', { provider })}
@@ -76,16 +76,16 @@ export function PublishedEmbed({
               if (posterUrl === thumbnailUrl && providerThumbnail !== null) setCustomFailed(true);
               else setPosterFailed(true);
             }}
-            className="mx-auto aspect-video w-full max-w-2xl object-cover opacity-90"
+            className="mx-auto aspect-video w-full max-w-2xl object-cover"
           />
           {!failed && (
             <button
               type="button"
               aria-label={t('posts.playVideo')}
               onClick={() => setPlaying(true)}
-              className="absolute inset-0 flex items-center justify-center"
+              className="group absolute inset-0 flex items-center justify-center"
             >
-              <span className="flex size-16 items-center justify-center rounded-full bg-black/65 text-white">
+              <span className="flex size-16 items-center justify-center rounded-full bg-black/65 text-white transition-colors group-hover:bg-black/80">
                 <Play className="size-7 fill-current" aria-hidden />
               </span>
             </button>
@@ -97,12 +97,12 @@ export function PublishedEmbed({
   }
 
   if (failed) {
-    return <div className="mt-4 rounded-2xl bg-secondary px-3.5 py-2.5">{openLink}</div>;
+    return <div className="rounded-xl bg-secondary px-3.5 py-2.5">{openLink}</div>;
   }
 
   return (
-    <div className="mt-4">
-      <div className="overflow-hidden rounded-2xl bg-black">
+    <div>
+      <div className="overflow-hidden rounded-xl bg-black">
         <iframe
           onLoad={() => setLoaded(true)}
           src={embedUrl}

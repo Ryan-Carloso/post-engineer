@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { PublicFrame } from '@/components/ui/public-frame';
+import { DocumentTitle } from '@/components/ui/document-title';
 
 interface LegalPageProps {
   titleKey: TranslationKey;
@@ -17,6 +18,7 @@ export default function LegalPage({ titleKey, updatedKey, bodyKey }: LegalPagePr
 
   return (
     <PublicFrame>
+      <DocumentTitle title={`${t(titleKey)} — Post Engineer`} />
       <Link href="/" className="text-sm text-muted-text hover:text-ink">
         ← Post Engineer
       </Link>

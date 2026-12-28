@@ -44,6 +44,8 @@ interface Flow {
   apiVersion: string;
   captionHash: string;
   noteContainer?: (creationId: string) => void;
+  stillProcessingWarned?: boolean;
+  stillProcessingEscalated?: boolean;
 }
 
 const inFlight = new Map<string, Promise<InstagramPublishResult>>();
@@ -74,7 +76,13 @@ function backoffSeconds(checks: number): number {
   return INSTAGRAM_BACKOFF_SECONDS[index] ?? 3600;
 }
 
-function parked(flow: Flow, remote: PendingRemote, delaySeconds?: number, message?: string): RemotePendingError {
+function parked(
+  flow: Flow,
+  remote: PendingRemote,
+  delaySeconds?: number,
+  message?: string,
+  stillProcessing = false,
+): RemotePendingError {
   const now = nowOf(flow);
   const checks = remote.checks + 1;
   const next: PendingRemote = {
@@ -84,11 +92,26 @@ function parked(flow: Flow, remote: PendingRemote, delaySeconds?: number, messag
     nextCheckAt: new Date(now.getTime() + (delaySeconds ?? backoffSeconds(checks)) * 1000).toISOString(),
     ...(remote.publishAttemptedAt === undefined ? {} : { stage: 'reconciling' as const }),
   };
-  logger.warn('[instagram] publish reconciling', {
+  const fields = {
     creation_id: remote.id,
     checks,
     next_check_at: next.nextCheckAt,
-  });
+  };
+  if (!stillProcessing) {
+    logger.warn('[instagram] publish reconciling', fields);
+  } else if (now.getTime() - Date.parse(remote.firstCheckAt) > INSTAGRAM_AUTO_PUBLISH_WINDOW_MS) {
+    if (flow.stillProcessingEscalated === true) {
+      logger.info('[instagram] publish reconciling', fields);
+    } else {
+      flow.stillProcessingEscalated = true;
+      logger.warn('[instagram] publish reconciling', fields);
+    }
+  } else if (remote.checks === 0 && flow.stillProcessingWarned !== true) {
+    flow.stillProcessingWarned = true;
+    logger.warn('[instagram] publish reconciling', fields);
+  } else {
+    logger.info('[instagram] publish reconciling', fields);
+  }
   return new RemotePendingError(LABEL, next, message ?? `${LABEL} is reconciling after an ambiguous publish attempt`);
 }
 
@@ -221,7 +244,7 @@ async function reconcile(flow: Flow, remote: PendingRemote): Promise<InstagramPu
 
   if (state === 'processing') {
     if (deadlinePassed) throw unknown(remote);
-    throw parked(flow, remote, undefined, `${LABEL} is still processing`);
+    throw parked(flow, remote, undefined, `${LABEL} is still processing`, true);
   }
   return publishReady(flow, remote, deadlinePassed);
 }

@@ -1,15 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { mockThumbSet, mockYoutube } = vi.hoisted(() => {
+const { mockThumbSet, mockYoutube, mockList } = vi.hoisted(() => {
   const mockInsert = vi.fn().mockResolvedValue({
     data: { id: 'yt-123', snippet: { title: 't' } },
   });
+  const mockList = vi.fn().mockResolvedValue({ data: { items: [] } });
   const mockThumbSet = vi.fn().mockResolvedValue({ data: {} });
   const mockYoutube = vi.fn(() => ({
-    videos: { insert: mockInsert, list: vi.fn().mockResolvedValue({ data: { items: [] } }) },
+    videos: { insert: mockInsert, list: mockList },
     thumbnails: { set: mockThumbSet },
   }));
-  return { mockThumbSet, mockYoutube };
+  return { mockThumbSet, mockYoutube, mockList };
 });
 
 vi.mock('googleapis/build/src/apis/youtube/index.js', () => ({ youtube: mockYoutube }));
@@ -26,6 +27,7 @@ vi.mock('@/lib/logger', () => ({
 
 import {
   getYouTubeClient,
+  getYouTubeVideoStatistics,
   createVideoMetadata,
   uploadYouTubeVideo,
   setYouTubeThumbnail,
@@ -319,5 +321,21 @@ describe('setYouTubeThumbnail', () => {
     expect(options.signal.aborted).toBe(false);
     call.abort();
     expect(options.signal.aborted).toBe(true);
+  });
+});
+
+describe('getYouTubeVideoStatistics', () => {
+  it('reads the counts of many videos in one call', async () => {
+    mockList.mockResolvedValueOnce({ data: { items: [{ id: 'a' }, { id: 'b' }] } });
+    await expect(getYouTubeVideoStatistics({} as never, ['a', 'b'])).resolves.toHaveLength(2);
+    expect(mockList).toHaveBeenLastCalledWith(
+      { part: ['statistics'], id: ['a', 'b'], maxResults: 50 },
+      expect.objectContaining({ timeout: expect.any(Number) }),
+    );
+  });
+
+  it('fails when YouTube answers no list', async () => {
+    mockList.mockResolvedValueOnce({ data: {} });
+    await expect(getYouTubeVideoStatistics({} as never, ['a'])).rejects.toThrow('answered no items');
   });
 });

@@ -246,6 +246,21 @@ export async function setYouTubeThumbnail(
   );
 }
 
+export const YOUTUBE_STATISTICS_MAX_IDS = 50;
+
+export async function getYouTubeVideoStatistics(
+  authClient: OAuth2Client,
+  videoIds: readonly string[],
+): Promise<unknown[]> {
+  const youtube = await getYouTubeClient(authClient);
+  const response = await youtube.videos.list(
+    { part: ['statistics'], id: [...videoIds], maxResults: YOUTUBE_STATISTICS_MAX_IDS },
+    { timeout: YOUTUBE_READ_TIMEOUT_MS },
+  );
+  if (!Array.isArray(response.data.items)) throw new Error('YouTube video statistics answered no items');
+  return response.data.items;
+}
+
 export async function getYouTubeVideoInfo(
   authClient: OAuth2Client,
   videoId: string

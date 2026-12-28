@@ -20,9 +20,9 @@ export function YoutubeThumbnail({
   const hint =
     customThumbnailUrl !== null ? t('posts.youtubeThumbnailCustomHint') : t('posts.youtubeThumbnailPublishedHint');
   return (
-    <section aria-label={t('posts.youtubeThumbnailTitle')} className="mt-6">
+    <section aria-label={t('posts.youtubeThumbnailTitle')}>
       <h2 className="text-sm font-semibold text-primary">{t('posts.youtubeThumbnailTitle')}</h2>
-      <div className="mt-3 overflow-hidden rounded-2xl bg-black">
+      <div className="mt-3 overflow-hidden rounded-xl bg-black">
         <Image
           src={url}
           alt={t('posts.youtubeThumbnailTitle')}

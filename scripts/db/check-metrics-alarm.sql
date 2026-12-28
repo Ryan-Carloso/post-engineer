@@ -20,7 +20,7 @@ language sql
 as $$
   insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, media_kind, media_ref, published_at, publish_outcomes)
   values (p_id, '52222222-2222-2222-2222-222222222222', p_user, p_published, 'published', 'title', 'upload', p_id::text, p_published,
-    '[{"provider": "instagram", "status": "published", "accountId": "ig-a", "postId": "m"}]');
+    '[{"provider": "pinterest", "status": "published", "accountId": "pin-a", "postId": "m"}]');
 $$;
 
 create function pg_temp.plan(p_now timestamptz, p_fired boolean)
@@ -35,10 +35,10 @@ insert into public.user_profiles (id, access_until) values
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', '2027-06-01T00:00:00Z');
 
 insert into public.schedules (id, user_id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, times)
-values ('52222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, array['instagram'], '{}', array['ig-a'], '{}', '{}', '{}');
+values ('52222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, array['pinterest'], '{}', '{}', '{}', '{}', '{}');
 
 insert into public.social_accounts (user_id, provider, provider_account_id, account_metadata, encrypted_tokens)
-values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'instagram', 'ig-a', '{}', 'v1.x.x.x');
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'pinterest', 'pin-a', '{}', 'v1.x.x.x');
 
 select pg_temp.expect_value(
   $$select pg_temp.plan('2026-12-01T00:00:00Z', false)->>'at'$$, null,

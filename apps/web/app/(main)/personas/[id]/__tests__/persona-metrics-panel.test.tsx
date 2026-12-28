@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const search = vi.hoisted(() => ({ value: new URLSearchParams() }));
@@ -30,7 +30,7 @@ import { PersonaMetricsPanel } from '../persona-metrics-panel';
 
 const BODY = {
   success: true,
-  period: '24h',
+  period: '7d',
   days: ['2026-12-26'],
   networks: [{ provider: 'youtube', views: [159], interactions: [64], dataThrough: '2026-12-26' }],
   posts: [{
@@ -77,7 +77,26 @@ describe('PersonaMetricsPanel', () => {
     expect(screen.getByTestId('chart-legend')).toHaveTextContent('YouTube 159');
     const row = screen.getByRole('link', { name: /Old video/ });
     expect(row).toHaveAttribute('href', '/posts/post-1');
-    expect(requests[0]).toContain('/api/metrics/persona-series?persona=p-1&period=24h');
+    expect(requests[0]).toContain('/api/metrics/persona-series?persona=p-1&period=7d');
+  });
+
+  it('shows every metric total at once and a dash for a metric nobody reported', async () => {
+    body = { ...BODY, networks: [{ provider: 'youtube', views: [159], interactions: [null], dataThrough: '2026-12-26' }] };
+    show();
+    await screen.findByRole('link', { name: /Old video/ });
+    expect(screen.getByRole('button', { name: 'Visualizações' })).toHaveAccessibleDescription('159');
+    expect(screen.getByRole('button', { name: 'Interações' })).toHaveAccessibleDescription('—');
+    expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAccessibleDescription('2');
+  });
+
+  it('shows zero sales only when Whop is connected', async () => {
+    body = { ...BODY, whop: { connected: false, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    show();
+    expect(await screen.findByRole('button', { name: /Vendas Whop/ })).toHaveTextContent('—');
+    cleanup();
+    body = { ...BODY, whop: { connected: true, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    show();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Vendas Whop/ })).toHaveTextContent('0'));
   });
 
   it('switches the big number and the chart to Whop sales with revenue', async () => {
@@ -95,8 +114,40 @@ describe('PersonaMetricsPanel', () => {
 
   it('refetches with the selected period', async () => {
     show();
-    fireEvent.click(await screen.findByRole('button', { name: '7 dias' }));
-    await waitFor(() => expect(requests.some((request) => request.includes('period=7d'))).toBe(true));
+    fireEvent.click(await screen.findByRole('button', { name: '30 dias' }));
+    await waitFor(() => expect(requests.some((request) => request.includes('period=30d'))).toBe(true));
+  });
+
+  it('offers no 24h filter', async () => {
+    show();
+    await screen.findByTestId('chart-legend');
+    expect(screen.queryByRole('button', { name: '24h' })).not.toBeInTheDocument();
+  });
+
+  it('loads the dates picked in the calendar, whichever is picked first', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T12:00:00.000Z') });
+    try {
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Escolher datas' }));
+      const day = (date: number): HTMLElement => {
+        const label = new Date(2026, 11, date).toLocaleDateString();
+        const button = document.querySelector<HTMLElement>(`[data-day="${label}"]`);
+        if (button === null) throw new Error(`day ${label} not shown`);
+        return button;
+      };
+      expect(day(29)).toBeDisabled();
+      fireEvent.click(day(20));
+      expect(screen.getByText('Agora escolha o último dia.')).toBeVisible();
+      fireEvent.click(day(3));
+      await waitFor(() => expect(requests.at(-1)).toContain('period=custom&from=2026-12-03&to=2026-12-20'));
+      const picked = screen.getByRole('button', { name: /3 de dez.* – 20 de dez/ });
+      expect(picked).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.click(screen.getByRole('button', { name: '7 dias' }));
+      expect(await screen.findByRole('button', { name: 'Escolher datas' })).toHaveAttribute('aria-pressed', 'false');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the views-now empty note when no post gained views', async () => {
@@ -150,16 +201,26 @@ describe('PersonaMetricsPanel', () => {
     show();
     expect((await screen.findAllByText('159')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Visualizações' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows the empty state for views when only Whop sales exist, and the sales when switched', async () => {
     body = { ...BODY, networks: [], posts: [] };
     show();
     expect(await screen.findByText('Ainda não há métricas para esta persona.')).toBeVisible();
+    expect(screen.queryByText('Nenhum post ganhou visualizações neste período.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Vendas Whop' }));
     expect(await screen.findByText('58.00 USD')).toBeVisible();
     expect(screen.getByTestId('chart-legend')).toHaveTextContent('Whop 2');
+  });
+
+  it('shows the sales chart instead of the empty state when Whop is connected with zero sales', async () => {
+    body = { ...BODY, whop: { connected: true, days: ['2026-12-26'], sales: [0], totalSales: 0, revenue: [] } };
+    search.value = new URLSearchParams('metric=sales');
+    show();
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent('Whop 0');
+    expect(screen.queryByText('Ainda não há métricas para esta persona.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vendas Whop' })).toHaveAccessibleDescription('0');
   });
 
   it('shows the empty state for interactions when only views were recorded', async () => {
@@ -201,7 +262,7 @@ describe('PersonaMetricsPanel', () => {
       networks: [{ provider: 'youtube', views: [10, null, null], interactions: [2, null, null], dataThrough: '2026-12-24' }],
     };
     show();
-    expect(await screen.findByTestId('chart-legend')).toHaveTextContent(/YouTube 10 dados até 24 de dez/);
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent(/YouTube 10 dados completos até 24 de dez/);
   });
 
   it('shows an error with a retry when the series cannot be loaded', async () => {

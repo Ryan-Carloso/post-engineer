@@ -609,6 +609,42 @@ export interface Database {
         };
         Relationships: [];
       };
+      post_comment_notices: {
+        Row: {
+        id: string;
+        user_id: string;
+        post_id: string;
+        provider: string;
+        account_id: string;
+        external_id: string;
+        seen_at: string;
+        new_count: number;
+        latest_comment_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        post_id: string;
+        provider: string;
+        account_id: string;
+        external_id: string;
+        seen_at: string;
+        new_count?: number;
+        latest_comment_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        post_id?: string;
+        provider?: string;
+        account_id?: string;
+        external_id?: string;
+        seen_at?: string;
+        new_count?: number;
+        latest_comment_at?: string | null;
+        };
+        Relationships: [];
+      };
       post_metrics: {
         Row: {
         id: string;
@@ -1394,6 +1430,7 @@ export interface Database {
         metrics_alarm_at: string | null;
         metrics_alarm_version: number;
         metrics_alarm_set_at: string | null;
+        comments_checked_at: string | null;
         };
         Insert: {
         id: string;
@@ -1405,6 +1442,7 @@ export interface Database {
         metrics_alarm_at?: string | null;
         metrics_alarm_version?: number;
         metrics_alarm_set_at?: string | null;
+        comments_checked_at?: string | null;
         };
         Update: {
         id?: string;
@@ -1416,6 +1454,7 @@ export interface Database {
         metrics_alarm_at?: string | null;
         metrics_alarm_version?: number;
         metrics_alarm_set_at?: string | null;
+        comments_checked_at?: string | null;
         };
         Relationships: [];
       };

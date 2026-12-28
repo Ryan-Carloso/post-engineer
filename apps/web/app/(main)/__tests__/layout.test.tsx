@@ -31,6 +31,7 @@ vi.mock('@/lib/api', () => ({
   useSessionQuery: vi.fn(),
   useYouTubeAccountsQuery: vi.fn(),
   useInstagramAccountsQuery: vi.fn(),
+  usePersonaListQuery: vi.fn(() => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() })),
 }));
 
 vi.mock('@/lib/ui', () => ({
@@ -243,6 +244,13 @@ describe('app/(main)/layout — MainLayout', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const photo = within(screen.getByTestId('account-menu-trigger')).getByRole('img', { name: 'A' });
     expect(photo).toHaveAttribute('src', 'https://example.com/avatar.png');
+  });
+
+  it('shows the notifications bell next to the account menu, with no badge when nothing needs attention', () => {
+    signedIn({ name: 'Header User' });
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    expect(screen.getByTestId('notifications-trigger')).toBeInTheDocument();
+    expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
   });
 
   it('falls back to the initial on the account button', () => {

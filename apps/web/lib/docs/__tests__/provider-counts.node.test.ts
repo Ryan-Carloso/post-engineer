@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIRECT_CONNECT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { DIRECT_CONNECT_PROVIDERS, LIVE_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { integrationsGuide } from '../content/integrations';
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -50,5 +50,32 @@ describe('docs/integrations — prose provider counts match the providers contra
     const direct = paragraphTexts().find((text) => text.includes('connect directly'));
     if (direct === undefined) throw new Error('integrations direct-connect paragraph not found');
     expect(readCount(direct, /(\w+) networks connect directly/)).toBe(DIRECT_CONNECT_PROVIDERS.length);
+  });
+
+  it('states that the Meta networks are not self-serve', () => {
+    const intro = paragraphTexts().find((text) => text.includes('publishes to'));
+    if (intro === undefined) throw new Error('integrations intro paragraph not found');
+    expect(intro).toContain('Instagram, Threads and Facebook are not self-serve');
+  });
+
+  it('keeps every publishing provider list inside SOCIAL_PROVIDERS, with live-only providers in their own list', () => {
+    const lists = integrationsGuide.blocks.filter((block) => block.kind === 'providerList');
+    const liveLists = lists.filter((list) => list.providers.some((provider) => (LIVE_PROVIDERS as readonly string[]).includes(provider) && !(SOCIAL_PROVIDERS as readonly string[]).includes(provider)));
+    for (const list of lists) {
+      if (liveLists.includes(list)) {
+        expect(list.providers.every((provider) => (LIVE_PROVIDERS as readonly string[]).includes(provider))).toBe(true);
+      } else {
+        expect(list.providers.every((provider) => (SOCIAL_PROVIDERS as readonly string[]).includes(provider))).toBe(true);
+      }
+    }
+    expect(liveLists).toHaveLength(1);
+    expect(liveLists[0].providers).toEqual(['kick']);
+  });
+
+  it('lists the OAuth publishing networks as OAUTH_CONNECT_PROVIDERS inside SOCIAL_PROVIDERS', () => {
+    const lists = integrationsGuide.blocks.filter((block) => block.kind === 'providerList');
+    const oauth = lists.find((list) => list.providers.includes('blogger') && !list.providers.includes('bluesky'));
+    if (oauth === undefined) throw new Error('integrations OAuth provider list not found');
+    expect(oauth.providers).toEqual(OAUTH_CONNECT_PROVIDERS.filter((provider) => (SOCIAL_PROVIDERS as readonly string[]).includes(provider)));
   });
 });

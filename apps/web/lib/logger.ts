@@ -1,5 +1,5 @@
 import { getPostHogServer } from './posthog-server';
-import { scrubSecrets, redactCredentialFragments, redactUploadSessionUrls } from './scrub';
+import { scrubSecrets, redactCredentialFragments } from './scrub';
 import { scrubErrorText, scrubTextLeaves } from './scrub-error-text';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,22 +105,44 @@ function reportWarningToPostHog(message: string, metadata?: Record<string, unkno
   }
 }
 
-function withoutUploadUrls(value: unknown, depth = 0): unknown {
-  if (typeof value === 'string') return redactUploadSessionUrls(value);
-  if (depth >= 5 || value === null || typeof value !== 'object') return value;
-  if (value instanceof Error) {
-    const message = redactUploadSessionUrls(value.message);
-    const stack = value.stack === undefined ? undefined : redactUploadSessionUrls(value.stack);
-    if (message === value.message && stack === value.stack) return value;
-    const copy = new Error(message);
-    copy.name = value.name;
-    if (stack !== undefined) copy.stack = stack;
-    return copy;
+const MAX_CONSOLE_DEPTH = 5;
+
+function describeErrorField(key: string, item: unknown, depth: number): unknown {
+  if (item instanceof Error) return safeError(item, depth + 1);
+  if (typeof item === 'string') return scrubSecrets({ [key]: item })[key];
+  if (typeof item === 'number' || typeof item === 'boolean') return item;
+  return undefined;
+}
+
+function safeError(error: Error, depth: number): Error {
+  const message = redactCredentialFragments(error.message);
+  const stack = error.stack === undefined ? undefined : redactCredentialFragments(error.stack);
+  const fields = Object.entries(error);
+  const nested = (error as { cause?: unknown }).cause;
+  if (message === error.message && stack === error.stack && fields.length === 0 && nested === undefined) return error;
+  const copy = new Error(message);
+  Object.defineProperty(copy, 'name', { value: error.name, configurable: true, writable: true });
+  copy.stack = stack;
+  if (depth >= MAX_CONSOLE_DEPTH) return copy;
+  for (const [key, item] of fields) {
+    if (key === 'name' || key === 'message' || key === 'stack' || key === 'cause') continue;
+    const described = describeErrorField(key, item, depth);
+    if (described !== undefined) Object.assign(copy, { [key]: described });
   }
-  if (Array.isArray(value)) return value.map((item) => withoutUploadUrls(item, depth + 1));
+  if (nested instanceof Error) copy.cause = safeError(nested, depth + 1);
+  else if (isRecord(nested)) copy.cause = scrubSecrets(nested);
+  else if (nested !== undefined) copy.cause = safeForConsole(nested, depth + 1);
+  return copy;
+}
+
+function safeForConsole(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') return redactCredentialFragments(value);
+  if (value instanceof Error) return safeError(value, depth);
+  if (depth >= MAX_CONSOLE_DEPTH || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => safeForConsole(item, depth + 1));
   if (value instanceof Date) return value;
   const copy: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) copy[key] = withoutUploadUrls(item, depth + 1);
+  for (const [key, item] of Object.entries(value)) copy[key] = safeForConsole(item, depth + 1);
   return copy;
 }
 
@@ -133,9 +155,9 @@ function writeConsole(
   const timestamp = new Date().toISOString();
   const logId = `${timestamp.slice(0, 10)}_${timestamp.slice(11, 19).replace(/:/g, '')}_${crypto.randomUUID().replace(/-/g, '').substring(0, 6)}`;
 
-  const metaWithId = withoutUploadUrls({ logId, ...(metadata ?? {}) });
-  const args: unknown[] = [redactUploadSessionUrls(message), metaWithId];
-  if (error !== undefined) args.push(withoutUploadUrls(error));
+  const metaWithId = safeForConsole({ logId, ...(metadata ?? {}) });
+  const args: unknown[] = [redactCredentialFragments(message), metaWithId];
+  if (error !== undefined) args.push(safeForConsole(error));
 
   if (level === 'ERROR') {
     console.error(...args);
@@ -183,12 +205,12 @@ class Logger {
   }
 
   logUploadError(logId: string, error: Error, metadata: Record<string, unknown>): void {
-    console.error('[ERROR] [UPLOAD_ERROR]', messageWithLogId(logId, 'Upload error'), metadata, error);
+    console.error('[ERROR] [UPLOAD_ERROR]', messageWithLogId(logId, 'Upload error'), safeForConsole(metadata), safeForConsole(error));
     reportErrorToPostHog('Upload error', error, { logId, ...metadata });
   }
 
   logOAuthError(logId: string, error: Error): void {
-    console.error('[ERROR] [OAUTH_ERROR]', messageWithLogId(logId, 'OAuth flow error'), error);
+    console.error('[ERROR] [OAUTH_ERROR]', messageWithLogId(logId, 'OAuth flow error'), safeForConsole(error));
     reportErrorToPostHog('OAuth flow error', error, { logId });
   }
 

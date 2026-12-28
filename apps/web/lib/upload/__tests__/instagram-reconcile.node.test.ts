@@ -75,6 +75,14 @@ function routeGet(status: string, recent: Array<Record<string, unknown>> = []) {
   });
 }
 
+function reconcilingWarns(): unknown[][] {
+  return vi.mocked(logger.warn).mock.calls.filter((call) => call[0] === '[instagram] publish reconciling');
+}
+
+function reconcilingInfos(): unknown[][] {
+  return vi.mocked(logger.info).mock.calls.filter((call) => call[0] === '[instagram] publish reconciling');
+}
+
 function publishPosts(): unknown[][] {
   return mockPost.mock.calls.filter((call) => String(call[0]).includes('media_publish'));
 }
@@ -88,6 +96,7 @@ describe('Instagram publish reconciliation', () => {
     mockPost.mockReset();
     mockGet.mockReset();
     vi.mocked(logger.warn).mockClear();
+    vi.mocked(logger.info).mockClear();
     vi.mocked(logger.error).mockClear();
   });
 
@@ -252,6 +261,71 @@ describe('Instagram publish reconciliation', () => {
     expect(pending?.id).toBe('c1');
     expect(Date.parse(pending?.nextCheckAt ?? '')).toBeGreaterThan(NOW.getTime());
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('warns only once for a fresh container that stays processing through the first-poll loop, demoting repeats to info', async () => {
+    mockPost.mockResolvedValue({ data: { id: 'c1' } });
+    mockGet.mockResolvedValue(containerState('IN_PROGRESS'));
+    const error = await publishInstagramAccount(makeCall(null), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(reconcilingWarns()).toHaveLength(1);
+    expect(reconcilingWarns()[0]?.[1]).toMatchObject({ creation_id: 'c1' });
+    expect(reconcilingInfos().length).toBeGreaterThanOrEqual(2);
+    expect(reconcilingInfos()[0]?.[1]).toMatchObject({ creation_id: 'c1' });
+    expect(reconcilingInfos()[0]?.[1]).toHaveProperty('checks');
+    expect(reconcilingInfos()[0]?.[1]).toHaveProperty('next_check_at');
+  });
+
+  it('logs info, never a warning, for a resumed still-processing container inside the 6h window', async () => {
+    const resume: PendingRemote = {
+      id: 'c1',
+      checks: 8,
+      firstCheckAt: minutesAgo(40),
+      stage: 'reconciling',
+      publishAttemptedAt: minutesAgo(35),
+    };
+    mockGet.mockImplementation((url: string) =>
+      Promise.resolve(url.includes('/media') ? recentMedia([]) : containerState('IN_PROGRESS')),
+    );
+    const error = await publishInstagramAccount(makeCall(resume), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(reconcilingWarns()).toHaveLength(0);
+    expect(reconcilingInfos()).toHaveLength(1);
+    expect(reconcilingInfos()[0]?.[1]).toMatchObject({ creation_id: 'c1', checks: 9 });
+  });
+
+  it('warns once more for a resumed still-processing container past the 6h window', async () => {
+    const startedAt = new Date(NOW.getTime() - INSTAGRAM_AUTO_PUBLISH_WINDOW_MS - 60_000).toISOString();
+    const resume: PendingRemote = {
+      id: 'c1',
+      checks: 4,
+      firstCheckAt: startedAt,
+      stage: 'reconciling',
+      publishAttemptedAt: startedAt,
+    };
+    mockGet.mockImplementation((url: string) =>
+      Promise.resolve(url.includes('/media') ? recentMedia([]) : containerState('IN_PROGRESS')),
+    );
+    const error = await publishInstagramAccount(makeCall(resume), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(reconcilingWarns()).toHaveLength(1);
+    expect(reconcilingWarns()[0]?.[1]).toMatchObject({ creation_id: 'c1' });
+    expect(reconcilingInfos()).toHaveLength(0);
+  });
+
+  it('still warns for a park after an ambiguous publish error', async () => {
+    mockPost
+      .mockResolvedValueOnce({ data: { id: 'c1' } })
+      .mockRejectedValueOnce(
+        Object.assign(new Error('timeout of 15000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' }),
+      );
+    mockGet.mockImplementation((url: string) =>
+      Promise.resolve(url.includes('/media') ? recentMedia([]) : containerState('FINISHED')),
+    );
+    const error = await publishInstagramAccount(makeCall(null), input).catch((caught: unknown) => caught);
+    expect(remoteAccountResult('ig-1', error)?.errorCode).toBe('publish_processing');
+    expect(reconcilingWarns()).toHaveLength(1);
+    expect(reconcilingInfos()).toHaveLength(0);
   });
 
   it('surfaces ERROR containers as remoteTerminal so a fresh container counts as an attempt', async () => {
