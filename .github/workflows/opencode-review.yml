@@ -437,11 +437,6 @@ jobs:
         run: |
           set -euo pipefail
           .github/scripts/review-muse-shadow.sh "$REVIEW_MUSE_MODEL" pr.diff pr-context.md .github/review/review-checklist.md
-          {
-            echo "## Muse shadow review — ${REVIEW_MUSE_MODEL} (advisory only, not posted, does not replace the review above)"
-            echo ""
-            cat muse-shadow-review.md
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Scrub secrets from review output
         id: scrub
@@ -511,6 +506,16 @@ jobs:
                   open(path, "w", encoding="utf-8").write(text)
                   print(f"scrubbed Muse secret occurrence from {path}")
           EOF
+
+      - name: Publish Muse shadow to job summary
+        if: steps.check.outputs.has_muse_key == 'true' && steps.scrub.outcome == 'success'
+        run: |
+          set -euo pipefail
+          {
+            echo "## Muse shadow review — ${REVIEW_MUSE_MODEL} (advisory only, scrubbed, not posted, does not replace the review above)"
+            echo ""
+            cat muse-shadow-review.md
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload review artifacts
         if: always() && steps.scrub.outcome == 'success'

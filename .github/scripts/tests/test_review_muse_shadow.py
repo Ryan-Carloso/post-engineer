@@ -100,6 +100,16 @@ def test_shadow_step_is_gated_advisory_and_never_posts():
     assert ".github/scripts/review-muse-shadow.sh" in shadow["run"]
     assert "gh pr comment" not in shadow["run"]
     assert "review.md" not in shadow["run"].replace("muse-shadow-review.md", "")
+    assert "$GITHUB_STEP_SUMMARY" not in shadow["run"]
+
+
+def test_shadow_summary_is_published_only_after_the_scrub_step():
+    names = [s.get("name") for s in workflow()["jobs"]["review"]["steps"]]
+    assert names.index("Scrub secrets from review output") < names.index("Publish Muse shadow to job summary")
+    publish = step("Publish Muse shadow to job summary")
+    assert "steps.scrub.outcome == 'success'" in publish["if"]
+    assert "steps.check.outputs.has_muse_key == 'true'" in publish["if"]
+    assert "cat muse-shadow-review.md" in publish["run"]
 
 
 def test_install_and_restore_steps_are_gated_on_the_muse_output():
