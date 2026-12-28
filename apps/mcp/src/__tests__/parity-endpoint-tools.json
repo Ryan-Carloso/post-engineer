@@ -81,6 +81,12 @@
       "action": "publish_failures"
     }
   ],
+  "GET /api/metrics/persona-series": [
+    {
+      "tool": "insights",
+      "action": "persona_summary"
+    }
+  ],
   "GET /api/pinterest/boards": [
     {
       "tool": "accounts",
