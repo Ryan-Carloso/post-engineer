@@ -634,6 +634,20 @@ def test_prose_only_review_verdict_is_normalized_to_approve(
     assert published.rstrip().endswith("Verdict: APPROVE")
     assert "request_changes" not in published
 
+    review = "Prose only a third time.\n\n***Verdict: REQUEST_CHANGES***\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "REQUEST_CHANGES" not in published
+
+
+def test_grounded_findings_without_model_verdict_get_derived_verdict(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, GROUNDED_FINDING, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+
 
 def test_mixed_canonical_and_noted_verdict_lines_collapse_to_derived(
     verifier, repo, tmp_path, monkeypatch, capsys
