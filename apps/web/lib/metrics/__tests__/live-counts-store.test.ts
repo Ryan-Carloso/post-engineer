@@ -17,13 +17,14 @@ vi.mock('@/lib/youtube-analytics', () => ({
   analyticsDate: (date: Date) => date.toISOString().slice(0, 10),
   queryVideoDailySeries: vi.fn(),
 }));
-vi.mock('../provider-counters', () => ({ fetchLiveCounters: vi.fn() }));
+vi.mock('@/lib/youtube', () => ({ YOUTUBE_STATISTICS_MAX_IDS: 50 }));
+vi.mock('../provider-counters', () => ({ fetchLiveCounters: vi.fn(), fetchYouTubeCounters: vi.fn() }));
 vi.mock('../youtube-account-resolution', () => ({
   resolveYouTubeMetricsTarget: vi.fn(async (_userId: string, target: unknown) => target),
 }));
 
-import { counterSeriesFor, liveCountsFor, loadLivePosts, youtubeSeriesFor } from '../live-counts-store';
-import { fetchLiveCounters } from '../provider-counters';
+import { counterSeriesFor, liveCountsFor, loadLivePosts, storeDailySnapshots, youtubeSeriesFor } from '../live-counts-store';
+import { fetchLiveCounters, fetchYouTubeCounters } from '../provider-counters';
 import { queryVideoDailySeries } from '@/lib/youtube-analytics';
 import { logger } from '@/lib/logger';
 import { METRICS_NONE } from '../metrics-query';
@@ -32,15 +33,23 @@ const PERSONA = '11111111-2222-4333-8444-555555555555';
 const OTHER = '99999999-2222-4333-8444-555555555555';
 const YT = { provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://www.youtube.com/shorts/abc123' };
 
+const WINDOW = { since: '2026-11-20', until: '2026-12-28' };
+
 type Result = { data: unknown; error: unknown };
+
+function pageOf(result: Result | undefined, from: number, to: number): Result {
+  if (result === undefined) return { data: [], error: null };
+  return Array.isArray(result.data) ? { ...result, data: result.data.slice(from, to + 1) } : result;
+}
 
 function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: [], error: null }, upsertErrors: Record<string, unknown> = {}) {
   const updates: Array<{ values: Record<string, unknown>; filters: unknown[][] }> = [];
   const upserts: Array<{ table: string; values: Record<string, unknown>; options: unknown }> = [];
   const builder = (table: string) => {
     const chain: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'not', 'in', 'order', 'gte']) chain[method] = () => chain;
+    for (const method of ['select', 'eq', 'not', 'in', 'order', 'gte', 'lte']) chain[method] = () => chain;
     chain.limit = async () => tables[table] ?? { data: [], error: null };
+    chain.range = async (from: number, to: number) => pageOf(tables[table], from, to);
     chain.upsert = async (values: Record<string, unknown>, options: unknown) => {
       upserts.push({ table, values, options });
       return { data: null, error: upsertErrors[table] ?? null };
@@ -166,7 +175,7 @@ describe('liveCountsFor', () => {
       { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
     );
     const live = await liveCountsFor(
-      client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null }, { refresh: 'background' },
+      client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null }, { refresh: 'background', ...WINDOW },
     );
     expect(live).toEqual([expect.objectContaining({ postId: 'own', views: 12 })]);
     expect(fetchLiveCounters).not.toHaveBeenCalled();
@@ -183,7 +192,7 @@ describe('liveCountsFor', () => {
       { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
     );
     await liveCountsFor(
-      client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null }, { refresh: 'background' },
+      client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null }, { refresh: 'background', ...WINDOW },
     );
     await vi.waitFor(() => expect(fetchLiveCounters).toHaveBeenCalledTimes(1));
   });
@@ -250,7 +259,7 @@ describe('counterSeriesFor', () => {
         id: 'ig-post', personaId: PERSONA, publishedAt: '2026-12-01T00:00:00.000Z',
         outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: 'ig-postext' }],
       },
-    ], { refresh: 'background' });
+    ], { refresh: 'background', ...WINDOW });
     expect(series).toHaveLength(1);
     expect(series[0]?.target.provider).toBe('instagram');
     expect(series[0]?.days).toEqual([
@@ -269,7 +278,7 @@ describe('counterSeriesFor', () => {
         id: 'ig-post', personaId: PERSONA, publishedAt: '2026-12-01T00:00:00.000Z',
         outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: 'ig-postext' }],
       },
-    ], { refresh: 'background' });
+    ], { refresh: 'background', ...WINDOW });
     expect(series).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith('[metrics-live] counter series unavailable', {
       error: 'daily metrics lookup failed: relation missing',
@@ -290,12 +299,12 @@ describe('counterSeriesFor', () => {
     };
     const builder = (table: string) => {
       const chain: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'not', 'in', 'gte']) chain[method] = () => chain;
+      for (const method of ['select', 'eq', 'not', 'in', 'gte', 'lte']) chain[method] = () => chain;
       chain.order = (column: string, options: unknown) => {
         orderCalls.push({ table, column, options });
         return chain;
       };
-      chain.limit = async () => tables[table] ?? { data: [], error: null };
+      chain.range = async (from: number, to: number) => pageOf(tables[table], from, to);
       return chain;
     };
     const client = { from: vi.fn(builder), rpc: vi.fn(async () => ({ data: [], error: null })) } as unknown as SupabaseClient;
@@ -304,12 +313,59 @@ describe('counterSeriesFor', () => {
         id: 'ig-post', personaId: PERSONA, publishedAt: '2026-12-01T00:00:00.000Z',
         outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: 'ig-postext' }],
       },
-    ], { refresh: 'background' });
+    ], { refresh: 'background', ...WINDOW });
     expect(orderCalls).toContainEqual({ table: 'post_metrics_snapshots', column: 'day', options: { ascending: false } });
     expect(series[0]?.days).toEqual([
       { date: '2026-12-09', views: null, likes: null, comments: null },
       { date: '2026-12-10', views: 60, likes: 4, comments: 1 },
     ]);
+  });
+});
+
+describe('storeDailySnapshots', () => {
+  const video = (id: string) => ({
+    id, schedule_id: null, published_at: '2026-12-01T00:00:00.000Z',
+    publish_outcomes: [{ ...YT, videoUrl: `https://www.youtube.com/shorts/${id}` }],
+  });
+
+  it('writes one snapshot per post for the day, and the latest counts, in one write each', async () => {
+    vi.mocked(fetchYouTubeCounters).mockResolvedValue(new Map([
+      ['v1', { views: 10, likes: 1, comments: 0, saves: null }],
+      ['v2', { views: 20, likes: 2, comments: 0, saves: null }],
+    ]));
+    const { client, upserts } = fakeClient({ scheduled_posts: { data: [video('v1'), video('v2')], error: null } });
+    await expect(storeDailySnapshots(client, 'user-1')).resolves.toBe(2);
+    expect(fetchYouTubeCounters).toHaveBeenCalledExactlyOnceWith('user-1', 'yt', ['v1', 'v2']);
+    const today = new Date().toISOString().slice(0, 10);
+    expect(upserts.map((entry) => entry.table)).toEqual(['post_metrics_snapshots', 'post_metrics_latest']);
+    expect(upserts[0]?.values).toEqual([
+      expect.objectContaining({ post_id: 'v1', user_id: 'user-1', day: today, views: 10 }),
+      expect.objectContaining({ post_id: 'v2', user_id: 'user-1', day: today, views: 20 }),
+    ]);
+  });
+
+  it.each(['post_metrics_snapshots', 'post_metrics_latest'])('fails when the %s write fails', async (table) => {
+    vi.mocked(fetchLiveCounters).mockResolvedValue({ views: 1, likes: 0, comments: 0, saves: null });
+    const { client } = fakeClient({ scheduled_posts: { data: [video('v1')], error: null } }, undefined, { [table]: { message: 'down' } });
+    await expect(storeDailySnapshots(client, 'user-1')).rejects.toThrow('write failed: down');
+  });
+});
+
+describe('counterSeriesFor on many posts', () => {
+  it('reads every snapshot page and keeps posts past the live limit', async () => {
+    const posts = Array.from({ length: 60 }, (_, index) => ({
+      id: `p${index}`, personaId: PERSONA, publishedAt: '2026-11-01T00:00:00.000Z',
+      outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: `x${index}` }],
+    }));
+    const rows = Array.from({ length: 10 }, (_, day) => posts.map((post, index) => ({
+      post_id: post.id, provider: 'instagram', external_id: `x${index}`,
+      day: `2026-12-${20 - day}`, views: 100 - day, likes: 0, comments: 0,
+    }))).flat();
+    const { client } = fakeClient({ post_metrics_snapshots: { data: rows, error: null } });
+    const series = await counterSeriesFor(client, 'user-1', posts, { refresh: 'background', maxPosts: posts.length, ...WINDOW });
+    expect(series).toHaveLength(60);
+    expect(series.every((entry) => entry.days?.length === 10)).toBe(true);
+    expect(series[59]?.days?.at(1)).toEqual({ date: '2026-12-12', views: 1, likes: 0, comments: 0 });
   });
 });
 

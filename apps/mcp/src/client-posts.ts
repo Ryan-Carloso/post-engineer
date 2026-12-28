@@ -11,6 +11,11 @@ import {
   type FailurePeriod,
   type MetricsWindow,
 } from './contracts/metrics.js';
+import {
+  getPersonaSeries as getPersonaSeriesContract,
+  personaSeriesSearchParams,
+  type PersonaSeriesQuery,
+} from './contracts/persona-series.js';
 import type { SocialProvider } from './contracts/providers.js';
 import { getPost as getPostContract } from './contracts/posts.js';
 import { listPostsInRange as listPostsInRangeContract } from './contracts/schedule.js';
@@ -99,6 +104,19 @@ export async function getPublishFailures(
     'get publish failures',
   );
   return parseContractResponse(getPublishFailuresContract, raw);
+}
+
+export async function getPersonaSummary(
+  client: PostEngineerClient,
+  query: PersonaSeriesQuery,
+): Promise<ResponseOf<typeof getPersonaSeriesContract>> {
+  const params = personaSeriesSearchParams(query);
+  const raw = await client.request(
+    `/api/metrics/persona-series?${params.toString()}`,
+    { method: 'GET', headers: client.getHeaders() },
+    'get persona summary',
+  );
+  return parseContractResponse(getPersonaSeriesContract, raw);
 }
 
 export async function getYouTubeRetentionCurve(

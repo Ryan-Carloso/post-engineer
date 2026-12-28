@@ -6,6 +6,7 @@ import {
   LoginAuthNotice,
   LoginCard,
   LoginCardHeader,
+  LoginDocumentTitle,
   LoginPasswordDisclosure,
   LoginTopBar,
 } from './login-chrome';
@@ -23,6 +24,7 @@ export {
 export default function Login() {
   return (
     <div className="flex min-h-screen flex-col bg-surface">
+      <LoginDocumentTitle />
       <LoginTopBar />
       <main className="flex flex-1 items-center justify-center px-5 py-12">
         <LoginCard>

@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { logger } from '@/lib/logger';
 import { getPostHogServer } from '@/lib/posthog-server';
@@ -55,6 +56,32 @@ describe('logger', () => {
     );
     expect(printed).not.toContain('SECRET1');
     expect(printed).toContain('[upload-url]');
+  });
+
+  function axiosLikeError(): Error {
+    const url = 'https://graph.instagram.com/v23.0/1/media_publish?access_token=SECRET2&client_secret=SECRET3';
+    return Object.assign(new Error(`POST ${url} failed`), {
+      code: 'ERR_BAD_REQUEST',
+      status: 400,
+      config: { params: { access_token: 'SECRET2', client_secret: 'SECRET3' } },
+      request: { path: url, _currentUrl: url, _header: `POST ${url}` },
+    });
+  }
+
+  it.each([
+    ['a direct cause', () => logger.error('publish failed', axiosLikeError())],
+    ['a wrapped error field', () => logger.error('publish failed', Object.assign(new Error('x'), { instagramError: axiosLikeError() }))],
+    ['a nested cause', () => logger.error('publish failed', new Error('x', { cause: axiosLikeError() }))],
+    ['error metadata', () => logger.error('publish failed', new Error('x'), { error: axiosLikeError() })],
+    ['logOAuthError', () => logger.logOAuthError('id', axiosLikeError())],
+    ['logUploadError', () => logger.logUploadError('id', axiosLikeError(), { error: axiosLikeError() })],
+  ])('never writes request credentials to the console: %s', (_name, log) => {
+    log();
+    const printed = inspect(vi.mocked(console.error).mock.calls, { depth: 12 });
+    expect(printed).not.toContain('SECRET2');
+    expect(printed).not.toContain('SECRET3');
+    expect(printed).toContain('ERR_BAD_REQUEST');
+    expect(printed).toContain('status: 400');
   });
 
   it('logOAuthError logs the OAuth failure', () => {

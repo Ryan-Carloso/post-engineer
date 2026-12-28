@@ -13,7 +13,7 @@ export function SegmentedControl<T extends string>({
 }: {
   label: string;
   options: ReadonlyArray<{ value: T; label: string }>;
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
   tabs?: boolean;
 }) {

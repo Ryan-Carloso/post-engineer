@@ -49,6 +49,21 @@ export function metricsOperationSchemas({ success, object, anyObject, str }) {
         truncated: { type: 'boolean' },
       }),
     },
+    'GET /api/metrics/persona-series': {
+      query: [
+        { name: 'persona', required: true },
+        { name: 'period', required: true, enum: ['7d', '30d', 'custom'] },
+        { name: 'from', required: false },
+        { name: 'to', required: false },
+      ],
+      response: success({
+        period: { type: 'string', enum: ['7d', '30d', 'custom'] },
+        days: { type: 'array', items: str },
+        networks: { type: 'array', items: anyObject },
+        posts: { type: 'array', items: anyObject },
+        whop: anyObject,
+      }),
+    },
     'GET /api/metrics/retention-curve': {
       extraResponses: {
         403: 'YOUTUBE_ANALYTICS_SCOPE_MISSING or YOUTUBE_RECONNECT_REQUIRED: reconnect YouTube.',

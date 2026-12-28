@@ -7,6 +7,7 @@ import { AccountNotFoundError } from '@/lib/errors';
 import type { AccountProvider } from '@/lib/providers/registry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { cancelTokenAlarm, hasRefreshableToken, syncTokenAlarm } from '@/lib/dispatch/token-alarm';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 export type { AccountProvider };
 
@@ -255,6 +256,31 @@ export async function getSocialAccountTokens(
   }
 
   return { tokens: decryptTokens(encryptedTokensFrom(secret)), account };
+}
+
+export async function findProviderAccountIdByRowId(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  provider: AccountProvider,
+  rowId: string,
+): Promise<string | null> {
+  if (!isUuid(rowId)) return null;
+
+  const { data, error } = await supabase
+    .from('social_accounts')
+    .select('provider_account_id')
+    .eq('id', rowId)
+    .eq('user_id', userId)
+    .eq('provider', provider)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to get social account: ${error.message}`);
+  }
+
+  if (!data) return null;
+  const providerAccountId = (data as { provider_account_id: unknown }).provider_account_id;
+  return typeof providerAccountId === 'string' && providerAccountId !== '' ? providerAccountId : null;
 }
 
 export async function touchSocialAccount(

@@ -2,24 +2,22 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   PersonaSeriesResponseSchema,
   personaSeriesSearchParams,
-  type PersonaSeriesPeriod,
+  type PersonaSeriesQuery,
+  type PersonaSeriesRange,
   type PersonaSeriesResponse,
 } from '@/lib/contracts/persona-series';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
 export type PersonaSeriesFetchResult = PersonaSeriesResponse | { success: false; error: string };
 
-function personaSeriesUrl(personaId: string, period: PersonaSeriesPeriod): string {
-  const params = personaSeriesSearchParams({ personaId, period }).toString();
+function personaSeriesUrl(query: PersonaSeriesQuery): string {
+  const params = personaSeriesSearchParams(query).toString();
   return `/api/metrics/persona-series?${params}`;
 }
 
-async function fetchPersonaSeriesMetrics(
-  personaId: string,
-  period: PersonaSeriesPeriod,
-): Promise<PersonaSeriesFetchResult> {
+async function fetchPersonaSeriesMetrics(query: PersonaSeriesQuery): Promise<PersonaSeriesFetchResult> {
   try {
-    const response = await fetch(personaSeriesUrl(personaId, period), { signal: AbortSignal.timeout(15_000) });
+    const response = await fetch(personaSeriesUrl(query), { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
       notifyIfSessionExpired(response);
       return { success: false, error: `status ${response.status}` };
@@ -35,11 +33,11 @@ async function fetchPersonaSeriesMetrics(
 
 export function usePersonaSeriesQuery(
   personaId: string,
-  period: PersonaSeriesPeriod,
+  range: PersonaSeriesRange,
 ): UseQueryResult<PersonaSeriesFetchResult, Error> {
   return useQuery<PersonaSeriesFetchResult, Error>({
-    queryKey: ['persona-series', personaId, period],
-    queryFn: () => fetchPersonaSeriesMetrics(personaId, period),
+    queryKey: ['persona-series', personaId, range],
+    queryFn: () => fetchPersonaSeriesMetrics({ personaId, ...range }),
     staleTime: 60_000,
   });
 }

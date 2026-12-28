@@ -9,8 +9,8 @@ export const helpIndex: DocPage = {
     pt: 'Guias para usar o Post Engineer: primeiros passos e contas conectadas.',
     en: 'Guides for using Post Engineer: first steps and connected accounts.',
   },
-  updatedAt: '2026-12-24',
-  contentHash: '70f3b2faa97c1f7ffe1a4b433be5e0b57ccb3bbd5eee092b93dcf22a818272e2',
+  updatedAt: '2026-12-28',
+  contentHash: '2b3d0827087b7664e53794479a1d3e41f783016df240dfdfae41be6022bf08d2',
   blocks: [
     {
       kind: 'paragraph',
@@ -28,6 +28,11 @@ export const helpIndex: DocPage = {
       kind: 'link',
       href: { pt: '/help/conectar-contas', en: '/en/help/conectar-contas' },
       text: { pt: 'Conectar contas', en: 'Connect accounts' },
+    },
+    {
+      kind: 'link',
+      href: { pt: '/en/help', en: '/help' },
+      text: { pt: 'English version', en: 'Versão em português' },
     },
   ],
 };
