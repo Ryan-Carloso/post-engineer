@@ -109,6 +109,8 @@ def test_shadow_summary_is_published_only_after_the_scrub_step():
     publish = step("Publish Muse shadow to job summary")
     assert "steps.scrub.outcome == 'success'" in publish["if"]
     assert "steps.check.outputs.has_muse_key == 'true'" in publish["if"]
+    assert "steps.muse-shadow.outcome == 'success'" in publish["if"]
+    assert publish["continue-on-error"] is True
     assert "cat muse-shadow-review.md" in publish["run"]
 
 

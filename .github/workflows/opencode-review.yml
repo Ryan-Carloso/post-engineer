@@ -508,7 +508,8 @@ jobs:
           EOF
 
       - name: Publish Muse shadow to job summary
-        if: steps.check.outputs.has_muse_key == 'true' && steps.scrub.outcome == 'success'
+        continue-on-error: true
+        if: steps.check.outputs.has_muse_key == 'true' && steps.scrub.outcome == 'success' && steps.muse-shadow.outcome == 'success'
         run: |
           set -euo pipefail
           {
