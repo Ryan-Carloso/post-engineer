@@ -3,6 +3,7 @@ import {
   upsertSocialAccount,
   listSocialAccounts,
   getSocialAccountTokens,
+  findProviderAccountIdByRowId,
   getEncryptedTokensByIds,
   touchSocialAccount,
   deleteSocialAccount,
@@ -222,6 +223,38 @@ describe('social-accounts', () => {
         getSocialAccountTokens(mockSupabase as never, 'u1', 'instagram', 'ig-x')
       ).rejects.toThrow('Social account not found');
       expect(serviceFrom).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findProviderAccountIdByRowId', () => {
+    const ROW_ID = '640faaf8-ea2c-4799-a8a7-34d4745a4a44';
+
+    it('returns the provider account id of the owned row', async () => {
+      fromReturn.maybeSingle.mockResolvedValue({ data: { provider_account_id: 'pin-9' }, error: null });
+
+      await expect(
+        findProviderAccountIdByRowId(mockSupabase as never, 'u1', 'pinterest', ROW_ID)
+      ).resolves.toBe('pin-9');
+      expect(mockSupabase.from).toHaveBeenCalledWith('social_accounts');
+      expect(fromReturn.select).toHaveBeenCalledWith('provider_account_id');
+      expect(fromReturn.eq).toHaveBeenCalledWith('id', ROW_ID);
+      expect(fromReturn.eq).toHaveBeenCalledWith('user_id', 'u1');
+      expect(fromReturn.eq).toHaveBeenCalledWith('provider', 'pinterest');
+    });
+
+    it('returns null when no owned row matches', async () => {
+      fromReturn.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+      await expect(
+        findProviderAccountIdByRowId(mockSupabase as never, 'u1', 'pinterest', ROW_ID)
+      ).resolves.toBeNull();
+    });
+
+    it('returns null without querying when the value is not a UUID', async () => {
+      await expect(
+        findProviderAccountIdByRowId(mockSupabase as never, 'u1', 'pinterest', 'pin-9')
+      ).resolves.toBeNull();
+      expect(mockSupabase.from).not.toHaveBeenCalled();
     });
   });
 
