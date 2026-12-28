@@ -15,6 +15,7 @@ import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaPageError } from '../../persona/persona-form-parts';
 import { PersonaWhopSection } from '../../persona/persona-whop-section';
 import { PersonaMetricsPanel } from './persona-metrics-panel';
+import { PersonaCoverageWarning } from './persona-coverage-warning';
 
 export function PersonaKit({ personaId, openWhop = false }: { personaId: string; openWhop?: boolean }) {
   const personasQuery = usePersonaListQuery();
@@ -48,7 +49,8 @@ export function PersonaKit({ personaId, openWhop = false }: { personaId: string;
       <div data-testid="persona-kit">
         <DetailPage>
           <PersonaHeader persona={persona} />
-          <div className="mt-8">
+          <div className="mt-8 space-y-8">
+            <PersonaCoverageWarning key={`coverage-${personaId}`} personaId={personaId} />
             {openWhop ? (
               <Disclosure title={t('personaKit.whop')} testId="persona-whop" open>
                 <PersonaWhopSection key={personaId} personaId={personaId} />

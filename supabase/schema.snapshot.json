@@ -1219,6 +1219,12 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "comments_checked_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -2860,6 +2866,79 @@
             },
             "constraints": {
                 "whop_webhook_events_pkey": "PRIMARY KEY (webhook_id)"
+            }
+        },
+        "post_comment_notices": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "post_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "external_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "seen_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "new_count",
+                    "type": "integer",
+                    "default": "0",
+                    "notNull": true
+                },
+                {
+                    "name": "latest_comment_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+                "post_comment_notices_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "post_comment_notices_pkey": "PRIMARY KEY (id)",
+                "post_comment_notices_target_key": "UNIQUE (post_id, provider, external_id)",
+                "post_comment_notices_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
+                "post_comment_notices_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "post_comment_notices_new_count_check": "CHECK ((new_count >= 0))"
             }
         },
         "test_deploy_supabase": {

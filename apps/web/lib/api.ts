@@ -188,10 +188,11 @@ export function useUpdatePersonaMutation() {
   });
 }
 
-export function usePersonaListQuery() {
+export function usePersonaListQuery(enabled = true) {
   return useQuery<PersonaRecord[]>({
     queryKey: ['persona-list'],
     queryFn: fetchPersonaList,
+    enabled,
     staleTime: 30_000,
   });
 }

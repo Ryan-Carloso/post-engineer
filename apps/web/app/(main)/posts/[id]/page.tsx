@@ -14,6 +14,7 @@ import {
 } from '@/lib/api';
 import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
+import { PostCoverageWarning } from './post-coverage-warning';
 import {
   EMPTY_DAILY_METRICS,
   EMPTY_LIVE,
@@ -30,6 +31,7 @@ import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
+import { composerMediaKindForSlot } from '@/lib/coverage-warning';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
 import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
@@ -142,7 +144,8 @@ export default function PostDetailPage() {
           live={slotDetail.live}
           providers={slotDetail.schedule.providers}
           nativeAccounts={slotDetail.nativeAccounts}
-          personaId={personaId}
+          personaId={slotDetail.schedule.personaId}
+          pinterestBoardId={slotDetail.schedule.pinterestBoardId}
         />
       )}
     </DetailPage>
@@ -180,6 +183,7 @@ export const SlotDetail = ({
   providers = EMPTY_PROVIDERS,
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaId = null,
+  pinterestBoardId = null,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -195,6 +199,7 @@ export const SlotDetail = ({
   providers?: readonly string[];
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaId?: string | null;
+  pinterestBoardId?: string | null;
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -226,6 +231,14 @@ export const SlotDetail = ({
     deleteSlot.mutate(slot.id, { onSuccess: () => router.push('/posts') });
   };
 
+  const coverageNode = (
+    <PostCoverageWarning
+      personaId={personaId}
+      postProviders={providers}
+      mediaKind={composerMediaKindForSlot(slot.media)}
+      pinterestBoardId={pinterestBoardId}
+    />
+  );
   const mediaNode = slotMediaNode(slot, publishLinks);
   const dispatchNode = (
     <SlotDispatchNotice slotId={slot.id} dispatch={slot.dispatch} timezone={timezone} locale={locale} />
@@ -247,6 +260,7 @@ export const SlotDetail = ({
       <div className="mt-6 space-y-8" data-testid="detail-main-column">
         {dispatchNode}
         {(!editing || slot.status === 'expired') && failureNode}
+        {coverageNode}
         {mediaNode}
         {published && (hasLiveViews(live) || publishLinks.length === 1) && (
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
