@@ -72,7 +72,11 @@ describe('GET /api/pinterest/boards', () => {
     expect(body.success).toBe(false);
     expect(body.code).toBe('ACCOUNT_NOT_FOUND');
     expect(logger.error).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith(expect.anything(), expect.anything());
+    expect(logger.warn).toHaveBeenCalledWith('[GET /api/pinterest/boards] 404 Pinterest account not found.', {
+      account_id: 'nope',
+      code: 'ACCOUNT_NOT_FOUND',
+      route: 'GET /api/pinterest/boards',
+    });
     expect(fetchPinterestBoards).not.toHaveBeenCalled();
   });
 
