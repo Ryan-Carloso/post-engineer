@@ -31,6 +31,7 @@ export function PersonaField({
 }) {
   const { t } = useI18n();
   const empty = boundCount === 0;
+  const noPersonas = !loading && personas.length === 0;
 
   return (
     <Card as="section" data-testid="composer-persona">
@@ -63,6 +64,17 @@ export function PersonaField({
               {t('composer.retry')}
             </button>
           )}
+        </DashedNotice>
+      ) : null}
+      {noPersonas && !error ? (
+        <DashedNotice className="mt-2">
+          <p className="text-xs font-medium text-destructive">{t('composer.personaEmpty')}</p>
+          <Link
+            href="/personas"
+            className="mt-1 inline-block text-xs font-semibold text-accent underline"
+          >
+            {t('composer.personaCreateAction')}
+          </Link>
         </DashedNotice>
       ) : null}
       {empty ? (

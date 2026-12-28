@@ -115,4 +115,26 @@ describe('PersonaField', () => {
     renderField({ boundCount: null });
     expect(screen.queryByText('composer.personaNoBound')).not.toBeInTheDocument();
   });
+
+  it('offers to create a persona when the account has none', () => {
+    renderField({ personas: [], boundCount: null });
+    expect(screen.getByText('composer.personaEmpty')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'composer.personaCreateAction' })).toHaveAttribute(
+      'href',
+      '/personas',
+    );
+  });
+
+  it('shows no create-persona offer when personas exist', () => {
+    renderField();
+    expect(screen.queryByText('composer.personaEmpty')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'composer.personaCreateAction' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows no create-persona offer while personas are loading', () => {
+    renderField({ personas: [], loading: true, boundCount: null });
+    expect(screen.queryByText('composer.personaEmpty')).not.toBeInTheDocument();
+  });
 });

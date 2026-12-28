@@ -34,6 +34,7 @@ import {
   defaultPublishAt,
   mediaKindOf,
   mediaMaxBytes,
+  missingSubmissionIssues,
   providersForMedia,
   publishAtBounds,
   resolveMediaContentType,
@@ -63,6 +64,46 @@ type SubmitStatus =
   | { kind: 'done'; result: PublishResult };
 
 const subscribe = (): (() => void) => () => undefined;
+
+function resolveEmptyReason(
+  accountsCount: number,
+  boundAccounts: PersonaDefaultAccounts | null,
+  mediaKind: ComposerDraft['mediaKind'],
+): AccountsEmptyReason {
+  if (accountsCount === 0) return 'none';
+  if (boundAccounts !== null && totalBoundAccounts(boundAccounts) === 0) return 'persona';
+  return mediaKind === 'image' ? 'image' : 'disconnected';
+}
+
+function useMissingSubmissionIssues(
+  draft: ComposerDraft,
+  connectedAccountIds: Set<string>,
+  boundAccounts: PersonaDefaultAccounts | null,
+): ComposerIssue[] {
+  return useMemo(
+    () =>
+      missingSubmissionIssues(
+        { ...draft, accounts: pruneDisconnectedAccounts(draft.accounts, connectedAccountIds) },
+        { now: new Date(), boundAccounts },
+      ),
+    [draft, connectedAccountIds, boundAccounts],
+  );
+}
+
+function MissingIssuesHint({ issues }: { issues: ComposerIssue[] }) {
+  const { t } = useI18n();
+  if (issues.length === 0) return null;
+  return (
+    <div id="composer-submit-hint" data-testid="composer-submit-hint" className="mt-2 px-1">
+      <p className="text-xs font-semibold text-muted-foreground">{t('composer.submitMissingTitle')}</p>
+      <ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">
+        {issues.map((issue) => (
+          <li key={`${issue.field}-${issue.key}`}>{t(issue.key, issue.vars)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function PostComposer() {
   const { t } = useI18n();
@@ -115,14 +156,7 @@ export function PostComposer() {
     );
   }, [accounts, boundAccounts]);
 
-  const emptyReason: AccountsEmptyReason =
-    accounts.length === 0
-      ? 'none'
-      : boundAccounts !== null && totalBoundAccounts(boundAccounts) === 0
-        ? 'persona'
-        : draft.mediaKind === 'image'
-          ? 'image'
-          : 'disconnected';
+  const emptyReason = resolveEmptyReason(accounts.length, boundAccounts, draft.mediaKind);
 
   const pinterestAccountId = (draft.accounts.pinterest ?? [])[0] ?? null;
   const boardsQuery = usePinterestBoardsQuery(pinterestAccountId);
@@ -154,6 +188,7 @@ export function PostComposer() {
   }
 
   const busy = status.kind === 'uploading' || status.kind === 'publishing';
+  const missingIssues = useMissingSubmissionIssues(draft, connectedAccountIds, boundAccounts);
   const providers = selectedProviders(draft.accounts);
   const bounds = mounted
     ? publishAtBounds(new Date(), draft.timezone)
@@ -474,15 +509,19 @@ export function PostComposer() {
               </div>
             ) : null}
 
-            <Button
-              type="submit"
-              size="lg"
-              disabled={busy || (draft.personaId !== null && !personasReady)}
-              className="w-full"
-              data-testid="composer-submit"
-            >
-              {submitLabel}
-            </Button>
+            <div>
+              <Button
+                type="submit"
+                size="lg"
+                disabled={busy || missingIssues.length > 0}
+                aria-describedby={missingIssues.length > 0 ? 'composer-submit-hint' : undefined}
+                className="w-full"
+                data-testid="composer-submit"
+              >
+                {submitLabel}
+              </Button>
+              <MissingIssuesHint issues={missingIssues} />
+            </div>
           </aside>
         </form>
       )}
