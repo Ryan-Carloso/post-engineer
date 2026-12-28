@@ -142,6 +142,8 @@ export type PersonaSeriesResponse = z.infer<typeof PersonaSeriesResponseSchema>;
 const PersonaSeriesQueryParamsSchema = z.strictObject({
   persona: z.string(),
   period: z.string(),
+  from: z.string().optional(),
+  to: z.string().optional(),
 });
 
 export const getPersonaSeries = defineEndpoint({
