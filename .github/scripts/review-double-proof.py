@@ -20,6 +20,10 @@ from pathlib import Path
 FENCE_OPEN_RE = re.compile(r"^```[a-zA-Z0-9+#.\-]*\s*$")
 SEVERITY_RE = re.compile(r"^(CRITICAL|MAJOR|MINOR)\b", re.IGNORECASE)
 VERDICT_LINE_RE = re.compile(r"^\*{0,2}Verdict:\s*(APPROVE|REQUEST_CHANGES)\*{0,2}\s*$", re.MULTILINE)
+VERDICTISH_LINE_RE = re.compile(r"^\s*(?:[-*+]\s+)?\**Verdict\s*:", re.IGNORECASE)
+UNGROUNDED_REQUEST_CHANGES_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?\**Verdict\s*:.*\bREQUEST_CHANGES\b", re.IGNORECASE | re.MULTILINE
+)
 
 DEMOTION_NOTE = (
     "_Demoted to MINOR (sem prova dupla): a CRITICAL/MAJOR finding needs "
@@ -139,9 +143,7 @@ def recompute_verdict(tail: str, blocking: bool) -> str:
     verdict = "REQUEST_CHANGES" if blocking else "APPROVE"
     rewritten = VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
     cleaned = "\n".join(
-        line
-        for line in rewritten.splitlines()
-        if not re.match(r"(?i)^\s*\**Verdict\s*:", line)
+        line for line in rewritten.splitlines() if not VERDICTISH_LINE_RE.match(line)
     ).strip()
     return (cleaned + f"\n\nVerdict: {verdict}") if cleaned else f"Verdict: {verdict}"
 

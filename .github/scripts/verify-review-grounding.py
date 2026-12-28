@@ -51,7 +51,7 @@ FINDING_RE = re.compile(r"^###\s+((?:CRITICAL|MAJOR|MINOR)\s*:.*)$", re.IGNORECA
 LOCATION_LINE_RE = re.compile(r"^\*\*Location:\*\*\s*(.+?)\s*$")
 FENCE_OPEN_RE = re.compile(r"^```[a-zA-Z0-9+#.\-]*\s*$")
 SEVERITY_RE = re.compile(r"^(CRITICAL|MAJOR|MINOR)\b", re.IGNORECASE)
-TAIL_RE = re.compile(r"^(?:\*+)?(Verdict:|Refuted:|No material findings)", re.IGNORECASE)
+TAIL_RE = re.compile(r"^(?:[-*+]\s+)?(?:\*+)?(Verdict:|Refuted:|No material findings)", re.IGNORECASE)
 CORRECTION_SUFFIX_RE = re.compile(
     r"\s+(?:_\(line numbers corrected from \d+\)_|_Line numbers corrected from \d+\._)\s*$",
     re.IGNORECASE,
@@ -559,7 +559,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             print("unparseable findings format — treat as NOT reviewed")
             return 1
-        normalized = double_proof.verdict_approve(text) if re.search(r"(?im)^\s*\**Verdict\s*:\s*REQUEST_CHANGES\b", text) else text
+        normalized = double_proof.verdict_approve(text) if double_proof.UNGROUNDED_REQUEST_CHANGES_RE.search(text) else text
         dst.write_text(normalized, encoding="utf-8")
         print("no findings — published unchanged" if normalized is text else "no findings — ungrounded verdict normalized to APPROVE")
         return 0
