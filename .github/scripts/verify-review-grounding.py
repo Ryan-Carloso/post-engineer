@@ -27,9 +27,8 @@ This revision:
    derived from grounding, never copied from the model: a completed
    review with no grounded finding posts the unverified note above the
    Unverified section and ``Verdict: APPROVE`` (exit 0) — an ungrounded
-   finding must not make a reviewed PR look dirty. Only a review with
-   no parseable findings at all (model ignored the format) starts with
-   ``<!-- review-grounding: not-reviewed -->``, posts
+   finding must not make a reviewed PR look dirty. Only a review with no
+   parseable findings at all starts with the not-reviewed marker, posts
    ``Verdict: NOT REVIEWED`` and exits 1.
 
 5. Double proof (review-double-proof.py): a CRITICAL/MAJOR without a
@@ -560,8 +559,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             print("unparseable findings format — treat as NOT reviewed")
             return 1
-        dst.write_text(text, encoding="utf-8")
-        print("no findings — published unchanged")
+        normalized = double_proof.verdict_approve(text) if "REQUEST_CHANGES" in text else text
+        dst.write_text(normalized, encoding="utf-8")
+        print("no findings — published unchanged" if normalized is text else "no findings — ungrounded verdict normalized to APPROVE")
         return 0
 
     kept: list[str] = []
