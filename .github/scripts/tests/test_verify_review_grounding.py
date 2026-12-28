@@ -595,7 +595,17 @@ def test_all_unverified_noncanonical_verdict_line_becomes_approve(
         rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
         assert rc == 0
         assert published.rstrip().endswith("Verdict: APPROVE")
-        assert "\nVerdict: REQUEST_CHANGES" not in published
+        assert "REQUEST_CHANGES" not in published
+
+
+def test_grounded_review_bold_verdict_line_is_recomputed(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = GROUNDED_FINDING + "\n**Verdict: REQUEST_CHANGES**\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "REQUEST_CHANGES" not in published
 
 
 def test_model_approve_is_overridden_by_proven_critical(
