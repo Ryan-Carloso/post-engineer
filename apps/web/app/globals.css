@@ -343,6 +343,12 @@ input {
   outline-offset: 3px;
 }
 
+pre {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
