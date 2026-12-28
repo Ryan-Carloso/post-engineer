@@ -72,7 +72,7 @@ describe('GET /api/pinterest/boards', () => {
     expect(body.success).toBe(false);
     expect(body.code).toBe('ACCOUNT_NOT_FOUND');
     expect(logger.error).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.anything(), expect.anything());
     expect(fetchPinterestBoards).not.toHaveBeenCalled();
   });
 
