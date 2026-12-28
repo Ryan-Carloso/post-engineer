@@ -180,6 +180,25 @@ def test_heading_or_blockquote_verdict_is_normalized_without_findings(
 @pytest.mark.parametrize(
     "verdict_line",
     [
+        "Verdict: REQUEST CHANGES",
+        "Verdict: REQUESTED_CHANGES",
+        "### Verdict: REQUEST CHANGES",
+        "> Verdict: REQUESTED CHANGES",
+    ],
+)
+def test_spelled_out_blocking_verdict_is_normalized_without_findings(
+    verifier, repo, tmp_path, monkeypatch, capsys, verdict_line
+):
+    review = f"## OpenCode review — abc1234\n\nNothing material.\n\n{verdict_line}\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "CHANGES" not in published
+    assert "Verdict: APPROVE" in published
+
+
+@pytest.mark.parametrize(
+    "verdict_line",
+    [
         "### Verdict: REQUEST_CHANGES",
         "> Verdict: REQUEST_CHANGES",
     ],

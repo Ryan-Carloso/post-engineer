@@ -22,7 +22,7 @@ SEVERITY_RE = re.compile(r"^(CRITICAL|MAJOR|MINOR)\b", re.IGNORECASE)
 VERDICT_LINE_RE = re.compile(r"^\*{0,2}Verdict\*{0,2}\s*:\s*(APPROVE|REQUEST_CHANGES)\*{0,2}\s*$", re.MULTILINE)
 VERDICTISH_LINE_RE = re.compile(r"^\s*(?:#{1,6}\s+|>+\s+)?(?:[-*+]\s+)?[*_]*Verdict[*_]*\s*:", re.IGNORECASE)
 UNGROUNDED_REQUEST_CHANGES_RE = re.compile(
-    r"^\s*(?:#{1,6}\s+|>+\s+)?(?:[-*+]\s+)?[*_]*Verdict[*_]*\s*:.*\bREQUEST_CHANGES\b", re.IGNORECASE | re.MULTILINE
+    r"^\s*(?:#{1,6}\s+|>+\s+)?(?:[-*+]\s+)?[*_]*Verdict[*_]*\s*:.*\bREQUEST(?:[_ ]CHANGES|ED[_ ]CHANGES)\b", re.IGNORECASE | re.MULTILINE
 )
 
 DEMOTION_NOTE = (
