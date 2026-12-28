@@ -23,11 +23,14 @@ This revision:
 4. Never hides a finding. A matched finding stays in the main list; an
    unmatched one is posted in full under ``## Unverified findings`` with
    the cited location and a best-guess file (cleaned path, else a unique
-   basename match against ``--files``). When every finding is unverified,
-   or the model ignored the ``### SEVERITY:`` format, the output starts
-   with ``<!-- review-grounding: not-reviewed -->`` and exits 1 — a fully
-   unverified review must not look like a clean pass. A review stating
-   there is nothing to report is published unchanged and exits 0.
+   basename match against ``--files``). The posted Verdict line is
+   derived from grounding, never copied from the model: a completed
+   review with no grounded finding posts the unverified note above the
+   Unverified section and ``Verdict: APPROVE`` (exit 0) — an ungrounded
+   finding must not make a reviewed PR look dirty. Only a review with
+   no parseable findings at all (model ignored the format) starts with
+   ``<!-- review-grounding: not-reviewed -->``, posts
+   ``Verdict: NOT REVIEWED`` and exits 1.
 
 5. Double proof (review-double-proof.py): a CRITICAL/MAJOR without a
    second, distinct verbatim quote of the callee/contract definition is
@@ -549,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
                 dst,
                 "**Review format error:** the model produced finding-like content "
                 "that was not in the required `### SEVERITY:` format. "
-                "Treat this PR as NOT reviewed.\n\n"
+                "Treat this PR as NOT reviewed.\n\nVerdict: NOT REVIEWED\n\n"
                 f"{UNVERIFIED_SECTION_HEADING}\n\n"
                 "The model did not use `### SEVERITY:`, so the location could not "
                 "be matched. The text below is the model output, unchanged.\n\n"
@@ -588,18 +591,15 @@ def main(argv: list[str] | None = None) -> int:
         parts.append("\n\n".join(kept))
     else:
         parts.append(
-            f"**No finding could be grounded** ({len(findings)} produced, all failed "
-            "verification — see below). Treat this PR as NOT reviewed rather than clean."
+            f"**{len(unverified)} unverified finding(s) were produced but none could be grounded — see Unverified section.**"
         )
     if unverified:
         parts.append(render_unverified(unverified))
     if tail.strip():
-        parts.append(double_proof.recompute_verdict(tail.strip(), proven > 0) if kept else tail.strip())
+        parts.append(double_proof.recompute_verdict(tail.strip(), proven > 0) if kept else double_proof.verdict_approve(tail.strip()))
+    elif not kept:
+        parts.append("Verdict: APPROVE")
     body = double_proof.with_flag("\n\n".join(parts), proven) + "\n"
-    if not kept:
-        _write_not_reviewed(dst, body)
-        print(f"0 of {len(findings)} findings survived — treat as NOT reviewed")
-        return 1
     dst.write_text(body, encoding="utf-8")
     print(f"{len(kept)} of {len(findings)} findings survived")
     return 0

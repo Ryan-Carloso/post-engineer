@@ -107,15 +107,18 @@ def test_wrong_line_numbers_are_reanchored(
             assert "corrected" not in line
 
 
-def test_quote_missing_from_file_is_not_a_clean_pass(
+def test_quote_missing_from_file_posts_approve_with_unverified_note(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
     review = GROUNDED_FINDING.replace("return 42;", "return 99;")
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
-    assert rc == 1
-    assert published.startswith(verifier.NOT_REVIEWED_MARKER)
-    assert "Treat this PR as NOT reviewed" in published
-    assert "No finding could be grounded" in published
+    assert rc == 0
+    assert verifier.NOT_REVIEWED_MARKER not in published
+    assert (
+        "1 unverified finding(s) were produced but none could be grounded"
+        in published
+    )
+    assert "Verdict: APPROVE" in published
     assert verifier.UNVERIFIED_SECTION_HEADING in published
     assert "MINOR: magic number" in published
     assert "**Location:** apps/web/lib/thing.ts:2\n" in published
@@ -171,6 +174,7 @@ def test_unparseable_findings_format_is_not_published(
     assert rc == 1
     assert published.startswith(verifier.NOT_REVIEWED_MARKER)
     assert "Review format error" in published
+    assert "Verdict: NOT REVIEWED" in published
     assert "Treat this PR as NOT reviewed" in published
     assert verifier.UNVERIFIED_SECTION_HEADING in published
     assert "## MAJOR: SQL injection" in published
@@ -209,9 +213,10 @@ def test_non_utf8_review_does_not_crash(verifier, repo, tmp_path, monkeypatch, c
     rc, published, _ = run_main(
         verifier, monkeypatch, capsys, b"### MINOR: x\n\xff\xfe invalid\n", tmp_path
     )
-    assert rc == 1
+    assert rc == 0
     assert isinstance(published, str)
-    assert published.startswith(verifier.NOT_REVIEWED_MARKER)
+    assert verifier.NOT_REVIEWED_MARKER not in published
+    assert "Verdict: APPROVE" in published
     assert verifier.UNVERIFIED_SECTION_HEADING in published
     assert "### MINOR: x" in published
 
@@ -295,13 +300,16 @@ def test_pr224_heading_reanchors_onto_line_206(verifier, tmp_path, monkeypatch, 
     assert "Looking at the PR diff" not in published
 
 
-def test_path_traversal_is_not_a_clean_pass(verifier, tmp_path, monkeypatch, capsys):
+def test_path_traversal_finding_posts_approve_with_unverified_note(
+    verifier, tmp_path, monkeypatch, capsys
+):
     monkeypatch.chdir(tmp_path)
     review = "### MINOR: x\n**Location:** ../etc/passwd:1\n```\nroot\n```\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
-    assert rc == 1
+    assert rc == 0
     assert "escapes checkout" in published
-    assert published.startswith(verifier.NOT_REVIEWED_MARKER)
+    assert verifier.NOT_REVIEWED_MARKER not in published
+    assert "Verdict: APPROVE" in published
     assert verifier.UNVERIFIED_SECTION_HEADING in published
     assert "**Location:** ../etc/passwd:1" in published
     assert "```\nroot\n```" in published
@@ -387,7 +395,7 @@ def test_basename_guess_stays_unverified_when_the_quote_is_absent(
         tmp_path,
         extra_args=["--files", str(files)],
     )
-    assert rc == 1
+    assert rc == 0
     assert verifier.UNVERIFIED_SECTION_HEADING in published
     assert "**Location:** thing.ts:9" in published
     assert "**Location:** apps/web/lib/thing.ts" not in published
@@ -417,7 +425,7 @@ def test_ambiguous_basename_is_not_a_guess(
         tmp_path,
         extra_args=["--files", str(files)],
     )
-    assert rc == 1
+    assert rc == 0
     assert verifier.UNVERIFIED_SECTION_HEADING in published
     assert "**Location:** thing.ts:2" in published
     assert "Best guess: none. More than one changed file shares that basename." in published
@@ -562,13 +570,30 @@ def test_repeated_call_site_quote_is_not_double_proof(
     assert "Verdict: APPROVE" in published
 
 
-def test_all_unverified_review_keeps_the_model_verdict(
+def test_all_unverified_review_verdict_becomes_approve(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
     review = GROUNDED_FINDING.replace("return 42;", "return 99;") + "\nVerdict: REQUEST_CHANGES\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
-    assert rc == 1
-    assert published.startswith(verifier.NOT_REVIEWED_MARKER)
+    assert rc == 0
+    assert verifier.NOT_REVIEWED_MARKER not in published
+    assert (
+        "1 unverified finding(s) were produced but none could be grounded"
+        in published
+    )
+    assert verifier.UNVERIFIED_SECTION_HEADING in published
+    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" not in published
+
+
+def test_model_approve_is_overridden_by_proven_critical(
+    verifier, repo_with_callee, tmp_path, monkeypatch, capsys
+):
+    review = DOUBLE_PROOF_FINDING.replace(
+        "Verdict: REQUEST_CHANGES", "Verdict: APPROVE"
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
     assert "Verdict: REQUEST_CHANGES" in published
     assert "Verdict: APPROVE" not in published
 

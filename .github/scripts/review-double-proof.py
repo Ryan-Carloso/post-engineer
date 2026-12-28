@@ -137,6 +137,15 @@ def recompute_verdict(tail: str, blocking: bool) -> str:
     return VERDICT_LINE_RE.sub(f"Verdict: {verdict}", tail)
 
 
+def verdict_approve(tail: str) -> str:
+    """Force the tail's Verdict line to APPROVE, appending one when the
+    model left none: nothing was grounded, so nothing may block."""
+    rewritten = recompute_verdict(tail, False)
+    if "Verdict:" in rewritten:
+        return rewritten
+    return rewritten + "\n\nVerdict: APPROVE"
+
+
 def proven_flag(count: int) -> str:
     """The advisory flag heading the posted comment, or "" when no
     CRITICAL/MAJOR carried double proof. The review never blocks merge
