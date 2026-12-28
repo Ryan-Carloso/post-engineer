@@ -54,7 +54,7 @@ function renderBlock(block: DocBlock, locale: DocLocale, key: string) {
     return (
       <pre
         key={key}
-        className="mt-4 overflow-x-auto rounded-xl bg-surface p-4 text-sm leading-relaxed text-ink"
+        className="mt-4 max-w-full overflow-x-auto rounded-xl bg-surface p-4 text-sm leading-relaxed wrap-break-word whitespace-pre-wrap text-ink"
       >
         <code>{block.code}</code>
       </pre>

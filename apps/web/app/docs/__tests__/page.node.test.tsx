@@ -28,6 +28,16 @@ describe('app/docs — server-rendered docs pages', () => {
     expect(markup).toContain('publish_video');
   });
 
+  it('renders mcp code blocks so long lines wrap and never clip outside the block', async () => {
+    const element = await DocSlugPage({ params: Promise.resolve({ slug: 'mcp' }) });
+    const markup = renderToStaticMarkup(element);
+    const pre = markup.match(/<pre[^>]*>/)?.[0] ?? '';
+    expect(pre).toContain('overflow-x-auto');
+    expect(pre).toContain('whitespace-pre-wrap');
+    expect(pre).toContain('wrap-break-word');
+    expect(pre).toContain('max-w-full');
+  });
+
   it('statically generates every docs slug', () => {
     expect(generateStaticParams()).toEqual([
       { slug: 'mcp' },
