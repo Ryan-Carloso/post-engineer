@@ -99,25 +99,10 @@ function docIndexLink(page: DocPage, locale: DocLocale): { href: string; label: 
   return { href: '/help', label: 'Ajuda' };
 }
 
-function helpAlternateLink(page: DocPage, locale: DocLocale): { href: string; label: string } | null {
-  if (page.section !== 'help') return null;
-  const suffix = page.slug === null ? '' : `/${page.slug}`;
-  if (locale === 'en') return { href: `/help${suffix}`, label: 'Versão em português' };
-  return { href: `/en/help${suffix}`, label: 'English version' };
-}
-
 export default function DocArticle({ page, locale }: { page: DocPage; locale: DocLocale }) {
   const { href: indexPath, label: indexLabel } = docIndexLink(page, locale);
-  const alternate = helpAlternateLink(page, locale);
   return (
     <div>
-      {alternate !== null && (
-        <p className="mb-4 text-sm">
-          <Link href={alternate.href} className="font-medium text-brand hover:underline">
-            {alternate.label}
-          </Link>
-        </p>
-      )}
       {page.slug !== null && (
         <Link href={indexPath} className="text-sm text-muted-text hover:text-ink">
           ← {indexLabel}
