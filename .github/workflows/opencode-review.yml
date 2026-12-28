@@ -12,11 +12,12 @@ env:
   REVIEW_PRIMARY_MODEL: opencode-go/iceman-contributor-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
   REVIEW_GROQ_MODELS: groq/moonshotai/kimi-k2-instruct-0905
+  REVIEW_MUSE_MODEL: muse-ember-1.1
 
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: write
@@ -35,6 +36,7 @@ jobs:
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
         run: |
           set -euo pipefail
           if [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
@@ -64,23 +66,43 @@ jobs:
           else
             echo "has_groq_key=true" >> "$GITHUB_OUTPUT"
           fi
+          if [ -z "${MUSE_AUTH_JSON:-}" ]; then
+            echo "has_muse_key=false" >> "$GITHUB_OUTPUT"
+            echo "MUSE_AUTH_JSON secret is not set. Add the Muse subscription auth.json content in repo Settings > Secrets and variables > Actions to enable the Muse shadow review; the OpenCode review will run unchanged."
+          else
+            echo "has_muse_key=true" >> "$GITHUB_OUTPUT"
+          fi
           echo "has_key=true" >> "$GITHUB_OUTPUT"
           if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ] && [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "No paid provider key is set. Review will use free models only."
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_groq_key == 'true'
+        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_groq_key == 'true' || steps.check.outputs.has_muse_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
         run: |
           set -euo pipefail
           if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "::add-mask::${OPENCODE_GO_API_KEY}"
+          fi
+          if [ -n "${MUSE_AUTH_JSON:-}" ]; then
+            python3 - <<'PYEOF'
+          import json, os
+          try:
+              meta = json.loads(os.environ["MUSE_AUTH_JSON"]).get("providers", {}).get("meta", {})
+          except Exception:
+              meta = {}
+          for field in ("access_token", "api_key"):
+              value = meta.get(field)
+              if value:
+                  print(f"::add-mask::{value}")
+          PYEOF
           fi
           if [ -n "${GROQ_API_KEY:-}" ]; then
             echo "::add-mask::${GROQ_API_KEY}"
@@ -110,6 +132,41 @@ jobs:
       - name: Verify OpenCode install
         if: steps.check.outputs.has_key == 'true'
         run: opencode --version
+
+      - name: Install Muse (launcher, subscription mode)
+        if: steps.check.outputs.has_muse_key == 'true'
+        env:
+          MUSE_NO_AUTO_UPDATE: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/muse-bin"
+          curl -fsSL "https://api.meta.ai/muse-launcher.sh" -o "$RUNNER_TEMP/muse-bin/muse"
+          chmod +x "$RUNNER_TEMP/muse-bin/muse"
+          MUSE_LAUNCHER_INSTALL=1 "$RUNNER_TEMP/muse-bin/muse" --version
+          echo "$RUNNER_TEMP/muse-bin" >> "$GITHUB_PATH"
+          echo "MUSE_NO_AUTO_UPDATE=1" >> "$GITHUB_ENV"
+          echo "Installed Muse via the official launcher; subscription mode comes from the restored auth.json (see next step)."
+
+      - name: Restore Muse subscription auth
+        if: steps.check.outputs.has_muse_key == 'true'
+        env:
+          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import json, os
+          from pathlib import Path
+          doc = json.loads(os.environ["MUSE_AUTH_JSON"])
+          meta = doc.get("providers", {}).get("meta", {})
+          if not meta.get("access_token"):
+              raise SystemExit("MUSE_AUTH_JSON has no providers.meta.access_token; paste the full Muse subscription auth.json content")
+          dest_dir = Path.home() / ".config" / "muse"
+          dest_dir.mkdir(parents=True, exist_ok=True)
+          dest = dest_dir / "auth.json"
+          dest.write_text(json.dumps(doc))
+          dest.chmod(0o600)
+          print("restored Muse subscription auth.json; contents not printed")
+          EOF
 
       - name: Configure review providers
         if: steps.check.outputs.has_key == 'true'
@@ -371,6 +428,19 @@ jobs:
           set -e
           echo "status=$status" >> "$GITHUB_OUTPUT"
 
+      - name: Run Muse shadow review (advisory, not posted)
+        id: muse-shadow
+        continue-on-error: true
+        if: steps.check.outputs.has_muse_key == 'true' && steps.check.outputs.has_key == 'true'
+        run: |
+          set -euo pipefail
+          .github/scripts/review-muse-shadow.sh "$REVIEW_MUSE_MODEL" pr.diff pr-context.md .github/review/review-checklist.md
+          {
+            echo "## Muse shadow review — ${REVIEW_MUSE_MODEL} (advisory only, not posted, does not replace the review above)"
+            echo ""
+            cat muse-shadow-review.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Scrub secrets from review output
         id: scrub
         if: always() && steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
@@ -380,10 +450,12 @@ jobs:
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
         run: |
           set -euo pipefail
           python3 - <<'EOF'
           import glob
+          import json
           import os
           files = (
               "review.verified.md",
@@ -416,6 +488,26 @@ jobs:
                   print(f"scrubbed secret occurrence from {path}")
               else:
                   print(f"no secret material found in {path}")
+          muse_secrets = []
+          raw_auth = os.environ.get("MUSE_AUTH_JSON", "")
+          if raw_auth:
+              try:
+                  muse_meta = json.loads(raw_auth).get("providers", {}).get("meta", {})
+              except Exception:
+                  muse_meta = {}
+              muse_secrets = [v for v in (muse_meta.get("access_token"), muse_meta.get("api_key")) if v]
+          for path in sorted(glob.glob("muse-shadow-*")):
+              if not os.path.isfile(path):
+                  continue
+              text = open(path, encoding="utf-8").read()
+              scrubbed = False
+              for key in muse_secrets:
+                  if key and key in text:
+                      text = text.replace(key, "***REDACTED***")
+                      scrubbed = True
+              if scrubbed:
+                  open(path, "w", encoding="utf-8").write(text)
+                  print(f"scrubbed Muse secret occurrence from {path}")
           EOF
 
       - name: Upload review artifacts
@@ -435,6 +527,8 @@ jobs:
             attempt-*.stderr.txt
             chunk-*.md
             chunk-*.stderr.txt
+            muse-shadow-*.md
+            muse-shadow-*.stderr.txt
 
       - name: Post review as a new PR comment
         if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
