@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { DOC_PAGES, docLocales, docPath } from '@/lib/docs/registry';
-import { LEGAL_UPDATED_AT, PUBLIC_PAGES, SITE_URL } from '@/lib/seo';
+import { LEGAL_UPDATED_AT, SITE_URL } from '@/lib/seo';
+import { PUBLIC_PAGES } from '@/lib/seo-pages';
 
 const LEGAL_PAGES = ['/privacy', '/terms'];
 

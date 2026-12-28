@@ -9,6 +9,7 @@ import {
   defaultPublishAt,
   mediaKindOf,
   mediaMaxBytes,
+  missingSubmissionIssues,
   parseTags,
   providersForMedia,
   publishAtBounds,
@@ -284,7 +285,7 @@ describe('post-composer compose', () => {
   });
 
   it('falls back to UTC when the browser timezone is missing or unreadable', () => {
-    const original = Intl.DateTimeFormat;
+    const original = Intl;
     vi.stubGlobal(
       'Intl',
       Object.assign(Object.create(Intl), {
@@ -489,5 +490,41 @@ describe('post-composer compose text-only Blogger', () => {
         vars: { providers: 'blogger' },
       });
     }
+  });
+
+  describe('missingSubmissionIssues', () => {
+    it('returns no issues for a complete draft', () => {
+      expect(missingSubmissionIssues(draft(), { now: NOW, boundAccounts: null })).toEqual([]);
+    });
+
+    it('returns the buildSubmission issues for an empty draft', () => {
+      const empty = createDraft('Europe/Lisbon');
+      const issues = missingSubmissionIssues(empty, { now: NOW, boundAccounts: null });
+      expect(issues.map((issue) => issue.key)).toEqual([
+        'composer.validationMedia',
+        'composer.validationPersona',
+        'composer.validationTitle',
+        'composer.validationDescription',
+        'composer.validationSchedule',
+      ]);
+      const submission = buildSubmission(empty, { now: NOW, boundAccounts: null });
+      expect(submission.ok).toBe(false);
+      if (!submission.ok) expect(issues).toEqual(submission.issues);
+    });
+
+    it('includes the accounts issue when media is chosen but no account is', () => {
+      const issues = missingSubmissionIssues(draft({ accounts: {} }), {
+        now: NOW,
+        boundAccounts: null,
+      });
+      expect(issues).toContainEqual({ field: 'accounts', key: 'composer.validationAccounts' });
+    });
+
+    it('shrinks as the draft is filled in', () => {
+      const partial = draft({ title: '', description: '' });
+      expect(
+        missingSubmissionIssues(partial, { now: NOW, boundAccounts: null }).map((issue) => issue.field),
+      ).toEqual(['title', 'description']);
+    });
   });
 });

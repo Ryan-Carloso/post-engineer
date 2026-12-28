@@ -587,7 +587,7 @@ jobs:
             echo "Advisory: review grounding exited ${STEPS_GROUNDING_OUTPUTS_STATUS}. The LLM review is advisory; this does not fail the job." >&2
           fi
           if [ -f review.verified.md ] && head -n 1 review.verified.md | grep -q 'review-grounding: not-reviewed'; then
-            echo "Advisory: review-grounding: not-reviewed — grounding could not match any finding, so treat this PR as NOT reviewed. The LLM review is advisory; this does not fail the job." >&2
+            echo "Advisory: review-grounding: not-reviewed — the review output was not in the required format, so treat this PR as NOT reviewed. The LLM review is advisory; this does not fail the job." >&2
           fi
           if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
             echo "Advisory: no verified review was produced. The LLM review is advisory; this does not fail the job." >&2
