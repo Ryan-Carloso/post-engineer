@@ -7,6 +7,13 @@ export const login = {
   passwordButton: 'Entrar com email',
   passwordPending: 'Entrando…',
   passwordError: 'Não foi possível entrar. Confira o email e a senha e tente de novo.',
+  forgotPassword: 'Esqueceu sua senha?',
+  resetIntro: 'Digite seu email e enviaremos um link para criar uma nova senha.',
+  resetButton: 'Enviar link de redefinição',
+  resetPending: 'Enviando…',
+  resetSent: 'Confira seu email para abrir o link de redefinição. Ele pode demorar alguns minutos para chegar.',
+  resetError: 'Não foi possível enviar o email de redefinição. Confira o email e tente de novo.',
+  backToSignIn: 'Voltar para o login',
   otherMethodsToggle: 'Outras formas de login',
   redirecting: 'Redirecionando…',
   oauthRedirectDebug: 'Redirect do login',
@@ -15,6 +22,22 @@ export const login = {
   authError: 'Não foi possível entrar. Tenta de novo.',
   agreePrefix: 'Ao continuar, você concorda com os nossos',
   agreeAnd: 'e',
+} as const;
+
+export const resetPassword = {
+  title: 'Criar uma nova senha',
+  newPasswordLabel: 'Nova senha',
+  confirmLabel: 'Confirmar nova senha',
+  button: 'Salvar nova senha',
+  pending: 'Salvando…',
+  mismatch: 'As senhas não coincidem.',
+  error: 'Não foi possível salvar a nova senha. O link de redefinição pode ter expirado — peça um novo.',
+  expiredTitle: 'Este link de redefinição não é mais válido',
+  expiredBody: 'Peça um novo link de redefinição na página de login.',
+  checkFailedTitle: 'Não foi possível verificar este link de redefinição',
+  checkFailedBody: 'Algo deu errado ao verificar o link. Tente de novo — se continuar falhando, peça um novo link de redefinição na página de login.',
+  retryButton: 'Tentar de novo',
+  backToLogin: 'Voltar para o login',
 } as const;
 
 export const oauth = {

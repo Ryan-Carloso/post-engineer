@@ -13,8 +13,12 @@ vi.mock('next/image', () => ({
 const mockSignInWithOAuth = vi.fn();
 const mockSignInWithPassword = vi.fn();
 const mockSignUp = vi.fn();
+const mockGetSession = vi.fn();
+const mockOnAuthStateChange = vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }));
 const mockPush = vi.fn();
+const mockReplace = vi.fn();
 const mockRefresh = vi.fn();
+const mockFetch = vi.fn();
 
 vi.mock('@/lib/supabase/client', () => ({
   createSupabaseClient: () => ({
@@ -22,6 +26,8 @@ vi.mock('@/lib/supabase/client', () => ({
       signInWithOAuth: mockSignInWithOAuth,
       signInWithPassword: mockSignInWithPassword,
       signUp: mockSignUp,
+      getSession: mockGetSession,
+      onAuthStateChange: mockOnAuthStateChange,
     },
   }),
 }));
@@ -46,7 +52,7 @@ vi.mock('next/navigation', () => ({
     if (mockNextParam !== null) params.set('next', mockNextParam);
     return params;
   },
-  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, refresh: mockRefresh }),
 }));
 
 import Login from '../page';
@@ -68,6 +74,9 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', '');
   mockSignInWithOAuth.mockResolvedValue({ error: null });
   mockSignInWithPassword.mockResolvedValue({ error: null });
+  mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
+  mockFetch.mockResolvedValue({ ok: true, status: 200 });
+  vi.stubGlobal('fetch', mockFetch);
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
@@ -433,5 +442,65 @@ describe('app/login/page — password login', () => {
     fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: 'secret' } });
     fireEvent.click(screen.getByRole('button', { name: 'login.passwordButton' }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/'));
+  });
+});
+
+describe('app/login/page — signed-in redirect', () => {
+  it('redirects a signed-in visitor to the dashboard instead of showing the form', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
+    render(<Login />, { wrapper: createWrapper() });
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  });
+
+  it('redirects a signed-in visitor to a safe next path', async () => {
+    mockNextParam = '/oauth/authorize?x=1';
+    mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
+    render(<Login />, { wrapper: createWrapper() });
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/oauth/authorize?x=1'));
+  });
+
+  it('does not redirect a signed-out visitor', async () => {
+    render(<Login />, { wrapper: createWrapper() });
+    await waitFor(() => expect(mockGetSession).toHaveBeenCalled());
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByText('login.title')).toBeInTheDocument();
+  });
+});
+
+describe('app/login/page — forgot password', () => {
+  it('shows a forgot-password action on the email form', () => {
+    render(<Login />, { wrapper: createWrapper() });
+    expect(screen.getByRole('button', { name: 'login.forgotPassword' })).toBeInTheDocument();
+  });
+
+  it('requests a reset email and confirms it was sent', async () => {
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByRole('button', { name: 'login.forgotPassword' }));
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.resetButton' }));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/auth/reset-password');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ email: 'ada@example.com' });
+    expect(await screen.findByText('login.resetSent')).toBeInTheDocument();
+    expect(mockSignInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('shows an error and stays on the reset form when the request fails', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByRole('button', { name: 'login.forgotPassword' }));
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.resetButton' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('login.resetError');
+    expect(screen.queryByText('login.resetSent')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the sign-in form from the reset form', async () => {
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByRole('button', { name: 'login.forgotPassword' }));
+    fireEvent.click(screen.getByRole('button', { name: 'login.backToSignIn' }));
+    expect(await screen.findByRole('button', { name: 'login.passwordButton' })).toBeInTheDocument();
   });
 });
