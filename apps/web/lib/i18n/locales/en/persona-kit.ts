@@ -1,8 +1,12 @@
 export const personaKitStrings = {
   personaKit: {
     back: 'Channels',
+    saved: 'Changes saved.',
     notFound: 'Persona not found.',
+    edit: 'Edit',
+    viewResults: 'View results',
     otherNetworks: 'Other networks ({count})',
+    profile: 'Profile',
     results: 'Results',
     metricLabel: 'Metric',
     periodLabel: 'Period',
@@ -22,5 +26,6 @@ export const personaKitStrings = {
     coverageTitle: 'Network coverage',
     coverageIdle: 'Nothing went out in the last 7 days on: {networks}',
     coverageNoBoard: 'no board',
+    unsaved: 'You have unsaved changes',
   },
 };
