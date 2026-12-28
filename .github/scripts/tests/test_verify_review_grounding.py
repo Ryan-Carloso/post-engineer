@@ -158,6 +158,43 @@ Verdict: APPROVE
     assert "no findings" in out
 
 
+@pytest.mark.parametrize(
+    "verdict_line",
+    [
+        "### Verdict: REQUEST_CHANGES",
+        "> Verdict: REQUEST_CHANGES",
+        "## Verdict: REQUEST_CHANGES",
+        "> - Verdict: REQUEST_CHANGES",
+    ],
+)
+def test_heading_or_blockquote_verdict_is_normalized_without_findings(
+    verifier, repo, tmp_path, monkeypatch, capsys, verdict_line
+):
+    review = f"## OpenCode review — abc1234\n\nNothing material.\n\n{verdict_line}\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "REQUEST_CHANGES" not in published
+    assert "Verdict: APPROVE" in published
+
+
+@pytest.mark.parametrize(
+    "verdict_line",
+    [
+        "### Verdict: REQUEST_CHANGES",
+        "> Verdict: REQUEST_CHANGES",
+    ],
+)
+def test_heading_or_blockquote_verdict_tail_is_recomputed_with_findings(
+    verifier, repo, tmp_path, monkeypatch, capsys, verdict_line
+):
+    review = GROUNDED_FINDING + f"\n{verdict_line}\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "### MINOR: magic number" in published
+    assert "REQUEST_CHANGES" not in published
+    assert "Verdict: APPROVE" in published
+
+
 def test_unparseable_findings_format_is_not_published(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
