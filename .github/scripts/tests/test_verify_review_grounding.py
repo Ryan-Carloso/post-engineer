@@ -666,6 +666,22 @@ def test_bullet_prefixed_verdict_lines_are_derived_not_copied(
     assert "REQUEST_CHANGES" not in published
 
 
+def test_star_wrapped_verdict_token_is_derived_not_copied(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = "Prose only, wrapped verdict token.\n\n**Verdict**: REQUEST_CHANGES\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "REQUEST_CHANGES" not in published
+
+    review = GROUNDED_FINDING + "\n**Verdict**: REQUEST_CHANGES\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "REQUEST_CHANGES" not in published
+
+
 def test_triple_star_verdict_line_is_routed_to_the_tail(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
