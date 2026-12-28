@@ -56,6 +56,11 @@ function latestByProvider(series: readonly TargetSeries[]): Map<SocialProvider, 
   return latest;
 }
 
+function reportedByProvider(series: readonly TargetSeries[]): Array<[SocialProvider, string | null]> {
+  return [...latestByProvider(series.filter((entry) => entry.provisional !== true))]
+    .filter(([, latest]) => latest !== null);
+}
+
 function addNullable(total: number | null, value: number | null): number | null {
   if (value === null) return total;
   return (total ?? 0) + value;
@@ -120,7 +125,10 @@ export function aggregatePersonaSeries(
 
   for (const entry of series) accumulateEntry(entry, days, inWindow, byProvider, postViews);
 
-  const dataThrough = latestByProvider(series);
+  const dataThrough = new Map([
+    ...latestByProvider(series.filter((entry) => entry.provisional === true)),
+    ...reportedByProvider(series),
+  ]);
   const expected = new Set(expectedProviders);
   const networks: PersonaSeriesNetworkView[] = [];
   for (const [provider, values] of byProvider) {

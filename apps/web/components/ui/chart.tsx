@@ -110,6 +110,7 @@ const ChartTooltipContent = React.forwardRef<
       indicator?: "line" | "dot" | "dashed"
       nameKey?: string
       labelKey?: string
+      emptyValueLabel?: string
     }
 >(
   (
@@ -127,6 +128,7 @@ const ChartTooltipContent = React.forwardRef<
       color,
       nameKey,
       labelKey,
+      emptyValueLabel,
     },
     ref
   ) => {
@@ -244,6 +246,9 @@ const ChartTooltipContent = React.forwardRef<
                             {item.value.toLocaleString()}
                           </span>
                         )}
+                        {item.value === null && emptyValueLabel ? (
+                          <span className="pl-3 text-muted-foreground">{emptyValueLabel}</span>
+                        ) : null}
                       </div>
                     </>
                   )}

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import type { ReactNode } from 'react';
 
@@ -34,6 +34,7 @@ function show(series: PersonaChartSeries[] = SERIES): void {
       series={series}
       dayLabel={(date) => `day ${date}`}
       formatNumber={(value) => `#${value}`}
+      noDayData="no data yet"
     />,
   );
 }
@@ -58,6 +59,15 @@ describe('PersonaMetricsChart', () => {
     expect(dots).toHaveLength(2);
     expect((dots[0] as HTMLElement).style.backgroundColor).toBe('rgb(255, 0, 51)');
     expect((dots[1] as HTMLElement).style.backgroundColor).toBe('rgb(103, 65, 255)');
+  });
+
+  it('says a day has no data instead of showing nothing for it', () => {
+    show([SERIES[0]]);
+    const chart = screen.getByTestId('persona-metrics-chart').querySelector('.recharts-wrapper');
+    if (chart === null) throw new Error('chart not rendered');
+    fireEvent.mouseMove(chart, { clientX: 316, clientY: 100 });
+    expect(screen.getAllByText('day 2026-12-25').length).toBeGreaterThan(0);
+    expect(screen.getByText('no data yet')).toBeInTheDocument();
   });
 
   it('renders an empty legend when there are no series', () => {

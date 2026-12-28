@@ -41,9 +41,10 @@ interface PersonaMetricsChartProps {
   series: PersonaChartSeries[];
   dayLabel: (date: string) => string;
   formatNumber: (value: number) => string;
+  noDayData: string;
 }
 
-export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: PersonaMetricsChartProps): React.ReactElement {
+export function PersonaMetricsChart({ days, series, dayLabel, formatNumber, noDayData }: PersonaMetricsChartProps): React.ReactElement {
   const config: ChartConfig = Object.fromEntries(
     series.map((entry) => [entry.key, { label: entry.label, color: entry.color }]),
   );
@@ -65,8 +66,8 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
             minTickGap={24}
           />
           <YAxis width={44} tickLine={false} axisLine={false} allowDecimals={false} />
-          <ChartTooltip content={<ChartTooltipContent labelFormatter={(value) => dayLabel(String(value))} />} />
-          {series.map((entry) => (
+          <ChartTooltip filterNull={false} content={<ChartTooltipContent emptyValueLabel={noDayData} labelFormatter={(value) => dayLabel(String(value))} />} />
+          {series.filter((entry) => entry.hasData !== false).map((entry) => (
             <Line
               key={entry.key}
               dataKey={entry.key}

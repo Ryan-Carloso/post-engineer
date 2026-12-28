@@ -201,7 +201,7 @@ describe('PersonaMetricsPanel', () => {
       networks: [{ provider: 'youtube', views: [10, null, null], interactions: [2, null, null], dataThrough: '2026-12-24' }],
     };
     show();
-    expect(await screen.findByTestId('chart-legend')).toHaveTextContent(/YouTube 10 dados até 24 de dez/);
+    expect(await screen.findByTestId('chart-legend')).toHaveTextContent(/YouTube 10 dados completos até 24 de dez/);
   });
 
   it('shows an error with a retry when the series cannot be loaded', async () => {

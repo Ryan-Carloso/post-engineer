@@ -53,13 +53,47 @@ export function dailyDeltasFromTotals(
   return out;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function isNextDay(date: string, previous: string): boolean {
+  return Date.parse(date) - Date.parse(previous) === DAY_MS;
+}
+
+function singleDayDeltas(days: readonly DailySeriesPoint[]): DailySeriesPoint[] {
+  return days.filter((day, index) => index === 0 || isNextDay(day.date, days[index - 1].date));
+}
+
+function lastReportedDays(youtube: readonly TargetSeries[]): Map<string, string> {
+  const lastDays = new Map<string, string>();
+  for (const { target, days } of youtube) {
+    const last = days?.filter((day) => day.views !== null).at(-1)?.date;
+    if (last !== undefined && last > (lastDays.get(target.accountId) ?? '')) lastDays.set(target.accountId, last);
+  }
+  return lastDays;
+}
+
+export function withProvisionalYouTubeDays(
+  youtube: readonly TargetSeries[],
+  counters: readonly TargetSeries[],
+): TargetSeries[] {
+  const lastDays = lastReportedDays(youtube);
+  const recent = counters.map((entry): TargetSeries => {
+    if (entry.target.provider !== 'youtube') return entry;
+    const lastDay = lastDays.get(entry.target.accountId);
+    const days = singleDayDeltas(entry.days ?? [])
+      .filter((day) => lastDay === undefined || day.date > lastDay);
+    return { ...entry, days, provisional: true };
+  });
+  return [...youtube, ...recent];
+}
+
 export async function readCounterSeries(
   deps: CounterSeriesDeps,
   userId: string,
   posts: readonly LivePost[],
+  maxPosts: number = LIVE_MAX_POSTS,
 ): Promise<TargetSeries[]> {
-  const targets = liveTargets(posts.slice(0, LIVE_MAX_POSTS))
-    .filter((target) => target.provider !== 'youtube');
+  const targets = liveTargets(posts.slice(0, maxPosts));
   if (targets.length === 0) return [];
   const stored = await deps.readDaily(userId, [...new Set(targets.map((target) => target.postId))]);
   const byKey = new Map(stored.map((entry) => [liveKey(entry), entry]));

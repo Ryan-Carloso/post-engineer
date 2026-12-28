@@ -34,6 +34,11 @@ const YT = { provider: 'youtube', accountId: 'yt', status: 'published', videoUrl
 
 type Result = { data: unknown; error: unknown };
 
+function pageOf(result: Result | undefined, from: number, to: number): Result {
+  if (result === undefined) return { data: [], error: null };
+  return Array.isArray(result.data) ? { ...result, data: result.data.slice(from, to + 1) } : result;
+}
+
 function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: [], error: null }, upsertErrors: Record<string, unknown> = {}) {
   const updates: Array<{ values: Record<string, unknown>; filters: unknown[][] }> = [];
   const upserts: Array<{ table: string; values: Record<string, unknown>; options: unknown }> = [];
@@ -41,6 +46,7 @@ function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: 
     const chain: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'not', 'in', 'order', 'gte']) chain[method] = () => chain;
     chain.limit = async () => tables[table] ?? { data: [], error: null };
+    chain.range = async (from: number, to: number) => pageOf(tables[table], from, to);
     chain.upsert = async (values: Record<string, unknown>, options: unknown) => {
       upserts.push({ table, values, options });
       return { data: null, error: upsertErrors[table] ?? null };
@@ -295,7 +301,7 @@ describe('counterSeriesFor', () => {
         orderCalls.push({ table, column, options });
         return chain;
       };
-      chain.limit = async () => tables[table] ?? { data: [], error: null };
+      chain.range = async (from: number, to: number) => pageOf(tables[table], from, to);
       return chain;
     };
     const client = { from: vi.fn(builder), rpc: vi.fn(async () => ({ data: [], error: null })) } as unknown as SupabaseClient;
@@ -310,6 +316,24 @@ describe('counterSeriesFor', () => {
       { date: '2026-12-09', views: null, likes: null, comments: null },
       { date: '2026-12-10', views: 60, likes: 4, comments: 1 },
     ]);
+  });
+});
+
+describe('counterSeriesFor on many posts', () => {
+  it('reads every snapshot page and keeps posts past the live limit', async () => {
+    const posts = Array.from({ length: 60 }, (_, index) => ({
+      id: `p${index}`, personaId: PERSONA, publishedAt: '2026-11-01T00:00:00.000Z',
+      outcomes: [{ provider: 'instagram', accountId: 'ig', status: 'published', postId: `x${index}` }],
+    }));
+    const rows = Array.from({ length: 10 }, (_, day) => posts.map((post, index) => ({
+      post_id: post.id, provider: 'instagram', external_id: `x${index}`,
+      day: `2026-12-${20 - day}`, views: 100 - day, likes: 0, comments: 0,
+    }))).flat();
+    const { client } = fakeClient({ post_metrics_snapshots: { data: rows, error: null } });
+    const series = await counterSeriesFor(client, 'user-1', posts, { refresh: 'background', maxPosts: posts.length });
+    expect(series).toHaveLength(60);
+    expect(series.every((entry) => entry.days?.length === 10)).toBe(true);
+    expect(series[59]?.days?.at(1)).toEqual({ date: '2026-12-12', views: 1, likes: 0, comments: 0 });
   });
 });
 

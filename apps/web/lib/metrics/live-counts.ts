@@ -61,6 +61,7 @@ export type LiveRefresh = 'inline' | 'background';
 export interface LiveRefreshOptions {
   refresh?: LiveRefresh;
   schedule?: (task: () => Promise<void>) => void;
+  maxPosts?: number;
 }
 
 export async function dispatchRefresh(refresh: () => Promise<void>, options: LiveRefreshOptions): Promise<void> {
@@ -178,7 +179,7 @@ export async function readLiveCounts(
   filter: LiveFilter = NO_FILTER,
   options: LiveRefreshOptions = {},
 ): Promise<LiveCountView[]> {
-  const targets = liveTargets(posts.slice(0, LIVE_MAX_POSTS), filter);
+  const targets = liveTargets(posts.slice(0, options.maxPosts ?? LIVE_MAX_POSTS), filter);
   if (targets.length === 0) return [];
   const startedAt = deps.now();
   const claimed = await deps.claim(userId, targets, startedAt);

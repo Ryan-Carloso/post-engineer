@@ -23,7 +23,7 @@ vi.mock('@/lib/persona-publishing-accounts', () => ({
 }));
 
 import { fetchPersonaSeries } from '../persona-series-fetch';
-import { counterSeriesFor, youtubeSeriesFor } from '../live-counts-store';
+import { counterSeriesFor, loadLivePosts, youtubeSeriesFor } from '../live-counts-store';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 
 const PERSONA = '11111111-2222-4333-8444-555555555555';
@@ -98,6 +98,27 @@ describe('fetchPersonaSeries Whop sales', () => {
       { provider: 'instagram', views: [42], interactions: [4], dataThrough: today },
     ]);
     expect(result.posts.map((post) => [post.postId, post.views])).toEqual([['p-2', 42]]);
+  });
+
+  it('fills the days YouTube has not reported and counts every loaded post', async () => {
+    const dayAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const target = { postId: 'p-3', personaId: PERSONA, publishedAt: '2026-11-01T10:00:00.000Z', provider: 'youtube', accountId: 'yt', externalId: 'vid-3', title: null };
+    vi.mocked(loadLivePosts).mockResolvedValue(Array.from({ length: 80 }, () => ({})) as never);
+    vi.mocked(getPersonaDefaultAccounts).mockResolvedValue({} as never);
+    vi.mocked(youtubeSeriesFor).mockResolvedValue([{ target, days: [{ date: dayAgo(3), views: 10, likes: 0, comments: 0 }], fetchedAt: null }] as never);
+    vi.mocked(counterSeriesFor).mockResolvedValue([{
+      target,
+      days: [
+        { date: dayAgo(1), views: null, likes: null, comments: null },
+        { date: dayAgo(0), views: 7, likes: 0, comments: 0 },
+      ],
+      fetchedAt: null,
+    }] as never);
+    salesRows.mockResolvedValue([]);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });
+    expect(result.networks[0]).toMatchObject({ views: [null, null, null, 10, null, null, 7], dataThrough: dayAgo(3) });
+    expect(vi.mocked(youtubeSeriesFor).mock.calls[0]?.[4]).toMatchObject({ maxPosts: 80 });
+    expect(vi.mocked(counterSeriesFor).mock.calls[0]?.[3]).toMatchObject({ maxPosts: 80, lookbackDays: 14 });
   });
 
   it('surfaces no bound providers when the persona is not owned by the caller', async () => {

@@ -159,7 +159,7 @@ function PanelBody({
           </p>
         ) : null}
       </div>
-      <PersonaMetricsChart days={metric === 'sales' ? data.whop.days : data.days} series={series} dayLabel={helpers.dayLabel} formatNumber={helpers.formatNumber} />
+      <PersonaMetricsChart days={metric === 'sales' ? data.whop.days : data.days} series={series} dayLabel={helpers.dayLabel} formatNumber={helpers.formatNumber} noDayData={t('personaKit.noDayData')} />
     </>
   );
 }

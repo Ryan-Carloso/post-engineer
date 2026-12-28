@@ -6,11 +6,13 @@ import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { PERSONA_SERIES_PERIOD_DAYS, type PersonaSeriesQuery, type PersonaSeriesResponse } from './metrics-query';
 import { counterSeriesFor, loadLivePosts, youtubeSeriesFor } from './live-counts-store';
+import { withProvisionalYouTubeDays } from './counter-series';
 import { aggregatePersonaSeries, aggregateWhopSales, personaSeriesDays } from './persona-series';
 
 export type PersonaSeriesComputed = Omit<PersonaSeriesResponse, 'success' | 'period'>;
 
 const SALES_PAGE_SIZE = 500;
+const SNAPSHOT_BASELINE_DAYS = 7;
 
 async function allSalesRows(store: WhopStore, personaIds: string[], sinceIso: string): Promise<WhopLedgerRow[]> {
   const rows: WhopLedgerRow[] = [];
@@ -43,14 +45,19 @@ export async function fetchPersonaSeries(
 ): Promise<PersonaSeriesComputed> {
   const periodDays = PERSONA_SERIES_PERIOD_DAYS[query.period];
   const posts = await loadLivePosts(supabase, userId, { personaId: query.personaId });
+  const maxPosts = posts.length;
   const [youtubeSeries, counterSeries, boundProviders] = await Promise.all([
-    youtubeSeriesFor(supabase, userId, posts, null, { refresh: 'background' }),
-    counterSeriesFor(supabase, userId, posts, { refresh: 'background' }),
+    youtubeSeriesFor(supabase, userId, posts, null, { refresh: 'background', maxPosts }),
+    counterSeriesFor(supabase, userId, posts, {
+      refresh: 'background',
+      maxPosts,
+      lookbackDays: periodDays + SNAPSHOT_BASELINE_DAYS,
+    }),
     expectedProviders(supabase, userId, query.personaId),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const computed = aggregatePersonaSeries(
-    [...youtubeSeries, ...counterSeries],
+    withProvisionalYouTubeDays(youtubeSeries, counterSeries),
     periodDays,
     today,
     boundProviders,
