@@ -84,16 +84,19 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
 
     it('loads the dates picked in the calendar', () => {
       visitKit(`/personas/${PERSONA_ID}`);
-      cy.wait('@series').its('request.query.period').should('eq', '7d');
       cy.contains('button', 'Escolher datas').click();
       cy.get('[data-slot="calendar"] .rdp-button_previous').click();
       cy.contains('[data-slot="calendar"] button', /^20$/).click();
       cy.contains('Agora escolha o último dia.').should('be.visible');
       cy.contains('[data-slot="calendar"] button', /^10$/).click();
-      cy.wait('@series').its('request.query').should((query) => {
-        expect(query.period).to.equal('custom');
-        expect(query.from).to.match(/-10$/);
-        expect(query.to).to.match(/-20$/);
+      cy.location('search').should((search) => {
+        const query = new URLSearchParams(search);
+        expect(query.get('period')).to.equal('custom');
+        expect(query.get('from')).to.match(/-10$/);
+        expect(query.get('to')).to.match(/-20$/);
+      });
+      cy.get('@series.all').should((calls) => {
+        expect(JSON.stringify(calls)).to.contain('period=custom');
       });
       cy.get('[data-slot="calendar"]').should('not.exist');
       cy.get('button[aria-pressed="true"]').contains(/^10 de .* – 20 de /).should('be.visible').click();

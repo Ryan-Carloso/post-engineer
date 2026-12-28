@@ -78,7 +78,7 @@ export function PersonaDateRange({ value, onChange, dayLabel }: {
           mode="range"
           className="bg-transparent"
           selected={selected}
-          onDayClick={(day, modifiers) => { if (!modifiers.disabled) pick(day); }}
+          onSelect={(_range, day) => pick(day)}
           defaultMonth={applied === undefined ? today : applied.to}
           disabled={[
             { after: latest !== undefined && latest < today ? latest : today },
