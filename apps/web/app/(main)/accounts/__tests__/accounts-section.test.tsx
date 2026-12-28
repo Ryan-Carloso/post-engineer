@@ -193,7 +193,7 @@ import { AccountsFrame } from '../accounts-frame';
 import { PROVIDER_SECTIONS } from '../provider-section-list';
 import { WhopAccountsSection } from '../whop-accounts-section';
 import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
-import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, type OAuthConnectProvider } from '@/lib/contracts/providers';
+import { ACCOUNT_PROVIDERS, DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, type OAuthConnectProvider } from '@/lib/contracts/providers';
 import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
 import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
@@ -299,6 +299,14 @@ const facebookOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as 
 const pinterestOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof usePinterestOAuth>;
 const fanvueOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof useFanvueOAuth>;
 const tumblrOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof useTumblrOAuth>;
+
+describe('PROVIDER_SECTIONS — canonical registry agreement', () => {
+  it('covers exactly ACCOUNT_PROVIDERS, with no duplicates', () => {
+    const providers = PROVIDER_SECTIONS.map(({ provider }) => provider);
+    expect(new Set(providers).size).toBe(providers.length);
+    expect([...providers].sort()).toEqual([...ACCOUNT_PROVIDERS].sort());
+  });
+});
 
 describe('app/(main)/accounts/page — AccountsPage', () => {
 
