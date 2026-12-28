@@ -8,7 +8,7 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineFieldError } from '@/components/ui/form-field';
-import { DeferredLoading } from '@/components/ui/deferred-loading';
+import { LoadingCenter } from '@/components/ui/loading-center';
 import { Card } from '@/components/ui/card';
 import { PROVIDER_LABELS, type AccountOption } from '@/lib/account-options';
 import { IMAGE_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
@@ -65,7 +65,7 @@ export function AccountField({
       <h2 className="text-base font-semibold text-ink">{t('composer.accountsLabel')}</h2>
 
       {loading ? (
-        <DeferredLoading loading label={t('loading.page')} className="mt-4 py-6" />
+        <LoadingCenter label={t('loading.page')} className="mt-4 py-6" />
       ) : error ? (
         <InlineFieldError message={t('composer.accountsLoadError')} />
       ) : total === 0 ? (

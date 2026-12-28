@@ -113,6 +113,22 @@ afterEach(() => {
 });
 
 describe('Channels page — one block per persona', () => {
+  it('shows the loading status on the first render while personas load', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
+    renderPage();
+    expect(screen.getByRole('status', { name: 'Carregando…' })).toBeInTheDocument();
+  });
+
+  it('shows the accounts loading status while the accounts load', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/account') return new Promise<Response>(() => undefined);
+      return respond(input, init);
+    }));
+    renderPage();
+    expect(await screen.findByRole('status', { name: 'Carregando contas…' })).toBeInTheDocument();
+  });
+
   it('shows what each persona has, what it lacks and a link to the persona', async () => {
     renderPage();
     const ana = await card('Ana');

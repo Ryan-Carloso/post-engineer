@@ -80,10 +80,9 @@ describe('AccountField', () => {
     expect(screen.getByText('E2E Channel')).toBeInTheDocument();
   });
 
-  it('shows a delayed loading status while loading', async () => {
+  it('shows the loading status right away while loading', () => {
     renderField({ loading: true });
-    expect(screen.queryByRole('status')).toBeNull();
-    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'loading.page' })).toBeInTheDocument();
     expect(screen.queryByText('E2E Channel')).not.toBeInTheDocument();
   });
 

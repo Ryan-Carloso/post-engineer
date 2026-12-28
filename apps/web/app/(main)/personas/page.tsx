@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { usePersonaListQuery, useSocialAccountsQuery, type PersonaRecord } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { DeferredLoading } from '@/components/ui/deferred-loading';
+import { LoadingCenter } from '@/components/ui/loading-center';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SocialAccountsLoadError } from '@/components/ui/social-accounts-section';
@@ -48,7 +48,7 @@ export default function ChannelsPage() {
           )}
         />
       ) : null}
-      {personas === undefined && !personasQuery.isError ? <DeferredLoading loading label={t('loading.page')} /> : null}
+      {personas === undefined && !personasQuery.isError ? <LoadingCenter label={t('loading.page')} /> : null}
       {personas === undefined ? null : <Channels personas={personas} creating={creating} onNewPersonaClose={() => setCreating(false)} />}
     </div>
   );
@@ -74,7 +74,7 @@ function Channels({ personas, creating, onNewPersonaClose }: { personas: Persona
       {channels === null && accountsQuery.isError ? (
         <SocialAccountsLoadError message={t('accounts.loadError')} retryLabel={t('accounts.tryAgain')} onRetry={() => void accountsQuery.refetch()} />
       ) : null}
-      {channels === null && !accountsQuery.isError ? <DeferredLoading loading label={t('accounts.loading')} /> : null}
+      {channels === null && !accountsQuery.isError ? <LoadingCenter label={t('accounts.loading')} /> : null}
       <div id="networks" className="scroll-mt-24 space-y-5">
         {channels !== null && (creating || personas.length === 0)
           ? <NewPersonaCard first={personas.length === 0} channels={channels} onClose={onNewPersonaClose} />
