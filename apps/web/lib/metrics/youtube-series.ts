@@ -36,6 +36,7 @@ export interface TargetSeries {
   target: LiveTarget;
   days: DailySeriesPoint[] | null;
   fetchedAt: string | null;
+  provisional?: boolean;
 }
 
 function countOrNull(value: unknown): number | null {
@@ -80,7 +81,7 @@ export async function readYouTubeSeries(
   filter: Omit<LiveFilter, 'provider'> = { accountId: null },
   options: LiveRefreshOptions = {},
 ): Promise<TargetSeries[]> {
-  const targets = liveTargets(posts.slice(0, LIVE_MAX_POSTS), { provider: 'youtube', accountId: filter.accountId });
+  const targets = liveTargets(posts.slice(0, options.maxPosts ?? LIVE_MAX_POSTS), { provider: 'youtube', accountId: filter.accountId });
   if (targets.length === 0) return [];
   const startedAt = deps.now();
   const claimed = await deps.claim(userId, targets, startedAt);

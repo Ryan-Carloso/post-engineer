@@ -97,7 +97,7 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
             minTickGap={24}
           />
           <YAxis width={36} tickLine={false} axisLine={false} allowDecimals={false} />
-          <ChartTooltip content={<ChartTooltipContent labelFormatter={(value) => dayLabel(String(value))} />} />
+          <ChartTooltip filterNull={false} content={<ChartTooltipContent emptyValueLabel={t('personaKit.noDayData')} labelFormatter={(value) => dayLabel(String(value))} />} />
           {active.map((entry) => (
             <Line
               key={entry.key}

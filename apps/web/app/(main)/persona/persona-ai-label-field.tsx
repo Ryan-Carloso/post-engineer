@@ -5,11 +5,12 @@ import { usePersonaStore } from '@/lib/store';
 import { useI18n } from '@/lib/i18n/provider';
 import { SectionHeader } from '@/components/ui/section-header';
 
-export function PersonaAiLabelField() {
+export function PersonaAiLabelField({ className }: { className?: string }) {
   const aiLabel = usePersonaStore((s) => s.aiLabel);
   const { t } = useI18n();
   return (
     <SectionHeader
+      className={className}
       title={t('personas.aiLabelLabel')}
       titleAs="label"
       htmlFor="persona-ai-label"

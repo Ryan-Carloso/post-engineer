@@ -21,6 +21,7 @@ interface MetricsFireLogger {
 export interface MetricsFireDeps {
   claim: (userId: string, version: number) => Promise<MetricsClaim>;
   purgeCaptionText: (now: Date) => Promise<number>;
+  snapshotDay: (userId: string) => Promise<number>;
   collect: (userId: string) => Promise<PostMetricsReport>;
   collectCaptions: (userId: string, deadline: Date) => Promise<CaptionRunReport>;
   evaluateExperiments: (userId: string, deadline: Date) => Promise<ExperimentRunReport>;
@@ -40,6 +41,14 @@ async function purgeCaptionText(deps: MetricsFireDeps, userId: string): Promise<
     await deps.purgeCaptionText(deps.now());
   } catch (error) {
     deps.logger.error('[collect-metrics] expired caption text not purged; the next fire of any user retries', error, { user_id: userId });
+  }
+}
+
+async function snapshotDay(deps: MetricsFireDeps, userId: string): Promise<void> {
+  try {
+    await deps.snapshotDay(userId);
+  } catch (error) {
+    deps.logger.error('[collect-metrics] daily views not stored; this day has no reading unless the app is opened', error, { user_id: userId });
   }
 }
 
@@ -91,6 +100,7 @@ function captionDeadline(deps: MetricsFireDeps, startedAt: Date): Date {
 
 async function collectAndRearm(deps: MetricsFireDeps, userId: string): Promise<void> {
   const startedAt = deps.now();
+  await snapshotDay(deps, userId);
   await purgeCaptionText(deps, userId);
   await collectMetrics(deps, userId);
   await collectCaptions(deps, userId, captionDeadline(deps, startedAt));

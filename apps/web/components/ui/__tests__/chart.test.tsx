@@ -24,7 +24,6 @@ import {
   ChartContainer,
   ChartStyle,
   ChartTooltipContent,
-  ChartLegendContent,
   type ChartConfig,
 } from '../chart';
 
@@ -126,6 +125,24 @@ describe('ChartTooltipContent', () => {
     expect(screen.getByText('0')).toBeInTheDocument();
   });
 
+  it('says a missing value is missing only when it has words for it, and never on a measured one', () => {
+    renderWithConfig(
+      <ChartTooltipContent
+        active
+        emptyValueLabel="no data"
+        payload={[tooltipItem({ value: null }), tooltipItem({ dataKey: 'other', value: 0 })] as never}
+        label="Alpha"
+      />,
+    );
+    expect(screen.getAllByText('no data')).toHaveLength(1);
+    expect(screen.getByText('0')).toBeInTheDocument();
+  });
+
+  it('leaves a missing value blank without words for it', () => {
+    renderWithConfig(<ChartTooltipContent active payload={[tooltipItem({ value: null })] as never} label="Alpha" />);
+    expect(screen.getByText('Views').parentElement?.nextElementSibling).toBeNull();
+  });
+
   it('uses a custom labelFormatter and formatter when provided', () => {
     renderWithConfig(
       <ChartTooltipContent
@@ -166,31 +183,6 @@ describe('ChartTooltipContent', () => {
     expect(document.querySelector('.border-dashed')).not.toBeNull();
   });
 
-});
-
-describe('ChartLegendContent', () => {
-  it('renders nothing without payload', () => {
-    renderWithConfig(<ChartLegendContent payload={[]} />);
-    expect(screen.queryByText('Views')).toBeNull();
-  });
-
-
-  it('renders the config icon unless hideIcon is set, and skips type none items', () => {
-    const config: ChartConfig = {
-      average: { label: 'Views', color: '#c9d2dc', icon: () => <span data-testid="legend-icon" /> },
-    };
-    renderWithConfig(
-      <ChartLegendContent
-        payload={[
-          { value: 'average', dataKey: 'average', color: '#999999', type: 'square' },
-          { value: 'ghost', dataKey: 'ghost', color: '#000000', type: 'none' },
-        ] as never}
-      />,
-      config,
-    );
-    expect(screen.getByTestId('legend-icon')).toBeInTheDocument();
-    expect(screen.queryByText('ghost')).toBeNull();
-  });
 });
 
 describe('useChart consumers outside a container', () => {

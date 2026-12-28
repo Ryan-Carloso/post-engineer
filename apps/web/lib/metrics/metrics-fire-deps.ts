@@ -7,6 +7,7 @@ import { flushPostHog } from '@/lib/posthog-server';
 import { collectUserCaptions } from '@/lib/post-captions/caption-deps';
 import { purgeExpiredCaptionText } from '@/lib/post-captions/caption-store';
 import { evaluateUserExperiments } from '@/lib/experiments/ab-run';
+import { storeDailySnapshots } from './live-counts-store';
 import { syncMetricsAlarm } from './metrics-alarm';
 import { USER_METRICS_BUDGET_MS, USER_METRICS_MAX_POSTS, type MetricsFireDeps } from './metrics-fire';
 import { collectPostMetrics, createUserPostMetricsStore } from './post-metrics';
@@ -37,6 +38,7 @@ export function createMetricsFireDeps(): MetricsFireDeps {
       return { outcome: 'stale', confirmed: row.metrics_alarm_set_at !== null };
     },
     purgeCaptionText: (now) => purgeExpiredCaptionText(supabase, now),
+    snapshotDay: (userId) => storeDailySnapshots(supabase, userId),
     collect: (userId) => collectPostMetrics({
       ...createUserPostMetricsStore(supabase, userId),
       fetchCounters: fetchProviderCounters,

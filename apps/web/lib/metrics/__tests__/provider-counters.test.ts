@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('@/lib/youtube', () => ({ getYouTubeVideoInfo: vi.fn() }));
+vi.mock('@/lib/youtube', () => ({ getYouTubeVideoInfo: vi.fn(), getYouTubeVideoStatistics: vi.fn() }));
 vi.mock('../youtube-retention', () => ({ youtubeRetention: vi.fn() }));
 vi.mock('@/lib/upload/handlers', () => ({ getAuthenticatedClient: vi.fn() }));
 vi.mock('@/lib/linkedin', () => ({ getLinkedInSocialActions: vi.fn() }));
@@ -21,6 +21,7 @@ import {
   blueskyCounters,
   fetchLiveCounters,
   fetchProviderCounters,
+  fetchYouTubeCounters,
   instagramCounters,
   linkedinCounters,
   parseCount,
@@ -30,7 +31,7 @@ import { getLinkedInSocialActions } from '@/lib/linkedin';
 import { getThreadsInsights } from '@/lib/threads';
 import { getFacebookVideoInsights } from '@/lib/facebook';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
-import { getYouTubeVideoInfo } from '@/lib/youtube';
+import { getYouTubeVideoInfo, getYouTubeVideoStatistics } from '@/lib/youtube';
 import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { youtubeRetention } from '../youtube-retention';
 
@@ -253,5 +254,13 @@ describe('fetchLiveCounters', () => {
     getMediaInsights.mockResolvedValue({ views: 5, likes: 1, comments: 0, saved: 0 });
     const counters = await fetchLiveCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' });
     expect(counters).toEqual({ views: 5, likes: 1, comments: 0, saves: 0 });
+  });
+});
+
+describe('fetchYouTubeCounters', () => {
+  it('maps each answered video to its counts and skips broken entries', async () => {
+    vi.mocked(getYouTubeVideoStatistics).mockResolvedValue([{ id: 'a', statistics: { viewCount: '12' } }, null, {}]);
+    const counters = await fetchYouTubeCounters('user-1', 'yt', ['a', 'b']);
+    expect([...counters]).toEqual([['a', { views: 12, likes: null, comments: null, saves: null }]]);
   });
 });
