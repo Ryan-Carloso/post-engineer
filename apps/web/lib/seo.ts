@@ -8,10 +8,13 @@ export const OG_IMAGE_PATH = '/og.png';
 export const OG_IMAGE_ALT =
   'Post Engineer — personas de IA no YouTube e Fanvue';
 
-export const LEGAL_UPDATED_AT = '2026-12-26';
+export const LEGAL_UPDATED_AT = '2026-12-28';
 
 export const LANDING_TITLE =
   'Post Engineer — publique personas de IA no YouTube e Fanvue';
+
+export const LANDING_TITLE_EN =
+  'Post Engineer — publish AI personas on YouTube and Fanvue';
 
 export const LANDING_DESCRIPTION =
   'Agende e publique o conteúdo de cada persona de IA no YouTube, Fanvue e outras redes, pelo painel ou por um agente via MCP.';
