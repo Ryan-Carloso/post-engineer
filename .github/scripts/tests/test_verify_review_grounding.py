@@ -641,6 +641,16 @@ def test_prose_only_review_verdict_is_normalized_to_approve(
     assert "REQUEST_CHANGES" not in published
 
 
+def test_triple_star_verdict_line_is_routed_to_the_tail(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = GROUNDED_FINDING + "\n***Verdict: REQUEST_CHANGES***\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert "REQUEST_CHANGES" not in published
+
+
 def test_grounded_findings_without_model_verdict_get_derived_verdict(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
