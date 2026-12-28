@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROTECTED_PREFIXES, isProtectedPath } from '@/lib/protected-routes';
-import { PUBLIC_PAGES } from '@/lib/seo';
+import { PUBLIC_PAGES } from '@/lib/seo-pages';
 import { appRouteSegments, groupServesRoot } from '@/test/app-route-segments';
 import { findRepoRoot } from '@/test/repo-root';
 

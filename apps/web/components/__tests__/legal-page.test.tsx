@@ -21,4 +21,9 @@ describe('LegalPage', () => {
     expect(screen.getByTestId('footer')).toBeInTheDocument();
   });
 
+  it('sets the browser title from the localized page title', () => {
+    render(<PrivacyPage />);
+    expect(document.title).toBe('legal.privacyTitle — Post Engineer');
+  });
+
 });

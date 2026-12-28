@@ -19,16 +19,28 @@ export function AccountsSection({ accounts, connected }: { accounts: readonly Ac
     accountIds: new Set(accounts.map((account) => accountKey(account.provider, account.id))),
   }), [accounts]);
   const present = new Set(accounts.map((account) => account.provider));
-  const sections = PROVIDER_SECTIONS.filter(({ provider }) => present.has(provider) || !isSocialProvider(provider));
+  const networkSections = PROVIDER_SECTIONS.filter(({ provider }) => isSocialProvider(provider) && present.has(provider));
+  const liveSections = PROVIDER_SECTIONS.filter(({ provider }) => !isSocialProvider(provider));
   return (
     <AccountsFrame>
       <NetworkSlotContext.Provider value={slot}>
         <AccountTileContext.Provider value={SHARED_TILE}>
-          <Card className="space-y-6">
+          <div className="space-y-6">
             <AccountIssues accounts={connected.filter((account) => slot.accountIds.has(accountKey(account.provider, accountOption(account).id)))} />
-            {sections.map(({ provider, Section }) => <Section key={provider} />)}
-            <WhopAccountsSection />
-          </Card>
+            {networkSections.length === 0 ? null : (
+              <Card className="space-y-6">
+                {networkSections.map(({ provider, Section }) => <Section key={provider} />)}
+              </Card>
+            )}
+            {liveSections.map(({ provider, Section }) => (
+              <Card key={provider} className="space-y-6">
+                <Section />
+              </Card>
+            ))}
+            <Card className="space-y-6">
+              <WhopAccountsSection />
+            </Card>
+          </div>
         </AccountTileContext.Provider>
       </NetworkSlotContext.Provider>
     </AccountsFrame>

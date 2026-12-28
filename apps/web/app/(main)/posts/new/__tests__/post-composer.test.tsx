@@ -181,8 +181,8 @@ describe('PostComposer', () => {
 
   it('blocks the submit without a file', () => {
     render(<PostComposer />, { wrapper: wrapper() });
-    fireEvent.click(screen.getByTestId('composer-submit'));
-    expect(screen.getByText('composer.validationMedia')).toBeInTheDocument();
+    expect(screen.getByTestId('composer-submit')).toBeDisabled();
+    expect(screen.getByTestId('composer-submit-hint')).toHaveTextContent('composer.validationMedia');
     expect(uploadMediaFile).not.toHaveBeenCalled();
   });
 
@@ -191,10 +191,30 @@ describe('PostComposer', () => {
     chooseVideo();
     pickAccount();
     fillText();
-    fireEvent.click(screen.getByTestId('composer-submit'));
-    expect(screen.getByText('composer.validationPersona')).toBeInTheDocument();
+    expect(screen.getByTestId('composer-submit')).toBeDisabled();
+    expect(screen.getByTestId('composer-submit-hint')).toHaveTextContent('composer.validationPersona');
     expect(uploadMediaFile).not.toHaveBeenCalled();
     expect(publishExisting).not.toHaveBeenCalled();
+  });
+
+  it('lists everything missing on an empty composer', () => {
+    render(<PostComposer />, { wrapper: wrapper() });
+    const hint = screen.getByTestId('composer-submit-hint');
+    expect(hint).toHaveTextContent('composer.submitMissingTitle');
+    expect(hint).toHaveTextContent('composer.validationMedia');
+    expect(hint).toHaveTextContent('composer.validationPersona');
+    expect(hint).toHaveTextContent('composer.validationTitle');
+    expect(hint).toHaveTextContent('composer.validationDescription');
+    expect(screen.getByTestId('composer-submit')).toBeDisabled();
+  });
+
+  it('enables the submit and hides the hint once the draft is complete', async () => {
+    render(<PostComposer />, { wrapper: wrapper() });
+    chooseVideo();
+    await choosePersona();
+    fillText();
+    expect(screen.queryByTestId('composer-submit-hint')).not.toBeInTheDocument();
+    expect(screen.getByTestId('composer-submit')).toBeEnabled();
   });
 
   it('uploads the video and publishes it now to the selected account', async () => {
@@ -405,8 +425,8 @@ describe('PostComposer', () => {
     fireEvent.click(screen.getByRole('button', { name: /composer\.mediaRemove/ }));
     expect(screen.queryByTestId('composer-video-preview')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /composer\.mediaChoose/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('composer-submit'));
-    expect(screen.getByText('composer.validationMedia')).toBeInTheDocument();
+    expect(screen.getByTestId('composer-submit')).toBeDisabled();
+    expect(screen.getByTestId('composer-submit-hint')).toHaveTextContent('composer.validationMedia');
   });
 
   it('toggles an account off when it is clicked again', () => {
@@ -445,8 +465,8 @@ describe('PostComposer', () => {
     fireEvent.change(screen.getByLabelText('composer.descriptionLabel'), {
       target: { value: 'A short vlog.' },
     });
-    fireEvent.click(screen.getByTestId('composer-submit'));
-    expect(screen.getByText('composer.validationAccounts')).toBeInTheDocument();
+    expect(screen.getByTestId('composer-submit')).toBeDisabled();
+    expect(screen.getByTestId('composer-submit-hint')).toHaveTextContent('composer.validationAccounts');
     expect(uploadMediaFile).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineEndpoint } from './endpoint.js';
 import { SOCIAL_PROVIDERS } from './providers.js';
 import { METRICS_FILTER_MAX_LENGTH, UUID } from './metrics.js';
 
@@ -137,4 +138,18 @@ export const PersonaSeriesResponseSchema = z.object({
   whop: PersonaSeriesWhopSchema,
 });
 export type PersonaSeriesResponse = z.infer<typeof PersonaSeriesResponseSchema>;
+
+const PersonaSeriesQueryParamsSchema = z.strictObject({
+  persona: z.string(),
+  period: z.string(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
+export const getPersonaSeries = defineEndpoint({
+  method: 'GET',
+  path: '/api/metrics/persona-series',
+  query: PersonaSeriesQueryParamsSchema,
+  response: PersonaSeriesResponseSchema,
+});
 

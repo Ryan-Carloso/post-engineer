@@ -10,6 +10,7 @@ import { useSignedIn } from '@/hooks/use-signed-in';
 import { useI18n } from '@/lib/i18n/provider';
 import ThemeSwitcher from '@/components/theme-switcher';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
+import { LandingDocumentTitle } from './document-title';
 
 const NAV_KEYS = ['navHow', 'navFeatures', 'navCompare', 'navPricing', 'navFaq'] as const;
 const NAV_HREFS = ['#how', '#features', '#compare', '#pricing', '#faq'] as const;
@@ -24,6 +25,7 @@ export function LandingHeader(): ReactNode {
   }));
   return (
     <header className="sticky top-0 z-30 border-b border-hairline bg-card/90 backdrop-blur">
+      <LandingDocumentTitle />
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-5 md:h-20">
         <Link
           href="/landing"

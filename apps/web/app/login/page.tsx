@@ -9,6 +9,7 @@ import {
   LoginAuthNotice,
   LoginCard,
   LoginCardHeader,
+  LoginDocumentTitle,
   LoginPasswordDisclosure,
   LoginTopBar,
 } from './login-chrome';
@@ -41,6 +42,7 @@ export default function Login() {
       <Suspense fallback={null}>
         <SignedInRedirect />
       </Suspense>
+      <LoginDocumentTitle />
       <LoginTopBar />
       <main className="flex flex-1 items-center justify-center px-5 py-12">
         <LoginCard>
