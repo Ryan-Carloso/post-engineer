@@ -1,5 +1,8 @@
-import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS, WEB_ONLY_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
+import { DIRECT_CONNECT_PROVIDERS, LIVE_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS, WEB_ONLY_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
 import type { DocPage } from '../types';
+
+const OAUTH_PUBLISHING_PROVIDERS = OAUTH_CONNECT_PROVIDERS.filter((provider) => (SOCIAL_PROVIDERS as readonly string[]).includes(provider));
+const LIVE_ONLY_PROVIDERS = LIVE_PROVIDERS.filter((provider) => !(SOCIAL_PROVIDERS as readonly string[]).includes(provider));
 
 export const integrationsGuide: DocPage = {
   section: 'docs',
@@ -8,13 +11,13 @@ export const integrationsGuide: DocPage = {
   description: {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
-  updatedAt: '2026-12-26',
-  contentHash: '46840d325b32e86ca93b930827254ff36875ff77d3cf2348aef0b73061f69649',
+  updatedAt: '2026-12-28',
+  contentHash: 'c791ab597509174f40e30697003f9f59e4f7a575110ff3949b6781e79ae44440',
   blocks: [
     {
       kind: 'paragraph',
       text: {
-        en: 'Post Engineer publishes to seventeen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost, Dev.to and Hashnode publish articles from a text description and an image.',
+        en: 'Post Engineer publishes to seventeen networks. Instagram, Threads and Facebook are not self-serve yet: Meta has not approved this site for production, so those accounts are enabled manually. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost, Dev.to and Hashnode publish articles from a text description and an image.',
       },
     },
     { kind: 'heading', level: 2, text: { en: 'Networks' } },
@@ -23,10 +26,10 @@ export const integrationsGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Most networks connect with OAuth: sign in once in the app and the account stays linked until the token is revoked. Kick connects the same way, for live multistream destinations only.',
+        en: 'Most networks connect with OAuth: sign in once in the app and the account stays linked until the token is revoked.',
       },
     },
-    { kind: 'providerList', providers: OAUTH_CONNECT_PROVIDERS },
+    { kind: 'providerList', providers: OAUTH_PUBLISHING_PROVIDERS },
     { kind: 'heading', level: 2, text: { en: 'Direct connect' } },
     {
       kind: 'paragraph',
@@ -43,5 +46,13 @@ export const integrationsGuide: DocPage = {
       },
     },
     { kind: 'providerList', providers: WEB_ONLY_CONNECT_PROVIDERS },
+    { kind: 'heading', level: 2, text: { en: 'Live destinations' } },
+    {
+      kind: 'paragraph',
+      text: {
+        en: 'Kick is not a publishing network. It connects with OAuth as a destination for live multistreams only, alongside YouTube and Facebook, which are already in the networks list above.',
+      },
+    },
+    { kind: 'providerList', providers: LIVE_ONLY_PROVIDERS },
   ],
 };

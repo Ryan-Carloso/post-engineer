@@ -5,18 +5,17 @@ import { useI18n } from '@/lib/i18n/provider';
 import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import { cn } from '@/lib/utils';
 
-const LINKS = [
-  { href: '/docs', labelKey: 'footer.docs' },
-  { href: '/help', labelKey: 'footer.help' },
-  { href: '/privacy', labelKey: 'footer.privacy' },
-  { href: '/terms', labelKey: 'footer.terms' },
-] as const;
-
 export function LegalLinks({ className }: { className?: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const links = [
+    { href: '/docs', labelKey: 'footer.docs' },
+    { href: locale === 'en' ? '/en/help' : '/help', labelKey: 'footer.help' },
+    { href: '/privacy', labelKey: 'footer.privacy' },
+    { href: '/terms', labelKey: 'footer.terms' },
+  ] as const;
   return (
     <div className={cn('flex items-center text-xs text-faint', className)}>
-      {LINKS.map((link) => (
+      {links.map((link) => (
         <Link key={link.href} href={link.href} className="hover:text-ink">
           {t(link.labelKey)}
         </Link>

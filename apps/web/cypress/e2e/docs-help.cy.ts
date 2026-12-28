@@ -64,6 +64,17 @@ describe('Docs and help — public crawlable pages', () => {
     cy.get('a[href="/en/help"]').should('contain', 'Help');
   });
 
+  it('offers the other language version on the help index and article pages', () => {
+    cy.visit('/help');
+    cy.get('a[href="/en/help"]').should('contain', 'English version');
+    cy.visit('/help/primeiros-passos');
+    cy.get('a[href="/en/help/primeiros-passos"]').should('contain', 'English version');
+    cy.visit('/en/help');
+    cy.get('a[href="/help"]').should('contain', 'Versão em português');
+    cy.visit('/en/help/primeiros-passos');
+    cy.get('a[href="/help/primeiros-passos"]').should('contain', 'Versão em português');
+  });
+
   it('exposes Docs and Help in the footer', () => {
     cy.visit('/docs');
     cy.get('footer').scrollIntoView();

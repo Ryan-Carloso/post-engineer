@@ -9,8 +9,8 @@ export const helpConnectAccounts: DocPage = {
     pt: 'Ligue suas contas sociais para publicar vídeos nelas automaticamente.',
     en: 'Connect your social accounts to publish videos to them automatically.',
   },
-  updatedAt: '2026-12-26',
-  contentHash: 'c53c728d791854741a660e316c9ba0280ac568232e26aecb31513a2cdc1d63e2',
+  updatedAt: '2026-12-28',
+  contentHash: 'cc98d42cbf528695a2e3a69c3ac9817420624108b693485316a335aa5be0b4ff',
   blocks: [
     {
       kind: 'paragraph',
@@ -41,6 +41,11 @@ export const helpConnectAccounts: DocPage = {
         pt: 'O Mastodon liga por instância na aba Contas: informe o host da sua instância e autorize o Post Engineer nela.',
         en: 'Mastodon connects per instance on the Accounts tab: enter your instance host and authorize Post Engineer there.',
       },
+    },
+    {
+      kind: 'link',
+      href: { pt: '/en/help/conectar-contas', en: '/help/conectar-contas' },
+      text: { pt: 'English version', en: 'Versão em português' },
     },
   ],
 };

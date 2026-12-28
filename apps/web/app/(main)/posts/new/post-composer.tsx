@@ -12,7 +12,8 @@ import { accountOption, type AccountOption } from '@/lib/account-options';
 import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import { formatFileSize } from '@/lib/ui';
-import { AccountField, type AccountsEmptyReason } from './account-field';
+import { AccountField } from './account-field';
+import { MissingIssuesHint, resolveEmptyReason, useMissingSubmissionIssues } from './submit-readiness';
 import { MediaField, type MediaSelection } from './media-field';
 import { PersonaField } from './persona-field';
 import { PostFields } from './post-fields';
@@ -115,14 +116,7 @@ export function PostComposer() {
     );
   }, [accounts, boundAccounts]);
 
-  const emptyReason: AccountsEmptyReason =
-    accounts.length === 0
-      ? 'none'
-      : boundAccounts !== null && totalBoundAccounts(boundAccounts) === 0
-        ? 'persona'
-        : draft.mediaKind === 'image'
-          ? 'image'
-          : 'disconnected';
+  const emptyReason = resolveEmptyReason(accounts.length, boundAccounts, draft.mediaKind);
 
   const pinterestAccountId = (draft.accounts.pinterest ?? [])[0] ?? null;
   const boardsQuery = usePinterestBoardsQuery(pinterestAccountId);
@@ -154,6 +148,7 @@ export function PostComposer() {
   }
 
   const busy = status.kind === 'uploading' || status.kind === 'publishing';
+  const missingIssues = useMissingSubmissionIssues(draft, connectedAccountIds, boundAccounts);
   const providers = selectedProviders(draft.accounts);
   const bounds = mounted
     ? publishAtBounds(new Date(), draft.timezone)
@@ -474,15 +469,19 @@ export function PostComposer() {
               </div>
             ) : null}
 
-            <Button
-              type="submit"
-              size="lg"
-              disabled={busy || (draft.personaId !== null && !personasReady)}
-              className="w-full"
-              data-testid="composer-submit"
-            >
-              {submitLabel}
-            </Button>
+            <div>
+              <Button
+                type="submit"
+                size="lg"
+                disabled={busy || missingIssues.length > 0}
+                aria-describedby={missingIssues.length > 0 ? 'composer-submit-hint' : undefined}
+                className="w-full"
+                data-testid="composer-submit"
+              >
+                {submitLabel}
+              </Button>
+              <MissingIssuesHint issues={missingIssues} />
+            </div>
           </aside>
         </form>
       )}

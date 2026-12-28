@@ -4,12 +4,11 @@ import {
   LANDING_TITLE,
   OG_IMAGE_ALT,
   OG_IMAGE_PATH,
-  PUBLIC_PAGES,
   SITE_URL,
   buildFaqJsonLd,
-  publicPageUrls,
   serializeJsonLd,
 } from '@/lib/seo';
+import { PUBLIC_PAGES, publicPageUrls } from '@/lib/seo-pages';
 import { META_PROVIDERS } from '@/lib/contracts/providers';
 
 describe('lib/seo — public search metadata', () => {
