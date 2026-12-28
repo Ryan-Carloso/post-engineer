@@ -14,10 +14,15 @@ export function useSignedIn(): boolean {
       try {
         const supabase = createSupabaseClient();
         const { data, error } = await supabase.auth.getSession();
-        if (!cancelled && error === null) setSignedIn(data.session !== null);
+        if (cancelled) return;
+        if (error === null) setSignedIn(data.session !== null);
         const subscription = supabase.auth.onAuthStateChange((_event, session) => {
           if (!cancelled) setSignedIn(session !== null);
         });
+        if (cancelled) {
+          subscription.data.subscription.unsubscribe();
+          return;
+        }
         unsubscribe = () => subscription.data.subscription.unsubscribe();
       } catch {
         logClientError('signed-in state check failed');
