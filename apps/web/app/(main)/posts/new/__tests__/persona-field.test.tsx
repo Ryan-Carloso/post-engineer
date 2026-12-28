@@ -133,6 +133,12 @@ describe('PersonaField', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows only the create-persona offer, not the no-bound-accounts warning, when there are no personas', () => {
+    renderField({ personas: [], boundCount: 0 });
+    expect(screen.getByText('composer.personaEmpty')).toBeInTheDocument();
+    expect(screen.queryByText('composer.personaNoBound')).not.toBeInTheDocument();
+  });
+
   it('shows no create-persona offer while personas are loading', () => {
     renderField({ personas: [], loading: true, boundCount: null });
     expect(screen.queryByText('composer.personaEmpty')).not.toBeInTheDocument();

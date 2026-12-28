@@ -77,7 +77,7 @@ export function PersonaField({
           </Link>
         </DashedNotice>
       ) : null}
-      {empty ? (
+      {empty && !noPersonas ? (
         <DashedNotice className="mt-2">
           <p className="text-xs font-medium text-destructive">{t('composer.personaNoBound')}</p>
           <Link
