@@ -60,7 +60,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       mockKit();
     });
 
-    it('shows the results, without an editor, without horizontal scroll', () => {
+    it('shows the header editor and the metrics panel without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
@@ -69,8 +69,11 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       cy.get('[data-testid="persona-profile"]').should('not.exist');
       cy.get('[data-testid="persona-metrics-panel"]').should('be.visible');
       cy.get('[data-testid="persona-metrics-chart"]').should('be.visible');
-      cy.get('[data-testid="persona-edit"]').should('not.exist');
-      cy.get('#persona-name').should('not.exist');
+      cy.get('[data-testid="persona-edit"]').click();
+      cy.get('#persona-name').should('have.value', 'Emma Kit');
+      cy.get('[data-testid="persona-save-bar"]').should('not.exist');
+      cy.get('#persona-name').type(' Rose');
+      cy.get('[data-testid="persona-save-bar"]').should('be.visible');
     });
 
     it('says a day has no data when pointing at it on the chart', () => {
@@ -124,7 +127,7 @@ describe('Personas list and create page', () => {
     mockKit();
   });
 
-  it('shows bound accounts, warns on unbound personas and opens a persona from the list', () => {
+  it('shows bound accounts, warns on unbound personas and deletes from the persona page after typing the name', () => {
     cy.intercept('GET', '/api/persona/list', {
       statusCode: 200,
       body: {
@@ -140,6 +143,11 @@ describe('Personas list and create page', () => {
         ],
       },
     });
+    cy.intercept('GET', '/api/persona/delete-preview*', {
+      statusCode: 200,
+      body: { success: true, counts: { schedules: 1, upcomingSlots: 2, publishedSlots: 3, failedSlots: 0 } },
+    });
+    cy.intercept('DELETE', '/api/persona?personaId=*', { statusCode: 200, body: { success: true } }).as('deletePersona');
     cy.visit('/personas');
     cy.contains('h1', 'Canais').should('be.visible');
     cy.contains('Emma Kit').should('be.visible');
@@ -147,8 +155,14 @@ describe('Personas list and create page', () => {
     cy.contains('Faltam 16 redes').should('be.visible');
     cy.contains('Nenhuma conta ligada').should('be.visible');
     cy.contains('a', 'Emma Kit').click();
-    cy.location('pathname', { timeout: 15_000 }).should('eq', `/personas/${PERSONA_ID}`);
-    cy.get('[data-testid="persona-kit"]').should('contain', 'Emma Kit');
+    cy.get('[data-testid="persona-edit"]', { timeout: 15_000 }).click();
+    cy.contains('button', 'Deletar persona').scrollIntoView().click();
+    cy.get('[role="alertdialog"]').should('be.visible');
+    cy.get('#delete-persona-confirm-name').type('Emma Kit');
+    cy.contains('[role="alertdialog"] button', 'Deletar').click();
+    cy.wait('@deletePersona');
+    cy.location('pathname').should('eq', '/personas');
+    cy.get('[role="alertdialog"]').should('not.exist');
   });
 
   it('adds a free account to a persona from the list', () => {
