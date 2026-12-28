@@ -134,6 +134,7 @@ jobs:
         run: opencode --version
 
       - name: Install Muse (launcher, subscription mode)
+        continue-on-error: true
         if: steps.check.outputs.has_muse_key == 'true'
         env:
           MUSE_NO_AUTO_UPDATE: "1"
@@ -148,6 +149,7 @@ jobs:
           echo "Installed Muse via the official launcher; subscription mode comes from the restored auth.json (see next step)."
 
       - name: Restore Muse subscription auth
+        continue-on-error: true
         if: steps.check.outputs.has_muse_key == 'true'
         env:
           MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}

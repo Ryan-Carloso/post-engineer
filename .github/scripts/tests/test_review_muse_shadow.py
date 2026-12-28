@@ -106,6 +106,7 @@ def test_install_and_restore_steps_are_gated_on_the_muse_output():
     for name in ("Install Muse (launcher, subscription mode)", "Restore Muse subscription auth"):
         gated = step(name)
         assert "steps.check.outputs.has_muse_key == 'true'" in gated["if"]
+        assert gated["continue-on-error"] is True
     install = step("Install Muse (launcher, subscription mode)")["run"]
     assert "https://api.meta.ai/muse-launcher.sh" in install
     assert "MUSE_LAUNCHER_INSTALL=1" in install
