@@ -35,11 +35,9 @@ import {
   createDraft,
   defaultPublishAt,
   MAX_CAROUSEL_IMAGES,
-  mediaKindOf,
-  mediaMaxBytes,
+  planFileSelection,
   providersForMedia,
   publishAtBounds,
-  resolveMediaContentType,
   selectedProviders,
   TIMEZONES,
   type ComposerDraft,
@@ -180,31 +178,29 @@ export function PostComposer() {
 
   const onSelectFiles = useCallback(
     (files: File[]) => {
-      const selections: MediaSelection[] = [];
-      for (const file of files) {
-        const contentType = resolveMediaContentType(file);
-        if (contentType === null) {
-          setFileError(t('composer.mediaUnsupported'));
-          return;
-        }
-        const limit = mediaMaxBytes(contentType);
-        if (file.size > limit) {
-          setFileError(t('composer.mediaTooLarge', { limit: formatFileSize(limit) }));
-          return;
-        }
-        selections.push({ file, contentType, kind: mediaKindOf(contentType), previewUrl: '' });
-      }
-      const [firstPick] = selections;
-      if (firstPick === undefined) return;
-      if (selections.length > 1 && selections.some((item) => item.kind === 'video')) {
+      const base = mediaList.length > 0 && mediaList[0]?.kind === 'image' ? mediaList : [];
+      const plan = planFileSelection(files, base.length);
+      if (plan.kind === 'empty') return;
+      if (plan.kind === 'unsupported') {
         setFileError(t('composer.mediaUnsupported'));
         return;
       }
-      if (firstPick.kind === 'video') {
-        setFileError(null);
-        resetSubmission();
-        const video = { ...firstPick, previewUrl: URL.createObjectURL(firstPick.file) };
-        setMediaList([video]);
+      if (plan.kind === 'tooLarge') {
+        setFileError(t('composer.mediaTooLarge', { limit: formatFileSize(plan.limit) }));
+        return;
+      }
+      if (plan.kind === 'full') {
+        setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
+        return;
+      }
+      const [firstFile] = files;
+      if (firstFile === undefined) return;
+      setFileError(null);
+      resetSubmission();
+      if (plan.kind === 'video') {
+        setMediaList([
+          { file: firstFile, contentType: plan.file.contentType, kind: 'video', previewUrl: URL.createObjectURL(firstFile) },
+        ]);
         setDraft((current) => ({
           ...current,
           mediaKind: 'video',
@@ -213,28 +209,20 @@ export function PostComposer() {
         }));
         return;
       }
-      const base = mediaList.length > 0 && mediaList[0]?.kind === 'image' ? mediaList : [];
-      const room = Math.max(0, MAX_CAROUSEL_IMAGES - base.length);
-      const accepted = selections.slice(0, room);
-      if (accepted.length === 0) {
-        setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
-        return;
-      }
-      setFileError(null);
-      resetSubmission();
-      if (accepted.length < selections.length) {
-        setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
-      }
+      if (plan.truncated) setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
       setMediaList([
         ...base,
-        ...accepted.map((item) => ({ ...item, previewUrl: URL.createObjectURL(item.file) })),
+        ...plan.accepted.map((item, index) => {
+          const file = files[index] ?? firstFile;
+          return { file, contentType: item.contentType, kind: item.kind, previewUrl: URL.createObjectURL(file) };
+        }),
       ]);
       setDraft((current) => {
         const baseCount = current.mediaKind === 'image' ? current.mediaCount : 0;
         return {
           ...current,
           mediaKind: 'image',
-          mediaCount: Math.min(baseCount + accepted.length, MAX_CAROUSEL_IMAGES),
+          mediaCount: Math.min(baseCount + plan.accepted.length, MAX_CAROUSEL_IMAGES),
           accounts: pruneAccounts(current.accounts, 'image'),
         };
       });

@@ -150,6 +150,43 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
   return mediaKindOf(contentType) === 'image' ? MAX_IMAGE_UPLOAD_BYTES : MAX_VIDEO_UPLOAD_BYTES;
 }
 
+export interface PlannedMediaFile {
+  contentType: MediaContentType;
+  kind: 'video' | 'image';
+}
+
+export type FileSelectionPlan =
+  | { kind: 'empty' }
+  | { kind: 'unsupported' }
+  | { kind: 'tooLarge'; limit: number }
+  | { kind: 'video'; file: PlannedMediaFile }
+  | { kind: 'images'; accepted: PlannedMediaFile[]; truncated: boolean }
+  | { kind: 'full' };
+
+export function planFileSelection(
+  files: readonly { type: string; name: string; size: number }[],
+  existingImageCount: number,
+): FileSelectionPlan {
+  const planned: PlannedMediaFile[] = [];
+  for (const file of files) {
+    const contentType = resolveMediaContentType(file);
+    if (contentType === null) return { kind: 'unsupported' };
+    const limit = mediaMaxBytes(contentType);
+    if (file.size > limit) return { kind: 'tooLarge', limit };
+    planned.push({ contentType, kind: isImageUploadContentType(contentType) ? 'image' : 'video' });
+  }
+  const [first] = planned;
+  if (first === undefined) return { kind: 'empty' };
+  if (planned.length > 1 && planned.some((item) => item.kind === 'video')) {
+    return { kind: 'unsupported' };
+  }
+  if (first.kind === 'video') return { kind: 'video', file: first };
+  const room = Math.max(0, MAX_CAROUSEL_IMAGES - existingImageCount);
+  const accepted = planned.slice(0, room);
+  if (accepted.length === 0) return { kind: 'full' };
+  return { kind: 'images', accepted, truncated: accepted.length < planned.length };
+}
+
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
   if (kind === null) return SOCIAL_PROVIDERS;
   return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, kind));
