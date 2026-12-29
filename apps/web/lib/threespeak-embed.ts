@@ -64,6 +64,17 @@ function threespeakEmbedBaseUrl(): string {
   return stripTrailingSlashes(configured);
 }
 
+async function responseDetail(response: Response, step: string): Promise<string> {
+  let body = '';
+  try {
+    body = (await response.text()).trim();
+  } catch {
+    body = '';
+  }
+  const head = `${step} (HTTP ${response.status})`;
+  return body === '' ? head : `${head}: ${body.slice(0, 500)}`;
+}
+
 function threespeakEmbedApiKey(): string {
   const key = process.env.THREESPEAK_EMBED_API_KEY?.trim();
   if (key === undefined || key === '') {
@@ -116,12 +127,14 @@ export async function createThreespeakUploadToken(
     if (isAbortError(error)) throw error;
     throw new ThreespeakError('upload_failed', '3Speak upload token request failed.', {
       cause: error,
+      detail: errorMessage(error),
     });
   }
 
   if (!response.ok) {
     throw new ThreespeakError('upload_failed', `3Speak upload token failed (HTTP ${response.status}).`, {
       status: response.status,
+      detail: await responseDetail(response, '3Speak upload token failed'),
     });
   }
   const body = await readJsonBody(response);
@@ -172,11 +185,15 @@ export async function linkThreespeakHivePost(
     );
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw new ThreespeakError('publish_failed', '3Speak Hive link failed.', { cause: error });
+    throw new ThreespeakError('publish_failed', '3Speak Hive link failed.', {
+      cause: error,
+      detail: errorMessage(error),
+    });
   }
   if (!response.ok) {
     throw new ThreespeakError('publish_failed', `3Speak Hive link failed (HTTP ${response.status}).`, {
       status: response.status,
+      detail: await responseDetail(response, '3Speak Hive link failed'),
     });
   }
 }

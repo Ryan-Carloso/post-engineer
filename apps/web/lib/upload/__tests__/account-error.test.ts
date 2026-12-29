@@ -97,6 +97,15 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(error, 'publish_rejected').errorCode).toBe('rc_quota');
   });
 
+  it('maps a 3Speak failure whose detail carries has_mana to rc_quota, whatever its own code', () => {
+    const detail = 'payer has not enough RC mana for transaction:has_mana: Account: projeto-europa has 1 RC, needs 2 RC';
+    for (const code of ['publish_failed', 'upload_failed'] as const) {
+      const error = new ThreespeakError(code, '3Speak step failed.', { detail });
+      expect(classifyUploadAccountError(error)).toMatchObject({ errorCode: 'rc_quota', detail });
+      expect(classifyUploadAccountError(error, 'publish_rejected').errorCode).toBe('rc_quota');
+    }
+  });
+
   it('carries 3Speak Hive detail into the account failure', () => {
     expect(
       accountFailure('alice', new ThreespeakError('publish_failed', 'Hive request failed.', { detail: 'node exploded' })),
