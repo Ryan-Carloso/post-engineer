@@ -246,7 +246,7 @@ export class InstagramService {
         expiresIn: longLived.expires_in,
       };
     } catch (error) {
-      this.handleApiError(error, 'exchangeCodeForLongLivedToken');
+      this.handleApiError(error, 'exchangeCodeForLongLivedToken', { log: false });
     }
   }
   async getMediaInsights(
