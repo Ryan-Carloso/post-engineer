@@ -115,11 +115,91 @@ describe('exchangeFacebookCodeForToken', () => {
     await expect(exchangeFacebookCodeForToken('code-1')).rejects.toThrow('FACEBOOK_TOKEN_FAILED: status 502');
   });
 
-  it('fails when the long-lived exchange carries no usable expires_in', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'short' })).mockResolvedValueOnce(jsonResponse({ access_token: 'long' }));
-    await expect(exchangeFacebookCodeForToken('code-1')).rejects.toThrow('FACEBOOK_TOKEN_FAILED: missing expires_in');
-    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'short' })).mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 0 }));
-    await expect(exchangeFacebookCodeForToken('code-1')).rejects.toThrow('FACEBOOK_TOKEN_FAILED: missing expires_in');
+  it('accepts a numeric-string expires_in from the long-lived exchange without calling debug_token', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: '5184000' }));
+
+    await expect(exchangeFacebookCodeForToken('code-1')).resolves.toEqual({ accessToken: 'long', expiresInSeconds: 5184000 });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('makes no debug_token call on the numeric expires_in happy path', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 100 }));
+
+    await expect(exchangeFacebookCodeForToken('code-1')).resolves.toEqual({ accessToken: 'long', expiresInSeconds: 100 });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(call(1).url.pathname).toContain('oauth/access_token');
+  });
+
+  it('falls back to debug_token when the long-lived exchange omits expires_in', async () => {
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long' }))
+      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: expiresAt, type: 'USER' } }));
+
+    const result = await exchangeFacebookCodeForToken('code-1');
+    expect(result.accessToken).toBe('long');
+    expect(result.expiresInSeconds).toBeGreaterThan(3500);
+    expect(result.expiresInSeconds).toBeLessThanOrEqual(3600);
+
+    const debugCall = call(2);
+    expect(`${debugCall.url.origin}${debugCall.url.pathname}`).toBe('https://graph.facebook.com/v23.0/debug_token');
+    expect(debugCall.url.searchParams.get('input_token')).toBe('long');
+    expect(debugCall.url.searchParams.get('access_token')).toBe('fb-cid|fb-secret');
+  });
+
+  it('names the absent subcase when expires_in is missing and debug_token has no usable expires_at', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long' }))
+      .mockResolvedValueOnce(jsonResponse({ data: { type: 'USER' } }));
+
+    const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(FacebookError);
+    expect((error as FacebookError).message).toContain('absent');
+    expect((error as FacebookError).message).not.toContain('missing expires_in');
+  });
+
+  it('names the non-positive subcase when expires_in is zero and debug_token expires_at is zero', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 0 }))
+      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: 0 } }));
+
+    const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(FacebookError);
+    expect((error as FacebookError).message).toContain('non-positive');
+  });
+
+  it('names the string subcase and keeps upstream text on cause when debug_token itself fails', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 'not-a-number' }))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'Invalid OAuth access token - debug upstream detail' } }, 400));
+
+    const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(FacebookError);
+    expect((error as FacebookError).message).toContain('string');
+    expect((error as FacebookError).message).not.toContain('debug upstream detail');
+    const cause = (error as FacebookError & { cause?: unknown }).cause;
+    expect(cause).toBeInstanceOf(FacebookError);
+    expect((cause as FacebookError).message).toContain('debug upstream detail');
+  });
+
+  it('names the non-positive subcase when debug_token expires_at is in the past', async () => {
+    const past = Math.floor(Date.now() / 1000) - 60;
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: -5 }))
+      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: past } }));
+
+    const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(FacebookError);
+    expect((error as FacebookError).message).toContain('non-positive');
   });
 
   it('fails before any request when the secret is missing', async () => {
