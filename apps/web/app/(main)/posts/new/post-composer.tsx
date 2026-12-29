@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import { MediaField, type MediaSelection } from './media-field';
 import { PersonaField } from './persona-field';
 import { PostFields } from './post-fields';
 import { ComposerSidebar } from './composer-sidebar';
+import { useMediaPreviewLifecycle } from './use-media-previews';
 import { ResultPanel } from './result-panel';
 import { usePinterestBoardsQuery } from './boards';
 import { usePersonaSuggestion } from './use-persona-suggestion';
@@ -135,21 +136,7 @@ export function PostComposer() {
     });
   }
 
-  const mediaListRef = useRef<MediaSelection[]>([]);
-  useEffect(() => {
-    const previous = mediaListRef.current;
-    const nextUrls = new Set(mediaList.map((item) => item.previewUrl));
-    for (const item of previous) {
-      if (!nextUrls.has(item.previewUrl)) URL.revokeObjectURL(item.previewUrl);
-    }
-    mediaListRef.current = mediaList;
-  }, [mediaList]);
-
-  useEffect(() => {
-    return () => {
-      for (const item of mediaListRef.current) URL.revokeObjectURL(item.previewUrl);
-    };
-  }, []);
+  useMediaPreviewLifecycle(mediaList);
 
   if (
     draft.pinterestBoardId !== '' &&

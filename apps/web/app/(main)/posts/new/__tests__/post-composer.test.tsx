@@ -424,7 +424,10 @@ describe('PostComposer', () => {
 
   it('keeps preview urls of photos that stay selected when the list changes', () => {
     let counter = 0;
-    vi.mocked(URL.createObjectURL).mockImplementation(() => `blob:preview-${(counter += 1)}`);
+    vi.mocked(URL.createObjectURL).mockImplementation(() => {
+      counter += 1;
+      return `blob:preview-${counter}`;
+    });
     render(<PostComposer />, { wrapper: wrapper() });
     const first = new File(['a'], 'one.jpg', { type: 'image/jpeg' });
     fireEvent.change(screen.getByTestId('composer-file-input'), { target: { files: [first] } });

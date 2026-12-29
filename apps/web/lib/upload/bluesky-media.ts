@@ -1,7 +1,7 @@
 import { BLUESKY_VIDEO_MAX_BYTES, validateVideoForBluesky } from '@/lib/bluesky';
 import { detectPublishMedia } from '@/lib/upload/publish-media-file';
 
-export const BLUESKY_IMAGE_MAX_BYTES = 1_000_000;
+const BLUESKY_IMAGE_MAX_BYTES = 1_000_000;
 
 export type BlueskyPrimary =
   | { ok: true; image: Awaited<ReturnType<typeof detectPublishMedia>> }
