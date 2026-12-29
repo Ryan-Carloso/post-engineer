@@ -145,10 +145,23 @@ export function ownerSlot(slot: ScheduledSlot, mutes: readonly AttentionCause[] 
   return owned.length === 0 ? null : withoutLegs(slot, owned);
 }
 
-export type AttentionKind = 'needsUser' | 'retrying';
+export interface RetryGroup {
+  cause: LegCause;
+  posts: { slot: ScheduledSlot; nextRetryAt: string | null }[];
+}
 
-export function attentionKind(slot: ScheduledSlot): AttentionKind {
-  return ownerSlot(slot) === null ? 'retrying' : 'needsUser';
+export function retryGroups(slots: readonly ScheduledSlot[]): RetryGroup[] {
+  const groups = new Map<string, RetryGroup>();
+  for (const slot of slots) {
+    for (const failure of visibleFailures(slot.providerFailures, slot.userNotices)) {
+      if (failure.status !== 'retrying') continue;
+      const key = legKey(failure);
+      const group = groups.get(key) ?? { cause: { provider: failure.provider, accountId: failure.accountId, code: failure.code }, posts: [] };
+      group.posts.push({ slot, nextRetryAt: failure.nextRetryAt === undefined ? null : failure.nextRetryAt });
+      groups.set(key, group);
+    }
+  }
+  return [...groups.values()];
 }
 
 export function attentionSlots(

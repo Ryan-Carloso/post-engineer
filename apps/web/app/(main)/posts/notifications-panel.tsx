@@ -12,46 +12,54 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ProviderIcon } from '@/components/provider-icon';
 import { useMuteAttentionMutation } from '@/lib/api-attention-mute';
 import type { AttentionCause, AttentionMute } from '@/lib/attention-mutes';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/provider';
 import { useScheduleRangeQuery } from '@/lib/schedule-range';
-import { AttentionGroup } from './attention-group';
+import { AttentionList, COMPACT_BUTTON, COMPACT_ICON_BUTTON } from './attention-list';
+import { RetryingList } from './retrying-list';
 import { MutedAlerts } from './muted-alerts';
 import { usePostJoins, type PostJoins } from './post-joins';
-import { attentionKind, attentionSlots, homeRange } from './home-days';
+import { attentionSlots, homeRange, ownerSlot, retryGroups } from './home-days';
 
+const TAB_CLASS = 'h-full flex-1 px-2 text-xs sm:text-sm';
 const NO_NOTICES: CommentNotice[] = [];
 const NO_MUTES: AttentionMute[] = [];
 
 function NoticeRow({ notice, failed, onSeen }: { notice: CommentNotice; failed: boolean; onSeen: () => void }) {
   const { t } = useI18n();
   return (
-    <li data-testid="comment-notice" className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
-      <div className="min-w-0">
-        <h3 className="line-clamp-2 text-base leading-snug font-medium text-ink">
-          <Link href={`/posts/${notice.postId}`} className="inline min-h-0 hover:underline">{notice.title ?? t('posts.unknownTitle')}</Link>
+    <li data-testid="comment-notice" className="flex min-w-0 items-start gap-3 px-4 py-3">
+      <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg bg-sunken"><ProviderIcon provider={notice.provider} /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-sm font-medium text-ink">
+          <Link href={`/posts/${notice.postId}`} className="min-h-0 hover:underline">{notice.title ?? t('posts.unknownTitle')}</Link>
         </h3>
-        <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-text [&_svg]:size-4">
-          <ProviderIcon provider={notice.provider} />
-          {notice.count === 1 ? t('home.commentsHeadlineOne') : t('home.commentsHeadlineMany', { count: notice.count })}
-        </p>
-        {failed && <InlineFieldError message={t('home.commentsSeenError')} />}
-      </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
+        <p className="mt-0.5 text-xs text-muted-text">{notice.count === 1 ? t('home.commentsHeadlineOne') : t('home.commentsHeadlineMany', { count: notice.count })}</p>
         {notice.url !== null && (
-          <Button asChild size="sm">
+          <Button asChild size="sm" variant="outline" className={`mt-2.5 ${COMPACT_BUTTON}`}>
             <a href={notice.url} target="_blank" rel="noopener noreferrer" onClick={onSeen}>
-              <ExternalLink aria-hidden />
               {t('home.commentsOpen', { network: PROVIDER_LABELS[notice.provider] })}
+              <ExternalLink aria-hidden />
             </a>
           </Button>
         )}
-        <Button type="button" size="sm" variant="outline" onClick={onSeen}>
-          <Check aria-hidden />
-          {t('home.commentsSeen')}
-        </Button>
+        {failed && <InlineFieldError message={t('home.commentsSeenError')} />}
       </div>
+      <Button type="button" size="icon" variant="ghost" aria-label={t('home.commentsSeen')} title={t('home.commentsSeen')} className={COMPACT_ICON_BUTTON} onClick={onSeen}>
+        <Check aria-hidden />
+      </Button>
     </li>
   );
+}
+
+function TabCount({ count, alert = false }: { count: number; alert?: boolean }) {
+  if (count === 0) return null;
+  return <span className={cn('ml-1.5 tabular-nums', alert ? 'text-destructive' : 'text-muted-text')}>{count}</span>;
+}
+
+function EmptyTab({ text }: { text: string }) {
+  return <p className="px-4 py-10 text-center text-sm text-muted-text">{text}</p>;
 }
 
 interface NotificationsBellProps {
@@ -68,10 +76,13 @@ export function NotificationsBell({ slots, joins, notices, mutes = NO_MUTES, ope
   const mute = useMuteAttentionMutation();
   const seen = useCommentSeenMutation();
   const failedMute = mute.isError ? mute.variables : null;
-  const needsUser = slots.filter((slot) => attentionKind(slot) === 'needsUser');
-  const retrying = slots.filter((slot) => attentionKind(slot) === 'retrying');
-  const badgeCount = needsUser.length + notices.length;
-  const group = { joins, failedMute, onMute: (cause: AttentionCause) => mute.mutate({ cause, muted: true }) };
+  const owned = slots.flatMap((slot) => {
+    const needsUser = ownerSlot(slot);
+    return needsUser === null ? [] : [needsUser];
+  });
+  const badgeCount = owned.length + notices.length;
+  const retryingCount = retryGroups(slots).reduce((total, group) => total + group.posts.length, 0);
+  const listProps = { joins, failedMute, onMute: (cause: AttentionCause) => mute.mutate({ cause, muted: true }) };
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -95,20 +106,22 @@ export function NotificationsBell({ slots, joins, notices, mutes = NO_MUTES, ope
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="end" sideOffset={8} className="w-96 rounded-2xl p-0" data-testid="notifications-panel" aria-label={t('home.notifications')}>
-        <div className="flex items-center gap-3 border-b border-hairline px-4 py-3">
-          <h2 className="min-w-0 flex-1 text-base font-semibold text-ink">{t('home.notifications')}</h2>
-        </div>
-        <div className="max-h-[60vh] overflow-y-auto px-4 py-2">
-          {slots.length + notices.length === 0 ? (
-            <p className="py-6 text-sm text-muted-text">{t('home.notificationsEmpty')}</p>
-          ) : (
-            <>
-              <AttentionGroup kind="needsUser" slots={needsUser} {...group} />
-              <AttentionGroup kind="retrying" slots={retrying} {...group} />
+      <PopoverContent side="bottom" align="end" sideOffset={8} className="w-88 overflow-hidden rounded-2xl p-0 sm:w-md" data-testid="notifications-panel" aria-label={t('home.notifications')}>
+        <Tabs defaultValue="needsUser">
+          <div className="border-b border-hairline px-4 pt-4 pb-3">
+            <h2 className="text-base font-semibold text-ink">{t('home.notifications')}</h2>
+            <TabsList aria-label={t('home.notifications')} className="mt-3 flex h-9 w-full">
+              <TabsTrigger value="needsUser" className={TAB_CLASS}>{t('home.notificationsNeedsUser')}<TabCount count={badgeCount} alert /></TabsTrigger>
+              <TabsTrigger value="retrying" className={TAB_CLASS}>{t('home.tabRetrying')}<TabCount count={retryingCount} /></TabsTrigger>
+              <TabsTrigger value="muted" className={TAB_CLASS}>{t('home.mutedTitle')}<TabCount count={mutes.length} /></TabsTrigger>
+            </TabsList>
+          </div>
+          <div className="max-h-[60vh] overflow-y-auto">
+            <TabsContent value="needsUser">
+              {badgeCount === 0 && <EmptyTab text={t('home.notificationsEmpty')} />}
+              <AttentionList slots={owned} {...listProps} />
               {notices.length > 0 && (
-                <section aria-label={t('home.notificationsComments')} data-testid="notifications-comments" className={slots.length > 0 ? 'border-t border-hairline' : undefined}>
-                  <h3 className="pt-4 text-sm font-semibold text-ink">{t('home.notificationsComments')}</h3>
+                <section aria-label={t('home.notificationsComments')} data-testid="notifications-comments" className={cn(owned.length > 0 && 'border-t border-hairline')}>
                   <ul className="divide-y divide-hairline">
                     {notices.map((notice) => (
                       <NoticeRow
@@ -121,14 +134,21 @@ export function NotificationsBell({ slots, joins, notices, mutes = NO_MUTES, ope
                   </ul>
                 </section>
               )}
-            </>
-          )}
-          <MutedAlerts
-            mutes={mutes}
-            failed={failedMute}
-            onUnmute={({ provider, accountId, code }) => mute.mutate({ cause: { provider, accountId, code }, muted: false })}
-          />
-        </div>
+            </TabsContent>
+            <TabsContent value="retrying">
+              {retryingCount === 0 && <EmptyTab text={t('home.retryingEmpty')} />}
+              <RetryingList slots={slots} {...listProps} />
+            </TabsContent>
+            <TabsContent value="muted">
+              {mutes.length === 0 && <EmptyTab text={t('home.mutedEmpty')} />}
+              <MutedAlerts
+                mutes={mutes}
+                failed={failedMute}
+                onUnmute={({ provider, accountId, code }) => mute.mutate({ cause: { provider, accountId, code }, muted: false })}
+              />
+            </TabsContent>
+          </div>
+        </Tabs>
       </PopoverContent>
     </Popover>
   );

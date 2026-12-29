@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 
 const hooks = vi.hoisted(() => ({
@@ -107,10 +107,10 @@ describe('NotificationsBell badge', () => {
 });
 
 describe('NotificationsBell comments section', () => {
-  it('lists comment notices under their own heading with the network link', () => {
+  it('lists comment notices in their own labelled section with the network link', () => {
     const panel = show([], [notice('a', { count: 3 }), notice('b', { provider: 'bluesky', url: 'https://bsky.app/profile/x/post/b' })]);
     const section = within(panel.getByTestId('notifications-comments'));
-    expect(section.getByText('home.notificationsComments')).toBeInTheDocument();
+    expect(panel.getByRole('region', { name: 'home.notificationsComments' })).toBe(panel.getByTestId('notifications-comments'));
     expect(section.getAllByTestId('comment-notice')).toHaveLength(2);
     expect(section.getAllByRole('link', { name: /home.commentsOpen/ })[0]).toHaveAttribute('href', 'https://www.youtube.com/watch?v=a');
     expect(section.getAllByRole('link', { name: /home.commentsOpen/ })[1]).toHaveAttribute('href', 'https://bsky.app/profile/x/post/b');
@@ -186,49 +186,22 @@ describe('NotificationsBell dismiss legs', () => {
   });
 });
 
-describe('NotificationsBell bulk select', () => {
-  it('select-all plus bulk dismiss sends ONE batch call covering every selected slot', () => {
+describe('NotificationsBell mark all', () => {
+  it('dismisses every listed post in ONE batch call', () => {
     const panel = show([
       slot({ id: 's1', providerFailures: [ytFailure] }),
       slot({ id: 's2', providerFailures: [ytFailure] }),
     ]);
-    fireEvent.click(panel.getByTestId('notifications-select-all'));
-    fireEvent.click(panel.getByTestId('notifications-bulk-dismiss'));
+    fireEvent.click(panel.getByTestId('notifications-dismiss-all'));
     expect(hooks.dismiss.mutate).toHaveBeenCalledTimes(1);
     expect(hooks.dismiss.mutate).toHaveBeenCalledWith([
       { slotId: 's1', provider: 'youtube', accountId: 'a', code: 'upload_limit' },
       { slotId: 's2', provider: 'youtube', accountId: 'a', code: 'upload_limit' },
-    ], { onSuccess: expect.any(Function) });
-  });
-
-  it('shows the bulk bar only after a row is selected', () => {
-    const panel = show([slot({ providerFailures: [ytFailure] })]);
-    expect(panel.queryByTestId('notifications-bulk-dismiss')).not.toBeInTheDocument();
-    fireEvent.click(panel.getByTestId('attention-select'));
-    expect(panel.getByTestId('notifications-bulk-dismiss')).toBeInTheDocument();
-  });
-
-  it('bulk dismisses only the checked rows', () => {
-    const panel = show([
-      slot({ id: 's1', providerFailures: [ytFailure] }),
-      slot({ id: 's2', providerFailures: [ytFailure] }),
     ]);
-    fireEvent.click(panel.getAllByTestId('attention-select')[1] as HTMLElement);
-    fireEvent.click(panel.getByTestId('notifications-bulk-dismiss'));
-    expect(hooks.dismiss.mutate).toHaveBeenCalledWith([
-      { slotId: 's2', provider: 'youtube', accountId: 'a', code: 'upload_limit' },
-    ], { onSuccess: expect.any(Function) });
   });
 
-  it('keeps the selection until the bulk dismissal succeeds', () => {
-    const panel = show([slot({ providerFailures: [ytFailure] })]);
-    fireEvent.click(panel.getByTestId('attention-select'));
-    fireEvent.click(panel.getByTestId('notifications-bulk-dismiss'));
-    expect(panel.getByTestId('attention-select')).toBeChecked();
-
-    const options = hooks.dismiss.mutate.mock.calls[0]?.[1] as { onSuccess: () => void };
-    act(() => options.onSuccess());
-    expect(panel.getByTestId('attention-select')).not.toBeChecked();
+  it('is not offered for a single post', () => {
+    expect(show([slot({ providerFailures: [ytFailure] })]).queryByTestId('notifications-dismiss-all')).not.toBeInTheDocument();
   });
 });
 
@@ -298,25 +271,100 @@ describe('NotificationsBell row state', () => {
   });
 });
 
+const rcCause = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota' as const };
+const rcFailure = { ...rcCause, status: 'retrying' as const, requiresUser: false, notice: '' };
+const waitingSlot = (id: string, overrides: Partial<ScheduledSlot> = {}): ScheduledSlot =>
+  slot({ id, title: `Waiting ${id}`, status: 'publishing', providerFailures: [rcFailure], ...overrides });
+
+function openTab(name: string): void {
+  fireEvent.mouseDown(screen.getByRole('tab', { name }));
+}
+
+describe('NotificationsBell tabs', () => {
+  it('opens on what needs the owner and counts only that on the badge', () => {
+    const panel = show([slot({ id: 's1', providerFailures: [ytFailure] }), waitingSlot('s2')], [notice('a')]);
+    expect(screen.getByTestId('notifications-badge')).toHaveTextContent('2');
+    expect(panel.getAllByTestId('attention-row')).toHaveLength(1);
+    expect(panel.getByTestId('comment-notice')).toBeInTheDocument();
+    expect(panel.queryByTestId('retrying-post')).not.toBeInTheDocument();
+  });
+
+  it('groups retrying posts by cause, each with one mute and its next try', () => {
+    const panel = show([
+      waitingSlot('s1', { providerFailures: [{ ...rcFailure, nextRetryAt: '2030-06-15T09:00:00.000Z' }] }),
+      waitingSlot('s2'),
+      waitingSlot('s3', { providerFailures: [{ ...ytFailure, status: 'retrying', requiresUser: false }] }),
+    ]);
+    expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
+    expect(panel.getByText('home.notificationsEmpty')).toBeInTheDocument();
+    openTab('home.tabRetrying3');
+    expect(panel.getAllByTestId('retrying-group')).toHaveLength(2);
+    expect(panel.getAllByTestId('retrying-post')).toHaveLength(3);
+    expect(panel.getAllByTestId('attention-mute')).toHaveLength(2);
+    expect(panel.getAllByText('home.retryAt')).toHaveLength(1);
+  });
+
+  it('puts each failure of a mixed post under its own tab', () => {
+    const panel = show([waitingSlot('s1', { providerFailures: [rcFailure, ytFailure] })]);
+    fireEvent.click(panel.getByTestId('attention-dismiss'));
+    expect(hooks.dismiss.mutate).toHaveBeenLastCalledWith([{ slotId: 's1', provider: 'youtube', accountId: 'a', code: 'upload_limit' }]);
+    openTab('home.tabRetrying1');
+    fireEvent.click(panel.getByTestId('retrying-dismiss'));
+    expect(hooks.dismiss.mutate).toHaveBeenLastCalledWith([{ slotId: 's1', ...rcCause }]);
+  });
+
+  it('offers no mute for a retry that is not of a mutable cause', () => {
+    const panel = show([waitingSlot('s1', { title: null, providerFailures: [{ ...rcFailure, code: 'retries_exhausted' }] })]);
+    openTab('home.tabRetrying1');
+    expect(panel.getByText('home.retryReasonOther')).toBeInTheDocument();
+    expect(panel.getByText('posts.unknownTitle')).toBeInTheDocument();
+    expect(panel.queryByTestId('attention-mute')).not.toBeInTheDocument();
+  });
+
+  it('shows the handled error on the retrying post whose dismissal failed', () => {
+    hooks.dismiss.isError = true;
+    hooks.dismiss.variables = [{ slotId: 's1', ...rcCause }];
+    const panel = show([waitingSlot('s1'), waitingSlot('s2')]);
+    openTab('home.tabRetrying2');
+    const [first, second] = panel.getAllByTestId('retrying-post');
+    expect(within(first as HTMLElement).getByText('home.markHandledError')).toBeInTheDocument();
+    expect(within(second as HTMLElement).queryByText('home.markHandledError')).not.toBeInTheDocument();
+  });
+
+  it('says when a tab is empty', () => {
+    const panel = show([]);
+    openTab('home.tabRetrying');
+    expect(panel.getByText('home.retryingEmpty')).toBeInTheDocument();
+    openTab('home.mutedTitle');
+    expect(panel.getByText('home.mutedEmpty')).toBeInTheDocument();
+  });
+});
+
 describe('NotificationsBell mutes', () => {
-  const cause = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota' as const };
-  const rcFailure = { ...cause, status: 'retrying' as const, requiresUser: false, notice: '' };
-  const showMuted = (slots: ScheduledSlot[] = []) => {
+  const showMuted = () => {
     render(
-      <NotificationsBell slots={slots} joins={joins} notices={[]} mutes={[{ ...cause, accountName: 'projeto' }]} open onOpenChange={vi.fn()} />,
+      <NotificationsBell slots={[]} joins={joins} notices={[]} mutes={[{ ...rcCause, accountName: 'projeto' }, { ...rcCause, accountId: 'gone', accountName: null }]} open onOpenChange={vi.fn()} />,
     );
+    openTab('home.mutedTitle2');
     return within(screen.getByTestId('notifications-panel'));
   };
 
   it('mutes the cause only when the owner clicks', () => {
-    const panel = show([slot({ status: 'publishing', providerFailures: [rcFailure] })]);
+    const panel = show([waitingSlot('s1')]);
+    openTab('home.tabRetrying1');
     expect(hooks.mute.mutate).not.toHaveBeenCalled();
     fireEvent.click(panel.getByTestId('attention-mute'));
-    expect(hooks.mute.mutate).toHaveBeenCalledWith({ cause, muted: true });
+    expect(hooks.mute.mutate).toHaveBeenCalledWith({ cause: rcCause, muted: true });
+  });
+
+  it('mutes from a post that failed for good on a mutable cause', () => {
+    const panel = show([slot({ providerFailures: [ytFailure] })]);
+    fireEvent.click(panel.getByTestId('attention-mute'));
+    expect(hooks.mute.mutate).toHaveBeenCalledWith({ cause: { provider: 'youtube', accountId: 'a', code: 'upload_limit' }, muted: true });
   });
 
   it('offers no mute for a failure that needs the owner', () => {
-    const panel = show([slot({ providerFailures: [{ ...rcFailure, code: 'token_expired', status: 'failed' }] })]);
+    const panel = show([slot({ providerFailures: [{ ...ytFailure, code: 'token_expired' }] })]);
     expect(panel.queryByTestId('attention-mute')).not.toBeInTheDocument();
   });
 
@@ -324,55 +372,22 @@ describe('NotificationsBell mutes', () => {
     const panel = showMuted();
     expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
     expect(panel.getByText('projeto')).toBeInTheDocument();
-    fireEvent.click(panel.getByRole('button', { name: /home.unmute/ }));
-    expect(hooks.mute.mutate).toHaveBeenCalledWith({ cause, muted: false });
+    expect(panel.getByText('3Speak')).toBeInTheDocument();
+    fireEvent.click(panel.getAllByRole('button', { name: 'home.unmute' })[0] as HTMLElement);
+    expect(hooks.mute.mutate).toHaveBeenCalledWith({ cause: rcCause, muted: false });
   });
 
-  it('shows the error where the change failed', () => {
+  it('shows the error where muting failed', () => {
     hooks.mute.isError = true;
-    hooks.mute.variables = { cause, muted: true };
-    expect(show([slot({ status: 'publishing', providerFailures: [rcFailure] })]).getByText('home.muteError')).toBeInTheDocument();
+    hooks.mute.variables = { cause: rcCause, muted: true };
+    const panel = show([waitingSlot('s1')]);
+    openTab('home.tabRetrying1');
+    expect(panel.getByText('home.muteError')).toBeInTheDocument();
   });
 
   it('shows the error on the muted alert that could not be turned back on', () => {
     hooks.mute.isError = true;
-    hooks.mute.variables = { cause, muted: false };
-    expect(showMuted().getByText('home.muteError')).toBeInTheDocument();
-  });
-});
-
-describe('NotificationsBell groups', () => {
-  const waiting = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota', status: 'retrying' as const, requiresUser: false, notice: '' };
-
-  it('splits what needs the owner from what retries on its own, and counts only the first', () => {
-    const panel = show([
-      slot({ id: 's1', title: 'Failed', providerFailures: [ytFailure] }),
-      slot({ id: 's2', title: 'Waiting', status: 'publishing', providerFailures: [waiting] }),
-      slot({ id: 's3', title: 'Both', status: 'publishing', providerFailures: [waiting, ytFailure] }),
-    ]);
-    const needsUser = within(panel.getByTestId('notifications-needs-user'));
-    const retrying = within(panel.getByTestId('notifications-retrying'));
-    expect(needsUser.getAllByTestId('attention-row')).toHaveLength(2);
-    expect(retrying.getAllByTestId('attention-row')).toHaveLength(1);
-    expect(retrying.getByText('Waiting')).toBeInTheDocument();
-    expect(screen.getByTestId('notifications-badge')).toHaveTextContent('2');
-  });
-
-  it('shows no badge and no empty text when everything retries on its own', () => {
-    const panel = show([slot({ status: 'publishing', providerFailures: [waiting] })]);
-    expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
-    expect(panel.queryByText('home.notificationsEmpty')).not.toBeInTheDocument();
-    expect(panel.queryByTestId('notifications-needs-user')).not.toBeInTheDocument();
-  });
-
-  it('selects and dismisses inside one group only', () => {
-    const panel = show([slot({ id: 's1', providerFailures: [ytFailure] }), slot({ id: 's2', status: 'publishing', providerFailures: [waiting] })]);
-    const retrying = within(panel.getByTestId('notifications-retrying'));
-    fireEvent.click(retrying.getByTestId('notifications-select-all'));
-    fireEvent.click(retrying.getByTestId('notifications-bulk-dismiss'));
-    expect(hooks.dismiss.mutate).toHaveBeenCalledWith(
-      [{ slotId: 's2', provider: '3speak', accountId: 'hive-1', code: 'rc_quota' }],
-      { onSuccess: expect.any(Function) },
-    );
+    hooks.mute.variables = { cause: rcCause, muted: false };
+    expect(showMuted().getAllByText('home.muteError')).toHaveLength(1);
   });
 });
