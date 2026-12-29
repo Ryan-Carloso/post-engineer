@@ -1,10 +1,12 @@
 'use client';
 
 import type { ScheduledSlot } from '@/lib/api';
+import type { AttentionCause } from '@/lib/attention-mutes';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { INTL_TAG, type CalendarDay } from './calendar-days';
+import { ownerSlot } from './home-days';
 import { PersonaMark } from './persona-mark';
 import type { PostJoins } from './post-joins';
 import { countByPersona } from './slot-persona';
@@ -14,6 +16,7 @@ interface MonthGridProps {
   weeks: CalendarDay[][];
   slotsByDay: ReadonlyMap<string, ScheduledSlot[]>;
   joins: PostJoins;
+  mutes: readonly AttentionCause[];
   todayKey: string;
   ready: boolean;
   label: string;
@@ -22,10 +25,10 @@ interface MonthGridProps {
 
 const NO_SLOTS: readonly ScheduledSlot[] = [];
 
-function MonthDay({ day, slots, joins, today, onPick }: { day: CalendarDay; slots: readonly ScheduledSlot[]; joins: PostJoins; today: boolean; onPick: () => void }) {
+function MonthDay({ day, slots, joins, mutes, today, onPick }: { day: CalendarDay; slots: readonly ScheduledSlot[]; joins: PostJoins; mutes: readonly AttentionCause[]; today: boolean; onPick: () => void }) {
   const { t, locale } = useI18n();
   const people = countByPersona(slots, joins, { none: t('posts.noPersona'), removed: t('posts.personaFallback') });
-  const failed = slots.filter((slot) => calendarGroupOf(slot.status) === 'failed').length;
+  const failed = slots.filter((slot) => calendarGroupOf(slot.status) === 'failed' && ownerSlot(slot, mutes) !== null).length;
   const failedText = failed === 1 ? t('home.failedOne') : t('home.failedMany', { count: failed });
   const label = [
     new Intl.DateTimeFormat(INTL_TAG[locale], { weekday: 'long', day: 'numeric', month: 'long' }).format(day.date),
@@ -68,7 +71,7 @@ function MonthDay({ day, slots, joins, today, onPick }: { day: CalendarDay; slot
   );
 }
 
-export function MonthGrid({ weeks, slotsByDay, joins, todayKey, ready, label, onPickDay }: MonthGridProps) {
+export function MonthGrid({ weeks, slotsByDay, joins, mutes, todayKey, ready, label, onPickDay }: MonthGridProps) {
   const { locale } = useI18n();
   const long = new Intl.DateTimeFormat(INTL_TAG[locale], { weekday: 'long' });
   const short = new Intl.DateTimeFormat(INTL_TAG[locale], { weekday: 'short' });
@@ -93,6 +96,7 @@ export function MonthGrid({ weeks, slotsByDay, joins, todayKey, ready, label, on
               day={day}
               slots={slotsByDay.get(day.key) ?? NO_SLOTS}
               joins={joins}
+              mutes={mutes}
               today={day.key === todayKey}
               onPick={() => onPickDay(day.key)}
             />

@@ -52,6 +52,7 @@ export function postsTableFake({ posts, schedules, dismissals = [] }: { posts: F
     scheduled_posts: posts,
     schedules,
     slot_attention_dismissals: dismissals,
+    attention_mutes: [],
     scheduled_posts_by_persona: posts.flatMap((post) => {
       const schedule = scheduleOf.get(post.schedule_id);
       return schedule === undefined ? [] : [{ ...post, persona_id: schedule.persona_id }];

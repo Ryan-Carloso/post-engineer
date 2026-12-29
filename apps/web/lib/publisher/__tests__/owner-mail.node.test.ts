@@ -25,6 +25,7 @@ interface BuildOptions {
   budget?: string | null | 'error';
   causeClaim?: boolean | 'error' | ((key: string) => boolean | 'error');
   suppressed?: string[];
+  mutes?: unknown[] | 'error';
 }
 
 function rpcResult(options: BuildOptions, fn: string, args: Record<string, unknown>) {
@@ -58,7 +59,13 @@ function build(options: BuildOptions = {}) {
       error: null,
     })),
   }));
-  const supabase: MailDb = { rpc, auth: { admin: { getUserById } }, from: vi.fn(() => ({ select })) };
+  const supabase: MailDb = { rpc, auth: { admin: { getUserById } }, from: vi.fn((table: string) => {
+    if (table !== 'attention_mutes') return { select };
+    const mutes = options.mutes === 'error'
+      ? { data: null, error: { message: 'mutes down' } }
+      : { data: options.mutes ?? [], error: null };
+    return { select: () => ({ eq: async () => mutes }) };
+  }) };
   const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({ ok: options.response?.ok ?? true, status: options.response?.status ?? 200 }) as Response);
   const deps: OwnerMailDeps = { supabase, fetch: fetchMock, env: ENV };
   return { deps, rpc, fetchMock, getUserById };
@@ -530,5 +537,53 @@ describe('publish failure email caps', () => {
     );
     expect(causeClaims).toHaveLength(1);
     expect(sentBody(fetchMock).text.match(/upload limit/g)).toHaveLength(1);
+  });
+});
+
+describe('muted causes', () => {
+  const RC_MUTE = { provider: '3speak', account_id: 'hive-1', code: 'rc_quota' };
+  const RC_FAILURE = { provider: '3speak', accountId: 'hive-1', reason: 'low mana', code: 'rc_quota', requiresUser: false };
+  const TOKEN_FAILURE = { provider: 'youtube', accountId: 'yt-1', reason: 'token revoked', code: 'token_expired', requiresUser: true };
+  const RETRY_AT = '2026-12-30T12:00:00.000Z';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetOwnerMailWarningForTests();
+  });
+
+  it('sends nothing and claims nothing on retry, final and partial mails', async () => {
+    const { deps, rpc, fetchMock } = build({ mutes: [RC_MUTE] });
+    const mail = { ...FAILED, failures: [RC_FAILURE] };
+    await notifyPublishRetrying({ ...mail, retryAt: RETRY_AT }, deps);
+    await notifyPublishFailed(mail, deps);
+    await notifyPublishPartial(mail, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('still mails the other failures and leaves the muted cause out everywhere', async () => {
+    const { deps, fetchMock } = build({ mutes: [RC_MUTE], suppressed: ['suppressed:3speak:hive-1:rc_quota'] });
+    await notifyPublishPartial({ ...FAILED, failures: [RC_FAILURE, TOKEN_FAILURE] }, deps);
+    const { text } = sentBody(fetchMock);
+    expect(text).toContain('token revoked');
+    expect(text).not.toContain('3Speak');
+  });
+
+  it('leaves the muted cause out of a mail that names no failure of its own', async () => {
+    const { deps, fetchMock } = build({ mutes: [RC_MUTE], suppressed: ['suppressed:3speak:hive-1:rc_quota'] });
+    await notifyPublishFailed({ ...FAILED, failures: [] }, deps);
+    expect(sentBody(fetchMock).text).not.toContain('3Speak');
+  });
+
+  it('mails the same cause on another account', async () => {
+    const { deps, fetchMock } = build({ mutes: [RC_MUTE] });
+    await notifyPublishRetrying({ ...FAILED, failures: [{ ...RC_FAILURE, accountId: 'hive-2' }], retryAt: RETRY_AT }, deps);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the mail when the mutes cannot be read', async () => {
+    const { deps, fetchMock } = build({ mutes: 'error' });
+    await notifyPublishRetrying({ ...FAILED, failures: [RC_FAILURE], retryAt: RETRY_AT }, deps);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

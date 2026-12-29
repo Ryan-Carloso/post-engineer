@@ -1528,6 +1528,72 @@
                 "publish_ledger_status_check": "CHECK ((status = ANY (ARRAY['in_progress'::text, 'published'::text, 'failed'::text, 'unknown'::text])))"
             }
         },
+        "attention_mutes": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "code",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "attention_mutes_delete_own": {
+                    "cmd": "d",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                },
+                "attention_mutes_insert_own": {
+                    "cmd": "a",
+                    "qual": null,
+                    "withCheck": "(auth.uid() = user_id)"
+                },
+                "attention_mutes_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "attention_mutes_pkey": "PRIMARY KEY (id)",
+                "attention_mutes_cause_key": "UNIQUE (user_id, provider, account_id, code)",
+                "attention_mutes_code_check": "CHECK (((char_length(code) >= 1) AND (char_length(code) <= 128)))",
+                "attention_mutes_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "attention_mutes_provider_check": "CHECK (((char_length(provider) >= 1) AND (char_length(provider) <= 64)))",
+                "attention_mutes_account_id_check": "CHECK ((char_length(account_id) <= 256))"
+            }
+        },
         "persona_prompts": {
             "rls": true,
             "columns": [
