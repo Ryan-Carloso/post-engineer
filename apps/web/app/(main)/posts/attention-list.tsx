@@ -52,8 +52,9 @@ function useSlotReasons(slot: ScheduledSlot): { key: string; text: string }[] {
 
 function RowMeta({ slot, joins }: { slot: ScheduledSlot; joins: PostJoins }) {
   const { t } = useI18n();
+  if (!slot.schedule) return null;
   const personaName = slotPersonaName(slot, joins, t('posts.personaFallback'));
-  const providers = (slot.schedule?.providers ?? []).filter(isSocialProvider);
+  const providers = slot.schedule.providers.filter(isSocialProvider);
   return (
     <span className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-text [&_svg]:size-3.5 [&_svg]:shrink-0">
       {providers.slice(0, MAX_ICONS).map((provider) => <ProviderIcon key={provider} provider={provider} />)}
