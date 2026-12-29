@@ -1,5 +1,6 @@
 import { withCallSignal } from '@/lib/call-signal';
 import { FacebookError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
 import { isPermanentFacebookInsightsError, readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
 
 export const FACEBOOK_TEXT_MAX_CHARS = 63206;
@@ -114,13 +115,68 @@ export interface FacebookUserToken {
   expiresInSeconds: number;
 }
 
-function readUserToken(body: JsonRecord): FacebookUserToken {
-  const accessToken = requireAccessToken('FACEBOOK_TOKEN_FAILED', body);
-  const expiresIn = body.expires_in;
-  if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
-    throw new FacebookError('FACEBOOK_TOKEN_FAILED: missing expires_in', 502);
+function parseExpiresIn(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : null;
   }
-  return { accessToken, expiresInSeconds: expiresIn };
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+  return null;
+}
+
+function describeExpiresInSubcase(value: unknown): string {
+  if (value === undefined) return 'absent';
+  if (typeof value === 'number') return 'non-positive';
+  if (typeof value === 'string') return 'string';
+  if (value === null) return 'null';
+  return typeof value;
+}
+
+async function fetchDebugTokenExpiresInSeconds(accessToken: string): Promise<number | null> {
+  const appAccessToken = `${requireEnv('FACEBOOK_CLIENT_ID')}|${requireEnv('FACEBOOK_CLIENT_SECRET')}`;
+  const body = await facebookFetch(
+    'FACEBOOK_TOKEN_FAILED',
+    graphUrl('debug_token', { input_token: accessToken, access_token: appAccessToken }),
+  );
+  const data = readRecord(body, 'data');
+  const expiresAt = data === null ? null : readOptionalCount(data, 'expires_at');
+  if (expiresAt === null) return null;
+  const seconds = Math.floor(expiresAt - Date.now() / 1000);
+  return seconds > 0 ? seconds : null;
+}
+
+async function readUserToken(body: JsonRecord): Promise<FacebookUserToken> {
+  const accessToken = requireAccessToken('FACEBOOK_TOKEN_FAILED', body);
+  const expiresIn = parseExpiresIn(body.expires_in);
+  if (expiresIn !== null) {
+    return { accessToken, expiresInSeconds: expiresIn };
+  }
+  const subcase = describeExpiresInSubcase(body.expires_in);
+  logger.warn('[facebook] expires_in unusable in token exchange response, falling back to debug_token', {
+    response_keys: Object.keys(body),
+    expires_in_type: typeof body.expires_in,
+    expires_in_subcase: subcase,
+  });
+  let debugExpiresIn: number | null = null;
+  let debugFailure: unknown = null;
+  try {
+    debugExpiresIn = await fetchDebugTokenExpiresInSeconds(accessToken);
+  } catch (caught) {
+    debugFailure = caught;
+  }
+  if (debugExpiresIn !== null) {
+    return { accessToken, expiresInSeconds: debugExpiresIn };
+  }
+  const error = new FacebookError(
+    `FACEBOOK_TOKEN_FAILED: expires_in unusable (${subcase}); debug_token returned no usable expires_at`,
+    502,
+  );
+  if (debugFailure !== null) {
+    Object.assign(error, { cause: debugFailure });
+  }
+  throw error;
 }
 
 async function exchangeForLongLivedUserToken(tokenToExchange: string): Promise<FacebookUserToken> {

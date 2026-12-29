@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const mockPost = vi.fn();
 const mockGet = vi.fn();
+const mockFetch = vi.fn();
+
+vi.stubGlobal('fetch', mockFetch);
 
 vi.mock('axios', () => ({
   default: {
@@ -36,7 +39,9 @@ describe('InstagramService single $exception per publish failure', () => {
     process.env.INSTAGRAM_REDIRECT_URI = 'https://test.com/callback';
     mockPost.mockReset();
     mockGet.mockReset();
+    mockFetch.mockReset();
     vi.mocked(logger.error).mockClear();
+    vi.mocked(logger.warn).mockClear();
   });
 
   afterEach(() => {
@@ -113,5 +118,38 @@ describe('InstagramService single $exception per publish failure', () => {
     expect((error as InstagramApiError).message).toContain('Timed out');
     expect((error as InstagramApiError).statusCode).toBe(408);
     expect(vi.mocked(logger.error).mock.calls).toHaveLength(1);
+  });
+
+  it('long-lived token exchange failure: the service logs nothing and preserves the Meta error', async () => {
+    mockFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ access_token: 'short-token', user_id: '123' }), { status: 200 }),
+    );
+    const axiosError = Object.assign(new Error('Request failed with status code 400'), {
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          error: {
+            message: 'Unsupported request - method type: get',
+            type: 'IGApiException',
+            code: 100,
+            fbtrace_id: 'trace-1',
+          },
+        },
+      },
+    });
+    mockGet.mockRejectedValueOnce(axiosError);
+
+    const service = new InstagramService();
+    const error = await service
+      .exchangeCodeForLongLivedToken('code')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(InstagramApiError);
+    expect((error as InstagramApiError).message).toBe('Unsupported request - method type: get');
+    expect((error as InstagramApiError).providerCode).toBe(100);
+    expect((error as InstagramApiError).statusCode).toBe(400);
+    expect(vi.mocked(logger.error).mock.calls).toHaveLength(0);
+    expect(vi.mocked(logger.warn).mock.calls).toHaveLength(0);
   });
 });

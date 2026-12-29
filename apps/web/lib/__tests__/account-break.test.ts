@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyAccountBreak, isMetaAppReviewPending, isServerMisconfig, isUnauthorizedError } from '@/lib/account-break';
-import { TumblrError } from '@/lib/errors';
+import { InstagramApiError, TumblrError } from '@/lib/errors';
 
 describe('classifyAccountBreak', () => {
   it('treats a short GCM tag as an undecryptable token', () => {
@@ -84,6 +84,20 @@ describe('classifyAccountBreak', () => {
     }
     expect(isMetaAppReviewPending(Object.assign(new Error(message), { name: 'PinterestError' }))).toBe(false);
     expect(isMetaAppReviewPending(Object.assign(new Error('THREADS_TOKEN_FAILED: status 400'), { name: 'ThreadsError' }))).toBe(false);
+  });
+
+  it('treats the Instagram code 100 unsupported-get rejection as app review pending', () => {
+    const message = 'Unsupported request - method type: get';
+    const error = new InstagramApiError(message, 400, undefined, 100);
+    expect(isMetaAppReviewPending(error)).toBe(true);
+    expect(isServerMisconfig(error)).toBe(true);
+    expect(classifyAccountBreak(error)).toBeNull();
+    expect(isMetaAppReviewPending(new InstagramApiError(message, 400, undefined, 190))).toBe(false);
+    expect(isMetaAppReviewPending(new InstagramApiError(message, 400))).toBe(false);
+    expect(isMetaAppReviewPending(new InstagramApiError('Some other Meta failure', 400, undefined, 100))).toBe(false);
+    expect(
+      isMetaAppReviewPending(Object.assign(new Error(message), { name: 'PinterestError', providerCode: 100 })),
+    ).toBe(false);
   });
 
   it('ignores 403, 500, and ordinary failures', () => {

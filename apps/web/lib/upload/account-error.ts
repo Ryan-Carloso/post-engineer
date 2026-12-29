@@ -295,7 +295,13 @@ function mastodonErrorCode(error: MastodonError): UploadAccountErrorCode {
   }
 }
 
+const HIVE_RC_QUOTA_TEXT = /\bhas_mana\b|not enough RC mana/i;
+
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
+  if (
+    error instanceof ThreespeakError
+    && (HIVE_RC_QUOTA_TEXT.test(error.message) || (error.detail !== undefined && HIVE_RC_QUOTA_TEXT.test(error.detail)))
+  ) return 'rc_quota';
   if (error instanceof ValidationError) return 'content_rejected';
   if (error instanceof TumblrError) return tumblrErrorCode(error);
   if (error instanceof GhostError) return ghostTypedErrorCode(error);

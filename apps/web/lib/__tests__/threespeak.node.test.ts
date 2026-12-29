@@ -81,6 +81,7 @@ function publishFetch(options: {
   existingPost?: boolean;
   linkStatus?: number;
   linkFailure?: boolean;
+  linkErrorBody?: string;
 } = {}):
   { fetchFn: typeof fetch; broadcast: () => Record<string, unknown> | null; link: () => Record<string, unknown> | null } {
   let broadcastBody: Record<string, unknown> | null = null;
@@ -89,6 +90,7 @@ function publishFetch(options: {
     if (new URL(url).origin === EMBED_BASE) {
       linkBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
       if (options.linkFailure === true) throw new Error('link down');
+      if (options.linkErrorBody !== undefined) return new Response(options.linkErrorBody, { status: options.linkStatus ?? 500 });
       return jsonResponse({ success: true }, options.linkStatus ?? 200);
     }
     const request = rpcRequest(init);
@@ -420,6 +422,27 @@ describe('createThreespeakUploadToken', () => {
     });
   });
 
+  it('keeps the embed error body as detail when the token request fails', async () => {
+    const fetchFn = mockFetch([
+      () => new Response('embed storage exploded', { status: 503 }),
+    ]);
+    await expect(createThreespeakUploadToken('alice', { fetchFn })).rejects.toMatchObject({
+      code: 'upload_failed',
+      status: 503,
+      detail: expect.stringContaining('embed storage exploded'),
+    });
+  });
+
+  it('keeps the network failure cause as detail when the token request fails', async () => {
+    const offline = (async () => {
+      throw new TypeError('fetch failed');
+    }) as typeof fetch;
+    await expect(createThreespeakUploadToken('alice', { fetchFn: offline })).rejects.toMatchObject({
+      code: 'upload_failed',
+      detail: expect.stringContaining('fetch failed'),
+    });
+  });
+
   it('rejects an incomplete token response and a network failure', async () => {
     const incomplete = mockFetch([() => jsonResponse({ token: 'only-token' }, 201)]);
     await expect(createThreespeakUploadToken('alice', { fetchFn: incomplete })).rejects.toMatchObject({
@@ -500,6 +523,27 @@ describe('linkThreespeakHivePost', () => {
         fetchFn,
       ),
     ).rejects.toMatchObject({ code: 'publish_failed', status: 404 });
+  });
+
+  it('keeps the embed error body as detail when the link request fails', async () => {
+    const fetchFn = mockFetch([() => new Response('link store down', { status: 500 })]);
+    await expect(
+      linkThreespeakHivePost(
+        {
+          embedPermlink: 'abc12345',
+          hiveAuthor: 'alice',
+          hivePermlink: 'abc12345',
+          hiveTitle: 'Hello',
+          hiveBody: 'body',
+          hiveTags: ['3speak'],
+        },
+        fetchFn,
+      ),
+    ).rejects.toMatchObject({
+      code: 'publish_failed',
+      status: 500,
+      detail: expect.stringContaining('link store down'),
+    });
   });
 
   it('rethrows a caller abort instead of wrapping it as a link failure', async () => {
@@ -668,6 +712,16 @@ describe('publishThreespeakUploadedVideo', () => {
       status: 500,
     });
     expect(broadcast()).not.toBeNull();
+  });
+
+  it('keeps the embed link error detail when wrapping a link failure', async () => {
+    const { fetchFn } = publishFetch({ linkStatus: 500, linkErrorBody: 'hive link exploded' });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'publish_failed',
+      message: 'Hive post published but 3Speak embed link failed.',
+      status: 500,
+      detail: expect.stringContaining('hive link exploded'),
+    });
   });
 
   it('fails visibly when the link request throws', async () => {

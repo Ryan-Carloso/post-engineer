@@ -395,9 +395,11 @@ export async function publishThreespeakUploadedVideo(
     );
   } catch (error) {
     const status = error instanceof ThreespeakError ? error.status : undefined;
+    const detail = error instanceof ThreespeakError ? error.detail : undefined;
     throw new ThreespeakError('publish_failed', 'Hive post published but 3Speak embed link failed.', {
       cause: error,
       ...(status === undefined ? {} : { status }),
+      ...(detail === undefined ? {} : { detail }),
     });
   }
 

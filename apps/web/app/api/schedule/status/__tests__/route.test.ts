@@ -21,7 +21,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import { GET } from '../route';
-import { parseStatusLimit as parseLimit } from '@/lib/contracts/schedule';
+import { parseStatusLimit as parseLimit, parseStatusPersonaId } from '@/lib/contracts/schedule';
 import { ListPostsInRangeResponseSchema, ListPostsResponseSchema, RANGE_STATUSES } from '@/lib/contracts/schedule';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { requireSupabaseSession } from '@/lib/request-auth';
@@ -56,6 +56,51 @@ describe('parseStatusLimit', () => {
   it('caps the limit at 500', () => {
     expect(parseLimit('1000')).toBe(500);
     expect(parseLimit('500')).toBe(500);
+  });
+});
+
+describe('parseStatusPersonaId', () => {
+  it('classifies a name-like rejected value by kind and length without returning the raw value', () => {
+    const result = parseStatusPersonaId(new URLSearchParams('personaId=ana'));
+    expect(result).toEqual({
+      kind: 'error',
+      message: 'personaId must be a UUID.',
+      valueKind: 'name-like',
+      length: 3,
+    });
+    expect(JSON.stringify(result)).not.toContain('"ana"');
+  });
+
+  it('classifies an empty rejected value', () => {
+    expect(parseStatusPersonaId(new URLSearchParams('personaId='))).toEqual({
+      kind: 'error',
+      message: 'personaId must be a UUID.',
+      valueKind: 'empty',
+      length: 0,
+    });
+  });
+
+  it('classifies a dash-shaped non-UUID as uuid-like', () => {
+    const truncated = '11111111-2222-4333-8444-55555555555';
+    expect(parseStatusPersonaId(new URLSearchParams(`personaId=${truncated}`))).toEqual({
+      kind: 'error',
+      message: 'personaId must be a UUID.',
+      valueKind: 'uuid-like',
+      length: 35,
+    });
+  });
+
+  it('returns a valid UUID as persona with no classification attached', () => {
+    const result = parseStatusPersonaId(
+      new URLSearchParams('personaId=AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE'),
+    );
+    expect(result).toEqual({ kind: 'persona', personaId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
+    expect(result).not.toHaveProperty('valueKind');
+    expect(result).not.toHaveProperty('length');
+  });
+
+  it('returns none when the param is absent', () => {
+    expect(parseStatusPersonaId(new URLSearchParams())).toEqual({ kind: 'none' });
   });
 });
 
@@ -974,8 +1019,47 @@ describe('GET personaId filter', () => {
     expect(body.field).toBe('personaId');
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('[GET /api/schedule/status] 400 personaId must be a UUID.'),
-      expect.objectContaining({ route: 'GET /api/schedule/status', field: 'personaId' }),
+      expect.objectContaining({
+        route: 'GET /api/schedule/status',
+        field: 'personaId',
+        personaIdKind: 'name-like',
+        personaIdLength: 3,
+      }),
     );
+    const warnCalls = vi.mocked(logger.warn).mock.calls;
+    const metadata = warnCalls.find((call) =>
+      String(call[0]).includes('personaId must be a UUID.'),
+    )?.[1] as Record<string, unknown>;
+    expect(metadata).toBeDefined();
+    expect(JSON.stringify(metadata)).not.toContain('"ana"');
+    expect(Object.values(metadata)).not.toContain('ana');
+  });
+
+  it('rejects an invalid mediaUrls without personaId classification in the warning', async () => {
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    const response = await GET(new Request('https://example.com/api/schedule/status?mediaUrls=maybe'));
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('mediaUrls must be true or false.');
+    expect(body.field).toBe('mediaUrls');
+    const warnCalls = vi.mocked(logger.warn).mock.calls;
+    const metadata = warnCalls.find((call) =>
+      String(call[0]).includes('mediaUrls must be true or false.'),
+    )?.[1] as Record<string, unknown>;
+    expect(metadata).toBeDefined();
+    expect(metadata).toMatchObject({ route: 'GET /api/schedule/status', field: 'mediaUrls' });
+    expect(metadata).not.toHaveProperty('personaIdKind');
+    expect(metadata).not.toHaveProperty('personaIdLength');
+  });
+
+  it('does not warn on a valid personaId', async () => {
+    const client = mockViewPostsClient([{ id: 's1', persona_id: PERSONA_ID }], ready);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await GET(new Request(`https://example.com/api/schedule/status?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(200);
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });
 

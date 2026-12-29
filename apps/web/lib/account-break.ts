@@ -107,12 +107,16 @@ function errorText(error: unknown): string {
 
 const META_APP_REVIEW_PENDING = /submit for app review|list of [\w ]*testers/i;
 
+const META_ACCESS_REJECTION = /unsupported request - method type: get/i;
+
 const META_ERROR_NAMES = new Set(['ThreadsError', 'FacebookError', 'InstagramApiError']);
 
 export function isMetaAppReviewPending(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
-  const name = (error as Record<string, unknown>).name;
-  return typeof name === 'string' && META_ERROR_NAMES.has(name) && META_APP_REVIEW_PENDING.test(errorText(error));
+  const record = error as Record<string, unknown>;
+  if (typeof record.name !== 'string' || !META_ERROR_NAMES.has(record.name)) return false;
+  if (META_APP_REVIEW_PENDING.test(errorText(error))) return true;
+  return record.providerCode === 100 && META_ACCESS_REJECTION.test(errorText(error));
 }
 
 export function metaAppReviewPendingMessage(providerLabel: string): string {
