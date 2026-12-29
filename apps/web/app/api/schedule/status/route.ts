@@ -19,6 +19,7 @@ import {
   RANGE_MAX_SLOTS,
   RANGE_MAX_SPAN_DAYS,
   RANGE_STATUSES,
+  type PersonaIdValueKind,
 } from '@/lib/contracts/schedule';
 import { fetchPostsUpTo, selectPosts, type PersonaScope } from '@/lib/posts-by-persona';
 import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
@@ -84,11 +85,23 @@ async function withMedia(
   });
 }
 
-type StatusFilter = { personaId: string | null; previewStatuses: PreviewStatuses } | { field: string; message: string };
+type StatusFilter =
+  | { personaId: string | null; previewStatuses: PreviewStatuses }
+  | {
+      field: string;
+      message: string;
+      metadata?: { personaIdKind: PersonaIdValueKind; personaIdLength: number };
+    };
 
 function parseStatusFilter(params: URLSearchParams): StatusFilter {
   const persona = parseStatusPersonaId(params);
-  if (persona.kind === 'error') return { field: 'personaId', message: persona.message };
+  if (persona.kind === 'error') {
+    return {
+      field: 'personaId',
+      message: persona.message,
+      metadata: { personaIdKind: persona.valueKind, personaIdLength: persona.length },
+    };
+  }
   const mediaUrls = parseStatusMediaUrls(params);
   if (mediaUrls.kind === 'error') return { field: 'mediaUrls', message: mediaUrls.message };
   return {
@@ -240,7 +253,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
   const filter = parseStatusFilter(params);
   if ('message' in filter) {
-    return apiErrorResponse(400, filter.message, { route: 'GET /api/schedule/status', field: filter.field });
+    return apiErrorResponse(400, filter.message, { route: 'GET /api/schedule/status', metadata: filter.metadata, field: filter.field });
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;

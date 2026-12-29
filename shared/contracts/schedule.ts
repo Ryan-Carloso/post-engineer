@@ -113,18 +113,31 @@ export function parseStatusLimit(value: string | null): number {
   return Math.min(parsed, STATUS_LIMIT_MAX);
 }
 
+export type PersonaIdValueKind = 'empty' | 'name-like' | 'uuid-like';
+
 type PersonaParseResult =
   | { kind: 'none' }
   | { kind: 'persona'; personaId: string }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string; valueKind: PersonaIdValueKind; length: number };
 
 const PERSONA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function personaIdValueKind(personaId: string): PersonaIdValueKind {
+  if (personaId.length === 0) return 'empty';
+  if (personaId.includes('-')) return 'uuid-like';
+  return 'name-like';
+}
 
 export function parseStatusPersonaId(params: URLSearchParams): PersonaParseResult {
   const personaId = params.get('personaId');
   if (personaId === null) return { kind: 'none' };
   if (!PERSONA_UUID.test(personaId)) {
-    return { kind: 'error', message: 'personaId must be a UUID.' };
+    return {
+      kind: 'error',
+      message: 'personaId must be a UUID.',
+      valueKind: personaIdValueKind(personaId),
+      length: personaId.length,
+    };
   }
   return { kind: 'persona', personaId: personaId.toLowerCase() };
 }
