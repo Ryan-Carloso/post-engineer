@@ -44,7 +44,7 @@ describe('buildFacebookAuthorizationUrl', () => {
     expect(url.searchParams.get('client_id')).toBe('fb-cid');
     expect(url.searchParams.get('state')).toBe('st-1');
     expect(url.searchParams.get('redirect_uri')).toBe('https://app.example/fb/cb');
-    expect(url.searchParams.get('scope')).toBe('public_profile,pages_show_list,pages_read_engagement,pages_manage_posts');
+    expect(url.searchParams.get('scope')).toBe('public_profile,pages_show_list,pages_read_engagement,pages_manage_posts,read_insights');
     expect(FACEBOOK_SCOPES).toContain('pages_manage_posts');
   });
 
@@ -401,9 +401,22 @@ describe('getFacebookVideoInsights', () => {
 
     await expect(getFacebookVideoInsights('ptok', 'vid-1')).resolves.toEqual({ total_video_views: 120, likes: 9, comments: 2 });
     expect(call(0).url.pathname).toBe('/v23.0/vid-1/video_insights');
-    expect(call(0).url.searchParams.get('metric')).toBe('total_video_views');
+    expect(call(0).url.searchParams.has('metric')).toBe(false);
     expect(authHeader(call(0).init)).toBe('Bearer ptok');
     expect(call(1).url.searchParams.get('fields')).toBe('likes.summary(true).limit(0),comments.summary(true).limit(0)');
+  });
+
+  it('reads the plays of a Reel and skips its non-numeric metrics', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ data: [
+        { name: 'blue_reels_play_count', values: [{ value: 500 }] },
+        { name: 'fb_reels_total_plays', values: [{ value: 527 }] },
+        { name: 'post_video_likes_by_reaction_type', values: [{ value: { REACTION_LIKE: 2 } }] },
+      ] }))
+      .mockResolvedValueOnce(jsonResponse({ likes: { summary: { total_count: 2 } } }));
+    await expect(getFacebookVideoInsights('ptok', 'reel-1')).resolves.toEqual({
+      blue_reels_play_count: 500, fb_reels_total_plays: 527, likes: 2,
+    });
   });
 
   it('leaves out counters Graph does not report', async () => {

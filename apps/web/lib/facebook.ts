@@ -10,6 +10,7 @@ export const FACEBOOK_SCOPES = [
   'pages_show_list',
   'pages_read_engagement',
   'pages_manage_posts',
+  'read_insights',
 ] as const;
 
 export const FACEBOOK_API_VERSION = 'v23.0';
@@ -334,7 +335,7 @@ async function fetchFacebookViewsBody(pageAccessToken: string, id: string): Prom
   try {
     return await facebookFetch(
       'FACEBOOK_INSIGHTS_FAILED',
-      graphUrl(`${id}/video_insights`, { metric: 'total_video_views' }),
+      graphUrl(`${id}/video_insights`),
       bearer(pageAccessToken),
     );
   } catch (error) {
