@@ -485,6 +485,24 @@ describe('thumbnailUploadId', () => {
     if (result.ok) expect(result.value.thumbnailUploadId).toBeUndefined();
   });
 
+  it('rejects a thumbnail on a carousel even when it is a different upload', () => {
+    const result = checked({
+      ...ASAP_BODY,
+      media: {
+        kind: 'upload',
+        uploadId: '22222222-2222-4222-8222-222222222222',
+        uploadIds: ['22222222-2222-4222-8222-222222222222', '55555555-5555-4555-8555-555555555555'],
+      },
+      thumbnailUploadId: THUMBNAIL_ID,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toContainEqual(
+        expect.objectContaining({ field: 'thumbnailUploadId', message: expect.stringContaining('carousel') }),
+      );
+    }
+  });
+
   it('rejects a thumbnail upload id that is not a UUID at parse', () => {
     const parsed = parsePublishExistingBody({ ...ASAP_BODY, thumbnailUploadId: 'cover.png' });
     expect(parsed.ok).toBe(false);

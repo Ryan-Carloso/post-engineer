@@ -255,6 +255,25 @@ describe('resolveExistingMedia', () => {
     expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
   });
 
+  it('claims the remaining carousel uploads with the existing slot stamp on resume', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const stamp = '2026-12-01T11:00:00.000Z';
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) =>
+        id === UPLOAD_ID
+          ? readyUpload({ id, status: 'consumed', consumed_at: stamp, storage_path: `${USER_ID}/${id}.jpg`, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })
+          : readyUpload({ id, storage_path: `${USER_ID}/${id}.jpg`, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }),
+      ),
+      openVideoUpload: vi.fn(async () => mediaFile(JPEG_BYTES)),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId], mediaContentType: 'image/jpeg', mediaClaimedAt: stamp });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
+    expect(resolved?.items).toHaveLength(2);
+    expect(store.claimVideoUpload).toHaveBeenCalledTimes(1);
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(secondId, new Date(stamp));
+    expect(store.updateSlot).toHaveBeenCalledWith(SLOT_ID, { media_claimed_at: stamp });
+  });
+
   it('releases the earlier carousel files when a later claim throws', async () => {
     const secondId = '00000000-0000-4000-8000-0000000000a2';
     const opened: Array<ReturnType<typeof mediaFile>> = [];

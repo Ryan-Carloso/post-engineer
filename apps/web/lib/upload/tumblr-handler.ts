@@ -39,9 +39,9 @@ function defaultFilenameOf(kind: 'image' | 'video'): string {
   return kind === 'image' ? 'image.jpg' : 'video.mp4';
 }
 
-function readCarouselItems(formData: FormData): TumblrPostMedia[] | TumblrUploadResponse | undefined {
+function readCarouselItems(formData: FormData, fieldName: string): TumblrPostMedia[] | TumblrUploadResponse | undefined {
   const files = formData
-    .getAll('video')
+    .getAll(fieldName)
     .filter((entry): entry is File => entry instanceof File)
     .slice(0, providerMaxMediaItems('tumblr'));
   if (files.length <= 1) return undefined;
@@ -64,7 +64,8 @@ function readCarouselItems(formData: FormData): TumblrPostMedia[] | TumblrUpload
 }
 
 async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | TumblrUploadResponse> {
-  const raw = formData.get('video') ?? formData.get('image') ?? formData.get('file');
+  const fieldName = ['video', 'image', 'file'].find((name) => formData.get(name) instanceof File) ?? 'video';
+  const raw = formData.get(fieldName);
   if (!(raw instanceof File)) {
     return rejected('Tumblr requires an image (JPEG/PNG) or video (MP4/MOV) file');
   }
@@ -76,11 +77,11 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
   }
   let items: TumblrPostMedia[] | undefined;
   if (kind === 'image') {
-    const carousel = readCarouselItems(formData);
+    const carousel = readCarouselItems(formData, fieldName);
     if (carousel !== undefined && !Array.isArray(carousel)) return carousel;
     items = carousel;
   } else {
-    const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File);
+    const extraFiles = formData.getAll(fieldName).filter((entry): entry is File => entry instanceof File);
     if (extraFiles.length > 1) {
       return rejected('Carousel posts accept images only');
     }

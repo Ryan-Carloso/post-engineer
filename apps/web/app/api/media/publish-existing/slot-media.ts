@@ -127,7 +127,11 @@ export async function rollbackSlotInsert(
   await discardStagedImage(supabase, media, scheduleId, userId);
   if (uploadTaken) {
     const taken = uploadAlreadyScheduledError();
-    return apiErrorResponse(taken.status, taken.message, { route, code: taken.code, field: 'media.uploadId' });
+    return apiErrorResponse(taken.status, taken.message, {
+      route,
+      code: taken.code,
+      field: contextUploadRows(ctx).length > 1 ? 'media.uploadIds' : 'media.uploadId',
+    });
   }
   if (assignmentTaken) {
     return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.EXPERIMENT_ASSIGNMENT_USED), {

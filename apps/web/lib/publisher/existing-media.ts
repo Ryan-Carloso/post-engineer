@@ -103,11 +103,13 @@ async function resolveUploads(
   loadedUpload?: LoadedUpload,
 ): Promise<ResolvedMedia | null> {
   const refs = slotMediaRefs(slot);
+  const parsedStamp = slot.mediaClaimedAt === null ? Number.NaN : Date.parse(slot.mediaClaimedAt);
+  const claimNow = Number.isNaN(parsedStamp) ? now : new Date(parsedStamp);
   const resolved: ResolvedMedia[] = [];
   try {
     for (const [index, ref] of refs.entries()) {
       const single: PublishSlot = { ...slot, mediaRef: ref };
-      const item = await resolveUpload(store, failPermanently, single, now, index === 0 ? loadedUpload : undefined);
+      const item = await resolveUpload(store, failPermanently, single, claimNow, index === 0 ? loadedUpload : undefined);
       if (item === null) {
         for (const done of resolved) await done.release?.();
         return null;

@@ -355,6 +355,9 @@ function thumbnailIssue(
   if (media.kind !== 'upload') {
     return invalid('thumbnailUploadId needs a video: use media.kind upload.', 'thumbnailUploadId');
   }
+  if (mediaUploadIds(media).length > 1) {
+    return invalid('thumbnailUploadId is for a single video; a carousel of images takes no thumbnail.', 'thumbnailUploadId');
+  }
   if (media.uploadId.toLowerCase() === thumbnailUploadId.toLowerCase()) {
     return invalid('thumbnailUploadId must be a different upload than the video.', 'thumbnailUploadId');
   }

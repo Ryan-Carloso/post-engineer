@@ -53,6 +53,19 @@ beforeEach(() => {
 });
 
 describe('handleTumblrUpload', () => {
+  it('publishes a carousel sent under the image field name', async () => {
+    const fd = new FormData();
+    fd.append('caption', 'two photos');
+    fd.append('tumblrAccountIds', 'blog-uuid-1');
+    fd.append('image', new File([PNG], 'one.png', { type: 'image/png' }));
+    fd.append('image', new File([PNG], 'two.png', { type: 'image/png' }));
+    const result = await handleTumblrUpload(fd, 'user-1', 'log-test', 0);
+    expect(result.success).toBe(true);
+    expect(createTumblrPost).toHaveBeenCalledWith(
+      expect.objectContaining({ mediaItems: expect.arrayContaining([expect.objectContaining({ filename: 'two.png' })]) }),
+    );
+  });
+
   it('publishes every carousel image in one post', async () => {
     const fd = new FormData();
     fd.append('caption', 'two photos');
