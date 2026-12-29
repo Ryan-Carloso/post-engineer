@@ -11,6 +11,7 @@ import {
   refreshFacebookTokenFromPayload,
 } from '@/lib/facebook';
 import { FacebookError } from '@/lib/errors';
+import { isUnsupportedFacebookAiLabelError } from '@/lib/meta-error-code';
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
@@ -322,10 +323,11 @@ describe('publishFacebookMedia', () => {
     expect((await publishFacebookMedia(input)).permalink).toBe('https://www.facebook.com/watch/?v=1');
   });
 
-  it('applies the AI disclosure with a post edit on Graph v27 when aiLabel is set', async () => {
+  it('applies the AI disclosure on Graph v27 to the Page post id resolved from the video', async () => {
     const onAiLabelError = vi.fn();
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ id: 'vid-1' }))
+      .mockResolvedValueOnce(jsonResponse({ post_id: '111_99' }))
       .mockResolvedValueOnce(jsonResponse({ success: true }))
       .mockResolvedValueOnce(jsonResponse({ permalink_url: '/111/videos/vid-1/' }));
     await expect(publishFacebookMedia({ ...input, aiLabel: true, onAiLabelError })).resolves.toEqual({
@@ -333,24 +335,75 @@ describe('publishFacebookMedia', () => {
       permalink: 'https://www.facebook.com/111/videos/vid-1/',
       aiLabelApplied: true,
     });
-    const edit = call(1);
-    expect(edit.url.toString()).toBe('https://graph.facebook.com/v27.0/vid-1');
+    const lookup = call(1);
+    expect(lookup.url.searchParams.get('fields')).toBe('post_id');
+    const edit = call(2);
+    expect(edit.url.toString()).toBe('https://graph.facebook.com/v27.0/111_99');
     expect(new URLSearchParams(String(edit.init.body)).get('is_ai_generated')).toBe('true');
     expect(onAiLabelError).not.toHaveBeenCalled();
   });
 
-  it('keeps the post live and reports the error when the AI disclosure edit fails', async () => {
+  it('applies the AI disclosure to the post_id returned by the photo publish without a lookup', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1', post_id: '111_9' }))
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: 'https://www.facebook.com/photo/?fbid=1' }));
+    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' }, aiLabel: true, onAiLabelError };
+    await expect(publishFacebookMedia(image)).resolves.toEqual({
+      postId: 'photo-1',
+      permalink: 'https://www.facebook.com/photo/?fbid=1',
+      aiLabelApplied: true,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    const edit = call(1);
+    expect(edit.url.toString()).toBe('https://graph.facebook.com/v27.0/111_9');
+    expect(new URLSearchParams(String(edit.init.body)).get('is_ai_generated')).toBe('true');
+    expect(onAiLabelError).not.toHaveBeenCalled();
+  });
+
+  it('reports an unsupported AI label failure instead of editing the media id when no Page post id exists', async () => {
     const onAiLabelError = vi.fn();
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ id: 'vid-1' }))
-      .mockResolvedValueOnce(jsonResponse({ error: { message: 'no edit' } }, 400))
+      .mockResolvedValueOnce(jsonResponse({}))
       .mockResolvedValueOnce(jsonResponse({ permalink_url: '/111/videos/vid-1/' }));
     await expect(publishFacebookMedia({ ...input, aiLabel: true, onAiLabelError })).resolves.toEqual({
       postId: 'vid-1',
       permalink: 'https://www.facebook.com/111/videos/vid-1/',
       aiLabelApplied: false,
     });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
     expect(onAiLabelError).toHaveBeenCalledTimes(1);
+    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(true);
+  });
+
+  it('classifies the Meta capability rejection of the AI label edit as unsupported', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1', post_id: '111_9' }))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: '(#3) Application does not have the capability to make this API call.', code: 3 } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: 'https://www.facebook.com/photo/?fbid=1' }));
+    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' }, aiLabel: true, onAiLabelError };
+    await expect(publishFacebookMedia(image)).resolves.toMatchObject({ aiLabelApplied: false });
+    expect(onAiLabelError).toHaveBeenCalledTimes(1);
+    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(true);
+  });
+
+  it('keeps the post live and reports the error when the AI disclosure edit fails', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1', post_id: '111_9' }))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'no edit' } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: 'https://www.facebook.com/photo/?fbid=1' }));
+    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' }, aiLabel: true, onAiLabelError };
+    await expect(publishFacebookMedia(image)).resolves.toEqual({
+      postId: 'photo-1',
+      permalink: 'https://www.facebook.com/photo/?fbid=1',
+      aiLabelApplied: false,
+    });
+    expect(onAiLabelError).toHaveBeenCalledTimes(1);
+    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(false);
   });
 
   it('keeps a published video successful when the permalink read fails', async () => {

@@ -14,6 +14,18 @@ export function readMetaErrorSubcode(body: unknown): number | undefined {
   return typeof subcode === 'number' && Number.isFinite(subcode) ? subcode : undefined;
 }
 
+const FACEBOOK_AI_LABEL_UNSUPPORTED_POST = /unsupported post request|does not support this operation/i;
+
+export function isUnsupportedFacebookAiLabelError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const record = error as Record<string, unknown>;
+  if (record.name !== 'FacebookError' || typeof record.message !== 'string') return false;
+  if (!record.message.includes('FACEBOOK_AI_LABEL_FAILED')) return false;
+  if (record.aiLabelUnsupported === true) return true;
+  if (record.providerCode === 3) return true;
+  return record.providerCode === 100 && record.providerSubcode === 33 && FACEBOOK_AI_LABEL_UNSUPPORTED_POST.test(record.message);
+}
+
 export function isPermanentFacebookInsightsError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const record = error as Record<string, unknown>;

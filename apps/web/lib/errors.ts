@@ -86,14 +86,17 @@ export class ThreadsError extends Error {
 }
 
 export class FacebookError extends Error {
+  readonly aiLabelUnsupported?: boolean;
   constructor(
     message: string,
     public statusCode: number,
     public providerCode?: number,
-    public providerSubcode?: number
+    public providerSubcode?: number,
+    options?: { aiLabelUnsupported?: boolean }
   ) {
     super(message);
     this.name = 'FacebookError';
+    if (options?.aiLabelUnsupported === true) this.aiLabelUnsupported = true;
   }
 }
 

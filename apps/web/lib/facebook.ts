@@ -272,6 +272,25 @@ export interface PublishFacebookMediaInput {
 
 const FACEBOOK_AI_LABEL_GRAPH = `${FACEBOOK_GRAPH_ORIGIN}/v27.0`;
 
+async function resolveAiLabelTarget(
+  published: JsonRecord,
+  mediaId: string,
+  input: PublishFacebookMediaInput,
+): Promise<string | null> {
+  const fromPublish = readOptionalString(published, 'post_id');
+  if (fromPublish !== null) return fromPublish;
+  try {
+    const media = await facebookFetch(
+      'FACEBOOK_AI_LABEL_FAILED',
+      graphUrl(encodeURIComponent(mediaId), { fields: 'post_id' }),
+      callInit(bearer(input.pageAccessToken), input.signal),
+    );
+    return readOptionalString(media, 'post_id');
+  } catch {
+    return null;
+  }
+}
+
 export function absolutePermalink(raw: string): string {
   if (raw.startsWith('https://')) return raw;
   return `https://www.facebook.com${raw.startsWith('/') ? '' : '/'}${raw}`;
@@ -297,15 +316,22 @@ export async function publishFacebookMedia(
 
   let aiLabelApplied = false;
   if (input.aiLabel === true) {
-    try {
-      await facebookFetch(
-        'FACEBOOK_AI_LABEL_FAILED',
-        `${FACEBOOK_AI_LABEL_GRAPH}/${encodeURIComponent(postId)}`,
-        callInit(formPost({ is_ai_generated: 'true' }, input.pageAccessToken), input.signal),
+    const labelTarget = await resolveAiLabelTarget(published, postId, input);
+    if (labelTarget === null) {
+      input.onAiLabelError?.(
+        new FacebookError('FACEBOOK_AI_LABEL_FAILED: Meta returned no Page post id for this media', 502, undefined, undefined, { aiLabelUnsupported: true }),
       );
-      aiLabelApplied = true;
-    } catch (error) {
-      input.onAiLabelError?.(error);
+    } else {
+      try {
+        await facebookFetch(
+          'FACEBOOK_AI_LABEL_FAILED',
+          `${FACEBOOK_AI_LABEL_GRAPH}/${encodeURIComponent(labelTarget)}`,
+          callInit(formPost({ is_ai_generated: 'true' }, input.pageAccessToken), input.signal),
+        );
+        aiLabelApplied = true;
+      } catch (error) {
+        input.onAiLabelError?.(error);
+      }
     }
   }
 
