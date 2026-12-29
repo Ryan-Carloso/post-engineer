@@ -115,6 +115,7 @@ table['POST /api/videos/publish-by-id'] = 'video_published_by_id';
 table['POST /api/schedule/slots/[slotId]/replace-media'] = 'schedule_slot_media_replaced';
 table['POST /api/schedule/slots/[slotId]/retry'] = 'schedule_slot_retried';
 table['POST /api/schedule/attention/dismiss-batch'] = 'schedule_attention_dismissed_batch';
+table['POST /api/schedule/attention/mute'] = 'schedule_attention_mute_changed';
 table['GET /api/comment-notices'] = 'comment_notices_viewed';
 table['POST /api/comment-notices/seen'] = 'comment_notice_seen';
 table['POST /api/schedule/slots/[slotId]/native/resync'] = 'schedule_slot_native_resynced';
