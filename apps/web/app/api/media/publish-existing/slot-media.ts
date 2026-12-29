@@ -86,7 +86,7 @@ export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ med
           }),
         };
       }
-      const contentType = ctx.uploadRow.declared_content_type ?? ctx.uploadRow.detected_content_type ?? 'video/mp4';
+      const contentType = ctx.uploadRow.detected_content_type ?? ctx.uploadRow.declared_content_type ?? 'video/mp4';
       const refs = contextUploadRows(ctx).map((row) => row.id);
       return { media: { kind: 'upload', ref: ctx.uploadRow.id, refs, contentType, storedImagePath: null } };
     }

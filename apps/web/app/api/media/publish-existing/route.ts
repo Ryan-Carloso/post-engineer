@@ -337,7 +337,7 @@ function assertCarouselUploadsAreImages(rows: VideoUploadRow[]): void {
   for (const row of rows) {
     const contentType = row.detected_content_type ?? row.declared_content_type;
     if (contentType !== 'image/jpeg' && contentType !== 'image/png') {
-      throw new VideoUploadError(
+      throw new ExistingMediaError(
         'Carousel posts accept images only: every upload in uploadIds must be a JPEG or PNG image.',
         400,
         'CAROUSEL_IMAGE_REQUIRED',

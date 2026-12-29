@@ -13,6 +13,7 @@ import {
   normalizeTumblrBlogName,
   type TumblrPostMedia,
 } from '@/lib/tumblr';
+import { providerMaxMediaItems } from '@/lib/contracts/providers';
 import { accountFailure, providerAccountFailure } from '@/lib/upload/account-error';
 import { reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
@@ -39,7 +40,10 @@ function defaultFilenameOf(kind: 'image' | 'video'): string {
 }
 
 function readCarouselItems(formData: FormData): TumblrPostMedia[] | TumblrUploadResponse | undefined {
-  const files = formData.getAll('video').filter((entry): entry is File => entry instanceof File);
+  const files = formData
+    .getAll('video')
+    .filter((entry): entry is File => entry instanceof File)
+    .slice(0, providerMaxMediaItems('tumblr'));
   if (files.length <= 1) return undefined;
   const items: TumblrPostMedia[] = [];
   for (const file of files) {
@@ -75,6 +79,11 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
     const carousel = readCarouselItems(formData);
     if (carousel !== undefined && !Array.isArray(carousel)) return carousel;
     items = carousel;
+  } else {
+    const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File);
+    if (extraFiles.length > 1) {
+      return rejected('Carousel posts accept images only');
+    }
   }
   return {
     media: {

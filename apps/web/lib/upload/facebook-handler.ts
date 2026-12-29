@@ -224,6 +224,9 @@ async function prepareFacebookMedia(
   if (staged.kind !== 'image' && hasExtraMedia(formData, 'video')) {
     return failWithCleanup('Carousel posts accept images only');
   }
+  if (form.publishAt !== null && hasExtraMedia(formData, 'video')) {
+    return failWithCleanup('Native-scheduled Facebook posts support a single image only');
+  }
   const carousel = await stageCarouselUrls(
     formData,
     'facebook',

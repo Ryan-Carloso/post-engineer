@@ -53,6 +53,17 @@ beforeEach(() => {
 });
 
 describe('handleTumblrUpload', () => {
+  it('rejects a video post carrying extra files instead of dropping them', async () => {
+    const fd = new FormData();
+    fd.append('caption', 'clip plus extras');
+    fd.append('tumblrAccountIds', 'blog-uuid-1');
+    fd.append('video', new File([new Uint8Array([0, 0, 0, 24])], 'clip.mp4', { type: 'video/mp4' }));
+    fd.append('video', new File([PNG], 'extra.png', { type: 'image/png' }));
+    const result = await handleTumblrUpload(fd, 'user-1', 'log-test', 0);
+    expect(result.success).toBe(false);
+    expect(createTumblrPost).not.toHaveBeenCalled();
+  });
+
   it('publishes the image to the stored blog and records use', async () => {
     const result = await handleTumblrUpload(formData({ caption: '  hello tumblr  ' }), 'user-1', 'log-test', 0);
     expect(result).toEqual({
