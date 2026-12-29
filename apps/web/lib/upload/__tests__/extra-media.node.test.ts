@@ -1,15 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { uploadPublishMedia, deletePublishMedia, sniffPublishMedia } = vi.hoisted(() => ({
+const { uploadPublishMedia, deletePublishMedia, sniffPublishMedia, resolveStoredPublishMedia } = vi.hoisted(() => ({
   uploadPublishMedia: vi.fn(async () => 'https://cdn.example/staged.jpg'),
   deletePublishMedia: vi.fn(async () => undefined),
   sniffPublishMedia: vi.fn(),
+  resolveStoredPublishMedia: vi.fn(),
 }));
 
 vi.mock('@/lib/upload/publish-media', () => ({ uploadPublishMedia, deletePublishMedia }));
 vi.mock('@/lib/upload/publish-media-file', () => ({
   MAX_IMAGE_UPLOAD_BYTES: 8 * 1024 * 1024,
-  resolveStoredPublishMedia: vi.fn(async () => null),
+  resolveStoredPublishMedia,
   sniffPublishMedia,
 }));
 
@@ -27,6 +28,7 @@ function formWith(files: File[]): FormData {
 describe('stageExtraImageUrls', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resolveStoredPublishMedia.mockResolvedValue(null);
     sniffPublishMedia.mockImplementation((buffer: Buffer, type: string) =>
       type === 'image/jpeg'
         ? { kind: 'image', buffer, contentType: 'image/jpeg', extension: 'jpg' }
@@ -43,6 +45,49 @@ describe('stageExtraImageUrls', () => {
     expect(result).toEqual({ ok: true, urls: ['https://cdn.example/staged.jpg'] });
     expect(uploadPublishMedia).toHaveBeenCalledTimes(1);
     expect(deletePublishMedia).not.toHaveBeenCalled();
+  });
+
+  it('resolves stored extras and caps them at the provider limit', async () => {
+    resolveStoredPublishMedia.mockImplementation(async ({ path }: { path: unknown }) => ({
+      ok: true,
+      kind: 'image',
+      url: `https://cdn.example/${String(path)}`,
+    }));
+    const form = new FormData();
+    form.append('file', new File([JPEG], 'one.jpg', { type: 'image/jpeg' }));
+    for (const name of ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']) {
+      form.append('storedMediaPaths', `scheduled-media/user-1/${name}`);
+      form.append('storedMediaBuckets', 'uploads');
+    }
+    const result = await stageExtraImageUrls(form, 'mastodon', 'user-1', 'file');
+    expect(result).toEqual({
+      ok: true,
+      urls: [
+        'https://cdn.example/scheduled-media/user-1/a.jpg',
+        'https://cdn.example/scheduled-media/user-1/b.jpg',
+        'https://cdn.example/scheduled-media/user-1/c.jpg',
+      ],
+    });
+    expect(uploadPublishMedia).not.toHaveBeenCalled();
+  });
+
+  it('rejects stored extras when paths and buckets counts differ', async () => {
+    const form = new FormData();
+    form.append('storedMediaPaths', 'scheduled-media/user-1/a.jpg');
+    const result = await stageExtraImageUrls(form, 'instagram', 'user-1', 'file');
+    expect(result).toEqual({
+      ok: false,
+      error: 'storedMediaPaths and storedMediaBuckets must be sent together',
+    });
+  });
+
+  it('rejects a stored extra that is not an image', async () => {
+    resolveStoredPublishMedia.mockResolvedValue({ ok: true, kind: 'video', url: 'https://cdn.example/clip.mp4' });
+    const form = new FormData();
+    form.append('storedMediaPaths', 'scheduled-media/user-1/clip.mp4');
+    form.append('storedMediaBuckets', 'uploads');
+    const result = await stageExtraImageUrls(form, 'instagram', 'user-1', 'file');
+    expect(result).toEqual({ ok: false, error: 'Carousel posts accept images only' });
   });
 
   it('stages at most the provider cap of extras', async () => {

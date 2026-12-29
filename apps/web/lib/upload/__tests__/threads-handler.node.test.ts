@@ -34,6 +34,17 @@ import { FirstCommentError } from '@/lib/first-comment/http';
 
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
+describe('handleThreadsUpload carousel guards', () => {
+  it('rejects a video post carrying extra files instead of dropping them', async () => {
+    const fd = formData();
+    fd.append('video', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'extra.png', { type: 'image/png' }));
+    const result = await handleThreadsUpload(fd, 'user-1');
+    expect(result.success).toBe(false);
+    expect(result.results[0].error).toContain('Carousel posts accept images only');
+    expect(publishThreadsMedia).not.toHaveBeenCalled();
+  });
+});
+
 function formData(overrides: { caption?: string; video?: File; ids?: string[] } = {}): FormData {
   const fd = new FormData();
   fd.append('video', overrides.video ?? new File([MP4_BYTES], 'clip.mp4', { type: 'video/mp4' }));

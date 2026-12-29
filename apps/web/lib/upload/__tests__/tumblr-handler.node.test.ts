@@ -53,6 +53,24 @@ beforeEach(() => {
 });
 
 describe('handleTumblrUpload', () => {
+  it('publishes every carousel image in one post', async () => {
+    const fd = new FormData();
+    fd.append('caption', 'two photos');
+    fd.append('tumblrAccountIds', 'blog-uuid-1');
+    fd.append('video', new File([PNG], 'one.png', { type: 'image/png' }));
+    fd.append('video', new File([PNG], 'two.png', { type: 'image/png' }));
+    const result = await handleTumblrUpload(fd, 'user-1', 'log-test', 0);
+    expect(result.success).toBe(true);
+    expect(createTumblrPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaItems: [
+          expect.objectContaining({ contentType: 'image/png', filename: 'one.png' }),
+          expect.objectContaining({ contentType: 'image/png', filename: 'two.png' }),
+        ],
+      }),
+    );
+  });
+
   it('rejects a video post carrying extra files instead of dropping them', async () => {
     const fd = new FormData();
     fd.append('caption', 'clip plus extras');
