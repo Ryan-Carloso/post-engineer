@@ -122,6 +122,9 @@
     "POST /api/api-keys": {
       "kind": "bearer-rejected"
     },
+    "POST /api/auth/reset-password": {
+      "kind": "public-auth"
+    },
     "POST /api/blogger-connect/select": {
       "kind": "web-only"
     },

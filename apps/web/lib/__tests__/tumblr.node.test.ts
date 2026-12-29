@@ -184,11 +184,14 @@ describe('Tumblr NPF payload', () => {
     expect('tags' in payload).toBe(false);
   });
 
-  it('builds video blocks for MP4 and MOV only', () => {
+  it('builds video blocks with a singular media object for MP4 and MOV only', () => {
     expect(buildTumblrNpfContent('', 'video/mp4')).toEqual([
-      { type: 'video', media: [{ type: 'video/mp4', identifier: 'media-1' }] },
+      { type: 'video', media: { type: 'video/mp4', identifier: 'media-1' } },
     ]);
-    expect(buildTumblrNpfContent('', 'video/quicktime')[0]).toMatchObject({ type: 'video' });
+    expect(buildTumblrNpfContent('', 'video/quicktime')[0]).toMatchObject({
+      type: 'video',
+      media: { type: 'video/quicktime', identifier: 'media-1' },
+    });
     expect(() => buildTumblrNpfContent('', 'image/gif')).toThrow(TumblrError);
   });
 
@@ -221,6 +224,18 @@ describe('Tumblr NPF payload', () => {
     expect(payload.content[1]).toEqual({ type: 'text', text: 'caption' });
   });
 
+  it('names the video file part with the singular media identifier', async () => {
+    const form = buildTumblrMultipart('caption', { bytes: MP4_BYTES, contentType: 'video/mp4', filename: 'clip.mp4' });
+    const entries = [...form.entries()];
+    expect(entries.map(([name]) => name)).toEqual(['json', 'media-1']);
+    const payload = JSON.parse(String(entries[0][1])) as { content: Array<Record<string, unknown>> };
+    expect(payload.content[0]).toEqual({
+      type: 'video',
+      media: { type: 'video/mp4', identifier: 'media-1' },
+    });
+    expect(entries[1][1]).toBeInstanceOf(Blob);
+  });
+
   it('builds the public post URL from the blog name and post id', () => {
     expect(tumblrPostUrl('alpha', '12345')).toBe('https://alpha.tumblr.com/post/12345');
     expect(tumblrPostUrl('alpha.tumblr.com', '12345')).toBe('https://alpha.tumblr.com/post/12345');
@@ -248,8 +263,8 @@ describe('createTumblrPost', () => {
     const form = init.body as FormData;
     const payload = JSON.parse(String(form.get('json'))) as { state: string; content: Array<Record<string, unknown>> };
     expect(payload.state).toBe('published');
-    const media = payload.content[0].media as Array<{ identifier: string }>;
-    expect(form.get(media[0].identifier)).toBeInstanceOf(Blob);
+    const media = payload.content[0].media as { identifier: string };
+    expect(form.get(media.identifier)).toBeInstanceOf(Blob);
   });
 
   it('treats a 2xx response with no post id as publish_unknown', async () => {

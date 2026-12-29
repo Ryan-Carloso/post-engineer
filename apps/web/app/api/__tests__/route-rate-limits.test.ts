@@ -82,6 +82,7 @@ const CASES: RateLimitCase[] = [
   { route: 'POST /api/live/[id]/end', profile: RATE_LIMITS.liveEnd, bucket: 'user', method: 'POST', url: `/api/live/${UUID}/end`, params: { id: UUID }, load: async () => handler((await import('@/app/api/live/[id]/end/route')).POST) },
   { route: 'POST /api/live/[id]/pairing', profile: RATE_LIMITS.livePairingMint, bucket: 'user', method: 'POST', url: `/api/live/${UUID}/pairing`, params: { id: UUID }, load: async () => handler((await import('@/app/api/live/[id]/pairing/route')).POST) },
   { route: 'POST /api/live/pairing/exchange', profile: RATE_LIMITS.livePairingExchange, bucket: 'ip', method: 'POST', url: '/api/live/pairing/exchange', body: '{"pairingCode":"pe-live-x"}', load: async () => handler((await import('@/app/api/live/pairing/exchange/route')).POST) },
+  { route: 'POST /api/auth/reset-password', profile: RATE_LIMITS.passwordReset, bucket: 'ip', method: 'POST', url: '/api/auth/reset-password', body: '{"email":"ada@example.com"}', load: async () => handler((await import('@/app/api/auth/reset-password/route')).POST) },
   { route: 'GET /oauth/authorize', profile: RATE_LIMITS.oauthAuthorize, bucket: 'ip', method: 'GET', url: '/oauth/authorize?client_id=c', load: async () => handler((await import('@/app/oauth/authorize/route')).GET) },
   { route: 'POST /oauth/approve', profile: RATE_LIMITS.oauthApprove, bucket: 'ip', method: 'POST', url: '/oauth/approve', body: 'request=r&decision=approve', load: async () => handler((await import('@/app/oauth/approve/route')).POST) },
 ];

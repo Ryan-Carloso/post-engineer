@@ -22,6 +22,19 @@ describe('Docs and help — public crawlable pages', () => {
     }
   });
 
+  it('keeps the mcp code blocks inside the page width with no clipped lines', () => {
+    cy.visit('/docs/mcp');
+    cy.get('pre').first().then(($pre) => {
+      const el = $pre[0];
+      expect(el.scrollWidth, 'code block content fits its box').to.be.at.most(el.clientWidth + 1);
+    });
+    cy.document().then((doc) => {
+      expect(doc.documentElement.scrollWidth, 'page has no horizontal overflow').to.be.at.most(
+        doc.documentElement.clientWidth + 1,
+      );
+    });
+  });
+
   it('renders the PT help index with links to every article', () => {
     cy.visit('/help');
     cy.contains('h1', 'Ajuda').should('be.visible');

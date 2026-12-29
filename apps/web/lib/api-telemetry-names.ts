@@ -90,6 +90,7 @@ table['POST /api/account/connect-url'] = 'connect_url_created';
 table['POST /api/prompts'] = 'prompt_created';
 table['POST /api/prompts/[slug]/versions/[version]/restore'] = 'prompt_version_restored';
 table['POST /api/api-keys'] = 'api_key_created';
+table['POST /api/auth/reset-password'] = 'password_reset_requested';
 table['POST /api/bluesky-connect'] = 'bluesky_connected';
 table['POST /api/threespeak-connect'] = 'threespeak_connected';
 table['POST /api/telegram-connect'] = 'telegram_connected';
