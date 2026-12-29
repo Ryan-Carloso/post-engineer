@@ -38,13 +38,13 @@
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^26.6.12",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.5",
     "eslint-plugin-sonarjs": "4.2.2",
     "fast-check": "^5.0.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.2",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",
