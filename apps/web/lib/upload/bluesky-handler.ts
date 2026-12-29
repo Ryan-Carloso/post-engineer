@@ -79,6 +79,30 @@ interface BlueskyPostRecord {
     | { $type: 'app.bsky.embed.images'; images: { alt: string; image: unknown }[] };
 }
 
+type BlueskyPrimary =
+  | { ok: true; image: Awaited<ReturnType<typeof detectPublishMedia>> }
+  | { ok: false; error: string };
+
+async function validateBlueskyPrimary(formData: FormData, rawFile: File): Promise<BlueskyPrimary> {
+  if (rawFile.size > BLUESKY_VIDEO_MAX_BYTES) {
+    return { ok: false, error: 'Bluesky video limit is 100MB.' };
+  }
+  const media = await detectPublishMedia(rawFile);
+  const image = media !== null && media.kind === 'image' ? media : null;
+  if (image !== null && rawFile.size > BLUESKY_IMAGE_MAX_BYTES) {
+    return { ok: false, error: 'Image exceeds the Bluesky 1 MB limit' };
+  }
+  if (image === null) {
+    const validation = validateVideoForBluesky({
+      sizeBytes: rawFile.size,
+      durationSeconds: Number(formData.get('durationSeconds') ?? 0),
+      mimeType: rawFile.type || 'video/mp4',
+    });
+    if (!validation.ok) return { ok: false, error: validation.reason };
+  }
+  return { ok: true, image };
+}
+
 type BlueskyExtraImages =
   | { ok: true; images: { file: File; mimeType: string }[] }
   | { ok: false; error: string };
@@ -125,26 +149,11 @@ export async function handleBlueskyUpload(
     return { success: false, results: [accountFailure('', 'A video or image file is required', 'content_rejected')] };
   }
 
-  if (rawFile.size > BLUESKY_VIDEO_MAX_BYTES) {
-    return { success: false, results: [accountFailure('', 'Bluesky video limit is 100MB.', 'content_rejected')] };
+  const primary = await validateBlueskyPrimary(formData, rawFile);
+  if (!primary.ok) {
+    return { success: false, results: [accountFailure('', primary.error, 'content_rejected')] };
   }
-
-  const media = await detectPublishMedia(rawFile);
-  const image = media !== null && media.kind === 'image' ? media : null;
-  if (image !== null && rawFile.size > BLUESKY_IMAGE_MAX_BYTES) {
-    return {
-      success: false,
-      results: [accountFailure('', 'Image exceeds the Bluesky 1 MB limit', 'content_rejected')],
-    };
-  }
-  const validation = image !== null ? { ok: true as const } : validateVideoForBluesky({
-    sizeBytes: rawFile.size,
-    durationSeconds: Number(formData.get('durationSeconds') ?? 0),
-    mimeType: rawFile.type || 'video/mp4',
-  });
-  if (!validation.ok) {
-    return { success: false, results: [accountFailure('', validation.reason, 'content_rejected')] };
-  }
+  const image = primary.image;
 
   const caption = truncateBlueskyCaption(captionRaw.trim());
   const mimeType = image !== null ? image.contentType : rawFile.type || 'video/mp4';
