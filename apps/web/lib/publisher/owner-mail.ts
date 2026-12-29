@@ -17,7 +17,7 @@ import {
   isClassifiedFailure,
   listSuppressed,
   recordSuppressed,
-  suppressedCauseLines,
+  suppressedCauseSection,
 } from '@/lib/publisher/owner-mail-caps';
 import { unmutedFailures, unmutedSuppressedKeys } from '@/lib/publisher/muted-failures';
 
@@ -291,10 +291,6 @@ async function claimCauses(
   return { allowed, suppressed, causeClaims };
 }
 
-function stillFailingSection(lines: string[]): string[] {
-  return lines.length === 0 ? [] : ['Also still failing (not emailed again):', ...lines];
-}
-
 async function cappedNotify(mail: CappedMail, deps?: OwnerMailDeps): Promise<void> {
   const settings = configured(deps);
   if (settings === null) return;
@@ -324,7 +320,7 @@ async function cappedNotify(mail: CappedMail, deps?: OwnerMailDeps): Promise<voi
   const oldSuppressedKeys = await listSuppressed(db, mail.userId);
   const names = failures.length > 0 ? await lookupAccountNames(db, mail.userId) : new Map<string, string>();
   const shownKeys = await unmutedSuppressedKeys(db, mail.userId, oldSuppressedKeys);
-  const section = stillFailingSection(suppressedCauseLines(shownKeys, suppressed, allowed, names));
+  const section = suppressedCauseSection(shownKeys, suppressed, allowed, names);
   const { html, text } = render(mail.subject, mail.bits(allowed, names, section), mail.links);
   let status: DeliveryStatus;
   try {
