@@ -54,6 +54,7 @@ function textCtx(): PublishExistingContext {
     reconnectWarning: null,
     copyWarning: null,
     uploadRow: null,
+    uploadRows: [],
     image: null,
     thumbnailRow: null,
     thumbnail: null,
@@ -70,7 +71,7 @@ describe('stageSlotMedia text', () => {
     const staged = await stageSlotMedia(textCtx());
 
     expect(staged).toEqual({
-      media: { kind: 'text', ref: null, contentType: null, storedImagePath: null },
+      media: { kind: 'text', ref: null, refs: [], contentType: null, storedImagePath: null },
     });
   });
 

@@ -28,7 +28,7 @@ import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlots } from '@/lib/native/seed-wiring';
 import type { PublishExistingContext } from './context';
-import { checkPublishExistingSemantics, inlineImageRetiredIssue, parsePublishExistingBody, type ImageContentType } from './schema';
+import { checkPublishExistingSemantics, inlineImageRetiredIssue, mediaUploadIds, parsePublishExistingBody, type ImageContentType } from './schema';
 import { ExistingMediaError, loadReadyVideoUpload } from './media-resolve';
 import { replaySchedule, toSlotSummaries } from './replay';
 import { resolvePublishAtSlot } from './schedule-slot';
@@ -284,6 +284,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
 interface VerifiedMedia {
   uploadRow: VideoUploadRow | null;
+  uploadRows: VideoUploadRow[];
   image: { buffer: Buffer; contentType: ImageContentType } | null;
   thumbnailRow: VideoUploadRow | null;
   thumbnail: YoutubeThumbnail | null;
@@ -297,13 +298,20 @@ async function verifyMedia(
 ): Promise<VerifiedMedia | NextResponse> {
   const { userId } = auth;
   let uploadRow: VideoUploadRow | null = null;
+  let uploadRows: VideoUploadRow[] = [];
   let thumbnailRow: VideoUploadRow | null = null;
   let thumbnail: YoutubeThumbnail | null = null;
   try {
     if (input.media.kind === 'upload') {
-      uploadRow = await loadReadyVideoUpload(createSupabaseVideoUploadStore(), userId, input.media.uploadId, new Date());
-      assertUploadFitsProviders(uploadRow, input.publishing.providers);
-      await assertUploadNotScheduled(supabase, userId, input.media.uploadId);
+      const store = createSupabaseVideoUploadStore();
+      for (const uploadId of mediaUploadIds(input.media)) {
+        const row = await loadReadyVideoUpload(store, userId, uploadId, new Date());
+        assertUploadFitsProviders(row, input.publishing.providers);
+        await assertUploadNotScheduled(supabase, userId, uploadId);
+        uploadRows.push(row);
+      }
+      uploadRow = uploadRows[0] ?? null;
+      if (uploadRows.length > 1) assertCarouselUploadsAreImages(uploadRows);
     } else if (input.media.kind !== 'text') {
       return rejectInvalidRequest([inlineImageRetiredIssue()]);
     }
@@ -322,7 +330,20 @@ async function verifyMedia(
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
-  return { uploadRow, image: null, thumbnailRow, thumbnail };
+  return { uploadRow, uploadRows, image: null, thumbnailRow, thumbnail };
+}
+
+function assertCarouselUploadsAreImages(rows: VideoUploadRow[]): void {
+  for (const row of rows) {
+    const contentType = row.detected_content_type ?? row.declared_content_type;
+    if (contentType !== 'image/jpeg' && contentType !== 'image/png') {
+      throw new VideoUploadError(
+        'Carousel posts accept images only: every upload in uploadIds must be a JPEG or PNG image.',
+        400,
+        'CAROUSEL_IMAGE_REQUIRED',
+      );
+    }
+  }
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

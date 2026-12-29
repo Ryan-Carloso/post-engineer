@@ -44,7 +44,7 @@ export async function assertUploadNotScheduled(
     .select('id')
     .eq('user_id', userId)
     .eq('media_kind', 'upload')
-    .eq('media_ref', uploadId)
+    .or(`media_ref.eq.${uploadId},media_refs.cs.{${uploadId}}`)
     .neq('status', 'failed')
     .limit(1);
   if (error) {

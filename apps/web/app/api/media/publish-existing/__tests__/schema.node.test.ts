@@ -515,3 +515,71 @@ describe('thumbnailUploadId', () => {
     expect(result.ok).toBe(true);
   });
 });
+
+describe('carousel uploadIds', () => {
+  const FIRST = '22222222-2222-4222-8222-222222222222';
+  const SECOND = '55555555-5555-4555-8555-555555555555';
+
+  function carouselBody(media: Record<string, unknown>, extra: Record<string, unknown> = {}): Record<string, unknown> {
+    return { ...ASAP_BODY, media, ...extra };
+  }
+
+  it('accepts an ordered uploadIds list starting with uploadId', () => {
+    const parsed = parsePublishExistingBody(carouselBody({ kind: 'upload', uploadId: FIRST, uploadIds: [FIRST, SECOND] }));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(true);
+    }
+  });
+
+  it('rejects duplicate ids in uploadIds', () => {
+    const parsed = parsePublishExistingBody(carouselBody({ kind: 'upload', uploadId: FIRST, uploadIds: [FIRST, FIRST] }));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (!checked.ok) expect(checked.issues.some((issue) => issue.field === 'media.uploadIds')).toBe(true);
+    }
+  });
+
+  it('rejects uploadIds that do not start with uploadId', () => {
+    const parsed = parsePublishExistingBody(carouselBody({ kind: 'upload', uploadId: FIRST, uploadIds: [SECOND, FIRST] }));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (!checked.ok) expect(checked.issues.some((issue) => issue.field === 'media.uploadIds')).toBe(true);
+    }
+  });
+
+  it('rejects more than 10 uploadIds at parse time', () => {
+    const ids = Array.from({ length: 11 }, (_, i) => `55555555-5555-4555-8555-5555555555${String(i).padStart(2, '0')}`);
+    const parsed = parsePublishExistingBody(carouselBody({ kind: 'upload', uploadId: FIRST, uploadIds: [FIRST, ...ids] }));
+    expect(parsed.ok).toBe(false);
+  });
+
+  it('rejects a thumbnail that is one of the carousel images', () => {
+    const parsed = parsePublishExistingBody(
+      carouselBody({ kind: 'upload', uploadId: FIRST, uploadIds: [FIRST, SECOND] }, { thumbnailUploadId: SECOND }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (!checked.ok) expect(checked.issues.some((issue) => issue.field === 'thumbnailUploadId')).toBe(true);
+    }
+  });
+
+  it('rejects scriptId with a multi-image carousel', () => {
+    const parsed = parsePublishExistingBody(
+      carouselBody({ kind: 'upload', uploadId: FIRST, uploadIds: [FIRST, SECOND] }, { scriptId: '66666666-6666-4666-8666-666666666666' }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (!checked.ok) expect(checked.issues.some((issue) => issue.field === 'scriptId')).toBe(true);
+    }
+  });
+});

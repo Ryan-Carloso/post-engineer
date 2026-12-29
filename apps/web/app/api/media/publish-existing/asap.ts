@@ -142,6 +142,7 @@ async function publishToProvider(
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
   storedRef?: { bucket: 'videos' | 'uploads'; path: string },
+  extras: { content: Blob | Buffer; contentType: string; storedRef: { bucket: 'videos' | 'uploads'; path: string } | null }[] = [],
 ): Promise<ProviderPublish> {
   const partition = ledger?.partitions.get(provider) ?? null;
   const accountIds = partition !== null ? partition.granted.map((granted) => granted.accountId) : (ctx.accountIds[provider] ?? []);
@@ -157,6 +158,7 @@ async function publishToProvider(
       media === null ? 'text/plain' : media.contentType,
       ctx.thumbnail,
       storedRef ?? null,
+      extras,
     );
     let response;
     try {
@@ -233,13 +235,19 @@ async function publishHeldUpload(
   const publishes: ProviderPublish[] = [];
   const store = createSupabaseVideoUploadStore();
   const storage = createVideoUploadStorage();
-  let claimed;
+  const uploadIds = ctx.uploadRows.length > 0 ? ctx.uploadRows.map((row) => row.id) : [uploadRow.id];
+  const claimedList: Awaited<ReturnType<typeof claimUploadForPublish>>[] = [];
   try {
-    claimed = await claimUploadForPublish(store, storage, userId, uploadRow.id, new Date(), providers);
+    for (const uploadId of uploadIds) {
+      claimedList.push(await claimUploadForPublish(store, storage, userId, uploadId, new Date(), providers));
+    }
   } catch (error) {
+    for (const claimed of claimedList) await claimed.release();
     if (ledger !== null) await releaseAsapLedger(ledger, error);
     throw error;
   }
+  const [claimed] = claimedList;
+  if (claimed === undefined) throw new Error('publishHeldUpload claimed no uploads');
   let completed = false;
   try {
     for (const provider of providers) {
@@ -250,6 +258,11 @@ async function publishHeldUpload(
           ctx,
           ledger,
           ownerScopedStoredRef('videos', claimed.row.storage_path, userId),
+          claimedList.slice(1).map((extra) => ({
+            content: extra.media,
+            contentType: extra.contentType,
+            storedRef: ownerScopedStoredRef('videos', extra.row.storage_path, userId) ?? null,
+          })),
         ),
       );
     }
@@ -259,13 +272,15 @@ async function publishHeldUpload(
   } finally {
     const keep = keepMediaOnFailure && !(completed && allAccountsPublished(publishStatuses(publishes)));
     if (!keep) {
-      const { error: removeError } = await storage.remove([claimed.row.storage_path]);
-      if (removeError) {
-        logger.error('[publish-existing] claimed upload cleanup failed', removeError, { upload_id: uploadRow.id, user_id: userId });
+      for (const item of claimedList) {
+        const { error: removeError } = await storage.remove([item.row.storage_path]);
+        if (removeError) {
+          logger.error('[publish-existing] claimed upload cleanup failed', removeError, { upload_id: item.row.id, user_id: userId });
+        }
       }
       if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
     }
-    await claimed.release();
+    for (const item of claimedList) await item.release();
   }
   return publishes;
 }

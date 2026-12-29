@@ -134,6 +134,7 @@ interface FakeConfig {
   slotInsertError?: unknown;
   slotInsertRows?: Record<string, unknown>[];
   uploadRow?: Record<string, unknown> | null;
+  uploadRowsById?: Record<string, Record<string, unknown>>;
   liveUploadSlots?: Record<string, unknown>[];
   thumbnailSlots?: Record<string, unknown>[];
   liveUploadSlotsError?: unknown;
@@ -236,6 +237,10 @@ function fakeSupabase(config: FakeConfig = {}) {
     }
 
     in(): this {
+      return this;
+    }
+
+    or(): this {
       return this;
     }
 
@@ -345,21 +350,22 @@ function mockUploadStore(config: FakeConfig): {
 } {
   currentUploadRow = config.uploadRow ?? null;
   const store = {
-    getUpload: vi.fn(async () => config.uploadRow ?? null),
+    getUpload: vi.fn(async (id: string) => config.uploadRowsById?.[id] ?? config.uploadRow ?? null),
     updateUpload: vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => {
       return true;
     }),
   };
   vi.mocked(createSupabaseVideoUploadStore).mockReturnValue(store as never);
-  vi.mocked(claimUploadForPublish).mockImplementation(async (_store, _storage, _userId, _uploadId, _now) => {
-    if (config.uploadRow === null || config.uploadRow === undefined) {
+  vi.mocked(claimUploadForPublish).mockImplementation(async (_store, _storage, _userId, uploadId, _now) => {
+    const claimedRow = config.uploadRowsById?.[uploadId as string] ?? config.uploadRow;
+    if (claimedRow === null || claimedRow === undefined) {
       throw new VideoUploadError('Video upload not found.', 404, 'VIDEO_UPLOAD_NOT_FOUND');
     }
     return {
-      row: config.uploadRow as unknown as VideoUploadRow,
+      row: claimedRow as unknown as VideoUploadRow,
       media: new Blob([new Uint8Array([1, 2, 3])]),
       release: vi.fn(async () => undefined),
-      contentType: ((config.uploadRow.declared_content_type as string) ?? 'video/mp4') as VideoUploadContentType,
+      contentType: ((claimedRow.declared_content_type as string) ?? 'video/mp4') as VideoUploadContentType,
     };
   });
   const storage = {
@@ -458,6 +464,97 @@ describe('POST /api/media/publish-existing', () => {
     expect(storage.remove).toHaveBeenCalledWith([`${USER_ID}/direct-uploads/${UPLOAD_ID}.mp4`]);
     expect(client.__insertedSlots).toHaveLength(0);
     expect(syncSlotDispatch).not.toHaveBeenCalled();
+  });
+
+
+  it('publishes a two-image carousel ASAP to instagram with both files in one form', async () => {
+    const SECOND_ID = '55555555-5555-4555-8555-555555555555';
+    const client = fakeSupabase({ socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const first = uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' });
+    const second = uploadRow({
+      id: SECOND_ID,
+      storage_path: `${USER_ID}/direct-uploads/${SECOND_ID}.jpg`,
+      declared_content_type: 'image/png',
+      detected_content_type: 'image/png',
+    });
+    mockUploadStore({ uploadRow: first, uploadRowsById: { [UPLOAD_ID]: first, [SECOND_ID]: second } });
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID, uploadIds: [UPLOAD_ID, SECOND_ID] },
+        title: 'Carousel',
+        description: 'Two photos.',
+        publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
+        tags: [],
+        privacyStatus: 'public',
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(vi.mocked(claimUploadForPublish)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(dispatchPublish)).toHaveBeenCalledTimes(1);
+    const form = vi.mocked(dispatchPublish).mock.calls[0]?.[1] as FormData;
+    expect(form.get('storedMediaPath')).toBe(`${USER_ID}/direct-uploads/${UPLOAD_ID}.mp4`);
+    expect(form.getAll('storedMediaPaths')).toEqual([`${USER_ID}/direct-uploads/55555555-5555-4555-8555-555555555555.jpg`]);
+  });
+
+  it('schedules a carousel slot with media_refs in order', async () => {
+    const SECOND_ID = '55555555-5555-4555-8555-555555555555';
+    const publishAt = futurePublishAt(48);
+    const client = fakeSupabase({ socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const first = uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' });
+    const second = uploadRow({
+      id: SECOND_ID,
+      storage_path: `${USER_ID}/direct-uploads/${SECOND_ID}.jpg`,
+      declared_content_type: 'image/jpeg',
+      detected_content_type: 'image/jpeg',
+    });
+    mockUploadStore({ uploadRow: first, uploadRowsById: { [UPLOAD_ID]: first, [SECOND_ID]: second } });
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID, uploadIds: [UPLOAD_ID, SECOND_ID] },
+        title: 'Carousel',
+        description: 'Two photos.',
+        publishing: {
+          mode: 'scheduled',
+          providers: ['instagram'],
+          accounts: { instagram: ['ig-1'] },
+          schedule: { publishAt, timezone: 'UTC' },
+        },
+        idempotencyKey: 'key-carousel-1',
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(client.__insertedSlots).toHaveLength(1);
+    expect(client.__insertedSlots[0]).toMatchObject({
+      media_kind: 'upload',
+      media_ref: UPLOAD_ID,
+      media_refs: [UPLOAD_ID, SECOND_ID],
+    });
+  });
+
+  it('rejects a carousel whose second upload is a video', async () => {
+    const SECOND_ID = '55555555-5555-4555-8555-555555555555';
+    const client = fakeSupabase({ socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const first = uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' });
+    const second = uploadRow({ id: SECOND_ID });
+    mockUploadStore({ uploadRow: first, uploadRowsById: { [UPLOAD_ID]: first, [SECOND_ID]: second } });
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID, uploadIds: [UPLOAD_ID, SECOND_ID] },
+        title: 'Carousel',
+        description: 'Mixed.',
+        publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
+        tags: [],
+        privacyStatus: 'public',
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });
 
   it('refuses an image upload for a video-only network before claiming it (400 IMAGE_PROVIDER_UNSUPPORTED)', async () => {

@@ -58,7 +58,7 @@ function makeFile(sizeBytes: number, type = 'video/mp4'): File {
   return new File([new Uint8Array(sizeBytes)], 'clip.mp4', { type });
 }
 
-function formData(overrides: Record<string, string | File | string[]> = {}): FormData {
+function formData(overrides: Record<string, string | File | string[] | File[]> = {}): FormData {
   const fd = new FormData();
   const merged: Record<string, unknown> = {
     video: makeFile(1000),

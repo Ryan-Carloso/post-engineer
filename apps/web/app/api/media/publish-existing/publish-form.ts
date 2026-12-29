@@ -1,4 +1,4 @@
-import { PUBLISH_ACCOUNT_FIELDS, isAiLabelProvider, isTextOnlyProvider, isTitleProvider } from '@/lib/contracts/providers';
+import { PUBLISH_ACCOUNT_FIELDS, isAiLabelProvider, isTextOnlyProvider, isTitleProvider, providerMaxMediaItems } from '@/lib/contracts/providers';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { URL_INGEST_PROVIDERS, type StoredMediaRef } from '@/lib/publisher/publish-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
@@ -49,6 +49,35 @@ function appendMedia(
   formData.append(MEDIA_FIELD_NAMES[provider], file);
 }
 
+export interface ExtraFormMedia {
+  content: Blob | Buffer;
+  contentType: string;
+  storedRef: StoredMediaRef | null;
+}
+
+function appendExtraMedia(
+  formData: FormData,
+  provider: SocialProvider,
+  primaryContentType: string,
+  extras: ExtraFormMedia[],
+): void {
+  if (!primaryContentType.startsWith('image/')) return;
+  const capped = extras.slice(0, Math.max(0, providerMaxMediaItems(provider) - 1));
+  for (const extra of capped) {
+    if (URL_INGEST_PROVIDERS.has(provider) && extra.storedRef !== null) {
+      formData.append('storedMediaPaths', extra.storedRef.path);
+      formData.append('storedMediaBuckets', extra.storedRef.bucket);
+      continue;
+    }
+    const file = new File(
+      [extra.content instanceof Blob ? extra.content : new Uint8Array(extra.content)],
+      fileName(extra.contentType),
+      { type: extra.contentType },
+    );
+    formData.append(MEDIA_FIELD_NAMES[provider], file);
+  }
+}
+
 
 
 function youtubeForm(fields: ExistingMediaFormFields, file: File | null, thumbnail: YoutubeThumbnail | null): FormData {
@@ -72,12 +101,14 @@ function instagramForm(
   file: File | null,
   contentType: string,
   storedRef: StoredMediaRef | null,
+  extras: ExtraFormMedia[] = [],
 ): FormData {
   if (file === null) throw new Error('media is required to publish to instagram');
   const formData = new FormData();
   formData.append('provider', 'instagram');
   appendFirstComment(formData, 'instagram', fields.firstComment);
   appendMedia(formData, 'instagram', file, contentType, storedRef);
+  appendExtraMedia(formData, 'instagram', contentType, extras);
   formData.append('caption', fields.caption.trim());
   formData.append('aiLabel', String(fields.aiLabel));
   for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.instagram, accountId);
@@ -91,6 +122,7 @@ function genericForm(
   contentType: string,
   storedRef: StoredMediaRef | null,
   textOnly: boolean,
+  extras: ExtraFormMedia[] = [],
 ): FormData {
   const formData = new FormData();
   formData.append('provider', provider);
@@ -98,6 +130,7 @@ function genericForm(
   if (!textOnly) {
     if (file === null) throw new Error(`media is required to publish to ${provider}`);
     appendMedia(formData, provider, file, contentType, storedRef);
+    appendExtraMedia(formData, provider, contentType, extras);
   }
   if (isAiLabelProvider(provider)) {
     formData.append('aiLabel', String(fields.aiLabel));
@@ -125,6 +158,7 @@ export function buildExistingMediaForm(
   contentType: string,
   thumbnail: YoutubeThumbnail | null = null,
   storedRef: StoredMediaRef | null = null,
+  extras: ExtraFormMedia[] = [],
 ): FormData {
   const textOnly = isTextOnlyProvider(provider);
   const file =
@@ -132,6 +166,6 @@ export function buildExistingMediaForm(
       ? null
       : new File([media instanceof Blob ? media : new Uint8Array(media)], fileName(contentType), { type: contentType });
   if (provider === 'youtube') return youtubeForm(fields, file, thumbnail);
-  if (provider === 'instagram') return instagramForm(fields, file, contentType, storedRef);
-  return genericForm(provider, fields, file, contentType, storedRef, textOnly);
+  if (provider === 'instagram') return instagramForm(fields, file, contentType, storedRef, extras);
+  return genericForm(provider, fields, file, contentType, storedRef, textOnly, extras);
 }

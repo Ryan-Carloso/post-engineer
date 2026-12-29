@@ -20,12 +20,13 @@ import type { DistributedSlot } from '@/lib/schedule/slot-distribution';
 export interface StagedSlotMedia {
   kind: ScheduledMediaKind | null;
   ref: string | null;
+  refs: string[];
   contentType: string | null;
   storedImagePath: string | null;
 }
 
-function slotMediaColumns(media: StagedSlotMedia): { media_kind: ScheduledMediaKind | null; media_ref: string | null; media_content_type: string | null } {
-  return { media_kind: media.kind, media_ref: media.ref, media_content_type: media.contentType };
+function slotMediaColumns(media: StagedSlotMedia): { media_kind: ScheduledMediaKind | null; media_ref: string | null; media_refs: string[]; media_content_type: string | null } {
+  return { media_kind: media.kind, media_ref: media.ref, media_refs: media.refs, media_content_type: media.contentType };
 }
 
 export function readySlotRows(ctx: PublishExistingContext, scheduleId: string, slots: DistributedSlot[], media: StagedSlotMedia) {
@@ -52,17 +53,20 @@ export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ med
   const route = ctx.route;
   try {
     if (ctx.uploadRow !== null) {
-      const extended = await createSupabaseVideoUploadStore().updateUpload(ctx.uploadRow.id, 'ready', {
-        expires_at: uploadHoldUntil(new Date()),
-      });
-      if (!extended) {
-        return {
-          error: apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
-            route,
-            code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
-            field: 'media.uploadId',
-          }),
-        };
+      const store = createSupabaseVideoUploadStore();
+      for (const row of ctx.uploadRows.length > 0 ? ctx.uploadRows : [ctx.uploadRow]) {
+        const extended = await store.updateUpload(row.id, 'ready', {
+          expires_at: uploadHoldUntil(new Date()),
+        });
+        if (!extended) {
+          return {
+            error: apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
+              route,
+              code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
+              field: 'media.uploadId',
+            }),
+          };
+        }
       }
       if (ctx.thumbnailRow !== null && !(await extendThumbnailExpiry(ctx.thumbnailRow.id))) {
         return {
@@ -74,16 +78,17 @@ export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ med
         };
       }
       const contentType = ctx.uploadRow.declared_content_type ?? ctx.uploadRow.detected_content_type ?? 'video/mp4';
-      return { media: { kind: 'upload', ref: ctx.uploadRow.id, contentType, storedImagePath: null } };
+      const refs = (ctx.uploadRows.length > 0 ? ctx.uploadRows : [ctx.uploadRow]).map((row) => row.id);
+      return { media: { kind: 'upload', ref: ctx.uploadRow.id, refs, contentType, storedImagePath: null } };
     }
     if (ctx.image !== null) {
       const storedImagePath = await storeScheduledImage(ctx.userId, ctx.image.buffer, ctx.image.contentType);
-      return { media: { kind: 'image', ref: storedImagePath, contentType: ctx.image.contentType, storedImagePath } };
+      return { media: { kind: 'image', ref: storedImagePath, refs: [storedImagePath], contentType: ctx.image.contentType, storedImagePath } };
     }
     if (ctx.input.media.kind === 'text') {
-      return { media: { kind: 'text', ref: null, contentType: null, storedImagePath: null } };
+      return { media: { kind: 'text', ref: null, refs: [], contentType: null, storedImagePath: null } };
     }
-    return { media: { kind: null, ref: null, contentType: null, storedImagePath: null } };
+    return { media: { kind: null, ref: null, refs: [], contentType: null, storedImagePath: null } };
   } catch (error) {
     if (error instanceof ExistingMediaError) {
       return { error: apiErrorResponse(error.status, error.message, { route, code: error.code }) };
