@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react';
 import type { ScheduledSlot } from '@/lib/api';
 import { useAccessQuery } from '@/lib/access-query';
 import { useApiKeysQuery } from '@/lib/api-keys-client';
+import type { AttentionMute } from '@/lib/attention-mutes';
 import { useI18n } from '@/lib/i18n/provider';
 import type { Locale } from '@/lib/i18n';
 import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
@@ -42,6 +43,7 @@ import { WeekColumns, WeekDayPicker } from './week-view';
 
 const COMPACT_QUERY = '(max-width: 1023px)';
 const NO_SLOTS: ScheduledSlot[] = [];
+const NO_MUTES: readonly AttentionMute[] = [];
 
 type CalendarMode = 'week' | 'month';
 
@@ -242,7 +244,7 @@ export function CalendarView() {
   }
 
   const label = periodLabel(period, locale);
-  const viewProps = { slotsByDay, joins, todayKey: period.todayKey, ready };
+  const viewProps = { slotsByDay, joins, mutes: query.data?.mutes ?? NO_MUTES, todayKey: period.todayKey, ready };
   const weekProps = { ...viewProps, days: weeks[0], foldPublished: filters.status === 'all' };
   const WeekBody = isCompact ? WeekDayPicker : WeekColumns;
   const emptyKey = period.mode === 'week' ? 'home.weekEmpty' : 'posts.calendarMonthEmptyTitle';

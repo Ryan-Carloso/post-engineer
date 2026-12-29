@@ -44,4 +44,6 @@ const TabsTrigger = React.forwardRef<
 ))
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName
 
-export { Tabs, TabsList, TabsTrigger }
+const TabsContent = TabsPrimitive.Content
+
+export { Tabs, TabsContent, TabsList, TabsTrigger }

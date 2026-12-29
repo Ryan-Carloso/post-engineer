@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { HttpStatusError } from '@/lib/errors';
 import { fetchScheduleStatus, mapSlot, type AttentionDismissal, type ScheduledSlot, type SlotRow } from '@/lib/api';
+import { narrowAttentionMutes, type AttentionMute } from '@/lib/attention-mutes';
 import { scheduleRangePollInterval } from '@/lib/polling';
 
 export const RANGE_MAX_SLOTS = 1000;
@@ -10,6 +11,7 @@ export interface ScheduleRange {
   slots: ScheduledSlot[];
   truncated: boolean;
   dismissals: AttentionDismissal[];
+  mutes: AttentionMute[];
 }
 
 interface RangePayload {
@@ -17,6 +19,7 @@ interface RangePayload {
   slots?: SlotRow[];
   truncated?: boolean;
   dismissals?: AttentionDismissal[];
+  mutes?: unknown;
 }
 
 function narrowDismissals(value: unknown): AttentionDismissal[] {
@@ -43,7 +46,12 @@ export async function fetchScheduleRange(from: string, to: string, mediaUrls = t
   if (!response.ok || !data?.success || !Array.isArray(data.slots)) {
     throw new HttpStatusError('Failed to fetch schedule range', response.status);
   }
-  return { slots: data.slots.map(mapSlot), truncated: data.truncated === true, dismissals: narrowDismissals(data.dismissals) };
+  return {
+    slots: data.slots.map(mapSlot),
+    truncated: data.truncated === true,
+    dismissals: narrowDismissals(data.dismissals),
+    mutes: narrowAttentionMutes(data.mutes),
+  };
 }
 
 export function scheduleRangeQueryOptions(monthKey: string, from: string, to: string, mediaUrls = true) {

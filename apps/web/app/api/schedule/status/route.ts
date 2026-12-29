@@ -25,6 +25,7 @@ import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOM
 import { resolvePublishLinks } from '@/lib/publish-links';
 import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
+import { readAttentionMutes } from '@/lib/attention-mutes-read';
 import type { AttentionDismissal, SlotSchedule, SlotTargetLeg } from '@/lib/schedule-status';
 import { readSlotSchedulesAndLegs } from '@/lib/slot-schedules';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
@@ -200,7 +201,10 @@ async function rangeResponse(
   const presented = presentRangeRows(capped, nativeAccounts, scheduleRead === null ? null : scheduleRead.schedules);
   const targetLegs: Map<string, SlotTargetLeg[]> = scheduleRead === null ? new Map() : scheduleRead.targetLegs;
   const slotIds = capped.map((row) => (row as { id?: unknown }).id).filter((id): id is string => typeof id === 'string');
-  const dismissals = await rangeDismissals(supabase, userId, slotIds);
+  const [dismissals, mutes] = await Promise.all([
+    rangeDismissals(supabase, userId, slotIds),
+    isMachine ? null : readAttentionMutes(supabase, userId),
+  ]);
   const withTargets = presented.map((row) => ({
     ...row,
     targetLegs: legsOrEmpty(targetLegs, row.schedule_id),
@@ -225,7 +229,7 @@ async function rangeResponse(
     mediaRef: typeof row.id === 'string' ? mediaRefById.get(row.id) ?? null : null,
   }));
   const slots = withPostUrl(withRefs);
-  return NextResponse.json({ success: true, slots, truncated, dismissals });
+  return NextResponse.json({ success: true, slots, truncated, dismissals, ...(mutes === null ? {} : { mutes }) });
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {

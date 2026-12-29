@@ -26,7 +26,7 @@ export function PublishAccountNotices({
   );
 }
 
-function noticeText(
+export function noticeText(
   t: (
     key:
       | 'posts.userNoticeEmail'

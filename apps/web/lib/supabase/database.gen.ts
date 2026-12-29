@@ -9,6 +9,33 @@ export type Json = unknown;
 export interface Database {
   public: {
     Tables: {
+      attention_mutes: {
+        Row: {
+        id: string;
+        user_id: string;
+        provider: string;
+        account_id: string;
+        code: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        provider: string;
+        account_id: string;
+        code: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        provider?: string;
+        account_id?: string;
+        code?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       engine_heartbeat: {
         Row: {
         id: number;

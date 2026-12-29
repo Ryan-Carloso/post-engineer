@@ -141,7 +141,7 @@ export async function clearSuppressed(db: MailDb, userId: string, keys: string[]
   await rpc(db, 'clear_owner_alert_suppressed', { p_user_id: userId, p_keys: keys });
 }
 
-export function suppressedCauseLines(
+export function suppressedCauseSection(
   oldKeys: string[],
   newlySuppressed: PublishFailure[],
   allowed: PublishFailure[],
@@ -170,5 +170,5 @@ export function suppressedCauseLines(
     const who = names.get(`${cause.provider}\u0000${cause.accountId}`) ?? (cause.accountId === '' ? label : cause.accountId);
     lines.push(`${label} — ${who} — ${providerFailureNotice(cause.provider, cause.code)}`);
   }
-  return lines;
+  return lines.length === 0 ? [] : ['Also still failing (not emailed again):', ...lines];
 }
