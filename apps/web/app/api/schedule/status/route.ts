@@ -248,10 +248,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if ('message' in filter) {
     return apiErrorResponse(400, filter.message, {
       route: 'GET /api/schedule/status',
-      field: filter.field,
       ...(filter.personaIdKind !== undefined && filter.personaIdLength !== undefined
         ? { metadata: { personaIdKind: filter.personaIdKind, personaIdLength: filter.personaIdLength } }
         : {}),
+      field: filter.field,
     });
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
