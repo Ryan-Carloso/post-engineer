@@ -279,16 +279,12 @@ async function resolveAiLabelTarget(
 ): Promise<string | null> {
   const fromPublish = readOptionalString(published, 'post_id');
   if (fromPublish !== null) return fromPublish;
-  try {
-    const media = await facebookFetch(
-      'FACEBOOK_AI_LABEL_FAILED',
-      graphUrl(encodeURIComponent(mediaId), { fields: 'post_id' }),
-      callInit(bearer(input.pageAccessToken), input.signal),
-    );
-    return readOptionalString(media, 'post_id');
-  } catch {
-    return null;
-  }
+  const media = await facebookFetch(
+    'FACEBOOK_AI_LABEL_FAILED',
+    graphUrl(encodeURIComponent(mediaId), { fields: 'post_id' }),
+    callInit(bearer(input.pageAccessToken), input.signal),
+  );
+  return readOptionalString(media, 'post_id');
 }
 
 export function absolutePermalink(raw: string): string {
@@ -316,8 +312,18 @@ export async function publishFacebookMedia(
 
   let aiLabelApplied = false;
   if (input.aiLabel === true) {
-    const labelTarget = await resolveAiLabelTarget(published, postId, input);
-    if (labelTarget === null) {
+    let labelTarget: string | null = null;
+    let lookupError: unknown = null;
+    let lookupFailed = false;
+    try {
+      labelTarget = await resolveAiLabelTarget(published, postId, input);
+    } catch (error) {
+      lookupFailed = true;
+      lookupError = error;
+    }
+    if (lookupFailed) {
+      input.onAiLabelError?.(lookupError);
+    } else if (labelTarget === null) {
       input.onAiLabelError?.(
         new FacebookError('FACEBOOK_AI_LABEL_FAILED: Meta returned no Page post id for this media', 502, undefined, undefined, { aiLabelUnsupported: true }),
       );

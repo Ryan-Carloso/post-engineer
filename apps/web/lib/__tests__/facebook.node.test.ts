@@ -378,6 +378,23 @@ describe('publishFacebookMedia', () => {
     expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(true);
   });
 
+  it('reports a failed Page post id lookup as a plain label error, not as unsupported', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'vid-1' }))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'lookup exploded' } }, 500))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: '/111/videos/vid-1/' }));
+    await expect(publishFacebookMedia({ ...input, aiLabel: true, onAiLabelError })).resolves.toEqual({
+      postId: 'vid-1',
+      permalink: 'https://www.facebook.com/111/videos/vid-1/',
+      aiLabelApplied: false,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(onAiLabelError).toHaveBeenCalledTimes(1);
+    expect(onAiLabelError.mock.calls[0][0]).toMatchObject({ message: 'FACEBOOK_AI_LABEL_FAILED: lookup exploded' });
+    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(false);
+  });
+
   it('classifies the Meta capability rejection of the AI label edit as unsupported', async () => {
     const onAiLabelError = vi.fn();
     mockFetch
