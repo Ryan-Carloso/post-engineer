@@ -22,14 +22,14 @@ function publishDescription(remote: boolean): string {
   const nowOrScheduled = remote ? 'publish_upload' : 'from_file and publish_upload';
   return (
     `Publish media. Every action takes persona; accounts (names/ids from accounts (action: list)) is required for uploads, optional on publish_existing (defaults to the persona's bound accounts); accounts must be bound to the persona. A firstComment is required on networks posting one (${FIRST_COMMENT_PROVIDERS.join(', ')}). ` +
-    (remote ? '' : 'from_file: a local .mp4/.mov video uploads to storage, queued to publish now. ') +
-    `create_upload → complete_upload → publish_upload: signed video or JPEG/PNG upload (PUT to storage, 15 min), queued to publish now. ` +
+    (remote ? '' : 'from_file: a local .mp4/.mov video goes to storage, queued to publish now. ') +
+    `create_upload → complete_upload → publish_upload: signed video/JPEG/PNG upload (PUT to storage, 15 min), queued to publish now. ` +
     `${nowOrScheduled} answer at once with a postId due now; poll posts (action: get) until published/failed. ` +
-    'publish_upload only takes a just-completed upload; publish_existing alone schedules and reaches several networks at once. ' +
+    'publish_upload only takes a just-completed upload; publish_existing alone schedules and reaches several networks. ' +
     `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (YouTube custom thumbnail), to all its accounts' networks at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost, Dev.to and Hashnode images only, Blogger text only, YouTube and the other networks take video). publish_existing needs mode: asap now, scheduled once at publishAt (3h-30d ahead, optional scheduleMode native or site); a scheduled post accepts promptRef from a skill (legacy promptVersionId accepted), or skillPath on local stdio. ` +
     'YouTube needs title, description, tags and privacyStatus; Fanvue, Ghost, WordPress, Blogger, Dev.to and Hashnode title and description (Ghost, Dev.to and Hashnode: one image/post; Blogger: text only, never mixed with media networks); other networks a caption (publish_existing uses description). ' +
-    'Publishing needs active access (BETA_ACCESS_REQUIRED without a window). ' +
-    'publish_existing warns NEAR_DUPLICATE_COPY on a near-copy title/description; it still publishes. ' +
+    'Publishing needs active access: the first 30 accounts are admitted at signup; without an access window it fails BETA_ACCESS_REQUIRED naming the WhatsApp group invite. ' +
+    'publish_existing warns NEAR_DUPLICATE_COPY on near-copy copy; it still publishes. ' +
     'publish_existing returns its idempotencyKey: retry with it to replay the result. ' +
     `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) first. ` +
     'errorCode publish_unknown must NOT be retried.'

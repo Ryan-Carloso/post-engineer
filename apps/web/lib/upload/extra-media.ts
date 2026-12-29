@@ -65,7 +65,9 @@ export async function stageExtraImageUrls(
   const urls: string[] = [];
   const paths: string[] = [];
   const fail = async (error: string): Promise<ExtraImageUrls> => {
-    await Promise.all(paths.map((path) => deletePublishMedia(path).catch(() => undefined)));
+    for (const path of paths) {
+      await deletePublishMedia(path).catch(() => undefined);
+    }
     return { ok: false, error };
   };
   for (const file of files) {

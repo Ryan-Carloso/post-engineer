@@ -13,13 +13,29 @@ begin
       add constraint scheduled_posts_media_refs_check
       check (
         cardinality(media_refs) <= 10
-        and (
-          (media_ref is null and cardinality(media_refs) = 0)
-          or (media_ref is not null and cardinality(media_refs) > 0 and media_refs[1] = media_ref)
-        )
+        and (cardinality(media_refs) = 0 or media_refs[1] = media_ref)
       );
   end if;
 end $$;
+
+create or replace function public.sync_slot_media_refs()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.media_ref is not null and cardinality(new.media_refs) = 0 then
+    new.media_refs := array[new.media_ref];
+  elsif new.media_ref is null and cardinality(new.media_refs) > 0 then
+    new.media_ref := new.media_refs[1];
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists scheduled_posts_sync_media_refs on public.scheduled_posts;
+create trigger scheduled_posts_sync_media_refs
+  before insert or update of media_ref, media_refs on public.scheduled_posts
+  for each row execute function public.sync_slot_media_refs();
 
 create or replace function public.reject_shared_upload_refs()
 returns trigger
