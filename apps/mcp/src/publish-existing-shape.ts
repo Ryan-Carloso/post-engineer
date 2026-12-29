@@ -16,6 +16,18 @@ export const PublishExistingShape = {
     .regex(UUID_PATTERN, 'uploadId must be a UUID')
     .optional()
     .describe('mediaKind upload: the uploadId from create_upload + complete_upload. Single-use: publish it to every network in this one call.'),
+  uploadIds: z
+    .array(z.string().regex(UUID_PATTERN, 'uploadIds entries must be UUIDs'))
+    .min(2, 'uploadIds needs at least two images; a single image is just uploadId.')
+    .max(10, 'uploadIds accepts at most 10 images.')
+    .optional()
+    .describe('mediaKind upload, carousel only: the ordered uploadIds of 2-10 completed JPEG/PNG uploads, the first equal to uploadId. The post publishes as ONE carousel where the network supports it (Instagram, Facebook, Threads, LinkedIn, Bluesky, Tumblr, Mastodon); other image networks take the first image. Videos cannot be part of a carousel.'),
+  imagePaths: z
+    .array(z.string().min(1, 'imagePaths entries must be local paths'))
+    .min(2, 'imagePaths needs at least two images; a single image is just imagePath.')
+    .max(10, 'imagePaths accepts at most 10 images.')
+    .optional()
+    .describe('mediaKind image, carousel only: ordered local paths of 2-10 JPEG/PNG images (max 8 MB each). Each is uploaded, then the post publishes as ONE carousel where the network supports it; other image networks take the first image.'),
   imagePath: z
     .string()
     .min(1, 'imagePath is required')
@@ -110,7 +122,7 @@ export const PublishExistingShape = {
     .describe('Retry a timed-out call with the SAME key: the server returns the original result (the schedule or posts already published per account) instead of publishing again. Omitted: generated per call.'),
 };
 
-const { imagePath: _imagePath, skillPath: _skillPath, mediaKind: _mediaKind, ...remoteFields } = PublishExistingShape;
+const { imagePath: _imagePath, imagePaths: _imagePaths, skillPath: _skillPath, mediaKind: _mediaKind, ...remoteFields } = PublishExistingShape;
 
 export const PublishExistingRemoteShape = {
   mediaKind: PublishExistingShape.mediaKind.describe(
@@ -125,12 +137,36 @@ function refineMedia(value: PublishExistingValue, ctx: z.RefinementCtx): void {
   if (value.mediaKind === 'upload' && value.uploadId === undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadId'], message: 'uploadId is required when mediaKind is upload.' });
   }
-  if (value.mediaKind === 'image' && value.imagePath === undefined) {
+  if (value.mediaKind === 'image' && value.imagePath === undefined && value.imagePaths === undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['imagePath'],
       message: 'mediaKind image needs imagePath (a local JPEG or PNG). On a remote server, upload the image with create_upload → PUT → complete_upload and publish it as mediaKind upload.',
     });
+  }
+  if (value.imagePath !== undefined && value.imagePaths !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['imagePaths'], message: 'Pass imagePath for one image or imagePaths for a carousel, not both.' });
+  }
+  if (value.uploadIds !== undefined && value.mediaKind !== 'upload') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadIds'], message: 'uploadIds only applies to mediaKind upload; for local files use imagePaths with mediaKind image.' });
+  }
+  if (value.imagePaths !== undefined && value.mediaKind !== 'image') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['imagePaths'], message: 'imagePaths only applies to mediaKind image; for completed uploads use uploadIds with mediaKind upload.' });
+  }
+  if (value.uploadIds !== undefined && value.uploadId !== undefined) {
+    const lowered = value.uploadIds.map((id) => id.toLowerCase());
+    if (new Set(lowered).size !== lowered.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadIds'], message: 'uploadIds must not repeat an upload: each image can appear once in a carousel.' });
+    }
+    if (lowered[0] !== value.uploadId.toLowerCase()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadIds'], message: 'uploadIds must start with uploadId: the first image is the post primary media.' });
+    }
+  }
+  if (value.uploadIds !== undefined && value.thumbnailUploadId !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['thumbnailUploadId'], message: 'thumbnailUploadId is for a single video; a carousel of images takes no thumbnail.' });
+  }
+  if (value.uploadIds !== undefined && value.scriptId !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['scriptId'], message: 'scriptId links a single video to its script; a carousel of images takes no scriptId.' });
   }
 }
 

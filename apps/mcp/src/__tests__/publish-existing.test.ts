@@ -157,6 +157,59 @@ describe('publish_existing text media schema', () => {
   });
 });
 
+describe('publish_existing carousel', () => {
+  const FIRST = '22222222-2222-4222-8222-222222222222';
+  const SECOND = '55555555-5555-4555-8555-555555555555';
+
+  it('accepts uploadIds starting with uploadId for mediaKind upload', () => {
+    expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, SECOND] })).success).toBe(true);
+  });
+
+  it('rejects uploadIds that do not start with uploadId or repeat an id', () => {
+    expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [SECOND, FIRST] })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, FIRST] })).success).toBe(false);
+  });
+
+  it('rejects uploadIds with mediaKind image and imagePaths with mediaKind upload', () => {
+    expect(
+      PublishExistingSchema.safeParse(args({ mediaKind: 'image', uploadId: undefined, imagePath: '/tmp/a.png', uploadIds: [FIRST, SECOND] })).success,
+    ).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ uploadIds: undefined, imagePaths: ['/tmp/a.png', '/tmp/b.png'] })).success).toBe(false);
+  });
+
+  it('accepts imagePaths for mediaKind image and rejects imagePath plus imagePaths', () => {
+    expect(
+      PublishExistingSchema.safeParse(args({ mediaKind: 'image', uploadId: undefined, imagePaths: ['/tmp/a.png', '/tmp/b.png'] })).success,
+    ).toBe(true);
+    expect(
+      PublishExistingSchema.safeParse(
+        args({ mediaKind: 'image', uploadId: undefined, imagePath: '/tmp/a.png', imagePaths: ['/tmp/a.png', '/tmp/b.png'] }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it('rejects a carousel with a thumbnail or a script', () => {
+    expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, SECOND], thumbnailUploadId: SECOND })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, SECOND], scriptId: SECOND })).success).toBe(false);
+  });
+
+  it('sends uploadIds in the media block of the publish-existing body', async () => {
+    const { client, request } = fakeClient(async () => SCHEDULED_REPLY);
+    await publishExisting(client, {
+      media: { kind: 'upload', uploadId: FIRST, uploadIds: [FIRST, SECOND] },
+      accounts: { instagram: ['ig-1'] },
+      personaId: PERSONA_ID,
+      title: 'T',
+      description: 'D',
+      mode: 'scheduled',
+      publishAt: '2026-12-01T20:00:00',
+      timezone: 'UTC',
+      idempotencyKey: 'key-carousel',
+    });
+    expect(publishBody(request).media).toEqual({ kind: 'upload', uploadId: FIRST, uploadIds: [FIRST, SECOND] });
+  });
+});
+
 describe('publish_existing client call', () => {
   const BASE: PublishExistingInput = {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },

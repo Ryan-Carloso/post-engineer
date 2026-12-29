@@ -45,7 +45,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
     'publish_video',
     actionDescription(publishDescription(remote), offeredSpecs(PUBLISH_SPECS, publishOptions), {
       publish_existing:
-        'persona, mode (asap|scheduled), mediaKind (upload|image|text), title, description, publishAt for scheduled, uploadId or imagePath, firstComment for comment networks',
+        'persona, mode (asap|scheduled), mediaKind (upload|image|text), title, description, publishAt for scheduled, uploadId or imagePath, uploadIds or imagePaths for a photo carousel, firstComment for comment networks',
     }),
     PUBLISH_SPECS,
     titled(DESTRUCTIVE, 'Publish a video'),
