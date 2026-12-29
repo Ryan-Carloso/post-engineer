@@ -220,6 +220,37 @@ describe('resolveExistingMedia', () => {
     expect(store.getVideoUpload).not.toHaveBeenCalled();
   });
 
+  it('resolves every carousel upload in order and claims each one', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) =>
+        readyUpload({
+          id,
+          storage_path: `${USER_ID}/${id}.jpg`,
+          declared_content_type: 'image/jpeg',
+          detected_content_type: 'image/jpeg',
+        }),
+      ),
+      openVideoUpload: vi.fn(async () => mediaFile(JPEG_BYTES)),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId], mediaContentType: 'image/jpeg' });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
+    expect(resolved?.items.map((item) => item.name)).toEqual([`${UPLOAD_ID}.jpg`, `${secondId}.jpg`]);
+    expect(resolved?.media.name).toBe(`${UPLOAD_ID}.jpg`);
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(secondId, NOW);
+  });
+
+  it('fails the whole carousel when a later upload is gone', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) => (id === secondId ? null : readyUpload())),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId] });
+    expect(await resolveExistingMedia(store, fail, slot, NOW)).toBeNull();
+    expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
+  });
+
   it('uses the row the plan already loaded instead of reading it again', async () => {
     const store = makeStore();
     const loaded = readyUpload({ storage_path: `${USER_ID}/loaded.mp4` });
@@ -555,6 +586,7 @@ describe('resolveExistingMedia text', () => {
     const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(resolved).toEqual({
       media: { name: 'post.txt', bytes: null, contentType: 'text/plain' },
+      items: [{ name: 'post.txt', bytes: null, contentType: 'text/plain' }],
       cleanup: null,
     });
     expect(store.openVideoUpload).not.toHaveBeenCalled();

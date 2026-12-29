@@ -22,6 +22,7 @@ export type FailPermanently = (reason: string) => Promise<void>;
 
 export interface ResolvedMedia {
   media: SlotMedia;
+  items: SlotMedia[];
   cleanup: MediaCleanup;
   release?: () => Promise<void>;
 }
@@ -62,8 +63,10 @@ async function cleanupExistingMedia(
 }
 
 function resolveText(): ResolvedMedia {
+  const media: SlotMedia = { name: 'post.txt', bytes: null, contentType: 'text/plain' };
   return {
-    media: { name: 'post.txt', bytes: null, contentType: 'text/plain' },
+    media,
+    items: [media],
     cleanup: null,
   };
 }
@@ -75,10 +78,74 @@ export async function resolveExistingMedia(
   now: Date,
   loadedUpload?: LoadedUpload,
 ): Promise<ResolvedMedia | null> {
-  if (slot.mediaKind === 'upload') return resolveUpload(store, failPermanently, slot, now, loadedUpload);
-  if (slot.mediaKind === 'image') return resolveImage(store, failPermanently, slot);
+  if (slot.mediaKind === 'upload') return resolveUploads(store, failPermanently, slot, now, loadedUpload);
+  if (slot.mediaKind === 'image') return resolveImages(store, failPermanently, slot);
   if (slot.mediaKind === 'text') return resolveText();
   return null;
+}
+
+async function resolveUploads(
+  store: PublisherStore,
+  failPermanently: FailPermanently,
+  slot: PublishSlot,
+  now: Date,
+  loadedUpload?: LoadedUpload,
+): Promise<ResolvedMedia | null> {
+  const refs = slot.mediaRefs.length > 0 ? slot.mediaRefs : slot.mediaRef === null ? [] : [slot.mediaRef];
+  const resolved: ResolvedMedia[] = [];
+  for (const [index, ref] of refs.entries()) {
+    const single: PublishSlot = { ...slot, mediaRef: ref };
+    const item = await resolveUpload(store, failPermanently, single, now, index === 0 ? loadedUpload : undefined);
+    if (item === null) {
+      for (const done of resolved) await done.release?.();
+      return null;
+    }
+    resolved.push(item);
+  }
+  const [primary] = resolved;
+  if (primary === undefined) {
+    await failPermanently('scheduled video upload id is missing');
+    return null;
+  }
+  const releases = resolved.map((item) => item.release).filter((release) => release !== undefined);
+  return {
+    media: primary.media,
+    items: resolved.map((item) => item.media),
+    cleanup: primary.cleanup,
+    ...(releases.length === 0
+      ? {}
+      : {
+          release: async () => {
+            for (const release of releases) await release();
+          },
+        }),
+  };
+}
+
+async function resolveImages(
+  store: PublisherStore,
+  failPermanently: FailPermanently,
+  slot: PublishSlot,
+): Promise<ResolvedMedia | null> {
+  const refs = slot.mediaRefs.length > 0 ? slot.mediaRefs : slot.mediaRef === null ? [] : [slot.mediaRef];
+  const items: SlotMedia[] = [];
+  for (const [index, ref] of refs.entries()) {
+    const single: PublishSlot = {
+      ...slot,
+      mediaRef: ref,
+      mediaContentType: index === 0 ? slot.mediaContentType : ref.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+    };
+    const item = await resolveImage(store, failPermanently, single);
+    if (item === null) return null;
+    const extension = item.media.contentType === 'image/png' ? 'png' : 'jpg';
+    items.push(refs.length > 1 ? { ...item.media, name: `image-${index + 1}.${extension}` } : item.media);
+  }
+  const [primary] = items;
+  if (primary === undefined) {
+    await failPermanently('scheduled image path is invalid');
+    return null;
+  }
+  return { media: primary, items, cleanup: null };
 }
 
 async function readOrDefer<T>(
@@ -276,13 +343,15 @@ async function claimOpenedUpload(
   }
   const contentType = firstNonEmpty(row.declared_content_type, row.detected_content_type) ?? 'video/mp4';
   const extension = UPLOAD_EXTENSIONS[contentType] ?? 'mp4';
+  const media: SlotMedia = {
+    name: `${row.id}.${extension}`,
+    bytes: file?.blob ?? null,
+    contentType,
+    storageRef: uploadStorageRef(slot, path),
+  };
   return {
-    media: {
-      name: `${row.id}.${extension}`,
-      bytes: file?.blob ?? null,
-      contentType,
-      storageRef: uploadStorageRef(slot, path),
-    },
+    media,
+    items: [media],
     cleanup: { bucket: VIDEOS_BUCKET, path },
     release: file?.release,
   };
@@ -313,9 +382,11 @@ async function resolveImage(
       return head;
     });
     if (present === null) return null;
-    return { media: { name: `image.${extension}`, bytes: null, contentType, storageRef }, cleanup: null };
+    const media: SlotMedia = { name: `image.${extension}`, bytes: null, contentType, storageRef };
+    return { media, items: [media], cleanup: null };
   }
   const bytes = await readOrDefer(slot, 'image', failPermanently, () => store.downloadStorageObject(UPLOADS_BUCKET, ref));
   if (bytes === null) return null;
-  return { media: { name: `image.${extension}`, bytes, contentType, storageRef }, cleanup: null };
+  const media: SlotMedia = { name: `image.${extension}`, bytes, contentType, storageRef };
+  return { media, items: [media], cleanup: null };
 }

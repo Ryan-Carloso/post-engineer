@@ -1,4 +1,4 @@
-import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider, isTextOnlyProvider } from '@/lib/contracts/providers';
+import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider, isTextOnlyProvider, providerMaxMediaItems } from '@/lib/contracts/providers';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import type { ProviderPlan } from '@/lib/publisher/plan';
@@ -38,7 +38,30 @@ function appendPlanMedia(form: FormData, plan: ProviderPlan, media: SlotMedia): 
   form.append(mediaFieldName(plan.provider), new File([media.bytes], media.name, { type: media.contentType }));
 }
 
-export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
+function appendExtraMedia(form: FormData, plan: ProviderPlan, media: SlotMedia, items: SlotMedia[]): void {
+  if (!media.contentType.startsWith('image/')) return;
+  if (!isSocialProvider(plan.provider)) return;
+  const extras = items.slice(1, providerMaxMediaItems(plan.provider));
+  if (extras.length === 0) return;
+  if (URL_INGEST_PROVIDERS.has(plan.provider)) {
+    for (const item of extras) {
+      if (item.storageRef === undefined) {
+        throw new Error(`stored media is required to publish a carousel to ${plan.provider}`);
+      }
+      form.append('storedMediaPaths', item.storageRef.path);
+      form.append('storedMediaBuckets', item.storageRef.bucket);
+    }
+    return;
+  }
+  for (const item of extras) {
+    if (item.bytes === null) {
+      throw new Error(`media bytes are required to publish to ${plan.provider}`);
+    }
+    form.append(mediaFieldName(plan.provider), new File([item.bytes], item.name, { type: item.contentType }));
+  }
+}
+
+export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null, mediaItems?: SlotMedia[]): FormData {
   const form = new FormData();
   for (const [name, value] of plan.fields) form.append(name, value);
   appendFirstComment(form, plan.provider, firstComment);
@@ -46,6 +69,7 @@ export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: st
     return form;
   }
   appendPlanMedia(form, plan, media);
+  appendExtraMedia(form, plan, media, mediaItems ?? [media]);
   if (plan.provider === 'youtube' && thumbnail !== null) {
     if (thumbnail.bytes === null) {
       throw new Error('thumbnail bytes are required to publish to youtube');
