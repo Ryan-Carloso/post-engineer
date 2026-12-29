@@ -274,7 +274,11 @@ export interface PublishFacebookMediaInput {
 async function publishFacebookPhotoAlbum(input: PublishFacebookMediaInput): Promise<string> {
   const page = encodeURIComponent(input.pageId);
   const photoIds: string[] = [];
-  for (const url of input.mediaUrls ?? []) {
+  const mediaUrls = input.mediaUrls;
+  if (mediaUrls === undefined) {
+    throw new FacebookError('FACEBOOK_PUBLISH_FAILED: carousel media urls missing', 502);
+  }
+  for (const url of mediaUrls) {
     const photo = await facebookFetch(
       'FACEBOOK_PUBLISH_FAILED',
       `${FACEBOOK_GRAPH}/${page}/photos`,

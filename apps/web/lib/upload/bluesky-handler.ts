@@ -7,15 +7,13 @@ import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import { accountFailure } from '@/lib/upload/account-error';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import {
-  BLUESKY_VIDEO_MAX_BYTES,
   BlueskyError,
   loginToBlueskySession,
   truncateBlueskyCaption,
-  validateVideoForBluesky,
   type BlueskySession,
 } from '@/lib/bluesky';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
-import { detectPublishMedia } from '@/lib/upload/publish-media-file';
+import { collectBlueskyExtraImages, validateBlueskyPrimary } from '@/lib/upload/bluesky-media';
 import { outboundFetch, OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch';
 import { logger } from '@/lib/logger';
 import { scrubErrorText } from '@/lib/scrub-error-text';
@@ -39,8 +37,6 @@ const VIDEO_SERVICE = 'https://video.bsky.app';
 const BSKY_SERVICE = 'https://bsky.social';
 const POLL_INTERVAL_MS = 1_000;
 const POLL_MAX_MS = 60_000;
-const BLUESKY_IMAGE_MAX_BYTES = 1_000_000;
-
 class BlueskyRecordUnknownError extends BlueskyError {
   constructor(message: string) {
     super('post_failed', message);
@@ -77,52 +73,6 @@ interface BlueskyPostRecord {
       aspectRatio?: { width: number; height: number };
     }
     | { $type: 'app.bsky.embed.images'; images: { alt: string; image: unknown }[] };
-}
-
-type BlueskyPrimary =
-  | { ok: true; image: Awaited<ReturnType<typeof detectPublishMedia>> }
-  | { ok: false; error: string };
-
-async function validateBlueskyPrimary(formData: FormData, rawFile: File): Promise<BlueskyPrimary> {
-  if (rawFile.size > BLUESKY_VIDEO_MAX_BYTES) {
-    return { ok: false, error: 'Bluesky video limit is 100MB.' };
-  }
-  const media = await detectPublishMedia(rawFile);
-  const image = media !== null && media.kind === 'image' ? media : null;
-  if (image !== null && rawFile.size > BLUESKY_IMAGE_MAX_BYTES) {
-    return { ok: false, error: 'Image exceeds the Bluesky 1 MB limit' };
-  }
-  if (image === null) {
-    const validation = validateVideoForBluesky({
-      sizeBytes: rawFile.size,
-      durationSeconds: Number(formData.get('durationSeconds') ?? 0),
-      mimeType: rawFile.type || 'video/mp4',
-    });
-    if (!validation.ok) return { ok: false, error: validation.reason };
-  }
-  return { ok: true, image };
-}
-
-type BlueskyExtraImages =
-  | { ok: true; images: { file: File; mimeType: string }[] }
-  | { ok: false; error: string };
-
-async function collectBlueskyExtraImages(formData: FormData, primaryIsImage: boolean): Promise<BlueskyExtraImages> {
-  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1);
-  if (extraFiles.length === 0) return { ok: true, images: [] };
-  if (!primaryIsImage) return { ok: false, error: 'Carousel posts accept images only' };
-  const images: { file: File; mimeType: string }[] = [];
-  for (const extra of extraFiles) {
-    const extraMedia = await detectPublishMedia(extra);
-    if (extraMedia === null || extraMedia.kind !== 'image') {
-      return { ok: false, error: 'Carousel posts accept images only' };
-    }
-    if (extra.size > BLUESKY_IMAGE_MAX_BYTES) {
-      return { ok: false, error: 'Image exceeds the Bluesky 1 MB limit' };
-    }
-    images.push({ file: extra, mimeType: extraMedia.contentType });
-  }
-  return { ok: true, images };
 }
 
 export async function handleBlueskyUpload(
@@ -484,8 +434,10 @@ async function publishImage(args: BlueskyPublishArgs): Promise<BlueskyPublished>
   const session = await openSession(args);
   const images: { alt: string; image: unknown }[] = [];
   images.push({ alt: '', image: await uploadImageBlob(session.accessJwt, args.file, args.mimeType, args.signal) });
-  for (const extra of args.extraImages ?? []) {
-    images.push({ alt: '', image: await uploadImageBlob(session.accessJwt, extra.file, extra.mimeType, args.signal) });
+  if (args.extraImages !== undefined) {
+    for (const extra of args.extraImages) {
+      images.push({ alt: '', image: await uploadImageBlob(session.accessJwt, extra.file, extra.mimeType, args.signal) });
+    }
   }
   const record = await createRecord(session, args.caption, {
     $type: 'app.bsky.embed.images',

@@ -78,7 +78,10 @@ async function uploadLinkedinMedia(
     for (const file of imageFiles) {
       urns.push(await uploadLinkedInImage(accessToken, ownerUrn, new Uint8Array(await file.arrayBuffer()), signal));
     }
-    return urns.length > 1 ? urns : (urns[0] ?? '');
+    if (urns.length > 1) return urns;
+    const [single] = urns;
+    if (single === undefined) throw new Error('LinkedIn image upload returned no image URN');
+    return single;
   }
   const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
   return (await uploadToCompletion(upload, rawFile, signal)).video;

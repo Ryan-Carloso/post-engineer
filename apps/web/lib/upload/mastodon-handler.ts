@@ -212,7 +212,11 @@ async function publishMastodonAccount(input: {
       );
     }
     const mediaIds = await uploadAllMastodonMedia(form, host, accessToken, instance, signal);
-    const media = { id: mediaIds[0] ?? '' };
+    const [firstMediaId] = mediaIds;
+    if (firstMediaId === undefined) {
+      throw new MastodonError('provider_error', 'Mastodon media upload returned no media id.', 502);
+    }
+    const media = { id: firstMediaId };
     const statusInput = {
       host,
       accessToken,

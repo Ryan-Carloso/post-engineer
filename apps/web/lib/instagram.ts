@@ -355,6 +355,10 @@ export class InstagramService {
     callSignal?: AbortSignal,
   ): Promise<InstagramPublishResult> {
     try {
+      const [coverUrl] = mediaUrls;
+      if (coverUrl === undefined) {
+        throw new Error('Instagram carousel requires at least one image');
+      }
       const children: string[] = [];
       for (const mediaUrl of mediaUrls) {
         const childId = await createInstagramContainer({
@@ -376,7 +380,7 @@ export class InstagramService {
         igUserId,
         accessToken,
         caption,
-        mediaUrl: mediaUrls[0] ?? '',
+        mediaUrl: coverUrl,
         isVideo: false,
         aiLabel,
         children,

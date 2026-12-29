@@ -9,7 +9,7 @@
   "apps/web/app/api/linkedin-auth/callback/route.ts": 16,
   "apps/web/app/api/media/publish-existing/asap.ts": 17,
   "apps/web/app/api/media/publish-existing/route.ts": 30,
-  "apps/web/app/api/media/publish-existing/schema.ts": 20,
+  "apps/web/app/api/media/publish-existing/schema.ts": 18,
   "apps/web/app/api/media/publish-existing/validate-accounts.ts": 33,
   "apps/web/app/api/metrics/retention-curve/route.ts": 17,
   "apps/web/app/api/metrics/route.ts": 22,
@@ -41,7 +41,7 @@
   "apps/web/lib/threespeak.ts": 30,
   "apps/web/lib/tool-config.ts": 29,
   "apps/web/lib/upload/handlers.ts": 17,
-  "apps/web/lib/upload/linkedin-handler.ts": 23,
+  "apps/web/lib/upload/linkedin-handler.ts": 21,
   "apps/web/lib/upload/pinterest-handler.ts": 21,
   "apps/web/lib/upload/telegram-handler.ts": 21
 }

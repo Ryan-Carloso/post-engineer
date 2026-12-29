@@ -267,9 +267,9 @@ export function buildTumblrNpfContent(
   const trimmed = assertTumblrTextAllowed(text);
   const contentTypes = (Array.isArray(mediaContentType) ? mediaContentType : [mediaContentType])
     .filter((value): value is string => value !== undefined && value !== null && value !== '');
-  if (contentTypes.length > 0) {
-    const [firstType] = contentTypes;
-    const kind = assertTumblrMediaAllowed(firstType ?? '');
+  const [firstType] = contentTypes;
+  if (firstType !== undefined) {
+    const kind = assertTumblrMediaAllowed(firstType);
     if (kind === 'video') {
       if (contentTypes.length > 1) {
         throw new TumblrError('content_rejected', 'Tumblr carousel posts accept images only.', 400);
