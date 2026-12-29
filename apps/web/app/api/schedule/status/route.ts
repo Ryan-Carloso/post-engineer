@@ -86,7 +86,11 @@ async function withMedia(
 
 type StatusFilter =
   | { personaId: string | null; previewStatuses: PreviewStatuses }
-  | { field: string; message: string; personaIdKind?: PersonaIdValueKind; personaIdLength?: number };
+  | {
+      field: string;
+      message: string;
+      metadata?: { personaIdKind: PersonaIdValueKind; personaIdLength: number };
+    };
 
 function parseStatusFilter(params: URLSearchParams): StatusFilter {
   const persona = parseStatusPersonaId(params);
@@ -94,8 +98,7 @@ function parseStatusFilter(params: URLSearchParams): StatusFilter {
     return {
       field: 'personaId',
       message: persona.message,
-      personaIdKind: persona.valueKind,
-      personaIdLength: persona.length,
+      metadata: { personaIdKind: persona.valueKind, personaIdLength: persona.length },
     };
   }
   const mediaUrls = parseStatusMediaUrls(params);
@@ -246,13 +249,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
   const filter = parseStatusFilter(params);
   if ('message' in filter) {
-    return apiErrorResponse(400, filter.message, {
-      route: 'GET /api/schedule/status',
-      ...(filter.personaIdKind !== undefined && filter.personaIdLength !== undefined
-        ? { metadata: { personaIdKind: filter.personaIdKind, personaIdLength: filter.personaIdLength } }
-        : {}),
-      field: filter.field,
-    });
+    return apiErrorResponse(400, filter.message, { route: 'GET /api/schedule/status', metadata: filter.metadata, field: filter.field });
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
