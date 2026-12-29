@@ -127,6 +127,24 @@ export async function handleBlueskyUpload(
   const caption = truncateBlueskyCaption(captionRaw.trim());
   const mimeType = image !== null ? image.contentType : rawFile.type || 'video/mp4';
 
+  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1);
+  const extraImages: { file: File; mimeType: string }[] = [];
+  if (extraFiles.length > 0) {
+    if (image === null) {
+      return { success: false, results: [accountFailure('', 'Carousel posts accept images only', 'content_rejected')] };
+    }
+    for (const extra of extraFiles) {
+      const extraMedia = await detectPublishMedia(extra);
+      if (extraMedia === null || extraMedia.kind !== 'image') {
+        return { success: false, results: [accountFailure('', 'Carousel posts accept images only', 'content_rejected')] };
+      }
+      if (extra.size > BLUESKY_IMAGE_MAX_BYTES) {
+        return { success: false, results: [accountFailure('', 'Image exceeds the Bluesky 1 MB limit', 'content_rejected')] };
+      }
+      extraImages.push({ file: extra, mimeType: extraMedia.contentType });
+    }
+  }
+
   const results: BlueskyAccountResult[] = [];
   for (const did of dids) {
     results.push(await publishAccount({
@@ -135,6 +153,7 @@ export async function handleBlueskyUpload(
       caption,
       file: rawFile,
       mimeType,
+      extraImages,
       kind: image !== null ? 'image' : 'video',
       firstCommentText: firstComment.text,
       call,
@@ -150,6 +169,7 @@ interface BlueskyAccountInput {
   caption: string;
   file: File;
   mimeType: string;
+  extraImages: { file: File; mimeType: string }[];
   kind: 'video' | 'image';
   firstCommentText: string | null;
   call: PublishCall | undefined;
@@ -174,6 +194,7 @@ async function publishAccount(input: BlueskyAccountInput): Promise<BlueskyAccoun
       caption: input.caption,
       file: input.file,
       mimeType: input.mimeType,
+      extraImages: input.extraImages,
       kind: input.kind,
     }, input.call);
 
@@ -381,6 +402,7 @@ interface BlueskyPublishArgs {
   caption: string;
   file: File;
   mimeType: string;
+  extraImages?: { file: File; mimeType: string }[];
   kind: 'video' | 'image';
   signal?: AbortSignal;
 }
@@ -441,10 +463,14 @@ async function createRecord(
 
 async function publishImage(args: BlueskyPublishArgs): Promise<BlueskyPublished> {
   const session = await openSession(args);
-  const image = await uploadImageBlob(session.accessJwt, args.file, args.mimeType, args.signal);
+  const images: { alt: string; image: unknown }[] = [];
+  images.push({ alt: '', image: await uploadImageBlob(session.accessJwt, args.file, args.mimeType, args.signal) });
+  for (const extra of args.extraImages ?? []) {
+    images.push({ alt: '', image: await uploadImageBlob(session.accessJwt, extra.file, extra.mimeType, args.signal) });
+  }
   const record = await createRecord(session, args.caption, {
     $type: 'app.bsky.embed.images',
-    images: [{ alt: '', image }],
+    images,
   }, args.signal);
   return { ...record, accessJwt: session.accessJwt, did: session.did };
 }

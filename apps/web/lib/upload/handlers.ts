@@ -15,6 +15,7 @@ import {
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { MAX_FILE_SIZE, parseMediaUpload } from '@/lib/media/upload-schema';
 import { publishInstagramAccount } from '@/lib/upload/instagram-remote';
+import { stageExtraImageUrls } from '@/lib/upload/extra-media';
 import { remoteAccountResult, type PublishCall } from '@/lib/upload/remote-work';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
@@ -358,6 +359,12 @@ export async function handleInstagramUpload(
     logId,
   );
   const isVideo = detectedType === 'video/mp4' || detectedType === 'video/quicktime';
+  const extras = await stageExtraImageUrls(formData, 'instagram', ownerUserId, 'file');
+  if (!extras.ok) throw new ValidationError(extras.error, 'file');
+  if (isVideo && extras.urls.length > 0) {
+    throw new ValidationError('Carousel posts accept images only', 'file');
+  }
+  const mediaUrls = extras.urls.length > 0 ? [publicUrl, ...extras.urls] : undefined;
 
   logger.info('upload-content/instagram: media stored, starting publishes', {
     logId,
@@ -371,7 +378,7 @@ export async function handleInstagramUpload(
     try {
       const accessToken = await liveInstagramToken(supabase, ownerUserId, igUserId);
 
-      const published = await publishInstagramAccount(call, { igUserId, accessToken, caption: captionRaw.trim(), mediaUrl: publicUrl, isVideo, aiLabel: aiLabelRaw === 'true' });
+      const published = await publishInstagramAccount(call, { igUserId, accessToken, caption: captionRaw.trim(), mediaUrl: publicUrl, ...(mediaUrls === undefined ? {} : { mediaUrls }), isVideo, aiLabel: aiLabelRaw === 'true' });
       await touchSocialAccountAfterPublish(
         '[instagram] last_used_at touch failed after publishing',
         supabase,

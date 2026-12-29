@@ -1,0 +1,53 @@
+import 'server-only';
+
+import crypto from 'crypto';
+import { MAX_IMAGE_UPLOAD_BYTES, resolveStoredPublishMedia, sniffPublishMedia } from '@/lib/upload/publish-media-file';
+import { uploadPublishMedia } from '@/lib/upload/publish-media';
+
+export type ExtraImageUrls = { ok: true; urls: string[] } | { ok: false; error: string };
+
+async function storedExtraUrls(formData: FormData, ownerUserId: string): Promise<ExtraImageUrls | null> {
+  if (formData.get('storedMediaPaths') === null && formData.get('storedMediaBuckets') === null) return null;
+  const paths = formData.getAll('storedMediaPaths');
+  const buckets = formData.getAll('storedMediaBuckets');
+  if (paths.length === 0) return { ok: true, urls: [] };
+  if (paths.length !== buckets.length) {
+    return { ok: false, error: 'storedMediaPaths and storedMediaBuckets must be sent together' };
+  }
+  const urls: string[] = [];
+  for (const [index, path] of paths.entries()) {
+    const resolved = await resolveStoredPublishMedia(
+      { path, bucket: buckets[index] ?? null, kind: 'image' },
+      ownerUserId,
+    );
+    if (resolved === null) return { ok: false, error: 'storedMediaPaths entries must be stored media' };
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    if (resolved.kind !== 'image') return { ok: false, error: 'Carousel posts accept images only' };
+    urls.push(resolved.url);
+  }
+  return { ok: true, urls };
+}
+
+export async function stageExtraImageUrls(
+  formData: FormData,
+  provider: string,
+  ownerUserId: string,
+  mediaField: string,
+): Promise<ExtraImageUrls> {
+  const stored = await storedExtraUrls(formData, ownerUserId);
+  if (stored !== null) return stored;
+  const files = formData.getAll(mediaField).filter((entry): entry is File => entry instanceof File).slice(1);
+  const urls: string[] = [];
+  for (const file of files) {
+    const media = sniffPublishMedia(Buffer.from(await file.arrayBuffer()), file.type);
+    if (media === null || media.kind !== 'image') {
+      return { ok: false, error: 'Carousel posts accept JPEG or PNG images only' };
+    }
+    if (media.buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
+      return { ok: false, error: `Image exceeds the ${MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)} MB limit` };
+    }
+    const storagePath = `${provider}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${media.extension}`;
+    urls.push(await uploadPublishMedia(media.buffer, storagePath, media.contentType));
+  }
+  return { ok: true, urls };
+}

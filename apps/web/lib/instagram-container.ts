@@ -89,26 +89,45 @@ export interface InstagramContainerInput {
   isVideo: boolean;
   aiLabel: boolean;
   signal?: AbortSignal;
+  children?: string[];
+  isCarouselItem?: boolean;
 }
 
 export async function createInstagramContainer(input: InstagramContainerInput): Promise<string> {
-  const { isVideo, mediaUrl } = input;
   const containerResponse = await axios.post(
     `${INSTAGRAM_GRAPH}/${input.apiVersion}/${input.igUserId}/media`,
     null,
-    requestConfig(
-      {
-        caption: input.caption,
-        access_token: input.accessToken,
-        ...(isVideo
-          ? { media_type: 'REELS', video_url: mediaUrl, ...(input.aiLabel ? { is_ai_generated: true } : {}) }
-          : { image_url: mediaUrl }),
-      },
-      input.signal,
-    ),
+    requestConfig(containerParams(input), input.signal),
   );
   const { id: creationId } = containerResponse.data as { id: string };
   return creationId;
+}
+
+function containerParams(input: InstagramContainerInput): Record<string, unknown> {
+  const { isVideo, mediaUrl } = input;
+  if (input.children !== undefined) {
+    return {
+      caption: input.caption,
+      access_token: input.accessToken,
+      media_type: 'CAROUSEL',
+      children: input.children.join(','),
+      ...(input.aiLabel ? { is_ai_generated: true } : {}),
+    };
+  }
+  if (input.isCarouselItem === true) {
+    return {
+      access_token: input.accessToken,
+      image_url: mediaUrl,
+      is_carousel_item: true,
+    };
+  }
+  return {
+    caption: input.caption,
+    access_token: input.accessToken,
+    ...(isVideo
+      ? { media_type: 'REELS', video_url: mediaUrl, ...(input.aiLabel ? { is_ai_generated: true } : {}) }
+      : { image_url: mediaUrl }),
+  };
 }
 
 export async function readInstagramContainer(

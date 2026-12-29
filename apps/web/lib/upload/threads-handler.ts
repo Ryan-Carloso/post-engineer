@@ -20,6 +20,7 @@ import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
+import { stageExtraImageUrls } from '@/lib/upload/extra-media';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import {
   publishCallOf,
@@ -130,6 +131,12 @@ export async function handleThreadsUpload(
   });
   if (!staged.ok) return rejected(staged.error);
   const media = { kind: staged.kind, url: staged.url };
+  let mediaUrls: string[] | undefined;
+  if (staged.kind === 'image') {
+    const extras = await stageExtraImageUrls(formData, 'threads', ownerUserId, 'video');
+    if (!extras.ok) return rejected(extras.error);
+    if (extras.urls.length > 0) mediaUrls = [staged.url, ...extras.urls];
+  }
 
   const supabase = createSupabaseServiceClient();
   const results: ThreadsAccountResult[] = [];
@@ -148,6 +155,7 @@ export async function handleThreadsUpload(
         accessToken,
         userId: accountId,
         media,
+        ...(mediaUrls === undefined ? {} : { mediaUrls }),
         text: caption,
         aiLabel,
         onPermalinkError: (error) => logger.warn('upload-content/threads: permalink read failed', { account_id: accountId, error: String(error) }),

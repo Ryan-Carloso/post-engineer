@@ -28,6 +28,7 @@ interface MastodonForm {
   caption: string;
   publishKey: string;
   file: File;
+  files: File[];
 }
 
 type MastodonFormRead = { ok: true; form: MastodonForm } | { ok: false; error: string };
@@ -47,6 +48,7 @@ function readForm(formData: FormData): MastodonFormRead {
   if (!(fileRaw instanceof File)) {
     return { ok: false, error: 'A JPEG/PNG image or MP4/MOV video file is required' };
   }
+  const files = formData.getAll('file').filter((entry): entry is File => entry instanceof File);
   return {
     ok: true,
     form: {
@@ -54,6 +56,7 @@ function readForm(formData: FormData): MastodonFormRead {
       caption: captionRaw.trim(),
       publishKey: publishKeyRaw.trim(),
       file: fileRaw,
+      files: files.length > 0 ? files : [fileRaw],
     },
   };
 }
@@ -147,12 +150,11 @@ async function resolveMastodonAccountContext(
 async function publishMastodonAccount(input: {
   accountId: string;
   form: MastodonForm;
-  contentType: string;
   ownerUserId: string;
   instances: Map<string, Promise<MastodonInstanceInfo>>;
   signal: AbortSignal | undefined;
 }): Promise<ContentUploadAccountResult> {
-  const { accountId, form, contentType, ownerUserId, instances, signal } = input;
+  const { accountId, form, ownerUserId, instances, signal } = input;
   const idempotencyKey = mastodonIdempotencyKey(form.publishKey, accountId);
   const supabase = createSupabaseServiceClient();
   try {
@@ -177,24 +179,36 @@ async function publishMastodonAccount(input: {
         422,
       );
     }
-    validateMastodonMedia(contentType, form.file.size, instance.limits);
-    throwIfAborted(signal);
-    const uploadInput = {
-      host,
-      accessToken,
-      bytes: form.file,
-      filename: mediaFilename(form.file, contentType),
-      contentType,
-    };
-    const media = signal === undefined
-      ? await uploadMastodonMedia(uploadInput)
-      : await uploadMastodonMedia(uploadInput, { signal });
-    throwIfAborted(signal);
+    const mediaIds: string[] = [];
+    let firstMediaId = '';
+    for (const file of form.files) {
+      const detected = await detectPublishMedia(file);
+      if (detected === null) throw new MastodonError('content_rejected', 'File must be an MP4 or MOV video, or a JPEG or PNG image', 422);
+      if (form.files.length > 1 && detected.kind !== 'image') {
+        throw new MastodonError('content_rejected', 'Carousel posts accept images only', 422);
+      }
+      validateMastodonMedia(detected.contentType, file.size, instance.limits);
+      throwIfAborted(signal);
+      const uploadInput = {
+        host,
+        accessToken,
+        bytes: file,
+        filename: mediaFilename(file, detected.contentType),
+        contentType: detected.contentType,
+      };
+      const uploaded = signal === undefined
+        ? await uploadMastodonMedia(uploadInput)
+        : await uploadMastodonMedia(uploadInput, { signal });
+      throwIfAborted(signal);
+      if (firstMediaId === '') firstMediaId = uploaded.id;
+      mediaIds.push(uploaded.id);
+    }
+    const media = { id: firstMediaId };
     const statusInput = {
       host,
       accessToken,
       status: form.caption,
-      mediaIds: [media.id],
+      mediaIds,
       idempotencyKey,
     };
     const published = signal === undefined
@@ -255,7 +269,6 @@ export async function handleMastodonUpload(
       return publishMastodonAccount({
         accountId,
         form,
-        contentType: media.contentType,
         ownerUserId,
         instances,
         signal,

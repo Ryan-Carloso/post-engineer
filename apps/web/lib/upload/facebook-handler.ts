@@ -11,6 +11,7 @@ import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
+import { stageExtraImageUrls } from '@/lib/upload/extra-media';
 
 interface FacebookAccountResult {
   accountId: string;
@@ -131,6 +132,7 @@ interface FacebookAccountInput {
   form: FacebookForm;
   accountId: string;
   media: { kind: 'video' | 'image'; url: string };
+  mediaUrls?: string[];
   ownerUserId: string;
   signal?: AbortSignal;
 }
@@ -167,6 +169,7 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     pageAccessToken,
     pageId: accountId,
     media,
+    ...(input.mediaUrls === undefined ? {} : { mediaUrls: input.mediaUrls }),
     description: form.caption,
     aiLabel: form.aiLabel,
     signal: input.signal,
@@ -212,11 +215,17 @@ export async function handleFacebookUpload(
   });
   if (!staged.ok) return rejected(staged.error);
   const media = { kind: staged.kind, url: staged.url };
+  let mediaUrls: string[] | undefined;
+  if (staged.kind === 'image' && form.publishAt === null) {
+    const extras = await stageExtraImageUrls(formData, 'facebook', ownerUserId, 'video');
+    if (!extras.ok) return rejected(extras.error);
+    if (extras.urls.length > 0) mediaUrls = [staged.url, ...extras.urls];
+  }
 
   const results: FacebookAccountResult[] = [];
   for (const accountId of form.accountIds) {
     try {
-      results.push(await publishFacebookAccount({ form, accountId, media, ownerUserId, signal }));
+      results.push(await publishFacebookAccount({ form, accountId, media, ...(mediaUrls === undefined ? {} : { mediaUrls }), ownerUserId, signal }));
     } catch (error) {
       reportAccountUnauthorized('facebook', accountId, ownerUserId, error);
       results.push(accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error')));

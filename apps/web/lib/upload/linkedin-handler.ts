@@ -77,6 +77,20 @@ export async function handleLinkedinUpload(
     return { success: false, results: [accountFailure('', mediaCheck.error, 'content_rejected')] };
   }
   const isImage = mediaCheck.isImage;
+  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1);
+  if (!isImage && extraFiles.length > 0) {
+    return { success: false, results: [accountFailure('', 'Carousel posts accept images only', 'content_rejected')] };
+  }
+  for (const extra of extraFiles) {
+    const extraCheck = await checkLinkedinMedia(extra);
+    if (!extraCheck.ok) {
+      return { success: false, results: [accountFailure('', extraCheck.error, 'content_rejected')] };
+    }
+    if (!extraCheck.isImage) {
+      return { success: false, results: [accountFailure('', 'Carousel posts accept images only', 'content_rejected')] };
+    }
+  }
+  const imageFiles = isImage ? [rawFile, ...extraFiles] : [];
   const supabase = createSupabaseServiceClient();
   const results: LinkedinAccountResult[] = [];
 
@@ -99,9 +113,13 @@ export async function handleLinkedinUpload(
       const isOrganization = accountId.startsWith(ORG_URN_PREFIX);
 
       const ownerUrn = isOrganization ? accountId : `urn:li:person:${accountId}`;
-      let mediaUrn: string;
+      let mediaUrn: string | string[];
       if (isImage) {
-        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, new Uint8Array(await rawFile.arrayBuffer()), signal);
+        const urns: string[] = [];
+        for (const file of imageFiles) {
+          urns.push(await uploadLinkedInImage(accessToken, ownerUrn, new Uint8Array(await file.arrayBuffer()), signal));
+        }
+        mediaUrn = urns.length > 1 ? urns : (urns[0] ?? '');
       } else {
         const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
         mediaUrn = (await uploadToCompletion(upload, rawFile, signal)).video;

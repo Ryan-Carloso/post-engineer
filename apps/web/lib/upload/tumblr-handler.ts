@@ -31,6 +31,7 @@ function rejected(error: string): TumblrUploadResponse {
 interface TumblrFormMedia {
   media: TumblrPostMedia;
   filename: string;
+  items?: TumblrPostMedia[];
 }
 
 function defaultFilenameOf(kind: 'image' | 'video'): string {
@@ -48,12 +49,34 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
   } catch (error) {
     return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
   }
+  let items: TumblrPostMedia[] | undefined;
+  if (kind === 'image') {
+    const files = formData.getAll('video').filter((entry): entry is File => entry instanceof File);
+    if (files.length > 1) {
+      items = [];
+      for (const file of files) {
+        try {
+          if (assertTumblrMediaAllowed(file.type, file.size) !== 'image') {
+            return rejected('Tumblr carousel posts accept images only');
+          }
+        } catch (error) {
+          return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
+        }
+        items.push({
+          bytes: file,
+          contentType: file.type,
+          filename: file.name === '' ? defaultFilenameOf('image') : file.name,
+        });
+      }
+    }
+  }
   return {
     media: {
       bytes: raw,
       contentType: raw.type,
     },
     filename: raw.name === '' ? defaultFilenameOf(kind) : raw.name,
+    ...(items === undefined ? {} : { items }),
   };
 }
 
@@ -110,6 +133,7 @@ async function publishOne(input: {
         ...media.media,
         filename: media.filename,
       },
+      ...(media.items === undefined ? {} : { mediaItems: media.items }),
       ...(signal === undefined ? {} : { signal }),
     });
 

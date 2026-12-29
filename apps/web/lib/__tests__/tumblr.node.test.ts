@@ -224,6 +224,34 @@ describe('Tumblr NPF payload', () => {
     expect(payload.content[1]).toEqual({ type: 'text', text: 'caption' });
   });
 
+  it('builds one image block with every carousel image and one file part per image', async () => {
+    const form = buildTumblrMultipart('caption', [
+      { bytes: PNG_BYTES, contentType: 'image/png', filename: 'one.png' },
+      { bytes: PNG_BYTES, contentType: 'image/png', filename: 'two.png' },
+    ]);
+    const entries = [...form.entries()];
+    expect(entries.map(([name]) => name)).toEqual(['json', 'media-1', 'media-2']);
+    const payload = JSON.parse(String(entries[0][1])) as { content: Array<Record<string, unknown>> };
+    expect(payload.content[0]).toEqual({
+      type: 'image',
+      media: [
+        { type: 'image/png', identifier: 'media-1' },
+        { type: 'image/png', identifier: 'media-2' },
+      ],
+    });
+    expect((entries[1][1] as File).name).toBe('one.png');
+    expect((entries[2][1] as File).name).toBe('two.png');
+  });
+
+  it('rejects a carousel that mixes a video in', () => {
+    expect(() =>
+      buildTumblrMultipart('caption', [
+        { bytes: PNG_BYTES, contentType: 'image/png' },
+        { bytes: MP4_BYTES, contentType: 'video/mp4' },
+      ]),
+    ).toThrow(TumblrError);
+  });
+
   it('names the video file part with the singular media identifier', async () => {
     const form = buildTumblrMultipart('caption', { bytes: MP4_BYTES, contentType: 'video/mp4', filename: 'clip.mp4' });
     const entries = [...form.entries()];
