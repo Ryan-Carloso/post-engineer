@@ -88,8 +88,35 @@ async function safeTumblrFetch(
 
 
 
+function errorCodeOf(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return stringOf(value);
+}
+
+function errorSummaryOf(value: unknown): string | null {
+  const entry = recordOf(value);
+  if (entry === null) return null;
+  const code = errorCodeOf(entry.code);
+  const title = stringOf(entry.title);
+  const detail = stringOf(entry.detail);
+  const head = [code, title].filter((part): part is string => part !== null).join(' ');
+  if (head !== '' && detail !== null) return `${head}: ${detail}`;
+  if (head !== '') return head;
+  return detail;
+}
+
+function errorsSummaryOf(body: Record<string, unknown>): string | null {
+  if (!Array.isArray(body.errors)) return null;
+  const summaries = body.errors
+    .map(errorSummaryOf)
+    .filter((summary): summary is string => summary !== null);
+  return summaries.length === 0 ? null : summaries.join('; ');
+}
+
 function remoteMessageOf(body: Record<string, unknown> | null): string | null {
   if (body === null) return null;
+  const errorsSummary = errorsSummaryOf(body);
+  if (errorsSummary !== null) return errorsSummary;
   const meta = recordOf(body.meta);
   const metaMsg = meta === null ? null : stringOf(meta.msg);
   if (metaMsg !== null) return metaMsg;

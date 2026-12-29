@@ -53,6 +53,92 @@ describe('Tumblr HTTP error classification', () => {
     ).rejects.toMatchObject({ code: 'content_rejected', status });
   });
 
+  it('captures the exact Tumblr errors[] code, title and detail on a 400 instead of the generic meta message', async () => {
+    const fetchMock = vi.fn(async () =>
+      json(400, {
+        meta: { status: 400, msg: 'Bad Request' },
+        response: {},
+        errors: [
+          {
+            title: 'Invalid content',
+            code: 8001,
+            detail: 'The video block media must be a single media object.',
+          },
+        ],
+      }),
+    );
+    const error = await tumblrJson(
+      FETCH_PATH,
+      { method: 'POST' },
+      fetchMock as unknown as typeof fetch,
+      [],
+      { stage: 'publish', postCreation: true },
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(TumblrError);
+    expect(error).toMatchObject({ code: 'content_rejected', status: 400 });
+    expect((error as Error).message).toBe('Tumblr rejected the post content.');
+    expect((error as Error).message).not.toContain('single media object');
+    const detail = (error as TumblrError).detail ?? '';
+    expect(detail).toContain('8001');
+    expect(detail).toContain('Invalid content');
+    expect(detail).toContain('The video block media must be a single media object.');
+    expect(detail).not.toBe('Bad Request');
+  });
+
+  it('joins every usable errors[] entry and skips entries without fields', async () => {
+    const fetchMock = vi.fn(async () =>
+      json(400, {
+        meta: { status: 400, msg: 'Bad Request' },
+        errors: [
+          'not-a-record',
+          { detail: 'Only a detail.' },
+          { title: 'Second problem', code: '8005' },
+          { code: 8001, title: 'Invalid content', detail: 'Full entry.' },
+          {},
+        ],
+      }),
+    );
+    const error = await tumblrJson(
+      FETCH_PATH,
+      { method: 'POST' },
+      fetchMock as unknown as typeof fetch,
+      [],
+      { stage: 'publish', postCreation: true },
+    ).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: 'content_rejected', status: 400 });
+    expect((error as TumblrError).detail).toBe(
+      'Only a detail.; 8005 Second problem; 8001 Invalid content: Full entry.',
+    );
+  });
+
+  it('keeps the meta message as detail when errors[] is empty', async () => {
+    const fetchMock = vi.fn(async () =>
+      json(400, { meta: { status: 400, msg: 'Post could not be processed' }, errors: [] }),
+    );
+    const error = await tumblrJson(
+      FETCH_PATH,
+      { method: 'POST' },
+      fetchMock as unknown as typeof fetch,
+      [],
+      { stage: 'publish', postCreation: true },
+    ).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: 'content_rejected', status: 400 });
+    expect((error as TumblrError).detail).toBe('Post could not be processed');
+  });
+
+  it('keeps the meta message as detail when the error body has no errors[]', async () => {
+    const fetchMock = vi.fn(async () => json(400, { meta: { status: 400, msg: 'Post could not be processed' } }));
+    const error = await tumblrJson(
+      FETCH_PATH,
+      { method: 'POST' },
+      fetchMock as unknown as typeof fetch,
+      [],
+      { stage: 'publish', postCreation: true },
+    ).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: 'content_rejected', status: 400 });
+    expect((error as TumblrError).detail).toBe('Post could not be processed');
+  });
+
   it('classifies a 504 while creating a post as publish_unknown without retrying', async () => {
     const fetchMock = vi.fn(async () => json(504, { meta: { msg: 'Gateway timeout' } }));
     const error = await tumblrJson(
