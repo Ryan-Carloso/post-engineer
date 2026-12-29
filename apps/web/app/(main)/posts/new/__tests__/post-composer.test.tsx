@@ -40,6 +40,7 @@ vi.mock('@/lib/post-composer/request', async (importOriginal) => {
   return {
     ...actual,
     uploadMediaFile: vi.fn(),
+    uploadMediaFiles: vi.fn(),
     publishExisting: vi.fn(),
   };
 });
@@ -49,7 +50,7 @@ import NewPostPage from '../page';
 import { chooseOption } from '@/test/choose-option';
 import { usePersonaListQuery, useSocialAccountsQuery } from '@/lib/api';
 import { I18nProvider } from '@/lib/i18n/provider';
-import { ComposerRequestError, publishExisting, uploadMediaFile } from '@/lib/post-composer/request';
+import { ComposerRequestError, publishExisting, uploadMediaFile, uploadMediaFiles } from '@/lib/post-composer/request';
 import { usePinterestBoardsQuery } from '../boards';
 import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 
@@ -163,6 +164,7 @@ beforeEach(() => {
     isError: false,
   } as never);
   vi.mocked(uploadMediaFile).mockResolvedValue({ kind: 'upload', uploadId: 'upload-1' });
+  vi.mocked(uploadMediaFiles).mockResolvedValue({ kind: 'upload', uploadId: 'upload-1' });
 });
 
 afterEach(() => {
@@ -183,7 +185,7 @@ describe('PostComposer', () => {
     render(<PostComposer />, { wrapper: wrapper() });
     expect(screen.getByTestId('composer-submit')).toBeDisabled();
     expect(screen.getByTestId('composer-submit-hint')).toHaveTextContent('composer.validationMedia');
-    expect(uploadMediaFile).not.toHaveBeenCalled();
+    expect(uploadMediaFiles).not.toHaveBeenCalled();
   });
 
   it('blocks the submit without a persona', () => {
@@ -193,7 +195,7 @@ describe('PostComposer', () => {
     fillText();
     expect(screen.getByTestId('composer-submit')).toBeDisabled();
     expect(screen.getByTestId('composer-submit-hint')).toHaveTextContent('composer.validationPersona');
-    expect(uploadMediaFile).not.toHaveBeenCalled();
+    expect(uploadMediaFiles).not.toHaveBeenCalled();
     expect(publishExisting).not.toHaveBeenCalled();
   });
 
@@ -239,9 +241,8 @@ describe('PostComposer', () => {
     fireEvent.click(screen.getByTestId('composer-submit'));
 
     await waitFor(() => expect(publishExisting).toHaveBeenCalledTimes(1));
-    expect(uploadMediaFile).toHaveBeenCalledWith(
-      expect.any(File),
-      'video/mp4',
+    expect(uploadMediaFiles).toHaveBeenCalledWith(
+      [{ file: expect.any(File), contentType: 'video/mp4' }],
       expect.any(Function),
     );
     const [plan, media, key] = vi.mocked(publishExisting).mock.calls[0];
@@ -252,6 +253,53 @@ describe('PostComposer', () => {
     expect(plan.accounts).toEqual({ youtube: ['ch-1'] });
     expect(plan.title).toBe('A day in Lisbon');
     expect(plan.tags).toEqual(['vlog', 'lisbon']);
+    expect(await screen.findByText('composer.successAsapTitle')).toBeInTheDocument();
+  });
+
+  it('uploads two photos and publishes them as one carousel', async () => {
+    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+      data: { authenticated: true, accounts: [INSTAGRAM_ACCOUNT] },
+      isLoading: false,
+      isError: false,
+    } as never);
+    vi.mocked(uploadMediaFiles).mockResolvedValue({
+      kind: 'upload',
+      uploadId: 'upload-1',
+      uploadIds: ['upload-1', 'upload-2'],
+    });
+    vi.mocked(publishExisting).mockResolvedValue({
+      mode: 'asap',
+      success: true,
+      replayed: false, similarPost: null,
+      publishes: [
+        {
+          provider: 'instagram',
+          success: true,
+          results: [{ accountId: 'ig-1', success: true, permalink: 'https://instagram.com/p/1' }],
+        },
+      ],
+    });
+    render(<PostComposer />, { wrapper: wrapper() });
+    const first = new File(['a'], 'one.jpg', { type: 'image/jpeg' });
+    const second = new File(['b'], 'two.png', { type: 'image/png' });
+    fireEvent.change(screen.getByTestId('composer-file-input'), { target: { files: [first, second] } });
+    expect(screen.getByTestId('composer-image-grid')).toBeInTheDocument();
+    expect(screen.getByText('composer.mediaCarouselCount')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'composer.modeAsap' }));
+    await choosePersona();
+    fillText();
+    fireEvent.click(screen.getByTestId('composer-submit'));
+
+    await waitFor(() => expect(publishExisting).toHaveBeenCalledTimes(1));
+    expect(uploadMediaFiles).toHaveBeenCalledWith(
+      [
+        { file: first, contentType: 'image/jpeg' },
+        { file: second, contentType: 'image/png' },
+      ],
+      expect.any(Function),
+    );
+    const [, media] = vi.mocked(publishExisting).mock.calls[0];
+    expect(media).toEqual({ kind: 'upload', uploadId: 'upload-1', uploadIds: ['upload-1', 'upload-2'] });
     expect(await screen.findByText('composer.successAsapTitle')).toBeInTheDocument();
   });
 
@@ -467,11 +515,11 @@ describe('PostComposer', () => {
     });
     expect(screen.getByTestId('composer-submit')).toBeDisabled();
     expect(screen.getByTestId('composer-submit-hint')).toHaveTextContent('composer.validationAccounts');
-    expect(uploadMediaFile).not.toHaveBeenCalled();
+    expect(uploadMediaFiles).not.toHaveBeenCalled();
   });
 
   it('shows the upload failure alert when the upload fails', async () => {
-    vi.mocked(uploadMediaFile).mockRejectedValue(new Error('mint failed'));
+    vi.mocked(uploadMediaFiles).mockRejectedValue(new Error('mint failed'));
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
     await choosePersona();
@@ -514,10 +562,10 @@ describe('PostComposer', () => {
     fireEvent.click(screen.getByTestId('composer-submit'));
     await waitFor(() => expect(screen.getByTestId('composer-error')).toBeInTheDocument());
     expect(screen.getByText('composer.errorUpload')).toBeInTheDocument();
-    expect(uploadMediaFile).toHaveBeenCalledTimes(1);
+    expect(uploadMediaFiles).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('composer-submit'));
     await waitFor(() => expect(publishExisting).toHaveBeenCalledTimes(2));
-    expect(uploadMediaFile).toHaveBeenCalledTimes(2);
+    expect(uploadMediaFiles).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('composer.successScheduledTitle')).toBeInTheDocument();
   });
 
@@ -595,7 +643,7 @@ describe('PostComposer', () => {
 
   it('shows the uploading label and ignores a second submit while busy', async () => {
     let resolveUpload!: (value: { kind: 'upload'; uploadId: string }) => void;
-    vi.mocked(uploadMediaFile).mockImplementation(
+    vi.mocked(uploadMediaFiles).mockImplementation(
       () =>
         new Promise((resolve) => {
           resolveUpload = resolve;
@@ -618,8 +666,8 @@ describe('PostComposer', () => {
       expect(screen.getByTestId('composer-submit')).toHaveTextContent('composer.uploading'),
     );
     fireEvent.submit(screen.getByTestId('composer-form'));
-    expect(uploadMediaFile).toHaveBeenCalledTimes(1);
-    const onProgress = vi.mocked(uploadMediaFile).mock.calls[0][2];
+    expect(uploadMediaFiles).toHaveBeenCalledTimes(1);
+    const onProgress = vi.mocked(uploadMediaFiles).mock.calls[0][1];
     onProgress(42);
     expect(screen.getByTestId('composer-submit')).toHaveTextContent('composer.uploading');
     resolveUpload({ kind: 'upload', uploadId: 'upload-1' });
@@ -747,7 +795,7 @@ describe('PostComposer', () => {
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
     expect(screen.getByText('composer.validationAccounts')).toBeInTheDocument();
-    expect(uploadMediaFile).not.toHaveBeenCalled();
+    expect(uploadMediaFiles).not.toHaveBeenCalled();
     expect(publishExisting).not.toHaveBeenCalled();
   });
 

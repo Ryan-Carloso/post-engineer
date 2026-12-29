@@ -88,8 +88,11 @@ export interface ComposerIssue {
   vars?: Record<string, string | number>;
 }
 
+export const MAX_CAROUSEL_IMAGES = 10;
+
 export interface ComposerDraft {
   mediaKind: ComposerMediaKind | null;
+  mediaCount: number;
   accounts: Partial<Record<SocialProvider, string[]>>;
   personaId: string | null;
   title: string;
@@ -106,6 +109,7 @@ export interface ComposerDraft {
 
 export interface SubmissionPlan {
   mediaKind: ComposerMediaKind;
+  mediaCount: number;
   mode: ComposerMode;
   providers: SocialProvider[];
   accounts: Record<string, string[]>;
@@ -176,6 +180,7 @@ export function parseTags(raw: string): string[] {
 export function createDraft(timezone: string): ComposerDraft {
   return {
     mediaKind: null,
+    mediaCount: 0,
     accounts: {},
     personaId: null,
     title: '',
@@ -407,6 +412,7 @@ export function buildSubmission(
     ok: true,
     plan: {
       mediaKind: draft.mediaKind,
+      mediaCount: draft.mediaKind === 'image' ? Math.min(Math.max(draft.mediaCount, 1), MAX_CAROUSEL_IMAGES) : draft.mediaCount,
       mode: draft.mode,
       providers,
       accounts,

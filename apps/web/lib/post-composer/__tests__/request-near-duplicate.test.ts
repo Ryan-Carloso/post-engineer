@@ -5,6 +5,7 @@ import type { SubmissionPlan } from '../compose';
 
 const PLAN: SubmissionPlan = {
   mediaKind: 'video',
+  mediaCount: 1,
   mode: 'asap',
   providers: ['youtube'],
   accounts: { youtube: ['ch-1'] },

@@ -49,7 +49,7 @@ function renderField(overrides: Partial<Parameters<typeof MediaField>[0]> = {}) 
   const onSelectText = vi.fn();
   const onClearText = vi.fn();
   const props: Parameters<typeof MediaField>[0] = {
-    media: null,
+    media: [],
     textMode: false,
     issue: null,
     error: null,
@@ -87,7 +87,7 @@ describe('MediaField', () => {
     const input = screen.getByTestId('composer-file-input') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [file] } });
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(file);
+    expect(onSelect).toHaveBeenCalledWith([file]);
     expect(input.value).toBe('');
   });
 
@@ -104,7 +104,7 @@ describe('MediaField', () => {
     expect(fireEvent.dragOver(section)).toBe(false);
     const file = new File(['bytes'], 'clip.mp4', { type: 'video/mp4' });
     fireEvent.drop(section, { dataTransfer: { files: [file] } });
-    expect(onSelect).toHaveBeenCalledWith(file);
+    expect(onSelect).toHaveBeenCalledWith([file]);
   });
 
   it('ignores drag-over while disabled', () => {
@@ -126,7 +126,7 @@ describe('MediaField', () => {
   it('opens the file picker from the replace button', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
     try {
-      renderField({ media: videoMedia() });
+      renderField({ media: [videoMedia()] });
       fireEvent.click(screen.getByRole('button', { name: /composer\.mediaReplace/ }));
       expect(click).toHaveBeenCalledTimes(1);
     } finally {
@@ -135,7 +135,7 @@ describe('MediaField', () => {
   });
 
   it('renders the video preview with the name, kind and size', () => {
-    renderField({ media: videoMedia() });
+    renderField({ media: [videoMedia()] });
     expect(screen.getByTestId('composer-video-preview')).toHaveAttribute('src', 'blob:video');
     expect(screen.getByText('clip.mp4')).toBeInTheDocument();
     expect(screen.getByText(/composer\.mediaVideo/)).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('MediaField', () => {
   });
 
   it('renders the image preview with the file name as alt text', () => {
-    renderField({ media: imageMedia() });
+    renderField({ media: [imageMedia()] });
     const preview = screen.getByTestId('composer-image-preview');
     expect(preview).toHaveAttribute('alt', 'photo.png');
     expect(preview).toHaveAttribute('src', 'blob:image');
@@ -153,9 +153,20 @@ describe('MediaField', () => {
   });
 
   it('calls onRemove when the remove button is clicked', () => {
-    const { onRemove } = renderField({ media: videoMedia() });
+    const { onRemove } = renderField({ media: [videoMedia()] });
     fireEvent.click(screen.getByRole('button', { name: /composer\.mediaRemove/ }));
     expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onRemove).toHaveBeenCalledWith(0);
+  });
+
+  it('renders two images as a carousel grid with the count and per-image remove', () => {
+    const second = { ...imageMedia(), file: new File(['bytes'], 'second.jpg', { type: 'image/jpeg' }), previewUrl: 'blob:image-2' };
+    const { onRemove } = renderField({ media: [imageMedia(), second] });
+    expect(screen.getByTestId('composer-image-grid')).toBeInTheDocument();
+    expect(screen.getByText(/composer\.mediaCarouselCount/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /composer\.mediaAddMore/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'composer.mediaRemove second.jpg' }));
+    expect(onRemove).toHaveBeenCalledWith(1);
   });
 
   it('accepts a dropped file', () => {
@@ -165,7 +176,7 @@ describe('MediaField', () => {
       dataTransfer: { files: [file] },
     });
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(file);
+    expect(onSelect).toHaveBeenCalledWith([file]);
   });
 
   it('ignores drops while disabled', () => {
@@ -180,7 +191,7 @@ describe('MediaField', () => {
   });
 
   it('disables the replace and remove buttons while disabled', () => {
-    renderField({ media: videoMedia(), disabled: true });
+    renderField({ media: [videoMedia()], disabled: true });
     expect(screen.getByRole('button', { name: /composer\.mediaReplace/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /composer\.mediaRemove/ })).toBeDisabled();
   });

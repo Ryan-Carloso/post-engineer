@@ -56,6 +56,17 @@ describe('post-composer compose', () => {
     expect(result.plan.schedule).toBeNull();
   });
 
+  it('carries the carousel image count into the plan and clamps it at 10', () => {
+    const result = build({ mediaKind: 'image', mediaCount: 3, accounts: { instagram: ['ig-1'] } });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.mediaCount).toBe(3);
+    const clamped = build({ mediaKind: 'image', mediaCount: 14, accounts: { instagram: ['ig-1'] } });
+    expect(clamped.ok).toBe(true);
+    if (!clamped.ok) return;
+    expect(clamped.plan.mediaCount).toBe(10);
+  });
+
   it('omits caption, tags and privacy from a scheduled plan', () => {
     const result = build({
       mode: 'scheduled',

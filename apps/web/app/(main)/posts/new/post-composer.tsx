@@ -33,6 +33,7 @@ import {
   browserTimezone,
   createDraft,
   defaultPublishAt,
+  MAX_CAROUSEL_IMAGES,
   mediaKindOf,
   mediaMaxBytes,
   providersForMedia,
@@ -47,7 +48,7 @@ import {
 import {
   ComposerRequestError,
   publishExisting,
-  uploadMediaFile,
+  uploadMediaFiles,
   type PublishResult,
   type UploadedMedia,
 } from '@/lib/post-composer/request';
@@ -69,7 +70,7 @@ export function PostComposer() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<ComposerDraft>(() => createDraft('UTC'));
-  const [media, setMedia] = useState<MediaSelection | null>(null);
+  const [mediaList, setMediaList] = useState<MediaSelection[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const [issues, setIssues] = useState<ComposerIssue[]>([]);
   const [failure, setFailure] = useState<'upload' | 'publish' | null>(null);
@@ -135,9 +136,11 @@ export function PostComposer() {
   }
 
   useEffect(() => {
-    if (media === null) return undefined;
-    return () => URL.revokeObjectURL(media.previewUrl);
-  }, [media]);
+    if (mediaList.length === 0) return undefined;
+    return () => {
+      for (const item of mediaList) URL.revokeObjectURL(item.previewUrl);
+    };
+  }, [mediaList]);
 
   if (
     draft.pinterestBoardId !== '' &&
@@ -179,48 +182,82 @@ export function PostComposer() {
     clearFeedback();
   }, [clearFeedback]);
 
-  const onSelectFile = useCallback(
-    (file: File) => {
-      const contentType = resolveMediaContentType(file);
-      if (contentType === null) {
-        setFileError(t('composer.mediaUnsupported'));
-        return;
+  const onSelectFiles = useCallback(
+    (files: File[]) => {
+      const selections: MediaSelection[] = [];
+      for (const file of files) {
+        const contentType = resolveMediaContentType(file);
+        if (contentType === null) {
+          setFileError(t('composer.mediaUnsupported'));
+          return;
+        }
+        const limit = mediaMaxBytes(contentType);
+        if (file.size > limit) {
+          setFileError(t('composer.mediaTooLarge', { limit: formatFileSize(limit) }));
+          return;
+        }
+        selections.push({ file, contentType, kind: mediaKindOf(contentType), previewUrl: '' });
       }
-      const limit = mediaMaxBytes(contentType);
-      if (file.size > limit) {
-        setFileError(t('composer.mediaTooLarge', { limit: formatFileSize(limit) }));
-        return;
-      }
-      const kind = mediaKindOf(contentType);
+      const [firstPick] = selections;
+      if (firstPick === undefined) return;
       setFileError(null);
-      setMedia({
-        file,
-        contentType,
-        kind,
-        previewUrl: URL.createObjectURL(file),
-      });
       resetSubmission();
-      setDraft((current) => ({
-        ...current,
-        mediaKind: kind,
-        accounts: pruneAccounts(current.accounts, kind),
-      }));
+      if (firstPick.kind === 'video') {
+        const video = { ...firstPick, previewUrl: URL.createObjectURL(firstPick.file) };
+        setMediaList([video]);
+        setDraft((current) => ({
+          ...current,
+          mediaKind: 'video',
+          mediaCount: 1,
+          accounts: pruneAccounts(current.accounts, 'video'),
+        }));
+        return;
+      }
+      setMediaList((current) => {
+        const base = current.length > 0 && current[0]?.kind === 'image' ? current : [];
+        const merged = [...base, ...selections.map((item) => ({ ...item, previewUrl: URL.createObjectURL(item.file) }))];
+        if (merged.length > MAX_CAROUSEL_IMAGES) {
+          setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
+          return merged.slice(0, MAX_CAROUSEL_IMAGES);
+        }
+        return merged;
+      });
+      setDraft((current) => {
+        const baseCount = current.mediaKind === 'image' ? current.mediaCount : 0;
+        return {
+          ...current,
+          mediaKind: 'image',
+          mediaCount: Math.min(baseCount + selections.length, MAX_CAROUSEL_IMAGES),
+          accounts: pruneAccounts(current.accounts, 'image'),
+        };
+      });
     },
     [resetSubmission, t],
   );
 
-  const onRemoveFile = useCallback(() => {
-    setMedia(null);
-    setFileError(null);
-    resetSubmission();
-    setDraft((current) => ({ ...current, mediaKind: null, pinterestBoardId: '' }));
-  }, [resetSubmission]);
+  const onRemoveFile = useCallback(
+    (index: number) => {
+      setFileError(null);
+      resetSubmission();
+      setMediaList((current) => current.filter((_, candidate) => candidate !== index));
+      setDraft((current) => {
+        const nextCount = Math.max(0, current.mediaCount - 1);
+        return {
+          ...current,
+          mediaKind: nextCount === 0 ? null : current.mediaKind,
+          mediaCount: nextCount,
+          pinterestBoardId: nextCount === 0 ? '' : current.pinterestBoardId,
+        };
+      });
+    },
+    [resetSubmission],
+  );
 
   const onSelectTextMode = useCallback(() => {
-    setMedia(null);
+    setMediaList([]);
     setFileError(null);
     resetSubmission();
-    setDraft((current) => ({ ...current, mediaKind: 'text', accounts: pruneAccounts(current.accounts, 'text') }));
+    setDraft((current) => ({ ...current, mediaKind: 'text', mediaCount: 0, accounts: pruneAccounts(current.accounts, 'text') }));
   }, [resetSubmission]);
 
   const onClearTextMode = useCallback(() => {
@@ -282,7 +319,7 @@ export function PostComposer() {
       return;
     }
     const textOnly = submission.plan.mediaKind === 'text';
-    if (!textOnly && media === null) return;
+    if (!textOnly && mediaList.length === 0) return;
     clearFeedback();
     const idempotencyKey = idempotencyKeyRef.current ?? crypto.randomUUID();
     idempotencyKeyRef.current = idempotencyKey;
@@ -290,14 +327,15 @@ export function PostComposer() {
       let uploaded: UploadedMedia | { kind: 'text' };
       if (textOnly) {
         uploaded = { kind: 'text' };
-      } else if (media === null) {
+      } else if (mediaList.length === 0) {
         return;
       } else {
         let fileUpload = uploadRef.current;
         if (fileUpload === null) {
           setStatus({ kind: 'uploading', percent: 0 });
-          fileUpload = await uploadMediaFile(media.file, media.contentType, (percent) =>
-            setStatus({ kind: 'uploading', percent }),
+          fileUpload = await uploadMediaFiles(
+            mediaList.map((item) => ({ file: item.file, contentType: item.contentType })),
+            (percent) => setStatus({ kind: 'uploading', percent }),
           );
           uploadRef.current = fileUpload;
         }
@@ -330,7 +368,7 @@ export function PostComposer() {
   };
 
   const resetAll = (): void => {
-    setMedia(null);
+    setMediaList([]);
     setFileError(null);
     setIssues([]);
     setFailure(null);
@@ -406,12 +444,12 @@ export function PostComposer() {
               emptyReason={emptyReason}
             />
             <MediaField
-              media={media}
+              media={mediaList}
               textMode={draft.mediaKind === 'text'}
               issue={issueFor('media')}
               error={fileError}
               disabled={busy}
-              onSelect={onSelectFile}
+              onSelect={onSelectFiles}
               onRemove={onRemoveFile}
               onSelectText={onSelectTextMode}
               onClearText={onClearTextMode}

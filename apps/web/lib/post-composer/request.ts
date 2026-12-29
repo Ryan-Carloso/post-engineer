@@ -6,6 +6,7 @@ import type { MediaContentType, SubmissionPlan } from './compose';
 export interface UploadedMedia {
   kind: 'upload';
   uploadId: string;
+  uploadIds?: string[];
 }
 
 interface TextMedia {
@@ -192,6 +193,22 @@ export async function uploadMediaFile(
   return { kind: 'upload', uploadId: minted.uploadId };
 }
 
+export async function uploadMediaFiles(
+  files: { file: File; contentType: MediaContentType }[],
+  onProgress: (percent: number) => void,
+): Promise<UploadedMedia> {
+  const uploadIds: string[] = [];
+  for (const [index, item] of files.entries()) {
+    const uploaded = await uploadMediaFile(item.file, item.contentType, (percent) => {
+      onProgress(Math.round(((index + percent / 100) / files.length) * 100));
+    });
+    uploadIds.push(uploaded.uploadId);
+  }
+  const [first] = uploadIds;
+  if (first === undefined) throw new ComposerRequestError('upload', null, null, null, null);
+  return uploadIds.length > 1 ? { kind: 'upload', uploadId: first, uploadIds } : { kind: 'upload', uploadId: first };
+}
+
 export function buildPublishBody(
   plan: SubmissionPlan,
   media: PublishMedia,
@@ -206,7 +223,14 @@ export function buildPublishBody(
   if (plan.pinterestBoardId !== null) publishing.pinterestBoardId = plan.pinterestBoardId;
 
   const body: Record<string, unknown> = {
-    media: media.kind === 'text' ? { kind: 'text' } : { kind: 'upload', uploadId: media.uploadId },
+    media:
+      media.kind === 'text'
+        ? { kind: 'text' }
+        : {
+            kind: 'upload',
+            uploadId: media.uploadId,
+            ...(media.uploadIds === undefined ? {} : { uploadIds: media.uploadIds }),
+          },
     title: plan.title,
     description: plan.description,
     publishing,

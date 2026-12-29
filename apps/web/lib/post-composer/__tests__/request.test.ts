@@ -67,6 +67,7 @@ class FakeXhr {
 
 const PLAN: SubmissionPlan = {
   mediaKind: 'video',
+  mediaCount: 1,
   mode: 'asap',
   providers: ['youtube'],
   accounts: { youtube: ['ch-1'] },
@@ -99,6 +100,15 @@ afterEach(() => {
 });
 
 describe('buildPublishBody', () => {
+  it('sends uploadIds for a carousel upload', () => {
+    const body = buildPublishBody(
+      PLAN,
+      { kind: 'upload', uploadId: 'upload-1', uploadIds: ['upload-1', 'upload-2'] },
+      'key-1',
+    );
+    expect(body.media).toEqual({ kind: 'upload', uploadId: 'upload-1', uploadIds: ['upload-1', 'upload-2'] });
+  });
+
   it('sends the media, publishing plan and idempotency key', () => {
     const body = buildPublishBody(PLAN, { kind: 'upload', uploadId: 'upload-1' }, 'key-1');
     expect(body).toEqual({
