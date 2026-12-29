@@ -227,14 +227,22 @@ async function prepareFacebookMedia(
   if (form.publishAt !== null && hasExtraMedia(formData, 'video')) {
     return failWithCleanup('Native-scheduled Facebook posts support a single image only');
   }
-  const carousel = await stageCarouselUrls(
-    formData,
-    'facebook',
-    ownerUserId,
-    'video',
-    staged.url,
-    staged.kind === 'image' && form.publishAt === null,
-  );
+  let carousel: Awaited<ReturnType<typeof stageCarouselUrls>>;
+  try {
+    carousel = await stageCarouselUrls(
+      formData,
+      'facebook',
+      ownerUserId,
+      'video',
+      staged.url,
+      staged.kind === 'image' && form.publishAt === null,
+    );
+  } catch (error) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('facebook publish media cleanup', () => cleanupPublishMedia('facebook'));
+    }
+    throw error;
+  }
   if (!carousel.ok) return failWithCleanup(carousel.error);
   return {
     ok: true,

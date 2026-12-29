@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { MAX_IMAGE_UPLOAD_BYTES, resolveStoredPublishMedia, sniffPublishMedia } from '@/lib/upload/publish-media-file';
 import { deletePublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
 import { isSocialProvider, providerMaxMediaItems } from '@/lib/contracts/providers';
+import { logger } from '@/lib/logger';
 
 function maxExtraImages(provider: string): number {
   if (!isSocialProvider(provider)) return 0;
@@ -69,10 +70,19 @@ export async function stageExtraImageUrls(
     .slice(1, 1 + maxExtraImages(provider));
   const urls: string[] = [];
   const paths: string[] = [];
-  const fail = async (error: string): Promise<ExtraImageUrls> => {
+  const cleanup = async (): Promise<void> => {
     for (const path of paths) {
-      await deletePublishMedia(path);
+      try {
+        await deletePublishMedia(path);
+      } catch (error) {
+        logger.warn('carousel extra cleanup failed', {
+          metadata: { path, error: error instanceof Error ? error.message : String(error) },
+        });
+      }
     }
+  };
+  const fail = async (error: string): Promise<ExtraImageUrls> => {
+    await cleanup();
     return { ok: false, error };
   };
   try {
@@ -89,9 +99,7 @@ export async function stageExtraImageUrls(
       paths.push(storagePath);
     }
   } catch (error) {
-    for (const path of paths) {
-      await deletePublishMedia(path);
-    }
+    await cleanup();
     throw error;
   }
   return { ok: true, urls };

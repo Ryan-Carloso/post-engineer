@@ -294,7 +294,15 @@ export async function handleInstagramUpload(
     logId,
   );
   const isVideo = detectedType === 'video/mp4' || detectedType === 'video/quicktime';
-  const mediaUrls = await instagramCarouselUrls(formData, ownerUserId, publicUrl, isVideo);
+  let mediaUrls: string[] | undefined;
+  try {
+    mediaUrls = await instagramCarouselUrls(formData, ownerUserId, publicUrl, isVideo);
+  } catch (error) {
+    if (!usedArchive) {
+      await runAfterResponse('instagram publish media cleanup', () => cleanupPublishMedia('instagram'));
+    }
+    throw error;
+  }
 
   logger.info('upload-content/instagram: media stored, starting publishes', {
     logId,

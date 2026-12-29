@@ -43,6 +43,8 @@ language plpgsql
 as $$
 begin
   if new.media_kind = 'upload' and new.status in ('pending', 'ready') and cardinality(new.media_refs) > 0 then
+    perform pg_advisory_xact_lock(hashtext(locked_ref))
+    from (select distinct unnest(new.media_refs) as locked_ref order by locked_ref) refs;
     if exists (
       select 1
       from public.scheduled_posts other
