@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { MAX_FILE_SIZE, parseMediaUpload } from '@/lib/media/upload-schema';
-import { stageExtraImageUrls } from '@/lib/upload/extra-media';
+import { hasExtraMedia, stageExtraImageUrls } from '@/lib/upload/extra-media';
 import { presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
 import { resolveStoredPublishMedia } from '@/lib/upload/publish-media-file';
 
@@ -135,13 +135,7 @@ export async function instagramCarouselUrls(
   isVideo: boolean,
 ): Promise<string[] | undefined> {
   if (isVideo) {
-    const extraFiles = formData.getAll('file').filter((entry): entry is File => entry instanceof File).slice(1);
-    if (extraFiles.length > 0) {
-      throw new ValidationError('Carousel posts accept images only', 'file');
-    }
-    const storedExtras = await stageExtraImageUrls(formData, 'instagram', ownerUserId, 'file');
-    if (!storedExtras.ok) throw new ValidationError(storedExtras.error, 'file');
-    if (storedExtras.urls.length > 0) {
+    if (hasExtraMedia(formData, 'file')) {
       throw new ValidationError('Carousel posts accept images only', 'file');
     }
     return undefined;

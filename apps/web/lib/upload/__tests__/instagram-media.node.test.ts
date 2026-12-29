@@ -3,7 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { stageExtraImageUrls } = vi.hoisted(() => ({ stageExtraImageUrls: vi.fn() }));
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/upload/extra-media', () => ({ stageExtraImageUrls }));
+vi.mock('@/lib/upload/extra-media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/upload/extra-media')>()),
+  stageExtraImageUrls,
+}));
 vi.mock('@/lib/upload/publish-media', () => ({
   presignPublishMedia: vi.fn(async () => 'https://cdn.example/archive.mp4'),
   uploadPublishMedia: vi.fn(async () => 'https://cdn.example/staged.jpg'),
@@ -29,11 +32,13 @@ describe('instagramCarouselUrls', () => {
   });
 
   it('rejects a video primary with stored extra images instead of dropping them', async () => {
-    stageExtraImageUrls.mockResolvedValue({ ok: true, urls: ['https://cdn.example/extra.jpg'] });
     const form = formWith([new File([JPEG], 'clip.mp4', { type: 'video/mp4' })]);
+    form.append('storedMediaPaths', 'scheduled-media/user-1/extra.jpg');
+    form.append('storedMediaBuckets', 'uploads');
     await expect(instagramCarouselUrls(form, 'user-1', 'https://cdn.example/clip.mp4', true)).rejects.toBeInstanceOf(
       ValidationError,
     );
+    expect(stageExtraImageUrls).not.toHaveBeenCalled();
   });
 
   it('rejects a video primary with extra files before staging anything', async () => {

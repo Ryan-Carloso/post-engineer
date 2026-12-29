@@ -200,9 +200,9 @@ export function PostComposer() {
         setFileError(t('composer.mediaUnsupported'));
         return;
       }
-      setFileError(null);
-      resetSubmission();
       if (firstPick.kind === 'video') {
+        setFileError(null);
+        resetSubmission();
         const video = { ...firstPick, previewUrl: URL.createObjectURL(firstPick.file) };
         setMediaList([video]);
         setDraft((current) => ({
@@ -216,6 +216,12 @@ export function PostComposer() {
       const base = mediaList.length > 0 && mediaList[0]?.kind === 'image' ? mediaList : [];
       const room = Math.max(0, MAX_CAROUSEL_IMAGES - base.length);
       const accepted = selections.slice(0, room);
+      if (accepted.length === 0) {
+        setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
+        return;
+      }
+      setFileError(null);
+      resetSubmission();
       if (accepted.length < selections.length) {
         setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
       }
