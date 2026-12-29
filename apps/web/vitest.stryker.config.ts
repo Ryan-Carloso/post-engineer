@@ -7,6 +7,12 @@ const NODE_TESTS = '**/__tests__/**/*.node.test.{ts,tsx}';
 
 const HEAVY_UI_TESTS = ['**/posts/__tests__/page.test.tsx'];
 
+const TOOLING_TESTS = [
+  '**/__tests__/cypress.config.test.ts',
+  '**/__tests__/storybook-main.node.test.ts',
+  '**/__tests__/storybook-next-image-mock.node.test.ts',
+];
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -25,12 +31,12 @@ export default defineConfig({
           name: 'dom',
           environment: 'jsdom',
           include: [ALL_TESTS],
-          exclude: [...configDefaults.exclude, NODE_TESTS, ...HEAVY_UI_TESTS],
+          exclude: [...configDefaults.exclude, NODE_TESTS, ...HEAVY_UI_TESTS, ...TOOLING_TESTS],
         },
       },
       {
         extends: true,
-        test: { name: 'node', environment: 'node', include: [NODE_TESTS] },
+        test: { name: 'node', environment: 'node', include: [NODE_TESTS], exclude: [...configDefaults.exclude, ...TOOLING_TESTS] },
       },
     ],
   },
