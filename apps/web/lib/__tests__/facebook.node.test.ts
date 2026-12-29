@@ -391,7 +391,19 @@ describe('publishFacebookMedia', () => {
     });
     expect(mockFetch).toHaveBeenCalledTimes(3);
     expect(onAiLabelError).toHaveBeenCalledTimes(1);
-    expect(onAiLabelError.mock.calls[0][0]).toMatchObject({ message: 'FACEBOOK_AI_LABEL_FAILED: lookup exploded' });
+    expect(onAiLabelError.mock.calls[0][0]).toMatchObject({ message: 'FACEBOOK_AI_LABEL_LOOKUP_FAILED: lookup exploded' });
+    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(false);
+  });
+
+  it('never classifies a failed Page post id lookup as unsupported, even on a capability code', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'vid-1' }))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: '(#3) Application does not have the capability to make this API call.', code: 3 } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: '/111/videos/vid-1/' }));
+    await expect(publishFacebookMedia({ ...input, aiLabel: true, onAiLabelError })).resolves.toMatchObject({ aiLabelApplied: false });
+    expect(onAiLabelError).toHaveBeenCalledTimes(1);
+    expect(onAiLabelError.mock.calls[0][0]).toMatchObject({ providerCode: 3 });
     expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(false);
   });
 
