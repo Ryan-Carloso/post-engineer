@@ -502,3 +502,41 @@ describe('parity verifier: pairing-code', () => {
     expect(verify('POST /api/live/pairing/exchange', { kind: 'pairing-code' }, text).length).toBeGreaterThan(0);
   });
 });
+
+describe('parity verifier: public-auth', () => {
+  it('accepts a rate-limited unauthenticated auth handler with no session or bearer <redacted>', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const limited = await applyRateLimit(request, RATE_LIMITS.passwordReset);
+        if (limited) return limited;
+        const supabase = await createSupabaseServerClient();
+        const { error } = await supabase.auth.resetPasswordForEmail('ada@example.com', { redirectTo: 'https://example.com/reset' });
+        if (error) return NextResponse.json({ success: false }, { status: 500 });
+        return NextResponse.json({ success: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/auth/reset-password', postHandler);
+    `;
+    expect(verify('POST /api/auth/reset-password', { kind: 'public-auth' }, text)).toEqual([]);
+  });
+
+  it('rejects a public-auth claim on a session handler', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const { auth } = await requireSupabaseSession(request);
+        return NextResponse.json({ auth });
+      }
+      export const POST = withApiErrorReporting('POST /api/auth/reset-password', postHandler);
+    `;
+    expect(verify('POST /api/auth/reset-password', { kind: 'public-auth' }, text).length).toBeGreaterThan(0);
+  });
+
+  it('rejects a public-auth claim without a rate limit', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        return NextResponse.json({ success: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/auth/reset-password', postHandler);
+    `;
+    expect(verify('POST /api/auth/reset-password', { kind: 'public-auth' }, text).length).toBeGreaterThan(0);
+  });
+});

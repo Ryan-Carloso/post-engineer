@@ -6,6 +6,7 @@ export const pricing = {
 
 export const landing = {
   signIn: 'Sign in',
+  openDashboard: 'Go to dashboard',
   menuOpen: 'Open menu',
   menuClose: 'Close menu',
   navFeatures: 'Features',

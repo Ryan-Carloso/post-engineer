@@ -3,6 +3,7 @@ import { footer as footerEn } from './locales/en/common';
 import { loading as loadingEn } from './locales/en/common';
 import { login as loginEn } from './locales/en/auth';
 import { oauth as oauthEn } from './locales/en/auth';
+import { resetPassword as resetPasswordEn } from './locales/en/auth';
 import { posts as postsEn } from './locales/en/posts';
 import { publishing as publishingEn } from './locales/en/publishing';
 import { persona as personaEn } from './locales/en/persona';
@@ -47,6 +48,7 @@ import { footer as footerPt } from './locales/pt/common';
 import { loading as loadingPt } from './locales/pt/common';
 import { login as loginPt } from './locales/pt/auth';
 import { oauth as oauthPt } from './locales/pt/auth';
+import { resetPassword as resetPasswordPt } from './locales/pt/auth';
 import { posts as postsPt } from './locales/pt/posts';
 import { publishing as publishingPt } from './locales/pt/publishing';
 import { persona as personaPt } from './locales/pt/persona';
@@ -96,6 +98,7 @@ export const ptDictionary = {
   accounts: { ...accountsI18nPt, ...threadsStringsPt.accounts, ...facebookStringsPt.accounts, ...pinterestStringsPt.accounts, ...fanvueStringsPt.accounts, ...kickStringsPt.accounts, ...telegramStringsPt.accounts, ...ghostStringsPt.accounts, ...wordpressStringsPt.accounts, ...mastodonStringsPt.accounts, ...devtoStringsPt.accounts, ...hashnodeStringsPt.accounts },
   login: loginPt,
   oauth: oauthPt,
+  resetPassword: resetPasswordPt,
   apiKeys: apiKeysPt,
   persona: { ...personaPt, ...publishingAccountsStringsPt.persona },
   personas: { ...personasPt, ...personaLayoutHintStringsPt.personas, ...personaBoundAccountsStringsPt.personas },
@@ -126,6 +129,7 @@ export const enDictionary = {
   accounts: { ...accountsI18nEn, ...threadsStringsEn.accounts, ...facebookStringsEn.accounts, ...pinterestStringsEn.accounts, ...fanvueStringsEn.accounts, ...kickStringsEn.accounts, ...telegramStringsEn.accounts, ...ghostStringsEn.accounts, ...wordpressStringsEn.accounts, ...mastodonStringsEn.accounts, ...devtoStringsEn.accounts, ...hashnodeStringsEn.accounts },
   login: loginEn,
   oauth: oauthEn,
+  resetPassword: resetPasswordEn,
   apiKeys: apiKeysEn,
   persona: { ...personaEn, ...publishingAccountsStringsEn.persona },
   personas: { ...personasEn, ...personaLayoutHintStringsEn.personas, ...personaBoundAccountsStringsEn.personas },

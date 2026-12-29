@@ -264,10 +264,12 @@ export function buildTumblrNpfContent(text: string, mediaContentType?: string | 
   if (mediaContentType !== undefined && mediaContentType !== null && mediaContentType !== '') {
     const kind = assertTumblrMediaAllowed(mediaContentType);
     const identifier = 'media-1';
-    blocks.push({
-      type: kind,
-      media: [{ type: mediaContentType, identifier }],
-    });
+    const media = { type: mediaContentType, identifier };
+    if (kind === 'video') {
+      blocks.push({ type: kind, media });
+    } else {
+      blocks.push({ type: kind, media: [media] });
+    }
   }
   if (trimmed !== '') blocks.push({ type: 'text', text: trimmed });
   return blocks;
@@ -295,9 +297,8 @@ export function buildTumblrMultipart(
   const payload = buildTumblrNpfPayload(text, media.contentType);
   const content = payload.content as Array<Record<string, unknown>>;
   const mediaBlock = content.find((block) => block.type === kind);
-  const mediaEntry = mediaBlock === undefined || !Array.isArray(mediaBlock.media)
-    ? null
-    : recordOf(mediaBlock.media[0]);
+  const mediaValue = mediaBlock === undefined ? null : mediaBlock.media;
+  const mediaEntry = Array.isArray(mediaValue) ? recordOf(mediaValue[0]) : recordOf(mediaValue);
   const identifier = mediaEntry === null ? null : stringOf(mediaEntry.identifier);
   if (identifier === null) {
     throw new TumblrError('content_rejected', 'Tumblr media identifier is missing.', 400);

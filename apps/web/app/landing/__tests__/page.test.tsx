@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import Landing from '@/app/landing/page';
 import { LANDING_FAQ_ENTRIES } from '@/app/landing/faq-entries';
 import { enDictionary, ptDictionary } from '@/lib/i18n';
@@ -29,6 +29,20 @@ vi.mock('@/components/ui/pricing-contact', () => ({
 vi.mock('@/components/site-footer', () => ({
   default: () => <div />,
 }));
+
+const mockLandingGetSession = vi.fn();
+const mockLandingOnAuthStateChange = vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createSupabaseClient: () => ({
+    auth: { getSession: mockLandingGetSession, onAuthStateChange: mockLandingOnAuthStateChange },
+  }),
+}));
+
+beforeEach(() => {
+  mockLandingGetSession.mockReset();
+  mockLandingGetSession.mockResolvedValue({ data: { session: null }, error: null });
+});
 
 
 
@@ -133,5 +147,21 @@ describe('app/landing/page — Landing', () => {
     expect(within(finalCta).getByText('landing.ctaFinalSubtitle')).toBeInTheDocument();
     expect(within(finalCta).getByText('landing.ctaFinalNote')).toBeInTheDocument();
     expect(within(finalCta).getByText('landing.heroCta').closest('a')).toHaveAttribute('href', '/login');
+  });
+
+  it('shows sign-in actions in the header for a signed-out visitor', async () => {
+    render(<Landing />);
+    await waitFor(() => expect(mockLandingGetSession).toHaveBeenCalled());
+    expect(screen.getAllByText('landing.signIn').length).toBeGreaterThan(0);
+    expect(screen.queryByText('landing.openDashboard')).not.toBeInTheDocument();
+  });
+
+  it('shows a dashboard action in the header for a signed-in visitor', async () => {
+    mockLandingGetSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
+    render(<Landing />);
+    const dashboardLinks = await screen.findAllByText('landing.openDashboard');
+    expect(dashboardLinks.length).toBeGreaterThan(0);
+    for (const link of dashboardLinks) expect(link.closest('a')).toHaveAttribute('href', '/');
+    expect(screen.queryByText('landing.signIn')).not.toBeInTheDocument();
   });
 });
