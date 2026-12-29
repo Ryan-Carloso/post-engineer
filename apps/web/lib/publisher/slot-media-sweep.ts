@@ -53,7 +53,7 @@ async function usedByAnotherSlot(
     .or(`status.in.(${LIVE_UPLOAD_SLOT_STATUSES.join(',')}),media_expires_at.gt.${now.toISOString()}`);
   const { data, error } = await (isUuid(ref)
     ? others.or(`media_ref.eq.${ref},thumbnail_upload_id.eq.${ref},media_refs.cs.{${ref}}`)
-    : others.or(`media_ref.eq.${encodeURIComponent(ref)},media_refs.cs.{${JSON.stringify(ref)}}`)
+    : others.or(`media_ref.eq.${ref},media_refs.cs.{${JSON.stringify(ref)}}`)
   ).limit(1);
   if (error === null) return data.length > 0;
   logger.error('[scheduler/slot-media-sweep] shared media check failed; stored file kept', error, {
