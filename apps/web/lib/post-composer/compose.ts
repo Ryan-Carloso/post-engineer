@@ -150,7 +150,7 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
   return mediaKindOf(contentType) === 'image' ? MAX_IMAGE_UPLOAD_BYTES : MAX_VIDEO_UPLOAD_BYTES;
 }
 
-export interface PlannedMediaFile {
+interface PlannedMediaFile {
   contentType: MediaContentType;
   kind: 'video' | 'image';
 }
