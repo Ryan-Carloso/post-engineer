@@ -170,10 +170,11 @@ function refineCarouselIds(value: PublishExistingValue, ctx: z.RefinementCtx): v
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadIds'], message: 'uploadIds must start with uploadId: the first image is the post primary media.' });
     }
   }
-  if (value.uploadIds !== undefined && value.thumbnailUploadId !== undefined) {
+  const isCarousel = value.uploadIds !== undefined || value.imagePaths !== undefined;
+  if (isCarousel && value.thumbnailUploadId !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['thumbnailUploadId'], message: 'thumbnailUploadId is for a single video; a carousel of images takes no thumbnail.' });
   }
-  if (value.uploadIds !== undefined && value.scriptId !== undefined) {
+  if (isCarousel && value.scriptId !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['scriptId'], message: 'scriptId links a single video to its script; a carousel of images takes no scriptId.' });
   }
 }

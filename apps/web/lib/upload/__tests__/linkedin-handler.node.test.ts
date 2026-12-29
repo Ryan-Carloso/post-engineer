@@ -32,7 +32,7 @@ function makeFile(sizeBytes = 1000): File {
   return new File([bytes], 'clip.mp4', { type: 'video/mp4' });
 }
 
-function formData(overrides: Record<string, string | File | string[]> = {}): FormData {
+function formData(overrides: Record<string, string | File | string[] | File[]> = {}): FormData {
   const fd = new FormData();
   const merged: Record<string, unknown> = {
     video: makeFile(),
@@ -187,6 +187,20 @@ describe('handleLinkedinUpload', () => {
     expect((put?.[1] as RequestInit).method).toBe('PUT');
     const postCall = mockFetch.mock.calls.find(([url]) => String(url).includes('/rest/posts'));
     expect(JSON.parse((postCall?.[1] as RequestInit).body as string).content).toEqual({ media: { id: 'urn:li:image:I1' } });
+  });
+
+  it('truncates a carousel to the linkedin cap of nine images', async () => {
+    mockMemberTokens();
+    mockHappyFetch();
+    const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2])], 'photo.jpg', { type: 'image/jpeg' });
+    const res = await handleLinkedinUpload(formData({ video: Array.from({ length: 10 }, jpeg) }), USER_ID);
+
+    expect(res.success).toBe(true);
+    const initCalls = mockFetch.mock.calls.filter(([url]) => String(url).includes('/rest/images?action=initializeUpload'));
+    expect(initCalls).toHaveLength(9);
+    const postCall = mockFetch.mock.calls.find(([url]) => String(url).includes('/rest/posts'));
+    const content = JSON.parse((postCall?.[1] as RequestInit).body as string).content as { multiImage: { images: unknown[] } };
+    expect(content.multiImage.images).toHaveLength(9);
   });
 
   it('rejects unsupported bytes instead of sending them down the video path', async () => {

@@ -52,6 +52,7 @@ interface Row {
   status: string;
   media_kind: string | null;
   media_ref: string | null;
+  media_refs?: string[];
   thumbnail_upload_id: string | null;
 }
 
@@ -74,6 +75,7 @@ interface Options {
   clearError?: { message: string };
   uploads?: UploadRecord[];
   uploadError?: { message: string };
+  sharedRef?: string;
 }
 
 function fakeClient(rows: Row[], options: Options = {}) {
@@ -117,11 +119,18 @@ function fakeClient(rows: Row[], options: Options = {}) {
       return { data: match ?? null, error: options.uploadError ?? null };
     },
   };
+  let lastOrFilter = '';
   const sharedChain = {
     eq: () => sharedChain,
     neq: () => sharedChain,
-    or: () => sharedChain,
-    limit: async () => ({ data: [], error: null }),
+    or: (filter: string) => {
+      lastOrFilter = filter;
+      return sharedChain;
+    },
+    limit: async () => ({
+      data: options.sharedRef !== undefined && lastOrFilter.includes(options.sharedRef) ? [{ id: 'other-slot' }] : [],
+      error: null,
+    }),
   };
   const updates: Array<Record<string, unknown>> = [];
   const updateChain = (patch: Record<string, unknown>) => {
@@ -214,6 +223,18 @@ describe('sweepExpiredSlotMedia', () => {
       { upload_id: 'review-demo/1.mp4' },
     );
     expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps a carousel extra image another live slot still references in media_refs', async () => {
+    const primary = `scheduled-media/${USER}/s1.jpg`;
+    const shared = `scheduled-media/${USER}/shared.jpg`;
+    const own = { ...row('s1', primary), media_refs: [primary, shared] };
+    const { client, updates } = fakeClient([own], { sharedRef: shared });
+
+    expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
+    expect(imageRemove).toHaveBeenCalledTimes(1);
+    expect(imageRemove).toHaveBeenCalledWith('uploads', [primary]);
+    expect(updates).toEqual([CLEARED]);
   });
 
   it('leaves an upload owned by somebody else untouched but still closes the window', async () => {

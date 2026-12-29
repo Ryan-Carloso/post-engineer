@@ -34,7 +34,6 @@ declare
   v_kind text;
   v_ref text;
   v_thumbnail uuid;
-  v_reopened int;
   v_not_before timestamptz;
   v_refs text[];
   v_parked boolean;
@@ -91,15 +90,20 @@ begin
   end if;
 
   if v_kind = 'upload' then
+    perform 1
+    from public.video_uploads
+    where id::text = any (v_refs)
+      and user_id = p_user_id
+      and status in ('consumed', 'ready')
+    having count(*) = cardinality(v_refs);
+    if not found then
+      return 'media_expired';
+    end if;
     update public.video_uploads
     set status = 'ready', consumed_at = null
     where id::text = any (v_refs)
       and user_id = p_user_id
       and status in ('consumed', 'ready');
-    get diagnostics v_reopened = row_count;
-    if v_reopened < cardinality(v_refs) then
-      return 'media_expired';
-    end if;
   end if;
 
   if v_thumbnail is not null then

@@ -377,7 +377,8 @@ export async function createTumblrPost(
   const url = fixedApiUrl(`/v2/blog/${blogPath}/posts`);
   const headers = authHeaders(input.accessToken);
   let init: RequestInit;
-  if (input.media === undefined || input.media === null) {
+  const mediaInput = input.mediaItems !== undefined && input.mediaItems.length > 0 ? input.mediaItems : input.media;
+  if (mediaInput === undefined || mediaInput === null) {
     init = {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
@@ -385,7 +386,7 @@ export async function createTumblrPost(
       signal: input.signal,
     };
   } else {
-    const form = buildTumblrMultipart(trimmedText, input.mediaItems ?? input.media);
+    const form = buildTumblrMultipart(trimmedText, mediaInput);
     init = {
       method: 'POST',
       headers,

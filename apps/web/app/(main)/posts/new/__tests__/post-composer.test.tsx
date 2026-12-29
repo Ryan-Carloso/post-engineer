@@ -413,6 +413,29 @@ describe('PostComposer', () => {
     expect(screen.getByText('composer.mediaUnsupported')).toBeInTheDocument();
   });
 
+  it('rejects a mixed photo and video selection instead of treating it as a carousel', () => {
+    render(<PostComposer />, { wrapper: wrapper() });
+    const photo = new File(['a'], 'one.jpg', { type: 'image/jpeg' });
+    const video = new File(['b'], 'clip.mp4', { type: 'video/mp4' });
+    fireEvent.change(screen.getByTestId('composer-file-input'), { target: { files: [photo, video] } });
+    expect(screen.getByText('composer.mediaUnsupported')).toBeInTheDocument();
+    expect(screen.queryByTestId('composer-image-grid')).not.toBeInTheDocument();
+  });
+
+  it('keeps preview urls of photos that stay selected when the list changes', () => {
+    let counter = 0;
+    vi.mocked(URL.createObjectURL).mockImplementation(() => `blob:preview-${(counter += 1)}`);
+    render(<PostComposer />, { wrapper: wrapper() });
+    const first = new File(['a'], 'one.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByTestId('composer-file-input'), { target: { files: [first] } });
+    expect(screen.getByTestId('composer-image-grid')).toBeInTheDocument();
+    vi.mocked(URL.revokeObjectURL).mockClear();
+    const second = new File(['b'], 'two.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByTestId('composer-file-input'), { target: { files: [second] } });
+    expect(screen.getByText('composer.mediaCarouselCount')).toBeInTheDocument();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  });
+
   it('renders the new-post page', () => {
     render(<NewPostPage />, { wrapper: wrapper() });
     expect(screen.getByTestId('composer-form')).toBeInTheDocument();

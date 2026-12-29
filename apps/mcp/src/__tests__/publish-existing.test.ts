@@ -191,6 +191,16 @@ describe('publish_existing carousel', () => {
   it('rejects a carousel with a thumbnail or a script', () => {
     expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, SECOND], thumbnailUploadId: SECOND })).success).toBe(false);
     expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, SECOND], scriptId: SECOND })).success).toBe(false);
+    expect(
+      PublishExistingSchema.safeParse(
+        args({ mediaKind: 'image', uploadId: undefined, imagePaths: ['/tmp/a.png', '/tmp/b.png'], thumbnailUploadId: SECOND }),
+      ).success,
+    ).toBe(false);
+    expect(
+      PublishExistingSchema.safeParse(
+        args({ mediaKind: 'image', uploadId: undefined, imagePaths: ['/tmp/a.png', '/tmp/b.png'], scriptId: SECOND }),
+      ).success,
+    ).toBe(false);
   });
 
   it('sends uploadIds in the media block of the publish-existing body', async () => {

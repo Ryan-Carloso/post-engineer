@@ -135,12 +135,21 @@ export function PostComposer() {
     });
   }
 
+  const mediaListRef = useRef<MediaSelection[]>([]);
   useEffect(() => {
-    if (mediaList.length === 0) return undefined;
-    return () => {
-      for (const item of mediaList) URL.revokeObjectURL(item.previewUrl);
-    };
+    const previous = mediaListRef.current;
+    const nextUrls = new Set(mediaList.map((item) => item.previewUrl));
+    for (const item of previous) {
+      if (!nextUrls.has(item.previewUrl)) URL.revokeObjectURL(item.previewUrl);
+    }
+    mediaListRef.current = mediaList;
   }, [mediaList]);
+
+  useEffect(() => {
+    return () => {
+      for (const item of mediaListRef.current) URL.revokeObjectURL(item.previewUrl);
+    };
+  }, []);
 
   if (
     draft.pinterestBoardId !== '' &&
@@ -200,6 +209,10 @@ export function PostComposer() {
       }
       const [firstPick] = selections;
       if (firstPick === undefined) return;
+      if (selections.length > 1 && selections.some((item) => item.kind === 'video')) {
+        setFileError(t('composer.mediaUnsupported'));
+        return;
+      }
       setFileError(null);
       resetSubmission();
       if (firstPick.kind === 'video') {

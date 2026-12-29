@@ -17,6 +17,7 @@ import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { MAX_IMAGE_UPLOAD_BYTES, detectPublishMedia } from '@/lib/upload/publish-media-file';
+import { providerMaxMediaItems } from '@/lib/contracts/providers';
 
 const ORG_URN_PREFIX = 'urn:li:organization:';
 
@@ -53,7 +54,7 @@ async function checkLinkedinMedia(rawFile: File): Promise<LinkedinMediaCheck> {
 type LinkedinImageFiles = { ok: true; files: File[] } | { ok: false; error: string };
 
 async function collectLinkedinImageFiles(formData: FormData, rawFile: File, isImage: boolean): Promise<LinkedinImageFiles> {
-  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1);
+  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1, providerMaxMediaItems('linkedin'));
   if (!isImage) {
     if (extraFiles.length > 0) return { ok: false, error: 'Carousel posts accept images only' };
     return { ok: true, files: [] };

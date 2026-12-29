@@ -134,11 +134,15 @@ export async function instagramCarouselUrls(
   publicUrl: string,
   isVideo: boolean,
 ): Promise<string[] | undefined> {
+  if (isVideo) {
+    const extraFiles = formData.getAll('file').filter((entry): entry is File => entry instanceof File).slice(1);
+    if (extraFiles.length > 0) {
+      throw new ValidationError('Carousel posts accept images only', 'file');
+    }
+    return undefined;
+  }
   const extras = await stageExtraImageUrls(formData, 'instagram', ownerUserId, 'file');
   if (!extras.ok) throw new ValidationError(extras.error, 'file');
-  if (isVideo && extras.urls.length > 0) {
-    throw new ValidationError('Carousel posts accept images only', 'file');
-  }
   return extras.urls.length > 0 ? [publicUrl, ...extras.urls] : undefined;
 }
 

@@ -22,6 +22,7 @@ import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { detectPublishMedia } from '@/lib/upload/publish-media-file';
+import { providerMaxMediaItems } from '@/lib/contracts/providers';
 
 interface MastodonForm {
   accountIds: string[];
@@ -154,11 +155,12 @@ async function uploadAllMastodonMedia(
   instance: MastodonInstanceInfo,
   signal: AbortSignal | undefined,
 ): Promise<string[]> {
+  const files = form.files.slice(0, providerMaxMediaItems('mastodon'));
   const mediaIds: string[] = [];
-  for (const file of form.files) {
+  for (const file of files) {
     const detected = await detectPublishMedia(file);
     if (detected === null) throw new MastodonError('content_rejected', 'File must be an MP4 or MOV video, or a JPEG or PNG image', 422);
-    if (form.files.length > 1 && detected.kind !== 'image') {
+    if (files.length > 1 && detected.kind !== 'image') {
       throw new MastodonError('content_rejected', 'Carousel posts accept images only', 422);
     }
     validateMastodonMedia(detected.contentType, file.size, instance.limits);
@@ -214,7 +216,7 @@ async function publishMastodonAccount(input: {
     const mediaIds = await uploadAllMastodonMedia(form, host, accessToken, instance, signal);
     const [firstMediaId] = mediaIds;
     if (firstMediaId === undefined) {
-      throw new MastodonError('provider_error', 'Mastodon media upload returned no media id.', 502);
+      throw new MastodonError('transient', 'Mastodon media upload returned no media id.', 502);
     }
     const media = { id: firstMediaId };
     const statusInput = {

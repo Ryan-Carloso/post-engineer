@@ -166,6 +166,20 @@ describe('handleMastodonUpload publishing', () => {
     expect(result.results[0]).toMatchObject({ mediaId: 'media-1', postId: 'status-1' });
   });
 
+  it('truncates a carousel to the mastodon cap of four images', async () => {
+    vi.mocked(uploadMastodonMedia).mockImplementation(async () => ({ id: `media-${vi.mocked(uploadMastodonMedia).mock.calls.length}` }));
+    const fd = form();
+    for (let index = 0; index < 5; index += 1) {
+      fd.append('file', new File([PNG_BYTES], `extra-${index}.png`, { type: 'image/png' }));
+    }
+    const result = await handleMastodonUpload(fd, 'user-1');
+    expect(result.success).toBe(true);
+    expect(uploadMastodonMedia).toHaveBeenCalledTimes(4);
+    expect(createMastodonStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ mediaIds: ['media-1', 'media-2', 'media-3', 'media-4'] }),
+    );
+  });
+
   it('sniffs the real media type and falls back to a generated filename', async () => {
     const result = await handleMastodonUpload(
       form({ file: new File([MP4_BYTES], '', { type: 'video/quicktime' }), ids: ['mastodon.example:42'] }),

@@ -18,6 +18,7 @@ import {
 import { TumblrError } from '@/lib/errors';
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
 function jsonResponse(body: unknown, init: { status?: number; headers?: Record<string, string> } = {}): Response {
@@ -293,6 +294,30 @@ describe('createTumblrPost', () => {
     expect(payload.state).toBe('published');
     const media = payload.content[0].media as { identifier: string };
     expect(form.get(media.identifier)).toBeInstanceOf(Blob);
+  });
+
+  it('publishes a carousel from mediaItems alone, without a primary media', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ response: { id: 555 } }));
+    const created = await createTumblrPost({
+      blogIdentifier: 'blog-uuid-1',
+      blogName: 'alpha',
+      accessToken: 'access-1',
+      text: 'two photos',
+      mediaItems: [
+        { bytes: JPEG_BYTES, contentType: 'image/jpeg' },
+        { bytes: PNG_BYTES, contentType: 'image/png' },
+      ],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(created.id).toBe('555');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBeInstanceOf(FormData);
+    const form = init.body as FormData;
+    const payload = JSON.parse(String(form.get('json'))) as { content: Array<Record<string, unknown>> };
+    const media = payload.content[0].media as Array<{ identifier: string }>;
+    expect(media).toHaveLength(2);
+    expect(form.get(media[0].identifier)).toBeInstanceOf(Blob);
+    expect(form.get(media[1].identifier)).toBeInstanceOf(Blob);
   });
 
   it('treats a 2xx response with no post id as publish_unknown', async () => {

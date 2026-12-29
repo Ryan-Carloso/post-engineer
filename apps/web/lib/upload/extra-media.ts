@@ -2,7 +2,7 @@ import 'server-only';
 
 import crypto from 'crypto';
 import { MAX_IMAGE_UPLOAD_BYTES, resolveStoredPublishMedia, sniffPublishMedia } from '@/lib/upload/publish-media-file';
-import { uploadPublishMedia } from '@/lib/upload/publish-media';
+import { deletePublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
 
 export type ExtraImageUrls = { ok: true; urls: string[] } | { ok: false; error: string };
 
@@ -54,16 +54,22 @@ export async function stageExtraImageUrls(
   if (stored !== null) return stored;
   const files = formData.getAll(mediaField).filter((entry): entry is File => entry instanceof File).slice(1);
   const urls: string[] = [];
+  const paths: string[] = [];
+  const fail = async (error: string): Promise<ExtraImageUrls> => {
+    await Promise.all(paths.map((path) => deletePublishMedia(path).catch(() => undefined)));
+    return { ok: false, error };
+  };
   for (const file of files) {
     const media = sniffPublishMedia(Buffer.from(await file.arrayBuffer()), file.type);
     if (media === null || media.kind !== 'image') {
-      return { ok: false, error: 'Carousel posts accept JPEG or PNG images only' };
+      return fail('Carousel posts accept JPEG or PNG images only');
     }
     if (media.buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
-      return { ok: false, error: `Image exceeds the ${MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)} MB limit` };
+      return fail(`Image exceeds the ${MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)} MB limit`);
     }
     const storagePath = `${provider}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${media.extension}`;
     urls.push(await uploadPublishMedia(media.buffer, storagePath, media.contentType));
+    paths.push(storagePath);
   }
   return { ok: true, urls };
 }
