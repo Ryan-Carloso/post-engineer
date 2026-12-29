@@ -1047,7 +1047,6 @@ export interface Database {
         description: string | null;
         media_kind: 'upload' | 'image' | 'text' | null;
         media_ref: string | null;
-        media_refs: string[];
         media_content_type: string | null;
         media_claimed_at: string | null;
         prompt_version_id: string | null;
@@ -1067,6 +1066,7 @@ export interface Database {
         experiment_assignment_id: string | null;
         prompt_ref: string | null;
         schedule_mode: 'native' | 'site';
+        media_refs: string[];
         };
         Insert: {
         id?: string;
@@ -1085,7 +1085,6 @@ export interface Database {
         description?: string | null;
         media_kind?: 'upload' | 'image' | 'text' | null;
         media_ref?: string | null;
-        media_refs?: string[];
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
@@ -1105,6 +1104,7 @@ export interface Database {
         experiment_assignment_id?: string | null;
         prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
+        media_refs?: string[];
         };
         Update: {
         id?: string;
@@ -1123,7 +1123,6 @@ export interface Database {
         description?: string | null;
         media_kind?: 'upload' | 'image' | 'text' | null;
         media_ref?: string | null;
-        media_refs?: string[];
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
@@ -1143,6 +1142,7 @@ export interface Database {
         experiment_assignment_id?: string | null;
         prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
+        media_refs?: string[];
         };
         Relationships: [];
       };
