@@ -13,7 +13,7 @@ begin
       add constraint scheduled_posts_media_refs_check
       check (
         cardinality(media_refs) <= 10
-        and (cardinality(media_refs) = 0 or media_refs[1] = media_ref)
+        and (cardinality(media_refs) = 0 or coalesce(media_refs[1] = media_ref, false))
       );
   end if;
 end $$;

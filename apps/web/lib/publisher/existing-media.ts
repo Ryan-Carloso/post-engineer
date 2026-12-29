@@ -24,6 +24,7 @@ export interface ResolvedMedia {
   media: SlotMedia;
   items: SlotMedia[];
   cleanup: MediaCleanup;
+  cleanups?: MediaCleanup[];
   release?: () => Promise<void>;
 }
 
@@ -127,10 +128,12 @@ async function resolveUploads(
 
 function combineResolvedMedia(resolved: ResolvedMedia[], primary: ResolvedMedia): ResolvedMedia {
   const releases = resolved.map((item) => item.release).filter((release) => release !== undefined);
+  const cleanups = resolved.map((item) => item.cleanup).filter((cleanup) => cleanup !== null);
   return {
     media: primary.media,
     items: resolved.map((item) => item.media),
     cleanup: primary.cleanup,
+    ...(cleanups.length === 0 ? {} : { cleanups }),
     ...(releases.length === 0
       ? {}
       : {

@@ -239,11 +239,24 @@ async function claimAllUploads(
       claimedList.push(await claimUploadForPublish(store, storage, ctx.userId, uploadId, new Date(), providers));
     }
   } catch (error) {
-    for (const claimed of claimedList) await claimed.release();
+    await releaseClaimedUploads(claimedList);
     if (ledger !== null) await releaseAsapLedger(ledger, error);
     throw error;
   }
   return claimedList;
+}
+
+async function releaseClaimedUploads(claimedList: ClaimedUpload[]): Promise<void> {
+  for (const claimed of claimedList) {
+    try {
+      await claimed.release();
+    } catch (releaseError) {
+      logger.warn('[publish-existing] claimed upload release failed during cleanup', {
+        upload_id: claimed.row.id,
+        error: releaseError instanceof Error ? releaseError.message : String(releaseError),
+      });
+    }
+  }
 }
 
 async function publishHeldUpload(
@@ -294,7 +307,7 @@ async function publishHeldUpload(
       }
       if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
     }
-    for (const item of claimedList) await item.release();
+    await releaseClaimedUploads(claimedList);
   }
   return publishes;
 }

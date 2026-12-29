@@ -236,6 +236,10 @@ describe('resolveExistingMedia', () => {
     const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId], mediaContentType: 'image/jpeg' });
     const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(resolved?.items.map((item) => item.name)).toEqual([`${UPLOAD_ID}.jpg`, `${secondId}.jpg`]);
+    expect(resolved?.cleanups).toEqual([
+      { bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.jpg` },
+      { bucket: 'videos', path: `${USER_ID}/${secondId}.jpg` },
+    ]);
     expect(resolved?.media.name).toBe(`${UPLOAD_ID}.jpg`);
     expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
     expect(store.claimVideoUpload).toHaveBeenCalledWith(secondId, NOW);

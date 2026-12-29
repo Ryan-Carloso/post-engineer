@@ -20,7 +20,7 @@ import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
-import { stageCarouselUrls } from '@/lib/upload/extra-media';
+import { hasExtraMedia, stageCarouselUrls } from '@/lib/upload/extra-media';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import {
   publishCallOf,
@@ -191,6 +191,12 @@ export async function handleThreadsUpload(
   });
   if (!staged.ok) return rejected(staged.error);
   const media = { kind: staged.kind, url: staged.url };
+  if (staged.kind !== 'image' && hasExtraMedia(formData, 'video')) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
+    }
+    return rejected('Carousel posts accept images only');
+  }
   const carousel = await stageCarouselUrls(formData, 'threads', ownerUserId, 'video', staged.url, staged.kind === 'image');
   if (!carousel.ok) {
     if (!staged.usedArchive) {

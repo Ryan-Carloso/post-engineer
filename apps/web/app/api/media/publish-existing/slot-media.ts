@@ -56,7 +56,7 @@ function contextUploadRows(ctx: PublishExistingContext): VideoUploadRow[] {
 
 async function extendUploadHolds(ctx: PublishExistingContext): Promise<NextResponse | null> {
   const store = createSupabaseVideoUploadStore();
-  for (const row of contextUploadRows(ctx)) {
+  for (const [index, row] of contextUploadRows(ctx).entries()) {
     const extended = await store.updateUpload(row.id, 'ready', {
       expires_at: uploadHoldUntil(new Date()),
     });
@@ -64,7 +64,7 @@ async function extendUploadHolds(ctx: PublishExistingContext): Promise<NextRespo
       return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
         route: ctx.route,
         code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
-        field: 'media.uploadId',
+        field: index === 0 ? 'media.uploadId' : 'media.uploadIds',
       });
     }
   }

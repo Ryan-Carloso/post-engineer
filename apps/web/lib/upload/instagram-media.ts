@@ -139,6 +139,11 @@ export async function instagramCarouselUrls(
     if (extraFiles.length > 0) {
       throw new ValidationError('Carousel posts accept images only', 'file');
     }
+    const storedExtras = await stageExtraImageUrls(formData, 'instagram', ownerUserId, 'file');
+    if (!storedExtras.ok) throw new ValidationError(storedExtras.error, 'file');
+    if (storedExtras.urls.length > 0) {
+      throw new ValidationError('Carousel posts accept images only', 'file');
+    }
     return undefined;
   }
   const extras = await stageExtraImageUrls(formData, 'instagram', ownerUserId, 'file');

@@ -52,6 +52,19 @@ describe('stageExtraImageUrls', () => {
     expect(uploadPublishMedia).toHaveBeenCalledTimes(3);
   });
 
+  it('deletes already staged extras and rethrows when an upload fails mid-loop', async () => {
+    vi.mocked(uploadPublishMedia)
+      .mockResolvedValueOnce('https://cdn.example/staged.jpg')
+      .mockRejectedValueOnce(new Error('r2 down'));
+    const form = formWith([
+      new File([JPEG], 'one.jpg', { type: 'image/jpeg' }),
+      new File([JPEG], 'two.jpg', { type: 'image/jpeg' }),
+      new File([JPEG], 'three.jpg', { type: 'image/jpeg' }),
+    ]);
+    await expect(stageExtraImageUrls(form, 'instagram', 'user-1', 'file')).rejects.toThrow('r2 down');
+    expect(deletePublishMedia).toHaveBeenCalledTimes(1);
+  });
+
   it('deletes already staged extras when a later file is not an image', async () => {
     const form = formWith([
       new File([JPEG], 'one.jpg', { type: 'image/jpeg' }),

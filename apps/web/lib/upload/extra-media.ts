@@ -34,6 +34,11 @@ async function storedExtraUrls(formData: FormData, provider: string, ownerUserId
   return { ok: true, urls };
 }
 
+export function hasExtraMedia(formData: FormData, mediaField: string): boolean {
+  if (formData.get('storedMediaPaths') !== null || formData.get('storedMediaBuckets') !== null) return true;
+  return formData.getAll(mediaField).filter((entry): entry is File => entry instanceof File).length > 1;
+}
+
 export type CarouselUrls = { ok: true; urls: string[] | undefined } | { ok: false; error: string };
 
 export async function stageCarouselUrls(
@@ -66,21 +71,28 @@ export async function stageExtraImageUrls(
   const paths: string[] = [];
   const fail = async (error: string): Promise<ExtraImageUrls> => {
     for (const path of paths) {
-      await deletePublishMedia(path).catch(() => undefined);
+      await deletePublishMedia(path);
     }
     return { ok: false, error };
   };
-  for (const file of files) {
-    const media = sniffPublishMedia(Buffer.from(await file.arrayBuffer()), file.type);
-    if (media === null || media.kind !== 'image') {
-      return fail('Carousel posts accept JPEG or PNG images only');
+  try {
+    for (const file of files) {
+      const media = sniffPublishMedia(Buffer.from(await file.arrayBuffer()), file.type);
+      if (media === null || media.kind !== 'image') {
+        return fail('Carousel posts accept JPEG or PNG images only');
+      }
+      if (media.buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
+        return fail(`Image exceeds the ${MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)} MB limit`);
+      }
+      const storagePath = `${provider}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${media.extension}`;
+      urls.push(await uploadPublishMedia(media.buffer, storagePath, media.contentType));
+      paths.push(storagePath);
     }
-    if (media.buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
-      return fail(`Image exceeds the ${MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)} MB limit`);
+  } catch (error) {
+    for (const path of paths) {
+      await deletePublishMedia(path);
     }
-    const storagePath = `${provider}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${media.extension}`;
-    urls.push(await uploadPublishMedia(media.buffer, storagePath, media.contentType));
-    paths.push(storagePath);
+    throw error;
   }
   return { ok: true, urls };
 }

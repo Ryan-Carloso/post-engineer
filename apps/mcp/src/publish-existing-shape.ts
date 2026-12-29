@@ -21,7 +21,7 @@ export const PublishExistingShape = {
     .min(2, 'uploadIds needs at least two images; a single image is just uploadId.')
     .max(10, 'uploadIds accepts at most 10 images.')
     .optional()
-    .describe('mediaKind upload, carousel only: ordered uploadIds of 2-10 completed JPEG/PNG uploads, first equal to uploadId. Publishes as ONE carousel where supported (Instagram, Facebook, Threads, LinkedIn, Bluesky, Tumblr, Mastodon); other image networks take the first image.'),
+    .describe('mediaKind upload, carousel only: ordered uploadIds of 2-10 completed JPEG/PNG uploads, first equal to uploadId. ONE carousel where supported (Instagram, Facebook, Threads, LinkedIn, Bluesky, Tumblr, Mastodon); other image networks take the first image.'),
   imagePaths: z
     .array(z.string().min(1, 'imagePaths entries must be local paths'))
     .min(2, 'imagePaths needs at least two images; a single image is just imagePath.')
