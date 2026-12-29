@@ -28,6 +28,22 @@ async function storedExtraUrls(formData: FormData, ownerUserId: string): Promise
   return { ok: true, urls };
 }
 
+export type CarouselUrls = { ok: true; urls: string[] | undefined } | { ok: false; error: string };
+
+export async function stageCarouselUrls(
+  formData: FormData,
+  provider: string,
+  ownerUserId: string,
+  mediaField: string,
+  primaryUrl: string,
+  enabled: boolean,
+): Promise<CarouselUrls> {
+  if (!enabled) return { ok: true, urls: undefined };
+  const extras = await stageExtraImageUrls(formData, provider, ownerUserId, mediaField);
+  if (!extras.ok) return extras;
+  return { ok: true, urls: extras.urls.length > 0 ? [primaryUrl, ...extras.urls] : undefined };
+}
+
 export async function stageExtraImageUrls(
   formData: FormData,
   provider: string,

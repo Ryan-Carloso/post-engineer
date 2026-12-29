@@ -84,6 +84,16 @@ export async function resolveExistingMedia(
   return null;
 }
 
+function slotMediaRefs(slot: PublishSlot): string[] {
+  if (slot.mediaRefs.length > 0) return slot.mediaRefs;
+  if (slot.mediaRef === null) return [];
+  return [slot.mediaRef];
+}
+
+function extraImageContentType(ref: string): string {
+  return ref.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+}
+
 async function resolveUploads(
   store: PublisherStore,
   failPermanently: FailPermanently,
@@ -91,7 +101,7 @@ async function resolveUploads(
   now: Date,
   loadedUpload?: LoadedUpload,
 ): Promise<ResolvedMedia | null> {
-  const refs = slot.mediaRefs.length > 0 ? slot.mediaRefs : slot.mediaRef === null ? [] : [slot.mediaRef];
+  const refs = slotMediaRefs(slot);
   const resolved: ResolvedMedia[] = [];
   for (const [index, ref] of refs.entries()) {
     const single: PublishSlot = { ...slot, mediaRef: ref };
@@ -107,6 +117,10 @@ async function resolveUploads(
     await failPermanently('scheduled video upload id is missing');
     return null;
   }
+  return combineResolvedMedia(resolved, primary);
+}
+
+function combineResolvedMedia(resolved: ResolvedMedia[], primary: ResolvedMedia): ResolvedMedia {
   const releases = resolved.map((item) => item.release).filter((release) => release !== undefined);
   return {
     media: primary.media,
@@ -115,10 +129,10 @@ async function resolveUploads(
     ...(releases.length === 0
       ? {}
       : {
-          release: async () => {
-            for (const release of releases) await release();
-          },
-        }),
+        release: async () => {
+          for (const release of releases) await release();
+        },
+      }),
   };
 }
 
@@ -127,13 +141,13 @@ async function resolveImages(
   failPermanently: FailPermanently,
   slot: PublishSlot,
 ): Promise<ResolvedMedia | null> {
-  const refs = slot.mediaRefs.length > 0 ? slot.mediaRefs : slot.mediaRef === null ? [] : [slot.mediaRef];
+  const refs = slotMediaRefs(slot);
   const items: SlotMedia[] = [];
   for (const [index, ref] of refs.entries()) {
     const single: PublishSlot = {
       ...slot,
       mediaRef: ref,
-      mediaContentType: index === 0 ? slot.mediaContentType : ref.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+      mediaContentType: index === 0 ? slot.mediaContentType : extraImageContentType(ref),
     };
     const item = await resolveImage(store, failPermanently, single);
     if (item === null) return null;

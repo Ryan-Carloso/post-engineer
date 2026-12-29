@@ -144,6 +144,10 @@ function refineMedia(value: PublishExistingValue, ctx: z.RefinementCtx): void {
       message: 'mediaKind image needs imagePath (a local JPEG or PNG). On a remote server, upload the image with create_upload → PUT → complete_upload and publish it as mediaKind upload.',
     });
   }
+  refineCarousel(value, ctx);
+}
+
+function refineCarousel(value: PublishExistingValue, ctx: z.RefinementCtx): void {
   if (value.imagePath !== undefined && value.imagePaths !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['imagePaths'], message: 'Pass imagePath for one image or imagePaths for a carousel, not both.' });
   }
@@ -153,6 +157,10 @@ function refineMedia(value: PublishExistingValue, ctx: z.RefinementCtx): void {
   if (value.imagePaths !== undefined && value.mediaKind !== 'image') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['imagePaths'], message: 'imagePaths only applies to mediaKind image; for completed uploads use uploadIds with mediaKind upload.' });
   }
+  refineCarouselIds(value, ctx);
+}
+
+function refineCarouselIds(value: PublishExistingValue, ctx: z.RefinementCtx): void {
   if (value.uploadIds !== undefined && value.uploadId !== undefined) {
     const lowered = value.uploadIds.map((id) => id.toLowerCase());
     if (new Set(lowered).size !== lowered.length) {

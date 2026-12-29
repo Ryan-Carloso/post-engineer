@@ -34,6 +34,7 @@ const CLEARED = {
   media_expires_at: null,
   media_kind: null,
   media_ref: null,
+  media_refs: [],
   media_content_type: null,
   thumbnail_upload_id: null,
 };

@@ -110,13 +110,15 @@ export interface SlotMediaRefs {
   thumbnailUploadId: string | null;
 }
 
+function allMediaRefs(refs: SlotMediaRefs): string[] {
+  if (refs.mediaRefs !== undefined && refs.mediaRefs.length > 0) return refs.mediaRefs;
+  if (refs.mediaRef === null) return [];
+  return [refs.mediaRef];
+}
+
 export async function purgeSlotMedia(supabase: SupabaseClient, refs: SlotMediaRefs, now: Date): Promise<boolean> {
   let ok = true;
-  const allRefs = refs.mediaRefs !== undefined && refs.mediaRefs.length > 0
-    ? refs.mediaRefs
-    : refs.mediaRef === null
-      ? []
-      : [refs.mediaRef];
+  const allRefs = allMediaRefs(refs);
   for (const ref of allRefs) {
     const image = imageCleanup({ mediaKind: refs.mediaKind, mediaRef: ref, userId: refs.userId });
     if (image !== null && !(await removeImageObject(supabase, refs, image.path, now))) ok = false;

@@ -92,6 +92,17 @@ export function mediaUploadIds(media: PublishExistingMediaInput): string[] {
   return media.uploadIds ?? [media.uploadId];
 }
 
+function scriptIdIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
+  if (input.scriptId === undefined) return [];
+  if (input.media.kind !== 'upload') {
+    return [invalid('scriptId needs a video: use media.kind upload.', 'scriptId')];
+  }
+  if (mediaUploadIds(input.media).length > 1) {
+    return [invalid('scriptId needs a single video: a carousel of images cannot carry a script.', 'scriptId')];
+  }
+  return [];
+}
+
 function uploadIdsIssues(media: PublishExistingMediaInput): ValidationIssue[] {
   if (media.kind !== 'upload' || media.uploadIds === undefined) return [];
   const issues: ValidationIssue[] = [];
@@ -297,12 +308,7 @@ export function checkPublishExistingSemantics(
     if (issue !== null) issues.push(issue);
   }
 
-  if (input.scriptId !== undefined && input.media.kind !== 'upload') {
-    issues.push(invalid('scriptId needs a video: use media.kind upload.', 'scriptId'));
-  }
-  if (input.scriptId !== undefined && input.media.kind === 'upload' && mediaUploadIds(input.media).length > 1) {
-    issues.push(invalid('scriptId needs a single video: a carousel of images cannot carry a script.', 'scriptId'));
-  }
+  issues.push(...scriptIdIssues(input));
 
   const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
   issues.push(...youtubeAsapMetadataIssues(input, youtubeAsap));

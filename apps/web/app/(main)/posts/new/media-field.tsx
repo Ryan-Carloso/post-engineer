@@ -184,13 +184,13 @@ export function MediaField({
                     width={640}
                     height={360}
                     unoptimized
-                    className="aspect-[4/3] w-full object-cover"
+                    className="aspect-4/3 w-full object-cover"
                     data-testid={index === 0 ? 'composer-image-preview' : undefined}
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <p className="min-w-0 truncate text-xs text-muted-text">
-                    {item.file.name} · {formatFileSize(item.file.size)}
+                    {item.file.name} <span className="text-line">({formatFileSize(item.file.size)})</span>
                   </p>
                   <Button
                     type="button"

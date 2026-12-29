@@ -11,7 +11,7 @@ import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
-import { stageExtraImageUrls } from '@/lib/upload/extra-media';
+import { stageCarouselUrls } from '@/lib/upload/extra-media';
 
 interface FacebookAccountResult {
   accountId: string;
@@ -215,12 +215,16 @@ export async function handleFacebookUpload(
   });
   if (!staged.ok) return rejected(staged.error);
   const media = { kind: staged.kind, url: staged.url };
-  let mediaUrls: string[] | undefined;
-  if (staged.kind === 'image' && form.publishAt === null) {
-    const extras = await stageExtraImageUrls(formData, 'facebook', ownerUserId, 'video');
-    if (!extras.ok) return rejected(extras.error);
-    if (extras.urls.length > 0) mediaUrls = [staged.url, ...extras.urls];
-  }
+  const carousel = await stageCarouselUrls(
+    formData,
+    'facebook',
+    ownerUserId,
+    'video',
+    staged.url,
+    staged.kind === 'image' && form.publishAt === null,
+  );
+  if (!carousel.ok) return rejected(carousel.error);
+  const mediaUrls = carousel.urls;
 
   const results: FacebookAccountResult[] = [];
   for (const accountId of form.accountIds) {

@@ -38,6 +38,27 @@ function defaultFilenameOf(kind: 'image' | 'video'): string {
   return kind === 'image' ? 'image.jpg' : 'video.mp4';
 }
 
+function readCarouselItems(formData: FormData): TumblrPostMedia[] | TumblrUploadResponse | undefined {
+  const files = formData.getAll('video').filter((entry): entry is File => entry instanceof File);
+  if (files.length <= 1) return undefined;
+  const items: TumblrPostMedia[] = [];
+  for (const file of files) {
+    try {
+      if (assertTumblrMediaAllowed(file.type, file.size) !== 'image') {
+        return rejected('Tumblr carousel posts accept images only');
+      }
+    } catch (error) {
+      return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
+    }
+    items.push({
+      bytes: file,
+      contentType: file.type,
+      filename: file.name === '' ? defaultFilenameOf('image') : file.name,
+    });
+  }
+  return items;
+}
+
 async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | TumblrUploadResponse> {
   const raw = formData.get('video') ?? formData.get('image') ?? formData.get('file');
   if (!(raw instanceof File)) {
@@ -51,24 +72,9 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
   }
   let items: TumblrPostMedia[] | undefined;
   if (kind === 'image') {
-    const files = formData.getAll('video').filter((entry): entry is File => entry instanceof File);
-    if (files.length > 1) {
-      items = [];
-      for (const file of files) {
-        try {
-          if (assertTumblrMediaAllowed(file.type, file.size) !== 'image') {
-            return rejected('Tumblr carousel posts accept images only');
-          }
-        } catch (error) {
-          return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
-        }
-        items.push({
-          bytes: file,
-          contentType: file.type,
-          filename: file.name === '' ? defaultFilenameOf('image') : file.name,
-        });
-      }
-    }
+    const carousel = readCarouselItems(formData);
+    if (carousel !== undefined && !Array.isArray(carousel)) return carousel;
+    items = carousel;
   }
   return {
     media: {

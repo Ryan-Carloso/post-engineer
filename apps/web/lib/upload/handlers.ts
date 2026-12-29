@@ -327,6 +327,78 @@ async function liveInstagramToken(
   return tokens.access_token;
 }
 
+async function instagramCarouselUrls(
+  formData: FormData,
+  ownerUserId: string,
+  publicUrl: string,
+  isVideo: boolean,
+): Promise<string[] | undefined> {
+  const extras = await stageExtraImageUrls(formData, 'instagram', ownerUserId, 'file');
+  if (!extras.ok) throw new ValidationError(extras.error, 'file');
+  if (isVideo && extras.urls.length > 0) {
+    throw new ValidationError('Carousel posts accept images only', 'file');
+  }
+  return extras.urls.length > 0 ? [publicUrl, ...extras.urls] : undefined;
+}
+
+async function publishInstagramForAccount(input: {
+  supabase: ReturnType<typeof createSupabaseServiceClient>;
+  call: PublishCall | undefined;
+  callSignal: AbortSignal | undefined;
+  igUserId: string;
+  ownerUserId: string;
+  logId: string;
+  caption: string;
+  publicUrl: string;
+  mediaUrls: string[] | undefined;
+  isVideo: boolean;
+  aiLabel: boolean;
+  firstCommentText: string | null;
+}): Promise<ContentUploadAccountResult> {
+  const { supabase, call, callSignal, igUserId, ownerUserId, logId } = input;
+  try {
+    const accessToken = await liveInstagramToken(supabase, ownerUserId, igUserId);
+    const published = await publishInstagramAccount(call, {
+      igUserId,
+      accessToken,
+      caption: input.caption,
+      mediaUrl: input.publicUrl,
+      ...(input.mediaUrls === undefined ? {} : { mediaUrls: input.mediaUrls }),
+      isVideo: input.isVideo,
+      aiLabel: input.aiLabel,
+    });
+    await touchSocialAccountAfterPublish(
+      '[instagram] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      'instagram',
+      igUserId,
+    );
+    if (published === null) return { accountId: igUserId, success: true };
+    return {
+      accountId: igUserId,
+      success: true,
+      postId: published.postId,
+      mediaId: published.mediaId,
+      permalink: published.permalink,
+      ...(await attemptFirstComment({ provider: 'instagram', accountId: igUserId, text: input.firstCommentText }, async (text) => {
+        await postInstagramFirstComment({ accessToken, mediaId: published.postId, text, signal: callSignal });
+        return 'posted';
+      })),
+    };
+  } catch (error) {
+    const remote = remoteAccountResult(igUserId, error);
+    if (remote !== null) return remote;
+    const message = error instanceof Error ? error.message : 'Unknown publishing error';
+    logger.warn('upload-content/instagram: one account failed (continuing with the rest)', {
+      logId,
+      metadata: { igUserId, error: message, status: httpStatusOf(error) },
+    });
+    reportAccountUnauthorized('instagram', igUserId, ownerUserId, error);
+    return { accountId: igUserId, success: false, ...classifyUploadAccountError(error) };
+  }
+}
+
 export async function handleInstagramUpload(
   formData: FormData,
   ownerUserId: string,
@@ -359,12 +431,7 @@ export async function handleInstagramUpload(
     logId,
   );
   const isVideo = detectedType === 'video/mp4' || detectedType === 'video/quicktime';
-  const extras = await stageExtraImageUrls(formData, 'instagram', ownerUserId, 'file');
-  if (!extras.ok) throw new ValidationError(extras.error, 'file');
-  if (isVideo && extras.urls.length > 0) {
-    throw new ValidationError('Carousel posts accept images only', 'file');
-  }
-  const mediaUrls = extras.urls.length > 0 ? [publicUrl, ...extras.urls] : undefined;
+  const mediaUrls = await instagramCarouselUrls(formData, ownerUserId, publicUrl, isVideo);
 
   logger.info('upload-content/instagram: media stored, starting publishes', {
     logId,
@@ -375,47 +442,22 @@ export async function handleInstagramUpload(
   const results: ContentUploadAccountResult[] = [];
 
   for (const igUserId of accountIds) {
-    try {
-      const accessToken = await liveInstagramToken(supabase, ownerUserId, igUserId);
-
-      const published = await publishInstagramAccount(call, { igUserId, accessToken, caption: captionRaw.trim(), mediaUrl: publicUrl, ...(mediaUrls === undefined ? {} : { mediaUrls }), isVideo, aiLabel: aiLabelRaw === 'true' });
-      await touchSocialAccountAfterPublish(
-        '[instagram] last_used_at touch failed after publishing',
+    results.push(
+      await publishInstagramForAccount({
         supabase,
-        ownerUserId,
-        'instagram',
+        call,
+        callSignal,
         igUserId,
-      );
-      if (published === null) {
-        results.push({ accountId: igUserId, success: true });
-        continue;
-      }
-
-      results.push({
-        accountId: igUserId,
-        success: true,
-        postId: published.postId,
-        mediaId: published.mediaId,
-        permalink: published.permalink,
-        ...(await attemptFirstComment({ provider: 'instagram', accountId: igUserId, text: firstComment.text }, async (text) => {
-          await postInstagramFirstComment({ accessToken, mediaId: published.postId, text, signal: callSignal });
-          return 'posted';
-        })),
-      });
-    } catch (error) {
-      const remote = remoteAccountResult(igUserId, error);
-      if (remote !== null) {
-        results.push(remote);
-        continue;
-      }
-      const message = error instanceof Error ? error.message : 'Unknown publishing error';
-      logger.warn('upload-content/instagram: one account failed (continuing with the rest)', {
+        ownerUserId,
         logId,
-        metadata: { igUserId, error: message, status: httpStatusOf(error) },
-      });
-      reportAccountUnauthorized('instagram', igUserId, ownerUserId, error);
-      results.push({ accountId: igUserId, success: false, ...classifyUploadAccountError(error) });
-    }
+        caption: captionRaw.trim(),
+        publicUrl,
+        mediaUrls,
+        isVideo,
+        aiLabel: aiLabelRaw === 'true',
+        firstCommentText: firstComment.text,
+      }),
+    );
   }
 
   if (!usedArchive) {

@@ -67,9 +67,11 @@ async function readSlotAlarms(deps: AlarmDeps, slotId: string, after: Date | nul
   if (slot.media_expires_at !== null) {
     results.push(await setMediaAlarm(deps, 'slot_image', slotId, slot.media_expires_at, after));
   }
-  const uploadRefs = slot.media_kind === 'upload'
-    ? (Array.isArray(slot.media_refs) && slot.media_refs.length > 0 ? slot.media_refs : slot.media_ref === null ? [] : [slot.media_ref])
-    : [];
+  let uploadRefs: string[] = [];
+  if (slot.media_kind === 'upload') {
+    if (Array.isArray(slot.media_refs) && slot.media_refs.length > 0) uploadRefs = slot.media_refs;
+    else if (slot.media_ref !== null) uploadRefs = [slot.media_ref];
+  }
   for (const uploadId of [...uploadRefs, slot.thumbnail_upload_id]) {
     if (uploadId !== null) results.push(await readUploadAlarm(deps, uploadId, after));
   }

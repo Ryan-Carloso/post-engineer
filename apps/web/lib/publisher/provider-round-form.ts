@@ -1,4 +1,4 @@
-import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider, isTextOnlyProvider, providerMaxMediaItems } from '@/lib/contracts/providers';
+import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider, isTextOnlyProvider, providerMaxMediaItems, providerSupportsMultipleImages } from '@/lib/contracts/providers';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import type { ProviderPlan } from '@/lib/publisher/plan';
@@ -41,6 +41,7 @@ function appendPlanMedia(form: FormData, plan: ProviderPlan, media: SlotMedia): 
 function appendExtraMedia(form: FormData, plan: ProviderPlan, media: SlotMedia, items: SlotMedia[]): void {
   if (!media.contentType.startsWith('image/')) return;
   if (!isSocialProvider(plan.provider)) return;
+  if (!providerSupportsMultipleImages(plan.provider)) return;
   const extras = items.slice(1, providerMaxMediaItems(plan.provider));
   if (extras.length === 0) return;
   if (URL_INGEST_PROVIDERS.has(plan.provider)) {

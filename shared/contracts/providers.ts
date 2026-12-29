@@ -218,7 +218,7 @@ export const IMAGE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider): provider is I
 export function providerAcceptsMediaKind(provider: SocialProvider, kind: ProviderMediaKind): boolean {
   return PROVIDER_MEDIA_CAPABILITIES[provider][kind];
 }
-export const MAX_MEDIA_ITEMS_PER_POST = 10;
+const MAX_MEDIA_ITEMS_PER_POST = 10;
 export function providerMaxMediaItems(provider: SocialProvider): number {
   return Math.min(PROVIDER_MEDIA_CAPABILITIES[provider].maxItems, MAX_MEDIA_ITEMS_PER_POST);
 }

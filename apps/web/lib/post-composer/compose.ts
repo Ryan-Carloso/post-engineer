@@ -338,6 +338,11 @@ function resolveSchedule(
   return { publishAt: draft.publishAt.trim(), timezone: draft.timezone, scheduleMode: 'site' };
 }
 
+function planMediaCount(draft: ComposerDraft): number {
+  if (draft.mediaKind !== 'image') return draft.mediaCount;
+  return Math.min(Math.max(draft.mediaCount, 1), MAX_CAROUSEL_IMAGES);
+}
+
 export function missingSubmissionIssues(
   draft: ComposerDraft,
   options: BuildSubmissionOptions,
@@ -408,11 +413,13 @@ export function buildSubmission(
 
   if (draft.mediaKind === null) return { ok: false, issues };
 
+  const mediaCount = planMediaCount(draft);
+
   return {
     ok: true,
     plan: {
       mediaKind: draft.mediaKind,
-      mediaCount: draft.mediaKind === 'image' ? Math.min(Math.max(draft.mediaCount, 1), MAX_CAROUSEL_IMAGES) : draft.mediaCount,
+      mediaCount,
       mode: draft.mode,
       providers,
       accounts,

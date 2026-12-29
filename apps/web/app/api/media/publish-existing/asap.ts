@@ -223,6 +223,29 @@ async function validateHeldMediaPlan(ctx: PublishExistingContext, ledger: AsapLe
   }
 }
 
+type ClaimedUpload = Awaited<ReturnType<typeof claimUploadForPublish>>;
+
+async function claimAllUploads(
+  store: ReturnType<typeof createSupabaseVideoUploadStore>,
+  storage: ReturnType<typeof createVideoUploadStorage>,
+  ctx: PublishExistingContext,
+  ledger: AsapLedger | null,
+  uploadIds: string[],
+  providers: Provider[],
+): Promise<ClaimedUpload[]> {
+  const claimedList: ClaimedUpload[] = [];
+  try {
+    for (const uploadId of uploadIds) {
+      claimedList.push(await claimUploadForPublish(store, storage, ctx.userId, uploadId, new Date(), providers));
+    }
+  } catch (error) {
+    for (const claimed of claimedList) await claimed.release();
+    if (ledger !== null) await releaseAsapLedger(ledger, error);
+    throw error;
+  }
+  return claimedList;
+}
+
 async function publishHeldUpload(
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
@@ -236,16 +259,7 @@ async function publishHeldUpload(
   const store = createSupabaseVideoUploadStore();
   const storage = createVideoUploadStorage();
   const uploadIds = ctx.uploadRows.length > 0 ? ctx.uploadRows.map((row) => row.id) : [uploadRow.id];
-  const claimedList: Awaited<ReturnType<typeof claimUploadForPublish>>[] = [];
-  try {
-    for (const uploadId of uploadIds) {
-      claimedList.push(await claimUploadForPublish(store, storage, userId, uploadId, new Date(), providers));
-    }
-  } catch (error) {
-    for (const claimed of claimedList) await claimed.release();
-    if (ledger !== null) await releaseAsapLedger(ledger, error);
-    throw error;
-  }
+  const claimedList = await claimAllUploads(store, storage, ctx, ledger, uploadIds, providers);
   const [claimed] = claimedList;
   if (claimed === undefined) throw new Error('publishHeldUpload claimed no uploads');
   let completed = false;

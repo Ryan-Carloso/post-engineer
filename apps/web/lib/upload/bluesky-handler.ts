@@ -79,6 +79,28 @@ interface BlueskyPostRecord {
     | { $type: 'app.bsky.embed.images'; images: { alt: string; image: unknown }[] };
 }
 
+type BlueskyExtraImages =
+  | { ok: true; images: { file: File; mimeType: string }[] }
+  | { ok: false; error: string };
+
+async function collectBlueskyExtraImages(formData: FormData, primaryIsImage: boolean): Promise<BlueskyExtraImages> {
+  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1);
+  if (extraFiles.length === 0) return { ok: true, images: [] };
+  if (!primaryIsImage) return { ok: false, error: 'Carousel posts accept images only' };
+  const images: { file: File; mimeType: string }[] = [];
+  for (const extra of extraFiles) {
+    const extraMedia = await detectPublishMedia(extra);
+    if (extraMedia === null || extraMedia.kind !== 'image') {
+      return { ok: false, error: 'Carousel posts accept images only' };
+    }
+    if (extra.size > BLUESKY_IMAGE_MAX_BYTES) {
+      return { ok: false, error: 'Image exceeds the Bluesky 1 MB limit' };
+    }
+    images.push({ file: extra, mimeType: extraMedia.contentType });
+  }
+  return { ok: true, images };
+}
+
 export async function handleBlueskyUpload(
   formData: FormData,
   ownerUserId: string,
@@ -127,23 +149,11 @@ export async function handleBlueskyUpload(
   const caption = truncateBlueskyCaption(captionRaw.trim());
   const mimeType = image !== null ? image.contentType : rawFile.type || 'video/mp4';
 
-  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1);
-  const extraImages: { file: File; mimeType: string }[] = [];
-  if (extraFiles.length > 0) {
-    if (image === null) {
-      return { success: false, results: [accountFailure('', 'Carousel posts accept images only', 'content_rejected')] };
-    }
-    for (const extra of extraFiles) {
-      const extraMedia = await detectPublishMedia(extra);
-      if (extraMedia === null || extraMedia.kind !== 'image') {
-        return { success: false, results: [accountFailure('', 'Carousel posts accept images only', 'content_rejected')] };
-      }
-      if (extra.size > BLUESKY_IMAGE_MAX_BYTES) {
-        return { success: false, results: [accountFailure('', 'Image exceeds the Bluesky 1 MB limit', 'content_rejected')] };
-      }
-      extraImages.push({ file: extra, mimeType: extraMedia.contentType });
-    }
+  const extras = await collectBlueskyExtraImages(formData, image !== null);
+  if (!extras.ok) {
+    return { success: false, results: [accountFailure('', extras.error, 'content_rejected')] };
   }
+  const extraImages = extras.images;
 
   const results: BlueskyAccountResult[] = [];
   for (const did of dids) {

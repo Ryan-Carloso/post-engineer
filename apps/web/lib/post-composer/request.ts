@@ -227,10 +227,10 @@ export function buildPublishBody(
       media.kind === 'text'
         ? { kind: 'text' }
         : {
-            kind: 'upload',
-            uploadId: media.uploadId,
-            ...(media.uploadIds === undefined ? {} : { uploadIds: media.uploadIds }),
-          },
+          kind: 'upload',
+          uploadId: media.uploadId,
+          ...(media.uploadIds === undefined ? {} : { uploadIds: media.uploadIds }),
+        },
     title: plan.title,
     description: plan.description,
     publishing,

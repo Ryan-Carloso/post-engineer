@@ -98,6 +98,21 @@ async function uploadLocalImage(client: PostEngineerClient, imagePath: string): 
   return { kind: 'ok', value: uploadId };
 }
 
+async function resolveImagePaths(
+  client: PostEngineerClient,
+  imagePaths: string[],
+): Promise<Resolved<PublishExistingInput['media']>> {
+  const uploadIds: string[] = [];
+  for (const imagePath of imagePaths) {
+    const uploaded = await uploadLocalImage(client, imagePath);
+    if (uploaded.kind === 'response') return uploaded;
+    uploadIds.push(uploaded.value);
+  }
+  const [first] = uploadIds;
+  if (first === undefined) return { kind: 'response', response: failure('imagePaths needs at least two images.') };
+  return { kind: 'ok', value: { kind: 'upload', uploadId: first, uploadIds } };
+}
+
 async function resolveMedia(client: PostEngineerClient, args: PublishExistingArgs): Promise<Resolved<PublishExistingInput['media']>> {
   if (args.mediaKind === 'text') return { kind: 'ok', value: { kind: 'text' } };
   if (args.mediaKind === 'upload' && args.uploadId !== undefined) {
@@ -106,17 +121,7 @@ async function resolveMedia(client: PostEngineerClient, args: PublishExistingArg
       value: { kind: 'upload', uploadId: args.uploadId, ...(args.uploadIds === undefined ? {} : { uploadIds: args.uploadIds }) },
     };
   }
-  if (args.imagePaths !== undefined) {
-    const uploadIds: string[] = [];
-    for (const imagePath of args.imagePaths) {
-      const uploaded = await uploadLocalImage(client, imagePath);
-      if (uploaded.kind === 'response') return uploaded;
-      uploadIds.push(uploaded.value);
-    }
-    const [first] = uploadIds;
-    if (first === undefined) return { kind: 'response', response: failure('imagePaths needs at least two images.') };
-    return { kind: 'ok', value: { kind: 'upload', uploadId: first, uploadIds } };
-  }
+  if (args.imagePaths !== undefined) return resolveImagePaths(client, args.imagePaths);
   if (args.imagePath !== undefined) {
     const uploaded = await uploadLocalImage(client, args.imagePath);
     if (uploaded.kind === 'response') return uploaded;

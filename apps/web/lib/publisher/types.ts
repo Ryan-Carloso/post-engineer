@@ -199,7 +199,7 @@ function scriptChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'script
   return scriptId === null ? {} : { scriptId };
 }
 
-export function mediaRefsOf(raw: Record<string, unknown>): string[] {
+function mediaRefsOf(raw: Record<string, unknown>): string[] {
   const refs = stringList(raw.media_refs).filter((ref) => ref !== '');
   const primary = optionalString(raw.media_ref);
   if (refs.length > 0) return refs;

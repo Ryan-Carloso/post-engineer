@@ -147,6 +147,38 @@ async function resolveMastodonAccountContext(
   return { ok: true, context: { host, accessToken, instance } };
 }
 
+async function uploadAllMastodonMedia(
+  form: MastodonForm,
+  host: string,
+  accessToken: string,
+  instance: MastodonInstanceInfo,
+  signal: AbortSignal | undefined,
+): Promise<string[]> {
+  const mediaIds: string[] = [];
+  for (const file of form.files) {
+    const detected = await detectPublishMedia(file);
+    if (detected === null) throw new MastodonError('content_rejected', 'File must be an MP4 or MOV video, or a JPEG or PNG image', 422);
+    if (form.files.length > 1 && detected.kind !== 'image') {
+      throw new MastodonError('content_rejected', 'Carousel posts accept images only', 422);
+    }
+    validateMastodonMedia(detected.contentType, file.size, instance.limits);
+    throwIfAborted(signal);
+    const uploadInput = {
+      host,
+      accessToken,
+      bytes: file,
+      filename: mediaFilename(file, detected.contentType),
+      contentType: detected.contentType,
+    };
+    const uploaded = signal === undefined
+      ? await uploadMastodonMedia(uploadInput)
+      : await uploadMastodonMedia(uploadInput, { signal });
+    throwIfAborted(signal);
+    mediaIds.push(uploaded.id);
+  }
+  return mediaIds;
+}
+
 async function publishMastodonAccount(input: {
   accountId: string;
   form: MastodonForm;
@@ -179,31 +211,8 @@ async function publishMastodonAccount(input: {
         422,
       );
     }
-    const mediaIds: string[] = [];
-    let firstMediaId = '';
-    for (const file of form.files) {
-      const detected = await detectPublishMedia(file);
-      if (detected === null) throw new MastodonError('content_rejected', 'File must be an MP4 or MOV video, or a JPEG or PNG image', 422);
-      if (form.files.length > 1 && detected.kind !== 'image') {
-        throw new MastodonError('content_rejected', 'Carousel posts accept images only', 422);
-      }
-      validateMastodonMedia(detected.contentType, file.size, instance.limits);
-      throwIfAborted(signal);
-      const uploadInput = {
-        host,
-        accessToken,
-        bytes: file,
-        filename: mediaFilename(file, detected.contentType),
-        contentType: detected.contentType,
-      };
-      const uploaded = signal === undefined
-        ? await uploadMastodonMedia(uploadInput)
-        : await uploadMastodonMedia(uploadInput, { signal });
-      throwIfAborted(signal);
-      if (firstMediaId === '') firstMediaId = uploaded.id;
-      mediaIds.push(uploaded.id);
-    }
-    const media = { id: firstMediaId };
+    const mediaIds = await uploadAllMastodonMedia(form, host, accessToken, instance, signal);
+    const media = { id: mediaIds[0] ?? '' };
     const statusInput = {
       host,
       accessToken,

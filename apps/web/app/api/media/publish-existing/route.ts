@@ -298,7 +298,7 @@ async function verifyMedia(
 ): Promise<VerifiedMedia | NextResponse> {
   const { userId } = auth;
   let uploadRow: VideoUploadRow | null = null;
-  let uploadRows: VideoUploadRow[] = [];
+  const uploadRows: VideoUploadRow[] = [];
   let thumbnailRow: VideoUploadRow | null = null;
   let thumbnail: YoutubeThumbnail | null = null;
   try {
