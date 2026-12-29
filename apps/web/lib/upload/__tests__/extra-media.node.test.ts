@@ -45,6 +45,13 @@ describe('stageExtraImageUrls', () => {
     expect(deletePublishMedia).not.toHaveBeenCalled();
   });
 
+  it('stages at most the provider cap of extras', async () => {
+    const files = Array.from({ length: 8 }, (_, index) => new File([JPEG], `p${index}.jpg`, { type: 'image/jpeg' }));
+    const result = await stageExtraImageUrls(formWith(files), 'mastodon', 'user-1', 'file');
+    expect(result.ok).toBe(true);
+    expect(uploadPublishMedia).toHaveBeenCalledTimes(3);
+  });
+
   it('deletes already staged extras when a later file is not an image', async () => {
     const form = formWith([
       new File([JPEG], 'one.jpg', { type: 'image/jpeg' }),

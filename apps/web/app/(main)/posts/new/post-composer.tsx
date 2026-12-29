@@ -213,26 +213,27 @@ export function PostComposer() {
         }));
         return;
       }
-      setMediaList((current) => {
-        const base = current.length > 0 && current[0]?.kind === 'image' ? current : [];
-        const merged = [...base, ...selections.map((item) => ({ ...item, previewUrl: URL.createObjectURL(item.file) }))];
-        if (merged.length > MAX_CAROUSEL_IMAGES) {
-          setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
-          return merged.slice(0, MAX_CAROUSEL_IMAGES);
-        }
-        return merged;
-      });
+      const base = mediaList.length > 0 && mediaList[0]?.kind === 'image' ? mediaList : [];
+      const room = Math.max(0, MAX_CAROUSEL_IMAGES - base.length);
+      const accepted = selections.slice(0, room);
+      if (accepted.length < selections.length) {
+        setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
+      }
+      setMediaList([
+        ...base,
+        ...accepted.map((item) => ({ ...item, previewUrl: URL.createObjectURL(item.file) })),
+      ]);
       setDraft((current) => {
         const baseCount = current.mediaKind === 'image' ? current.mediaCount : 0;
         return {
           ...current,
           mediaKind: 'image',
-          mediaCount: Math.min(baseCount + selections.length, MAX_CAROUSEL_IMAGES),
+          mediaCount: Math.min(baseCount + accepted.length, MAX_CAROUSEL_IMAGES),
           accounts: pruneAccounts(current.accounts, 'image'),
         };
       });
     },
-    [resetSubmission, t],
+    [mediaList, resetSubmission, t],
   );
 
   const onRemoveFile = useCallback(

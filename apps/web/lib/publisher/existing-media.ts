@@ -103,14 +103,19 @@ async function resolveUploads(
 ): Promise<ResolvedMedia | null> {
   const refs = slotMediaRefs(slot);
   const resolved: ResolvedMedia[] = [];
-  for (const [index, ref] of refs.entries()) {
-    const single: PublishSlot = { ...slot, mediaRef: ref };
-    const item = await resolveUpload(store, failPermanently, single, now, index === 0 ? loadedUpload : undefined);
-    if (item === null) {
-      for (const done of resolved) await done.release?.();
-      return null;
+  try {
+    for (const [index, ref] of refs.entries()) {
+      const single: PublishSlot = { ...slot, mediaRef: ref };
+      const item = await resolveUpload(store, failPermanently, single, now, index === 0 ? loadedUpload : undefined);
+      if (item === null) {
+        for (const done of resolved) await done.release?.();
+        return null;
+      }
+      resolved.push(item);
     }
-    resolved.push(item);
+  } catch (error) {
+    for (const done of resolved) await done.release?.();
+    throw error;
   }
   const [primary] = resolved;
   if (primary === undefined) {

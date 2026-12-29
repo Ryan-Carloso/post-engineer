@@ -1,4 +1,5 @@
 import { BLUESKY_VIDEO_MAX_BYTES, validateVideoForBluesky } from '@/lib/bluesky';
+import { providerMaxMediaItems } from '@/lib/contracts/providers';
 import { detectPublishMedia } from '@/lib/upload/publish-media-file';
 
 const BLUESKY_IMAGE_MAX_BYTES = 1_000_000;
@@ -32,7 +33,10 @@ export type BlueskyExtraImages =
   | { ok: false; error: string };
 
 export async function collectBlueskyExtraImages(formData: FormData, primaryIsImage: boolean): Promise<BlueskyExtraImages> {
-  const extraFiles = formData.getAll('video').filter((entry): entry is File => entry instanceof File).slice(1);
+  const extraFiles = formData
+    .getAll('video')
+    .filter((entry): entry is File => entry instanceof File)
+    .slice(1, providerMaxMediaItems('bluesky'));
   if (extraFiles.length === 0) return { ok: true, images: [] };
   if (!primaryIsImage) return { ok: false, error: 'Carousel posts accept images only' };
   const images: { file: File; mimeType: string }[] = [];

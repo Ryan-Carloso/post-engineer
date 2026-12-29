@@ -13,10 +13,42 @@ begin
       add constraint scheduled_posts_media_refs_check
       check (
         cardinality(media_refs) <= 10
-        and (cardinality(media_refs) = 0 or media_refs[1] = media_ref)
+        and (
+          (media_ref is null and cardinality(media_refs) = 0)
+          or (media_ref is not null and cardinality(media_refs) > 0 and media_refs[1] = media_ref)
+        )
       );
   end if;
 end $$;
+
+create or replace function public.reject_shared_upload_refs()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.media_kind = 'upload' and new.status in ('pending', 'ready') and cardinality(new.media_refs) > 0 then
+    if exists (
+      select 1
+      from public.scheduled_posts other
+      where other.id <> new.id
+        and other.media_kind = 'upload'
+        and other.status in ('pending', 'ready')
+        and other.media_refs && new.media_refs
+    ) then
+      raise exception using
+        errcode = 'unique_violation',
+        message = 'duplicate key value violates unique constraint "scheduled_posts_upload_media_ref_key"',
+        detail = 'A live slot already references one of these uploads.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists scheduled_posts_upload_refs_unique on public.scheduled_posts;
+create trigger scheduled_posts_upload_refs_unique
+  before insert or update of media_ref, media_refs, media_kind, status on public.scheduled_posts
+  for each row execute function public.reject_shared_upload_refs();
 create or replace function public.retry_failed_slot(
   p_slot_id uuid,
   p_user_id uuid,

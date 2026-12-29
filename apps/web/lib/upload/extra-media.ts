@@ -3,13 +3,19 @@ import 'server-only';
 import crypto from 'crypto';
 import { MAX_IMAGE_UPLOAD_BYTES, resolveStoredPublishMedia, sniffPublishMedia } from '@/lib/upload/publish-media-file';
 import { deletePublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
+import { isSocialProvider, providerMaxMediaItems } from '@/lib/contracts/providers';
+
+function maxExtraImages(provider: string): number {
+  if (!isSocialProvider(provider)) return 0;
+  return Math.max(0, providerMaxMediaItems(provider) - 1);
+}
 
 export type ExtraImageUrls = { ok: true; urls: string[] } | { ok: false; error: string };
 
-async function storedExtraUrls(formData: FormData, ownerUserId: string): Promise<ExtraImageUrls | null> {
+async function storedExtraUrls(formData: FormData, provider: string, ownerUserId: string): Promise<ExtraImageUrls | null> {
   if (formData.get('storedMediaPaths') === null && formData.get('storedMediaBuckets') === null) return null;
-  const paths = formData.getAll('storedMediaPaths');
-  const buckets = formData.getAll('storedMediaBuckets');
+  const paths = formData.getAll('storedMediaPaths').slice(0, maxExtraImages(provider));
+  const buckets = formData.getAll('storedMediaBuckets').slice(0, maxExtraImages(provider));
   if (paths.length === 0) return { ok: true, urls: [] };
   if (paths.length !== buckets.length) {
     return { ok: false, error: 'storedMediaPaths and storedMediaBuckets must be sent together' };
@@ -50,9 +56,12 @@ export async function stageExtraImageUrls(
   ownerUserId: string,
   mediaField: string,
 ): Promise<ExtraImageUrls> {
-  const stored = await storedExtraUrls(formData, ownerUserId);
+  const stored = await storedExtraUrls(formData, provider, ownerUserId);
   if (stored !== null) return stored;
-  const files = formData.getAll(mediaField).filter((entry): entry is File => entry instanceof File).slice(1);
+  const files = formData
+    .getAll(mediaField)
+    .filter((entry): entry is File => entry instanceof File)
+    .slice(1, 1 + maxExtraImages(provider));
   const urls: string[] = [];
   const paths: string[] = [];
   const fail = async (error: string): Promise<ExtraImageUrls> => {

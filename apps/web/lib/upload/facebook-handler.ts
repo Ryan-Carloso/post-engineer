@@ -223,7 +223,12 @@ export async function handleFacebookUpload(
     staged.url,
     staged.kind === 'image' && form.publishAt === null,
   );
-  if (!carousel.ok) return rejected(carousel.error);
+  if (!carousel.ok) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('facebook publish media cleanup', () => cleanupPublishMedia('facebook'));
+    }
+    return rejected(carousel.error);
+  }
   const mediaUrls = carousel.urls;
 
   const results: FacebookAccountResult[] = [];

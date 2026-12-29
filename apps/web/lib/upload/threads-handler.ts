@@ -192,7 +192,12 @@ export async function handleThreadsUpload(
   if (!staged.ok) return rejected(staged.error);
   const media = { kind: staged.kind, url: staged.url };
   const carousel = await stageCarouselUrls(formData, 'threads', ownerUserId, 'video', staged.url, staged.kind === 'image');
-  if (!carousel.ok) return rejected(carousel.error);
+  if (!carousel.ok) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
+    }
+    return rejected(carousel.error);
+  }
   const mediaUrls = carousel.urls;
 
   const supabase = createSupabaseServiceClient();

@@ -173,6 +173,21 @@ describe('handleBlueskyUpload', () => {
     expect(body.record.embed.images).toHaveLength(2);
   });
 
+  it('truncates a carousel to the bluesky cap of four images', async () => {
+    mockHappyFetch();
+    const png = (name: string): File =>
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], name, { type: 'image/png' });
+    const files = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png'].map(png);
+    const res = await handleBlueskyUpload(formData({ video: files }), USER_ID);
+    expect(res.success).toBe(true);
+    expect(savedCalls.filter((call) => call.url.includes('uploadBlob'))).toHaveLength(4);
+    const posted = savedCalls.find((call) => call.url.includes('createRecord'));
+    const body = JSON.parse(String(posted!.body)) as {
+      record: { embed: { images: unknown[] } };
+    };
+    expect(body.record.embed.images).toHaveLength(4);
+  });
+
   it('publishes: fetches owner tokens, uploads video, waits for processing and posts', async () => {
     mockHappyFetch();
     const res = await handleBlueskyUpload(formData(), USER_ID);
