@@ -73,7 +73,7 @@ function SelectField({
             className="relative flex w-full cursor-default items-center rounded-lg py-1.5 pr-2 pl-8 text-sm outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-sunken data-highlighted:text-primary"
           >
             <SelectItemIndicator className="absolute left-2 flex size-3.5 items-center justify-center">
-              {option.value === value && <Check aria-hidden className="size-4" />}
+              <Check aria-hidden className="size-4" />
             </SelectItemIndicator>
             {option.label}
           </SelectItem>
