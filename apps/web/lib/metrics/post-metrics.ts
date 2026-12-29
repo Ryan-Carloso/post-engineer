@@ -124,6 +124,13 @@ function readString(record: Record<string, unknown>, key: string): string | null
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
+function confirmedNativeId(record: Record<string, unknown>): string | null {
+  const native = record.native;
+  if (typeof native !== 'object' || native === null) return null;
+  const state = native as Record<string, unknown>;
+  return state.status === 'confirmed' ? readString(state, 'remoteId') : null;
+}
+
 const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknown>) => string | null> = {
   youtube: (record) => {
     const link = readString(record, 'videoUrl');
@@ -133,7 +140,7 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   bluesky: (record) => readString(record, 'postId'),
   linkedin: (record) => readString(record, 'postId'),
   threads: (record) => readString(record, 'postId'),
-  facebook: (record) => readString(record, 'postId'),
+  facebook: (record) => readString(record, 'postId') ?? confirmedNativeId(record),
   pinterest: (record) => readString(record, 'postId'),
   '3speak': (record) => readString(record, 'postId'),
   fanvue: (record) => readString(record, 'postId'),

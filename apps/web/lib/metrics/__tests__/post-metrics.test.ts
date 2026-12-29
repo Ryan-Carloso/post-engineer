@@ -91,6 +91,15 @@ describe('metricsTargets', () => {
     }
   });
 
+  it('reads a Facebook post the network published on its own schedule once it is confirmed', () => {
+    const native = { network: 'facebook', remoteId: 'reel-1', status: 'confirmed' };
+    const entry = { provider: 'facebook', status: 'published', accountId: '111', native };
+    expect(metricsTargets([entry]).targets).toEqual([{ provider: 'facebook', accountId: '111', externalId: 'reel-1' }]);
+    expect(metricsTargets([{ ...entry, postId: 'v1' }]).targets[0]?.externalId).toBe('v1');
+    expect(metricsTargets([{ ...entry, native: { ...native, status: 'scheduled' } }]).targets).toEqual([]);
+    expect(metricsTargets([{ ...entry, native: null }]).targets).toEqual([]);
+  });
+
   it('skips failed entries and entries without an account', () => {
     expect(
       metricsTargets([{ ...YT_ENTRY, status: 'failed' }, { ...IG_ENTRY, accountId: undefined }, null]),
