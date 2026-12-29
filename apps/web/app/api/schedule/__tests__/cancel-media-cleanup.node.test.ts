@@ -56,6 +56,7 @@ function slot(overrides: Partial<ScheduleCancelSlot>): ScheduleCancelSlot {
     slotAt: SLOT_AT,
     mediaKind: null,
     mediaRef: null,
+    mediaRefs: [],
     thumbnailUploadId: null,
     ...overrides,
   };
@@ -126,6 +127,28 @@ describe('removeCancelledMedia', () => {
     expect(imageRemove).toHaveBeenCalledTimes(1);
     expect(imageRemove).toHaveBeenCalledWith('uploads', [`scheduled-media/${USER}/a.jpg`]);
     expect(uploadStorageCalls).toEqual([[`${USER}/direct-uploads/a.mp4`], [`${USER}/direct-uploads/t.jpg`]]);
+  });
+
+  it('removes every upload of a cancelled carousel slot', async () => {
+    const { client } = fakeServiceClient([
+      { id: '00000000-0000-4000-8000-0000000000a1', user_id: USER, storage_path: `${USER}/direct-uploads/a.mp4` },
+      { id: '00000000-0000-4000-8000-0000000000a3', user_id: USER, storage_path: `${USER}/direct-uploads/c.jpg` },
+    ]);
+
+    await removeCancelledMedia(
+      client,
+      [
+        slot({
+          id: 's1',
+          mediaKind: 'upload',
+          mediaRef: '00000000-0000-4000-8000-0000000000a1',
+          mediaRefs: ['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a3'],
+        }),
+      ],
+      USER,
+    );
+
+    expect(uploadStorageCalls).toEqual([[`${USER}/direct-uploads/a.mp4`], [`${USER}/direct-uploads/c.jpg`]]);
   });
 
   it('never removes a foreign or dot-segment path, even on an image post', async () => {

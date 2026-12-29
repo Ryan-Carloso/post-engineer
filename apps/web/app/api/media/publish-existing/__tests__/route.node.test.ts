@@ -244,6 +244,10 @@ function fakeSupabase(config: FakeConfig = {}) {
       return this;
     }
 
+    contains(): this {
+      return this;
+    }
+
     neq(): this {
       this.liveUploadRead = true;
       return this;

@@ -112,6 +112,7 @@ function mockClient(
       neq: track('neq'),
       in: track('in'),
       limit: track('limit'),
+      contains: track('contains'),
       update: track('update'),
       single: vi.fn(async () => {
         const sawUpdate = calls.some((c) => c.table === 'scheduled_posts' && c.op === 'update');
@@ -200,6 +201,7 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     expect(patch).toMatchObject({
       media_kind: 'upload',
       media_ref: UPLOAD_ID,
+      media_refs: [UPLOAD_ID],
       status: 'ready',
       error: null,
       publish_attempts: 0,

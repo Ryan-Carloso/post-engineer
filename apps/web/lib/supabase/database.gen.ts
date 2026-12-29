@@ -1047,6 +1047,7 @@ export interface Database {
         description: string | null;
         media_kind: 'upload' | 'image' | 'text' | null;
         media_ref: string | null;
+        media_refs: string[];
         media_content_type: string | null;
         media_claimed_at: string | null;
         prompt_version_id: string | null;
@@ -1084,6 +1085,7 @@ export interface Database {
         description?: string | null;
         media_kind?: 'upload' | 'image' | 'text' | null;
         media_ref?: string | null;
+        media_refs?: string[];
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
@@ -1121,6 +1123,7 @@ export interface Database {
         description?: string | null;
         media_kind?: 'upload' | 'image' | 'text' | null;
         media_ref?: string | null;
+        media_refs?: string[];
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;

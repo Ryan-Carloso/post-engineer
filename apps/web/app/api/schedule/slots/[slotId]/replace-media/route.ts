@@ -42,6 +42,7 @@ function replacePatch(slot: { slot_at: string }, contentType: string, uploadId: 
   return {
     media_kind: 'upload' as const,
     media_ref: uploadId,
+    media_refs: [uploadId],
     media_content_type: contentType,
     status: 'ready' as const,
     error: null,

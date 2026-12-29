@@ -7,6 +7,7 @@ export interface ScheduleCancelSlot {
   slotAt: string;
   mediaKind: string | null;
   mediaRef: string | null;
+  mediaRefs: string[];
   thumbnailUploadId: string | null;
 }
 
@@ -26,6 +27,9 @@ export function narrowCancelSlot(value: unknown): ScheduleCancelSlot | null {
   if (mediaKind !== null && mediaKind !== undefined && typeof mediaKind !== 'string') return null;
   const mediaRef = row.media_ref;
   if (mediaRef !== null && mediaRef !== undefined && typeof mediaRef !== 'string') return null;
+  const mediaRefs = Array.isArray(row.media_refs)
+    ? row.media_refs.filter((ref): ref is string => typeof ref === 'string' && ref.length > 0)
+    : [];
   return {
     id: row.id,
     status: row.status,
@@ -33,6 +37,7 @@ export function narrowCancelSlot(value: unknown): ScheduleCancelSlot | null {
     slotAt: row.slot_at,
     mediaKind: nullableString(mediaKind),
     mediaRef: nullableString(mediaRef),
+    mediaRefs,
     thumbnailUploadId: nullableString(row.thumbnail_upload_id),
   };
 }

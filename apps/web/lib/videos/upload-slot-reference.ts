@@ -39,18 +39,26 @@ export async function assertUploadNotScheduled(
   userId: string,
   uploadId: string,
 ): Promise<void> {
-  const { data, error } = await supabase
-    .from('scheduled_posts')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('media_kind', 'upload')
-    .or(`media_ref.eq.${uploadId},media_refs.cs.{${uploadId}}`)
-    .neq('status', 'failed')
-    .limit(1);
-  if (error) {
-    throw new Error(`scheduled upload lookup failed: ${error.message}`);
+  const base = () =>
+    supabase
+      .from('scheduled_posts')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('media_kind', 'upload')
+      .neq('status', 'failed')
+      .limit(1);
+  const primary = await base().eq('media_ref', uploadId);
+  if (primary.error) {
+    throw new Error(`scheduled upload lookup failed: ${primary.error.message}`);
   }
-  if (Array.isArray(data) && data.length > 0) {
+  if (Array.isArray(primary.data) && primary.data.length > 0) {
+    throw uploadAlreadyScheduledError();
+  }
+  const inCarousel = await base().contains('media_refs', [uploadId]);
+  if (inCarousel.error) {
+    throw new Error(`scheduled upload lookup failed: ${inCarousel.error.message}`);
+  }
+  if (Array.isArray(inCarousel.data) && inCarousel.data.length > 0) {
     throw uploadAlreadyScheduledError();
   }
 }

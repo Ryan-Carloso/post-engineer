@@ -134,7 +134,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   const { data: slotData, error: slotsError } = await supabase
     .from('scheduled_posts')
-    .select('id, status, schedule_id, slot_at, media_kind, media_ref, thumbnail_upload_id')
+    .select('id, status, schedule_id, slot_at, media_kind, media_ref, media_refs, thumbnail_upload_id')
     .eq('schedule_id', scheduleId)
     .eq('user_id', user.id);
   if (slotsError) {
@@ -164,7 +164,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   const { data: remainingData, error: remainingError } = await supabase
     .from('scheduled_posts')
-    .select('id, status, media_kind, media_ref, thumbnail_upload_id')
+    .select('id, status, media_kind, media_ref, media_refs, thumbnail_upload_id')
     .eq('schedule_id', scheduleId)
     .eq('user_id', user.id);
   if (remainingError) {
