@@ -308,6 +308,22 @@ describe('3Speak cover upload across invocations', () => {
     });
   });
 
+  it('keeps the embed error body as detail when token minting fails', async () => {
+    const { fetchFn } = recordingFetch((call) => {
+      expect(call.url).toBe(TOKEN_URL);
+      return new Response('embed storage exploded', { status: 503 });
+    });
+
+    const error = await stepUpload(upload(fetchFn), undefined, VIDEO).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(ThreespeakError);
+    expect(error).toMatchObject({
+      code: 'upload_failed',
+      status: 503,
+      detail: expect.stringContaining('embed storage exploded'),
+    });
+  });
+
   it('rejects a legacy saved state without the embed token fields', () => {
     expect(parseUploadState({
       kind: 'threespeak',
