@@ -1035,6 +1035,23 @@ describe('GET personaId filter', () => {
     expect(Object.values(metadata)).not.toContain('ana');
   });
 
+  it('rejects an invalid mediaUrls without personaId classification in the warning', async () => {
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    const response = await GET(new Request('https://example.com/api/schedule/status?mediaUrls=maybe'));
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('mediaUrls must be true or false.');
+    expect(body.field).toBe('mediaUrls');
+    const warnCalls = vi.mocked(logger.warn).mock.calls;
+    const metadata = warnCalls.find((call) =>
+      String(call[0]).includes('mediaUrls must be true or false.'),
+    )?.[1] as Record<string, unknown>;
+    expect(metadata).toBeDefined();
+    expect(metadata).toMatchObject({ route: 'GET /api/schedule/status', field: 'mediaUrls' });
+    expect(metadata).not.toHaveProperty('personaIdKind');
+    expect(metadata).not.toHaveProperty('personaIdLength');
+  });
+
   it('does not warn on a valid personaId', async () => {
     const client = mockViewPostsClient([{ id: 's1', persona_id: PERSONA_ID }], ready);
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
