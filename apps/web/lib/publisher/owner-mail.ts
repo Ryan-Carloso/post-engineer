@@ -19,6 +19,7 @@ import {
   recordSuppressed,
   suppressedCauseLines,
 } from '@/lib/publisher/owner-mail-caps';
+import { unmutedFailures, unmutedSuppressedKeys } from '@/lib/publisher/muted-failures';
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const USER_AGENT = 'post-engineer/owner-alert';
@@ -290,11 +291,16 @@ async function claimCauses(
   return { allowed, suppressed, causeClaims };
 }
 
+function stillFailingSection(lines: string[]): string[] {
+  return lines.length === 0 ? [] : ['Also still failing (not emailed again):', ...lines];
+}
+
 async function cappedNotify(mail: CappedMail, deps?: OwnerMailDeps): Promise<void> {
   const settings = configured(deps);
   if (settings === null) return;
   const db = deps?.supabase ?? createDefaultDb();
-  const failures = dedupFailures(mail.failures);
+  const failures = await unmutedFailures(db, mail.userId, dedupFailures(mail.failures));
+  if (mail.failures.length > 0 && failures.length === 0) return;
   const actionable = failures.length === 0 || failures.some(isActionableFailure);
   let budgetKey: string | null = null;
   if (!actionable) {
@@ -317,8 +323,8 @@ async function cappedNotify(mail: CappedMail, deps?: OwnerMailDeps): Promise<voi
   }
   const oldSuppressedKeys = await listSuppressed(db, mail.userId);
   const names = failures.length > 0 ? await lookupAccountNames(db, mail.userId) : new Map<string, string>();
-  const stillFailing = suppressedCauseLines(oldSuppressedKeys, suppressed, allowed, names);
-  const section = stillFailing.length === 0 ? [] : ['Also still failing (not emailed again):', ...stillFailing];
+  const shownKeys = await unmutedSuppressedKeys(db, mail.userId, oldSuppressedKeys);
+  const section = stillFailingSection(suppressedCauseLines(shownKeys, suppressed, allowed, names));
   const { html, text } = render(mail.subject, mail.bits(allowed, names, section), mail.links);
   let status: DeliveryStatus;
   try {

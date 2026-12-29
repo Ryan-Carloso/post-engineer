@@ -31,6 +31,7 @@ interface Backend {
   personasOk: boolean;
   retryOk: boolean;
   truncated: boolean;
+  mutes: unknown[];
   held: boolean;
 }
 
@@ -66,7 +67,7 @@ function answer(url: string, method: string): { ok: boolean; body: unknown } {
   if (method === 'POST') return { ok: backend.retryOk, body: backend.retryOk ? { success: true, status: 'ready' } : { success: false } };
   if (url.startsWith('/api/schedule/status?from=')) {
     const slots = inRange(url).map((slot) => ({ ...slot, schedule: embeddedSchedule(slot.schedule_id) }));
-    return { ok: backend.rangeOk, body: { success: backend.rangeOk, slots, truncated: backend.truncated } };
+    return { ok: backend.rangeOk, body: { success: backend.rangeOk, slots, truncated: backend.truncated, mutes: backend.mutes } };
   }
   if (url.startsWith('/api/schedule/status')) return { ok: true, body: { success: true, upcoming: [], recent: [], hasAnyPost: backend.hasAnyPost } };
   if (url === '/api/comment-notices') return { ok: true, body: { success: true, notices: [] } };
@@ -121,6 +122,7 @@ beforeEach(() => {
     personasOk: true,
     retryOk: true,
     truncated: false,
+    mutes: [],
     held: false,
   };
   vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
@@ -188,12 +190,36 @@ describe('7 days', () => {
     expect(screen.getByTestId('week-post-reason')).toHaveTextContent(/limite de envios/);
   });
 
-  it('shows a network failure on a post that is still publishing', async () => {
+  it('shows a post that retries on its own as a quiet status, not as an error', async () => {
     backend.slots = [row('moving', { status: 'publishing', slot_at: at(0, 8), providerFailures: [{ ...FAILURE, status: 'retrying', code: 'upload_limit', requiresUser: false }] })];
     show();
     await openWeek();
-    expect(screen.getByTestId('week-post')).toHaveTextContent('Publicando');
-    expect(screen.getByTestId('week-post-reason')).toHaveTextContent(/limite de envios/);
+    expect(screen.getByTestId('week-post')).toHaveTextContent('Tentando de novo sozinho');
+    expect(screen.queryByTestId('week-post-reason')).not.toBeInTheDocument();
+  });
+
+  it('shows a post that failed on a muted cause without alarm, on the week and on the month', async () => {
+    backend.mutes = [{ provider: FAILURE.provider, accountId: FAILURE.accountId, code: 'upload_limit', accountName: null }];
+    backend.slots = [row('muted', { status: 'failed', slot_at: at(0, 8), providerFailures: [{ ...FAILURE, code: 'upload_limit', requiresUser: true }] })];
+    show();
+    await openWeek();
+    expect(screen.queryByTestId('week-post-reason')).not.toBeInTheDocument();
+    expect(screen.getByTestId('week-post')).toHaveTextContent('Falhou');
+    fireEvent.click(screen.getByRole('tab', { name: 'Mês' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Mês' }));
+    await waitFor(() => expect(document.querySelector('[data-posts-calendar-month]')).not.toBeNull());
+    expect(screen.queryByText(/falhou/)).not.toBeInTheDocument();
+  });
+
+  it('keeps showing the failure that needs the owner next to one that retries', async () => {
+    backend.slots = [row('mixed', { status: 'publishing', slot_at: at(0, 8), providerFailures: [
+      { ...FAILURE, status: 'retrying', code: 'upload_limit', requiresUser: false },
+      { ...FAILURE, provider: 'bluesky', code: 'content_rejected', requiresUser: true },
+    ] })];
+    show();
+    await openWeek();
+    expect(screen.getByTestId('week-post-reason')).toHaveTextContent(/Bluesky recusou/);
+    expect(screen.getByTestId('week-post-reason')).not.toHaveTextContent(/limite de envios/);
   });
 
   it('shows the account notice on a post that is still publishing', async () => {

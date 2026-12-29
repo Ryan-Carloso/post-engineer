@@ -59,6 +59,7 @@ export const RATE_LIMITS = {
   slotWrite: { name: 'slot-write', limit: 30, windowMs: 60_000 },
   slotRetry: { name: 'slot-retry', limit: 10, windowMs: 60_000 },
   attentionDismissBatch: { name: 'attention-dismiss-batch', limit: 30, windowMs: 60_000 },
+  attentionMute: { name: 'attention-mute', limit: 30, windowMs: 60_000 },
   commentNotices: { name: 'comment-notices', limit: 60, windowMs: 60_000 },
   commentNoticeSeen: { name: 'comment-notice-seen', limit: 60, windowMs: 60_000 },
   oauthAuthorize: { name: 'oauth-authorize', limit: 30, windowMs: 60_000 },

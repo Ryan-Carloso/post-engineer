@@ -158,6 +158,9 @@
     "POST /api/comment-notices/seen": {
       "kind": "web-session-only"
     },
+    "POST /api/schedule/attention/mute": {
+      "kind": "web-session-only"
+    },
     "POST /api/schedule/attention/dismiss-batch": {
       "kind": "web-session-only"
     },

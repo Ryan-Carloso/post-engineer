@@ -9,7 +9,9 @@ import { isSocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import { SpinnerIcon } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import type { AttentionCause } from '@/lib/attention-mutes';
 import { failureCopy, visibleFailures } from './[id]/post-failure-notice';
+import { ownerSlot } from './home-days';
 import { PersonaMark } from './persona-mark';
 import { formatTime } from './post-card';
 import type { PostJoins } from './post-joins';
@@ -38,8 +40,12 @@ function SlotReason({ slot }: { slot: ScheduledSlot }) {
   );
 }
 
-function SlotProgress({ slot }: { slot: ScheduledSlot }) {
+function SlotProgress({ slot, owned }: { slot: ScheduledSlot; owned: boolean }) {
   const { t } = useI18n();
+  if (!owned && calendarGroupOf(slot.status) === 'failed') return <span className="text-xs text-muted-text">{t('posts.groupFailed')}</span>;
+  if (slot.status === 'publishing' && slot.providerFailures?.some((failure) => failure.status === 'retrying') === true) {
+    return <span className="text-xs text-muted-text">{t('home.notificationsRetrying')}</span>;
+  }
   if (slot.status === 'published') {
     return <span role="img" aria-label={t('posts.groupPublished')} className="text-success"><Check aria-hidden className="size-4" /></span>;
   }
@@ -50,12 +56,13 @@ function SlotProgress({ slot }: { slot: ScheduledSlot }) {
   return null;
 }
 
-export function WeekPostCard({ slot, joins }: { slot: ScheduledSlot; joins: PostJoins }) {
+export function WeekPostCard({ slot, joins, mutes }: { slot: ScheduledSlot; joins: PostJoins; mutes: readonly AttentionCause[] }) {
   const { t, locale } = useI18n();
   const persona = slotPersona(slot, joins, { none: t('posts.noPersona'), removed: t('posts.personaFallback') });
   const schedule = slot.schedule;
   const providers = schedule === undefined || schedule === null ? [] : schedule.providers.filter(isSocialProvider);
-  const failed = calendarGroupOf(slot.status) === 'failed';
+  const owned = ownerSlot(slot, mutes);
+  const failed = owned !== null && calendarGroupOf(slot.status) === 'failed';
   const title = slot.title ?? t('posts.unknownTitle');
   return (
     <Link
@@ -82,13 +89,13 @@ export function WeekPostCard({ slot, joins }: { slot: ScheduledSlot; joins: Post
           </span>
         </span>
         <span title={title} className="line-clamp-2 text-sm leading-snug wrap-break-word text-ink-soft">{title}</span>
-        <SlotReason slot={slot} />
+        {owned !== null && <SlotReason slot={owned} />}
         <span className="flex min-h-4 flex-wrap items-center justify-between gap-1">
           <span className="flex items-center gap-1.5 [&_svg]:size-3.5">
             {providers.slice(0, MAX_ICONS).map((provider) => <ProviderIcon key={provider} provider={provider} />)}
             {providers.length > MAX_ICONS && <span className="text-xs text-muted-text tabular-nums">+{providers.length - MAX_ICONS}</span>}
           </span>
-          <SlotProgress slot={slot} />
+          <SlotProgress slot={slot} owned={owned !== null} />
         </span>
       </Card>
     </Link>

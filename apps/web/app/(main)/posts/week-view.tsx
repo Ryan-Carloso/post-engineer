@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import type { ScheduledSlot } from '@/lib/api';
+import type { AttentionCause } from '@/lib/attention-mutes';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import { INTL_TAG, type CalendarDay } from './calendar-days';
-import { needsAttention } from './home-days';
+import { ownerSlot } from './home-days';
 import type { PostJoins } from './post-joins';
 import { WeekPostCard } from './week-post-card';
 
@@ -15,6 +16,7 @@ export interface WeekViewProps {
   days: CalendarDay[];
   slotsByDay: ReadonlyMap<string, ScheduledSlot[]>;
   joins: PostJoins;
+  mutes: readonly AttentionCause[];
   todayKey: string;
   ready: boolean;
   foldPublished: boolean;
@@ -38,10 +40,10 @@ function useDayCount(ready: boolean): (count: number) => string {
   };
 }
 
-function DayPostList({ slots, joins, fold }: { slots: ScheduledSlot[]; joins: PostJoins; fold: boolean }) {
+function DayPostList({ slots, joins, mutes, fold }: { slots: ScheduledSlot[]; joins: PostJoins; mutes: readonly AttentionCause[]; fold: boolean }) {
   const { t } = useI18n();
   const [unfolded, setUnfolded] = useState(false);
-  const published = fold && !unfolded ? slots.filter((slot) => slot.status === 'published' && !needsAttention(slot)) : [];
+  const published = fold && !unfolded ? slots.filter((slot) => slot.status === 'published' && ownerSlot(slot, mutes) === null) : [];
   const shown = slots.filter((slot) => !published.includes(slot));
   return (
     <>
@@ -51,12 +53,12 @@ function DayPostList({ slots, joins, fold }: { slots: ScheduledSlot[]; joins: Po
           {published.length === 1 ? t('home.alreadyPublishedOne') : t('home.alreadyPublishedMany', { count: published.length })}
         </Button>
       )}
-      {shown.map((slot) => <WeekPostCard key={slot.id} slot={slot} joins={joins} />)}
+      {shown.map((slot) => <WeekPostCard key={slot.id} slot={slot} joins={joins} mutes={mutes} />)}
     </>
   );
 }
 
-export function WeekColumns({ days, slotsByDay, joins, todayKey, ready, foldPublished }: WeekViewProps) {
+export function WeekColumns({ days, slotsByDay, joins, mutes, todayKey, ready, foldPublished }: WeekViewProps) {
   const { t, locale } = useI18n();
   const dayCount = useDayCount(ready);
   const weekday = new Intl.DateTimeFormat(INTL_TAG[locale], { weekday: 'short' });
@@ -78,7 +80,7 @@ export function WeekColumns({ days, slotsByDay, joins, todayKey, ready, foldPubl
                   <span className="block truncate text-xs font-medium text-muted-text">{dayCount(slots.length)}</span>
                 </span>
               </h3>
-              <DayPostList slots={slots} joins={joins} fold={foldPublished && today} />
+              <DayPostList slots={slots} joins={joins} mutes={mutes} fold={foldPublished && today} />
             </section>
           );
         })}
@@ -87,7 +89,7 @@ export function WeekColumns({ days, slotsByDay, joins, todayKey, ready, foldPubl
   );
 }
 
-export function WeekDayPicker({ days, slotsByDay, joins, todayKey, ready, foldPublished }: WeekViewProps) {
+export function WeekDayPicker({ days, slotsByDay, joins, mutes, todayKey, ready, foldPublished }: WeekViewProps) {
   const { locale } = useI18n();
   const dayCount = useDayCount(ready);
   const [pickedKey, setPickedKey] = useState<string | null>(null);
@@ -127,7 +129,7 @@ export function WeekDayPicker({ days, slotsByDay, joins, todayKey, ready, foldPu
           <span>{capitalized(fullDate.format(selected.date))}</span>
           <span className="shrink-0 text-sm font-medium text-muted-text">{dayCount(slots.length)}</span>
         </h3>
-        <DayPostList key={selected.key} slots={slots} joins={joins} fold={foldPublished && selected.key === todayKey} />
+        <DayPostList key={selected.key} slots={slots} joins={joins} mutes={mutes} fold={foldPublished && selected.key === todayKey} />
       </section>
     </div>
   );

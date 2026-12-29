@@ -1141,7 +1141,7 @@ describe('GET range mode', () => {
     youtube_account_ids: ['yt-1'],
   };
 
-  function mockRangeClient(rows: unknown[], error: unknown = null, schedulesError: unknown = null, dismissalsResult: { data: unknown; error: unknown } = { data: [], error: null }) {
+  function mockRangeClient(rows: unknown[], error: unknown = null, schedulesError: unknown = null, dismissalsResult: { data: unknown; error: unknown } = { data: [], error: null }, mutesResult: { data: unknown; error: unknown } = { data: [], error: null }) {
     const scheduleIdReads: string[][] = [];
     const schedulesChain = {
       select: vi.fn().mockReturnThis(),
@@ -1174,12 +1174,14 @@ describe('GET range mode', () => {
       then: (resolve: (value: unknown) => void) =>
         resolve({ data: [{ provider_account_id: 'yt-1', account_name: 'Channel One' }], error: null }),
     };
+    const mutesChain = { select: vi.fn().mockReturnThis(), eq: vi.fn(async () => mutesResult) };
     const from = vi.fn((table: string) => {
       if (table === 'schedules') return schedulesChain;
       if (table === 'slot_attention_dismissals') return dismissalsChain;
+      if (table === 'attention_mutes') return mutesChain;
       return chain;
     });
-    return { from, chain, schedulesChain, dismissalsChain, scheduleIdReads };
+    return { from, chain, schedulesChain, dismissalsChain, mutesChain, scheduleIdReads };
   }
 
   beforeEach(() => {
@@ -1276,6 +1278,19 @@ describe('GET range mode', () => {
     expect(body.dismissals).toEqual([{ slotId: 'a', provider: 'youtube', accountId: 'yt-1', code: 'upload_limit' }]);
     expect(client.dismissalsChain.eq).toHaveBeenCalledWith('user_id', USER_ID);
     expect(client.dismissalsChain.in).toHaveBeenCalledWith('slot_id', ['a']);
+  });
+
+  it('serves the owner mutes, also when the range has no slots, and none when the read fails', async () => {
+    const mute = { provider: 'youtube', account_id: 'yt-9', code: 'upload_limit' };
+    const client = mockRangeClient([], null, null, undefined, { data: [mute], error: null });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+    const body = await (await GET(new Request(url))).json();
+    expect(body.mutes).toEqual([{ provider: 'youtube', accountId: 'yt-9', code: 'upload_limit', accountName: null }]);
+    expect(client.mutesChain.eq).toHaveBeenCalledWith('user_id', USER_ID);
+
+    const failing = mockRangeClient([], null, null, undefined, { data: null, error: { message: 'boom' } });
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(failing as never);
+    expect((await (await GET(new Request(url))).json()).mutes).toEqual([]);
   });
 
   it('answers empty dismissals when the dismissals read fails or returns nothing', async () => {

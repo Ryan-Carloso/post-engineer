@@ -100,6 +100,26 @@ describe('fetchScheduleRange', () => {
   });
 });
 
+describe('fetchScheduleRange mutes', () => {
+  it('keeps well-formed mutes and drops the rest', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, {
+      success: true,
+      slots: [],
+      mutes: [
+        { provider: '3speak', accountId: 'hive-1', code: 'rc_quota', accountName: 'hive-1' },
+        { provider: 'youtube', accountId: 'yt-1', code: 'upload_limit' },
+        { provider: 'youtube', accountId: 'yt-1', code: 'token_expired' },
+        { provider: 'youtube', code: 'upload_limit' },
+        null,
+      ],
+    })));
+    expect((await fetchScheduleRange('a', 'b')).mutes).toEqual([
+      { provider: '3speak', accountId: 'hive-1', code: 'rc_quota', accountName: 'hive-1' },
+      { provider: 'youtube', accountId: 'yt-1', code: 'upload_limit', accountName: null },
+    ]);
+  });
+});
+
 describe('RANGE_MAX_SLOTS sync', () => {
   it('matches the shared contract constant', () => {
     const root = findRepoRoot(import.meta.url);
@@ -133,7 +153,7 @@ describe('scheduleRangeQueryOptions', () => {
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(30_000);
     const refetchInterval = options.refetchInterval as (query: { state: { data: ScheduleRange | undefined } }) => number | false;
-    expect(refetchInterval({ state: { data: { slots: [], truncated: false, dismissals: [] } } })).toBe(false);
+    expect(refetchInterval({ state: { data: { slots: [], truncated: false, dismissals: [], mutes: [] } } })).toBe(false);
     expect(refetchInterval({
       state: {
         data: {
@@ -147,7 +167,7 @@ describe('scheduleRangeQueryOptions', () => {
             },
           ],
           truncated: false,
-          dismissals: [],
+          dismissals: [], mutes: [],
         },
       },
     })).toBe(MAX_TIMER_DELAY_MS);

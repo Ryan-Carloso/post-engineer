@@ -6,11 +6,13 @@ import { useState, type ReactNode } from 'react';
 const hooks = vi.hoisted(() => ({
   retry: { isPending: false, isError: false, variables: undefined as unknown, mutate: vi.fn() },
   dismiss: { isPending: false, isError: false, variables: undefined as unknown, mutate: vi.fn() },
+  mute: { isError: false, variables: undefined as unknown, mutate: vi.fn() },
   seen: { isPending: false, isError: false, variables: undefined as unknown, mutate: vi.fn() },
 }));
 
 vi.mock('@/lib/api-slot-retry', () => ({ useRetrySlotMutation: () => hooks.retry }));
 vi.mock('@/lib/api-attention-dismiss', () => ({ useDismissAttentionMutation: () => hooks.dismiss }));
+vi.mock('@/lib/api-attention-mute', () => ({ useMuteAttentionMutation: () => hooks.mute }));
 vi.mock('@/lib/api-comment-notices', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api-comment-notices')>();
   return { ...actual, useCommentSeenMutation: () => hooks.seen };
@@ -75,6 +77,8 @@ beforeEach(() => {
   hooks.dismiss.isPending = false;
   hooks.dismiss.isError = false;
   hooks.dismiss.variables = undefined;
+  hooks.mute.isError = false;
+  hooks.mute.variables = undefined;
   hooks.seen.isPending = false;
   hooks.seen.isError = false;
   hooks.seen.variables = undefined;
@@ -110,7 +114,7 @@ describe('NotificationsBell comments section', () => {
     expect(section.getAllByTestId('comment-notice')).toHaveLength(2);
     expect(section.getAllByRole('link', { name: /home.commentsOpen/ })[0]).toHaveAttribute('href', 'https://www.youtube.com/watch?v=a');
     expect(section.getAllByRole('link', { name: /home.commentsOpen/ })[1]).toHaveAttribute('href', 'https://bsky.app/profile/x/post/b');
-    expect(panel.queryByTestId('notifications-problems')).not.toBeInTheDocument();
+    expect(panel.queryByTestId('notifications-needs-user')).not.toBeInTheDocument();
   });
 
   it('marks a notice as seen with its per-notice action', () => {
@@ -131,9 +135,9 @@ describe('NotificationsBell comments section', () => {
 
   it('groups problems and comments in one panel', () => {
     const panel = show([slot({ providerFailures: [ytFailure] })], [notice('a')]);
-    expect(panel.getByTestId('notifications-problems')).toBeInTheDocument();
+    expect(panel.getByTestId('notifications-needs-user')).toBeInTheDocument();
     expect(panel.getByTestId('notifications-comments')).toBeInTheDocument();
-    expect(panel.getByText('home.notificationsProblems')).toBeInTheDocument();
+    expect(panel.getByText('home.notificationsNeedsUser')).toBeInTheDocument();
   });
 });
 
@@ -291,5 +295,84 @@ describe('NotificationsBell row state', () => {
       }),
     ]);
     expect(panel.getByText('+1')).toBeInTheDocument();
+  });
+});
+
+describe('NotificationsBell mutes', () => {
+  const cause = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota' as const };
+  const rcFailure = { ...cause, status: 'retrying' as const, requiresUser: false, notice: '' };
+  const showMuted = (slots: ScheduledSlot[] = []) => {
+    render(
+      <NotificationsBell slots={slots} joins={joins} notices={[]} mutes={[{ ...cause, accountName: 'projeto' }]} open onOpenChange={vi.fn()} />,
+    );
+    return within(screen.getByTestId('notifications-panel'));
+  };
+
+  it('mutes the cause only when the owner clicks', () => {
+    const panel = show([slot({ status: 'publishing', providerFailures: [rcFailure] })]);
+    expect(hooks.mute.mutate).not.toHaveBeenCalled();
+    fireEvent.click(panel.getByTestId('attention-mute'));
+    expect(hooks.mute.mutate).toHaveBeenCalledWith({ cause, muted: true });
+  });
+
+  it('offers no mute for a failure that needs the owner', () => {
+    const panel = show([slot({ providerFailures: [{ ...rcFailure, code: 'token_expired', status: 'failed' }] })]);
+    expect(panel.queryByTestId('attention-mute')).not.toBeInTheDocument();
+  });
+
+  it('lists muted alerts without counting them and turns one back on', () => {
+    const panel = showMuted();
+    expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
+    expect(panel.getByText('projeto')).toBeInTheDocument();
+    fireEvent.click(panel.getByRole('button', { name: /home.unmute/ }));
+    expect(hooks.mute.mutate).toHaveBeenCalledWith({ cause, muted: false });
+  });
+
+  it('shows the error where the change failed', () => {
+    hooks.mute.isError = true;
+    hooks.mute.variables = { cause, muted: true };
+    expect(show([slot({ status: 'publishing', providerFailures: [rcFailure] })]).getByText('home.muteError')).toBeInTheDocument();
+  });
+
+  it('shows the error on the muted alert that could not be turned back on', () => {
+    hooks.mute.isError = true;
+    hooks.mute.variables = { cause, muted: false };
+    expect(showMuted().getByText('home.muteError')).toBeInTheDocument();
+  });
+});
+
+describe('NotificationsBell groups', () => {
+  const waiting = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota', status: 'retrying' as const, requiresUser: false, notice: '' };
+
+  it('splits what needs the owner from what retries on its own, and counts only the first', () => {
+    const panel = show([
+      slot({ id: 's1', title: 'Failed', providerFailures: [ytFailure] }),
+      slot({ id: 's2', title: 'Waiting', status: 'publishing', providerFailures: [waiting] }),
+      slot({ id: 's3', title: 'Both', status: 'publishing', providerFailures: [waiting, ytFailure] }),
+    ]);
+    const needsUser = within(panel.getByTestId('notifications-needs-user'));
+    const retrying = within(panel.getByTestId('notifications-retrying'));
+    expect(needsUser.getAllByTestId('attention-row')).toHaveLength(2);
+    expect(retrying.getAllByTestId('attention-row')).toHaveLength(1);
+    expect(retrying.getByText('Waiting')).toBeInTheDocument();
+    expect(screen.getByTestId('notifications-badge')).toHaveTextContent('2');
+  });
+
+  it('shows no badge and no empty text when everything retries on its own', () => {
+    const panel = show([slot({ status: 'publishing', providerFailures: [waiting] })]);
+    expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
+    expect(panel.queryByText('home.notificationsEmpty')).not.toBeInTheDocument();
+    expect(panel.queryByTestId('notifications-needs-user')).not.toBeInTheDocument();
+  });
+
+  it('selects and dismisses inside one group only', () => {
+    const panel = show([slot({ id: 's1', providerFailures: [ytFailure] }), slot({ id: 's2', status: 'publishing', providerFailures: [waiting] })]);
+    const retrying = within(panel.getByTestId('notifications-retrying'));
+    fireEvent.click(retrying.getByTestId('notifications-select-all'));
+    fireEvent.click(retrying.getByTestId('notifications-bulk-dismiss'));
+    expect(hooks.dismiss.mutate).toHaveBeenCalledWith(
+      [{ slotId: 's2', provider: '3speak', accountId: 'hive-1', code: 'rc_quota' }],
+      { onSuccess: expect.any(Function) },
+    );
   });
 });

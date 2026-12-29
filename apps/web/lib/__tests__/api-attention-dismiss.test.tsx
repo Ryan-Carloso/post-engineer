@@ -29,7 +29,7 @@ function setup(clientDefaults = true) {
 const RANGE_KEY = ['schedule-range', 'home-test', 'from', 'to', true] as const;
 
 function seedRange(client: QueryClient): void {
-  const range: ScheduleRange = { slots: [], truncated: false, dismissals: [] };
+  const range: ScheduleRange = { slots: [], truncated: false, dismissals: [], mutes: [] };
   client.setQueryData(RANGE_KEY, range);
 }
 

@@ -1,5 +1,6 @@
 import type { AttentionDismissal, ScheduledSlot } from '@/lib/api';
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
+import { attentionCauseKey, type AttentionCause } from '@/lib/attention-mutes';
 import { dayKey } from './calendar-days';
 import { visibleFailures } from './[id]/post-failure-notice';
 import { calendarGroupOf } from './status';
@@ -28,24 +29,28 @@ export function homeRange(now: Date): HomeRange {
   };
 }
 
-interface AttentionLeg {
+interface LegCause {
   provider: string;
   accountId: string;
   code: string;
 }
 
-function legKey(leg: AttentionLeg): string {
+interface AttentionLeg extends LegCause {
+  retrying: boolean;
+}
+
+function legKey(leg: LegCause): string {
   return `${leg.provider}:${leg.accountId}:${leg.code}`;
 }
 
-function slotLegs(slot: ScheduledSlot): AttentionLeg[] {
+export function slotLegs(slot: ScheduledSlot): AttentionLeg[] {
   const legs = new Map<string, AttentionLeg>();
   for (const failure of visibleFailures(slot.providerFailures, slot.userNotices)) {
-    legs.set(legKey(failure), { provider: failure.provider, accountId: failure.accountId, code: failure.code });
+    legs.set(legKey(failure), { provider: failure.provider, accountId: failure.accountId, code: failure.code, retrying: failure.status === 'retrying' });
   }
   if (slot.userNotices !== undefined) {
     for (const notice of slot.userNotices) {
-      legs.set(legKey(notice), { provider: notice.provider, accountId: notice.accountId, code: notice.code });
+      legs.set(legKey(notice), { provider: notice.provider, accountId: notice.accountId, code: notice.code, retrying: false });
     }
   }
   return [...legs.values()];
@@ -84,7 +89,7 @@ function legCoveredBy(slot: ScheduledSlot, leg: AttentionLeg, all: readonly Sche
   return false;
 }
 
-function isDismissed(slot: ScheduledSlot, leg: AttentionLeg, dismissals: readonly AttentionDismissal[]): boolean {
+function isDismissed(slot: ScheduledSlot, leg: LegCause, dismissals: readonly AttentionDismissal[]): boolean {
   return dismissals.some(
     (dismissal) =>
       dismissal.slotId === slot.id &&
@@ -94,21 +99,29 @@ function isDismissed(slot: ScheduledSlot, leg: AttentionLeg, dismissals: readonl
   );
 }
 
+function isMuted(leg: AttentionLeg, mutes: readonly AttentionCause[]): boolean {
+  return mutes.some((mute) => attentionCauseKey(mute) === legKey(leg));
+}
+
 function openLegs(
   slot: ScheduledSlot,
   all: readonly ScheduledSlot[],
   dismissals: readonly AttentionDismissal[] = [],
+  mutes: readonly AttentionCause[] = [],
 ): AttentionLeg[] {
-  return slotLegs(slot).filter((leg) => !isDismissed(slot, leg, dismissals) && !legCoveredBy(slot, leg, all));
+  return slotLegs(slot).filter(
+    (leg) => !isDismissed(slot, leg, dismissals) && !isMuted(leg, mutes) && !legCoveredBy(slot, leg, all),
+  );
 }
 
 export function needsAttention(
   slot: ScheduledSlot,
   all: readonly ScheduledSlot[] = [],
   dismissals: readonly AttentionDismissal[] = [],
+  mutes: readonly AttentionCause[] = [],
 ): boolean {
   const legs = slotLegs(slot);
-  if (legs.length > 0) return openLegs(slot, all, dismissals).length > 0;
+  if (legs.length > 0) return openLegs(slot, all, dismissals, mutes).length > 0;
   if (calendarGroupOf(slot.status) !== 'failed') return false;
   return !isDismissed(slot, SLOT_DISMISSAL, dismissals);
 }
@@ -125,18 +138,32 @@ function withoutLegs(slot: ScheduledSlot, open: readonly AttentionLeg[]): Schedu
   return next;
 }
 
+export function ownerSlot(slot: ScheduledSlot, mutes: readonly AttentionCause[] = []): ScheduledSlot | null {
+  const legs = slotLegs(slot);
+  if (legs.length === 0) return calendarGroupOf(slot.status) === 'failed' ? slot : null;
+  const owned = legs.filter((leg) => !leg.retrying && !isMuted(leg, mutes));
+  return owned.length === 0 ? null : withoutLegs(slot, owned);
+}
+
+export type AttentionKind = 'needsUser' | 'retrying';
+
+export function attentionKind(slot: ScheduledSlot): AttentionKind {
+  return ownerSlot(slot) === null ? 'retrying' : 'needsUser';
+}
+
 export function attentionSlots(
   slots: readonly ScheduledSlot[],
   now: Date,
   dismissals: readonly AttentionDismissal[] = [],
+  mutes: readonly AttentionCause[] = [],
 ): ScheduledSlot[] {
   const from = startOfDay(now, -ATTENTION_DAYS).getTime();
   const result: ScheduledSlot[] = [];
   for (const slot of slots) {
     if (new Date(slot.slotAt).getTime() < from) continue;
-    if (!needsAttention(slot, slots, dismissals)) continue;
+    if (!needsAttention(slot, slots, dismissals, mutes)) continue;
     const legs = slotLegs(slot);
-    result.push(legs.length === 0 ? slot : withoutLegs(slot, openLegs(slot, slots, dismissals)));
+    result.push(legs.length === 0 ? slot : withoutLegs(slot, openLegs(slot, slots, dismissals, mutes)));
   }
   return result.sort((a, b) => b.slotAt.localeCompare(a.slotAt));
 }

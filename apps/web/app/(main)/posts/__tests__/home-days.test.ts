@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduledSlot } from '@/lib/api';
-import { attentionSlots, homeRange, needsAttention } from '../home-days';
+import { attentionSlots, homeRange, needsAttention, ownerSlot } from '../home-days';
 
 const NOW = new Date(2030, 5, 15, 12, 0);
 
@@ -328,5 +328,62 @@ describe('attentionSlots coverage edges', () => {
     const boundary = slot('boundary', { status: 'failed', slotAt: new Date(2030, 5, 8).toISOString() });
     const before = slot('before', { status: 'failed', slotAt: new Date(2030, 5, 7, 23, 59).toISOString() });
     expect(ids(attentionSlots([boundary, before], NOW))).toEqual(['boundary']);
+  });
+});
+
+describe('attentionSlots mutes', () => {
+  const rcFailure = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota', status: 'retrying' as const, requiresUser: false, notice: '' };
+  const rcMute = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota' as const };
+  const waiting = (id: string, overrides: Partial<ScheduledSlot> = {}) =>
+    slot(id, { status: 'publishing', slotAt: at(-1), providerFailures: [rcFailure], ...overrides });
+
+  it('hides the muted cause on every post of that account', () => {
+    expect(ids(attentionSlots([waiting('a'), waiting('b')], NOW))).toHaveLength(2);
+    expect(attentionSlots([waiting('a'), waiting('b')], NOW, [], [rcMute])).toEqual([]);
+  });
+
+  it('keeps the same cause on another account', () => {
+    const other = waiting('other', { providerFailures: [{ ...rcFailure, accountId: 'hive-2' }] });
+    expect(ids(attentionSlots([other], NOW, [], [rcMute]))).toEqual(['other']);
+  });
+
+  it('keeps a different failure of the muted account and drops only the muted leg', () => {
+    const tokenFailure = { ...rcFailure, code: 'token_expired', status: 'failed' as const, requiresUser: true };
+    const [shown] = attentionSlots([waiting('a', { providerFailures: [rcFailure, tokenFailure] })], NOW, [], [rcMute]);
+    expect(shown?.providerFailures).toEqual([tokenFailure]);
+  });
+
+  it('stays muted when the post fails for good on that cause', () => {
+    const final = slot('final', {
+      status: 'failed',
+      slotAt: at(-1),
+      providerFailures: [ytFailure],
+      userNotices: [{ provider: 'youtube', accountId: 'a', code: 'upload_limit' as never, requiresUser: true, notice: '' }],
+    });
+    expect(attentionSlots([final], NOW, [], [{ provider: 'youtube', accountId: 'a', code: 'upload_limit' }])).toEqual([]);
+  });
+});
+
+describe('ownerSlot', () => {
+  const retrying = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota', status: 'retrying' as const, requiresUser: false, notice: '' };
+  const mute = { provider: 'youtube', accountId: 'a', code: 'upload_limit' as const };
+
+  it('leaves out a post whose only failures retry on their own', () => {
+    expect(ownerSlot(slot('a', { status: 'publishing', providerFailures: [retrying] }))).toBeNull();
+  });
+
+  it('leaves out a post that failed for good on a muted cause', () => {
+    const failed = slot('a', { status: 'failed', providerFailures: [ytFailure] });
+    expect(ownerSlot(failed)).not.toBeNull();
+    expect(ownerSlot(failed, [mute])).toBeNull();
+  });
+
+  it('keeps only the failure that needs the owner', () => {
+    expect(ownerSlot(slot('a', { status: 'publishing', providerFailures: [retrying, ytFailure] }))?.providerFailures).toEqual([ytFailure]);
+  });
+
+  it('keeps a failed post without a reason and leaves out a healthy one', () => {
+    expect(ownerSlot(slot('a', { status: 'failed' }))).not.toBeNull();
+    expect(ownerSlot(slot('a', { status: 'published' }))).toBeNull();
   });
 });
