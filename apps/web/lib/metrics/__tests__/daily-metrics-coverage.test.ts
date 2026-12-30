@@ -39,9 +39,8 @@ describe('provider daily metrics coverage', () => {
     );
     expect(DAILY_METRICS_COUNTER_PROVIDERS).toEqual(declared);
     expect(DAILY_METRICS_COUNTER_PROVIDERS).toEqual([
-      ...SOCIAL_PROVIDERS.filter((provider) => (
-        !['fanvue', 'telegram', 'ghost', 'wordpress', 'hashnode'].includes(provider)
-      )),
+      'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'tumblr',
+      'blogger', 'mastodon', 'devto',
     ]);
   });
 
