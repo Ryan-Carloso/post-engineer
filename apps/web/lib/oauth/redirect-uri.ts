@@ -26,3 +26,14 @@ export function clientRedirectUrl(
   }
   return url;
 }
+
+export interface RedirectDestination {
+  host: string;
+  isLocal: boolean;
+}
+
+export function redirectDestination(value: string): RedirectDestination | null {
+  if (!redirectUriAllowed(value)) return null;
+  const url = new URL(value);
+  return { host: url.host, isLocal: isLocalHostname(url.hostname) };
+}
