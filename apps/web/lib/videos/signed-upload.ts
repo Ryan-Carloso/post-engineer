@@ -78,6 +78,7 @@ export interface VideoUploadStore {
     expectedStatus: VideoUploadStatus,
     patch: Partial<VideoUploadRow>,
   ): Promise<boolean>;
+  claimExpiredUpload(id: string, now: Date, leaseUntil: string): Promise<boolean>;
   deleteUpload(id: string): Promise<void>;
   listExpired(
     now: Date,
@@ -240,6 +241,8 @@ async function holdLiveUpload(store: VideoUploadStore, id: string, now: Date): P
   await store.updateUpload(id, 'ready', { expires_at: uploadHoldUntil(now) });
 }
 
+const REMOVAL_LEASE_MS = 10 * 60 * 1000;
+
 export type UploadExpiryResult = 'removed' | 'kept' | 'failed';
 
 async function expireListedUpload(
@@ -254,6 +257,8 @@ async function expireListedUpload(
     return 'kept';
   }
   try {
+    const leaseUntil = new Date(now.getTime() + REMOVAL_LEASE_MS).toISOString();
+    if (!(await store.claimExpiredUpload(row.id, now, leaseUntil))) return 'kept';
     const { error } = await storage.remove([row.storage_path]);
     if (error !== null) return 'failed';
     await store.deleteUpload(row.id);

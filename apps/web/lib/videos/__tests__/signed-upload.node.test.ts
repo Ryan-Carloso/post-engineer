@@ -47,6 +47,12 @@ function makeStore(
       map.set(id, { ...row, ...patch });
       return true;
     },
+    async claimExpiredUpload(id, now, leaseUntil) {
+      const row = map.get(id);
+      if (row === undefined || row.status === 'consumed' || Date.parse(row.expires_at) > now.getTime()) return false;
+      map.set(id, { ...row, status: 'pending', expires_at: leaseUntil });
+      return true;
+    },
     async deleteUpload(id) {
       map.delete(id);
     },
@@ -287,6 +293,8 @@ describe('sweepExpiredVideoUploads', () => {
     expect(store.rows.has('busy')).toBe(true);
     expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(1);
     expect([...store.rows.keys()].sort()).toEqual(['busy', 'throws']);
+    storage.remove = async () => ({ error: null });
+    expect(await sweepExpiredVideoUploads(store, storage, new Date(NOW.getTime() + 11 * 60_000))).toBe(2);
   });
 });
 
@@ -329,6 +337,34 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
     expect(storage.removed).toEqual([]);
     expect(store.rows.has('held')).toBe(true);
     expect(store.rows.get('held')?.expires_at).toBe(new Date(NOW.getTime() + 24 * HOUR).toISOString());
+  });
+
+  it('leaves an upload that a post claimed after the sweep listed it', async () => {
+    const expired = row({ id: 'taken', status: 'ready', storage_path: 'u/taken.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() });
+    const store = makeStore([expired]);
+    const heldUntil = new Date(NOW.getTime() + 24 * HOUR).toISOString();
+    store.listLiveUploadIds = async () => {
+      await store.updateUpload('taken', 'ready', { expires_at: heldUntil });
+      return new Set();
+    };
+    const storage = makeStorage();
+    expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(0);
+    expect(storage.removed).toEqual([]);
+    expect(store.rows.get('taken')).toMatchObject({ status: 'ready', expires_at: heldUntil });
+  });
+
+  it('refuses a post for an upload the sweep already claimed', async () => {
+    const store = makeStore([
+      row({ id: 'going', status: 'ready', storage_path: 'u/going.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() }),
+    ]);
+    const storage = makeStorage();
+    let extended: boolean | null = null;
+    storage.remove = async () => {
+      extended = await store.updateUpload('going', 'ready', { expires_at: new Date(NOW.getTime() + HOUR).toISOString() });
+      return { error: null };
+    };
+    expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(1);
+    expect(extended).toBe(false);
   });
 
   it('removes nothing when the live-post lookup fails', async () => {

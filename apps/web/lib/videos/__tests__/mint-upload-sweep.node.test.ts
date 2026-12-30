@@ -26,6 +26,7 @@ describe('the expired upload sweep of mintVideoUpload', () => {
     const store = fakeUploadStore();
     const storage = fakeUploadStorage(null);
     const listExpired = vi.spyOn(store, 'listExpired').mockResolvedValue([EXPIRED]);
+    const claim = vi.spyOn(store, 'claimExpiredUpload').mockResolvedValue(true);
     const deleteUpload = vi.spyOn(store, 'deleteUpload');
 
     const minted = await mintVideoUpload(store, storage, 'user-1', { contentType: 'image/png', sizeBytes: 4 }, NOW, kind);
@@ -37,6 +38,7 @@ describe('the expired upload sweep of mintVideoUpload', () => {
 
     await scheduled[0]();
 
+    expect(claim.mock.calls.map(([id]) => id)).toEqual([EXPIRED.id]);
     expect(storage.removed).toEqual([[EXPIRED.storage_path]]);
     expect(deleteUpload.mock.calls).toEqual([[EXPIRED.id]]);
     expect([...store.rows.keys()]).toEqual([minted.uploadId]);

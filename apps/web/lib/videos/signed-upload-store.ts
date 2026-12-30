@@ -18,6 +18,12 @@ interface ExpiredUploadQuery {
   };
 }
 
+interface UpdatedUploadQuery {
+  select: (columns: string) => Promise<{ data: unknown[] | null; error: QueryError | null }>;
+}
+
+const EXPIRABLE_STATUSES = ['pending', 'ready'] as const;
+
 export function createSupabaseVideoUploadStore(): VideoUploadStore {
   const supabase = createSupabaseServiceClient();
   const table = () =>
@@ -35,8 +41,9 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
       };
       update: (values: Record<string, unknown>) => {
         eq: (column: string, value: string) => {
-          eq: (column: string, value: string) => {
-            select: (columns: string) => Promise<{ data: unknown[] | null; error: QueryError | null }>;
+          eq: (column: string, value: string) => UpdatedUploadQuery;
+          lte: (column: string, value: string) => {
+            in: (column: string, values: readonly string[]) => UpdatedUploadQuery;
           };
         };
       };
@@ -65,6 +72,18 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
       if (updated && typeof patch.expires_at === 'string') await syncMediaExpiry('video_upload', id, patch.expires_at);
       return updated;
     },
+    async claimExpiredUpload(id, now, leaseUntil) {
+      const { data, error } = await table()
+        .update({ status: 'pending', expires_at: leaseUntil })
+        .eq('id', id)
+        .lte('expires_at', now.toISOString())
+        .in('status', EXPIRABLE_STATUSES)
+        .select('id');
+      if (error !== null) throw new Error(`Failed to claim the expired video upload: ${error.message}`);
+      const claimed = data !== null && data.length > 0;
+      if (claimed) await syncMediaExpiry('video_upload', id, leaseUntil);
+      return claimed;
+    },
     async deleteUpload(id) {
       const { error } = await table().delete().eq('id', id);
       if (error !== null) throw new Error(`Failed to remove the video upload: ${error.message}`);
@@ -76,7 +95,7 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
       const expired = table()
         .select('id, storage_path')
         .lte('expires_at', now.toISOString())
-        .in('status', ['pending', 'ready']);
+        .in('status', EXPIRABLE_STATUSES);
       const { data, error } = await (onlyId === undefined ? expired : expired.eq('id', onlyId))
         .order('expires_at', { ascending: true })
         .limit(limit);

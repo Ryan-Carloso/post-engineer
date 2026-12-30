@@ -24,6 +24,12 @@ export function fakeUploadStore(rows: VideoUploadRow[] = []): FakeStore {
       map.set(id, { ...row, ...patch });
       return true;
     },
+    async claimExpiredUpload(id, now, leaseUntil) {
+      const row = map.get(id);
+      if (row === undefined || row.status === 'consumed' || Date.parse(row.expires_at) > now.getTime()) return false;
+      map.set(id, { ...row, status: 'pending', expires_at: leaseUntil });
+      return true;
+    },
     async deleteUpload(id) {
       map.delete(id);
     },
