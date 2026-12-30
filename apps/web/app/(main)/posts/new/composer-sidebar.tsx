@@ -6,7 +6,7 @@ import type { ComposerDraft, ComposerIssue, ComposerMode } from '@/lib/post-comp
 import { MissingIssuesHint } from './submit-readiness';
 import { WhenField } from './when-field';
 
-export type ComposerSubmitStatus =
+type ComposerSubmitStatus =
   | { kind: 'idle' }
   | { kind: 'uploading'; percent: number }
   | { kind: 'publishing' }
