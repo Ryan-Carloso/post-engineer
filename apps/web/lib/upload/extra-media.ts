@@ -14,10 +14,12 @@ function maxExtraImages(provider: string): number {
 export type ExtraImageUrls = { ok: true; urls: string[] } | { ok: false; error: string };
 
 async function storedExtraUrls(formData: FormData, provider: string, ownerUserId: string): Promise<ExtraImageUrls | null> {
-  if (formData.get('storedMediaPaths') === null && formData.get('storedMediaBuckets') === null) return null;
-  const paths = formData.getAll('storedMediaPaths').slice(0, maxExtraImages(provider));
+  const storedPaths = formData
+    .getAll('storedMediaPaths')
+    .filter((entry): entry is string => typeof entry === 'string' && entry !== '');
+  if (storedPaths.length === 0) return null;
+  const paths = storedPaths.slice(0, maxExtraImages(provider));
   const buckets = formData.getAll('storedMediaBuckets').slice(0, maxExtraImages(provider));
-  if (paths.length === 0) return { ok: true, urls: [] };
   if (paths.length !== buckets.length) {
     return { ok: false, error: 'storedMediaPaths and storedMediaBuckets must be sent together' };
   }

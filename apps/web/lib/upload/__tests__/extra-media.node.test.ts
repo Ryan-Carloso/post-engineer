@@ -56,6 +56,17 @@ describe('stageExtraImageUrls', () => {
     );
   });
 
+  it('ignores a stray storedMediaBuckets field and stages file extras', async () => {
+    const form = formWith([
+      new File([JPEG], 'one.jpg', { type: 'image/jpeg' }),
+      new File([JPEG], 'two.jpg', { type: 'image/jpeg' }),
+    ]);
+    form.append('storedMediaBuckets', 'uploads');
+    const result = await stageExtraImageUrls(form, 'instagram', 'user-1', 'file');
+    expect(result).toEqual({ ok: true, urls: ['https://cdn.example/staged.jpg'] });
+    expect(uploadPublishMedia).toHaveBeenCalledTimes(1);
+  });
+
   it('stages every extra image after the primary', async () => {
     const form = formWith([
       new File([JPEG], 'one.jpg', { type: 'image/jpeg' }),
