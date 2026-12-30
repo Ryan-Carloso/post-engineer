@@ -14,7 +14,7 @@ vi.mock('@/lib/upload/publish-media-file', () => ({
   sniffPublishMedia,
 }));
 
-import { stageExtraImageUrls } from '@/lib/upload/extra-media';
+import { hasExtraMedia, stageExtraImageUrls } from '@/lib/upload/extra-media';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
 const TEXT = new TextEncoder().encode('not an image');
@@ -24,6 +24,26 @@ function formWith(files: File[]): FormData {
   for (const file of files) form.append('file', file);
   return form;
 }
+
+describe('hasExtraMedia', () => {
+  it('is false for a single file and for a stray storedMediaBuckets field', () => {
+    const single = formWith([new File([JPEG], 'one.jpg', { type: 'image/jpeg' })]);
+    expect(hasExtraMedia(single, 'file')).toBe(false);
+    single.append('storedMediaBuckets', 'uploads');
+    expect(hasExtraMedia(single, 'file')).toBe(false);
+  });
+
+  it('is true for stored paths and for more than one file', () => {
+    const stored = formWith([new File([JPEG], 'one.jpg', { type: 'image/jpeg' })]);
+    stored.append('storedMediaPaths', 'scheduled-media/user-1/a.jpg');
+    expect(hasExtraMedia(stored, 'file')).toBe(true);
+    const two = formWith([
+      new File([JPEG], 'one.jpg', { type: 'image/jpeg' }),
+      new File([JPEG], 'two.jpg', { type: 'image/jpeg' }),
+    ]);
+    expect(hasExtraMedia(two, 'file')).toBe(true);
+  });
+});
 
 describe('stageExtraImageUrls', () => {
   beforeEach(() => {

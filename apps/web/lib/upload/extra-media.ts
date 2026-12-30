@@ -36,7 +36,8 @@ async function storedExtraUrls(formData: FormData, provider: string, ownerUserId
 }
 
 export function hasExtraMedia(formData: FormData, mediaField: string): boolean {
-  if (formData.get('storedMediaPaths') !== null || formData.get('storedMediaBuckets') !== null) return true;
+  const storedPaths = formData.getAll('storedMediaPaths').filter((entry) => typeof entry === 'string' && entry !== '');
+  if (storedPaths.length > 0) return true;
   return formData.getAll(mediaField).filter((entry): entry is File => entry instanceof File).length > 1;
 }
 
