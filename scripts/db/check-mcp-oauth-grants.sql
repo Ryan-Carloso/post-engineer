@@ -70,10 +70,13 @@ values
   ('other-app', 'f0000000-0000-4000-8000-0000000000aa', 'client-2', 'res', 'mcp:tools', now() + interval '1 day', null);
 select pg_temp.expect_value($$select pg_temp.rotate('old-live', 'old-2')$$, 'true', 'a token from before the column rotates');
 select pg_temp.expect_value($$select string_agg(family_id, ',' order by jti) from public.mcp_oauth_refresh_tokens where jti in ('old-live', 'old-2')$$, 'old-live,old-live', 'an older token starts its own family');
-select pg_temp.expect_value($$select pg_temp.rotate('old-used', 'x')$$, 'false', 'an older used token is refused');
 select pg_temp.expect_value($$select pg_temp.rotate('expired', 'x')$$, 'false', 'an expired token is refused');
 select pg_temp.expect_value($$select pg_temp.rotate('other-user', 'x')$$, 'false', 'a token of another user is refused');
 
+select pg_temp.expect_value($$select pg_temp.rotate('old-used', 'x')$$, 'false', 'a token used before the column is refused');
+select pg_temp.expect_value($$select pg_temp.tokens()$$, 'other-app,other-user', 'its approval is unknown, so its reuse ends that app for that user');
+
+select pg_temp.expect_value($$select pg_temp.redeem('code-d', 'd1')$$, 'true', 'the app can be connected again');
 select pg_temp.expect_value($$select public.disconnect_mcp_client('f0000000-0000-4000-8000-0000000000aa', 'client-1')$$, 'true', 'disconnect reports that it ended access');
 select pg_temp.expect_value($$select pg_temp.tokens()$$, 'other-app,other-user', 'disconnect ends every token of that app for that user only');
 select pg_temp.expect_value($$select public.disconnect_mcp_client('f0000000-0000-4000-8000-0000000000aa', 'client-1')$$, 'false', 'disconnecting again reports nothing to end');

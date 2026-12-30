@@ -86,7 +86,8 @@ begin
   if v_token.consumed_at is not null then
     if v_token.consumed_at < now() - interval '1 minute' then
       delete from public.mcp_oauth_refresh_tokens
-      where user_id = p_user_id and client_id = p_client_id and family_id = v_token.family_id;
+      where user_id = p_user_id and client_id = p_client_id
+        and (v_token.family_id is null or family_id = v_token.family_id);
     end if;
     return false;
   end if;
