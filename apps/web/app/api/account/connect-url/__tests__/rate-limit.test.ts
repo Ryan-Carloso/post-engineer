@@ -9,6 +9,19 @@ import { POST } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 
+describe('POST /api/account/connect-url session check', () => {
+  it('keeps the retry answer when the session could not be checked', async () => {
+    vi.mocked(requireSupabaseSession).mockResolvedValueOnce({
+      auth: null,
+      error: NextResponse.json({ success: false }, { status: 503 }),
+    });
+    const response = await POST(
+      new NextRequest('http://localhost:3434/api/account/connect-url', { method: 'POST', body: '{}' }),
+    );
+    expect(response.status).toBe(503);
+  });
+});
+
 describe('POST /api/account/connect-url rate limiting', () => {
   it('returns 429 after the connectUrl profile limit is exhausted', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
