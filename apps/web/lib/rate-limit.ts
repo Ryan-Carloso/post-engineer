@@ -53,6 +53,8 @@ export const RATE_LIMITS = {
   accountDelete: { name: 'account-delete', limit: 5, windowMs: 60_000 },
   accountProfileRefresh: { name: 'account-profile-refresh', limit: 5, windowMs: 60_000 },
   apiKeyList: { name: 'api-key-list', limit: 60, windowMs: 60_000 },
+  connectedAppsList: { name: 'connected-apps-list', limit: 60, windowMs: 60_000 },
+  connectedAppsDisconnect: { name: 'connected-apps-disconnect', limit: 20, windowMs: 60_000 },
   healthProbe: { name: 'health-probe', limit: 30, windowMs: 60_000 },
   versionProbe: { name: 'version-probe', limit: 60, windowMs: 60_000 },
   scheduleDelete: { name: 'schedule-delete', limit: 10, windowMs: 60_000 },

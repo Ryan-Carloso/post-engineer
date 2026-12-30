@@ -120,6 +120,34 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.wait('@revokeApiKey');
   });
 
+  it('lists the connected apps and disconnects one after confirmation', () => {
+    const app = {
+      clientId: 'mcp_client_1',
+      name: 'ChatGPT',
+      hosts: ['chatgpt.com'],
+      lastAccessAt: '2026-12-20T12:00:00.000Z',
+    };
+    let apps = [app];
+    cy.intercept('GET', '/api/connected-apps', (req) => {
+      req.reply({ statusCode: 200, body: { success: true, apps } });
+    }).as('getConnectedApps');
+    cy.intercept('POST', '/api/connected-apps/disconnect', (req) => {
+      apps = [];
+      req.reply({ statusCode: 200, body: { success: true, disconnected: true } });
+    }).as('disconnectApp');
+
+    cy.visit('/recipes');
+    cy.get('[data-testid="connected-apps"]', { timeout: 15_000 }).scrollIntoView().within(() => {
+      cy.contains('h2', 'Apps conectados').should('be.visible');
+      cy.contains('chatgpt.com').should('be.visible');
+      cy.contains('button', 'Desconectar').click();
+    });
+    cy.get('[data-testid="confirm-dialog"]').should('be.visible').and('contain', 'até 1 hora');
+    cy.get('[data-testid="confirm-dialog-confirm"]').click();
+    cy.wait('@disconnectApp').its('request.body').should('deep.equal', { clientId: 'mcp_client_1' });
+    cy.get('[data-testid="connected-apps"]').should('not.exist');
+  });
+
   it('renames an active key', () => {
     cy.intercept('GET', '/api/api-keys', {
       statusCode: 200,
