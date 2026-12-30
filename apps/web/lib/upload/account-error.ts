@@ -81,10 +81,12 @@ function localRejectionDetail(error: unknown, message: string, errorCode: Upload
 }
 
 function finalErrorCode(
+  error: unknown,
+  message: string,
   code: UploadAccountErrorCode | undefined,
-  classified: UploadAccountErrorCode,
 ): UploadAccountErrorCode {
   if (code !== undefined && code !== 'publish_rejected') return code;
+  const classified = codeForError(error, message);
   if (code === 'publish_rejected' && !SPECIFIC_UPGRADE.has(classified)) return 'publish_rejected';
   return classified;
 }
@@ -94,7 +96,7 @@ export function classifyUploadAccountError(
   code?: UploadAccountErrorCode,
 ): ClassifiedUploadAccountError {
   const message = messageOf(error);
-  const errorCode = finalErrorCode(code, codeForError(error, message));
+  const errorCode = finalErrorCode(error, message, code);
   const detail = detailOf(error) ?? localRejectionDetail(error, message, errorCode);
   const retryAfterSeconds = retryAfterOf(error);
   return {
