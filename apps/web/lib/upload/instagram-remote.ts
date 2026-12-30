@@ -34,6 +34,7 @@ export interface InstagramAccountPublish {
   accessToken: string;
   caption: string;
   mediaUrl: string;
+  mediaUrls?: string[];
   isVideo: boolean;
   aiLabel: boolean;
 }
@@ -249,12 +250,51 @@ async function reconcile(flow: Flow, remote: PendingRemote): Promise<InstagramPu
   return publishReady(flow, remote, deadlinePassed);
 }
 
+const CHILD_POLL_INTERVAL_MS = 3_000;
+const CHILD_POLL_MAX_ATTEMPTS = 40;
+
+async function createCarouselChildren(flow: Flow): Promise<string[] | undefined> {
+  const urls = flow.input.mediaUrls;
+  if (urls === undefined || urls.length <= 1 || flow.input.isVideo) return undefined;
+  const sleep = flow.call.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const children: string[] = [];
+  for (const url of urls) {
+    const childId = await guarded('createContainer', () =>
+      createInstagramContainer({
+        ...flow.input,
+        apiVersion: flow.apiVersion,
+        signal: flow.call.signal,
+        caption: '',
+        mediaUrl: url,
+        isCarouselItem: true,
+      }),
+    );
+    let ready = false;
+    for (let attempt = 0; attempt < CHILD_POLL_MAX_ATTEMPTS && !ready; attempt += 1) {
+      const state = await guarded('readContainer', () =>
+        readInstagramContainer(flow.apiVersion, childId, flow.input.accessToken, flow.call.signal),
+      );
+      if (state === 'ready' || state === 'published') ready = true;
+      else await sleep(CHILD_POLL_INTERVAL_MS);
+    }
+    if (!ready) throw new InstagramApiError('Instagram carousel item is still processing', 504);
+    children.push(childId);
+  }
+  return children;
+}
+
 async function runFlow(flow: Flow): Promise<InstagramPublishResult> {
   const resume = flow.call.resumeFor(flow.input.igUserId);
   if (resume !== null) return reconcile(flow, resume);
 
+  const children = await createCarouselChildren(flow);
   const creationId = await guarded('createContainer', () =>
-    createInstagramContainer({ ...flow.input, apiVersion: flow.apiVersion, signal: flow.call.signal }),
+    createInstagramContainer({
+      ...flow.input,
+      apiVersion: flow.apiVersion,
+      signal: flow.call.signal,
+      ...(children === undefined ? {} : { children }),
+    }),
   );
   const startedAt = nowOf(flow);
   const remote: PendingRemote = {
@@ -297,6 +337,9 @@ async function publishInstagramAccountOnce(
 ): Promise<InstagramPublishResult | null> {
   if (call === undefined) {
     const instagram = new InstagramService();
+    if (input.mediaUrls !== undefined && input.mediaUrls.length > 1 && !input.isVideo) {
+      return instagram.publishCarouselMedia(input.igUserId, input.accessToken, input.caption, input.mediaUrls, input.aiLabel);
+    }
     return instagram.publishMedia(input.igUserId, input.accessToken, input.caption, input.mediaUrl, input.isVideo, input.aiLabel);
   }
   const flow: Flow = {

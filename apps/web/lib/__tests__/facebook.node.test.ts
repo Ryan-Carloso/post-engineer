@@ -373,6 +373,33 @@ describe('publishFacebookMedia', () => {
     expect(body.has('file_url')).toBe(false);
   });
 
+  it('publishes multiple photos as one feed post with attached media', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-2' }))
+      .mockResolvedValueOnce(jsonResponse({ id: '111_42' }))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: 'https://www.facebook.com/post/42' }));
+    const album = {
+      ...input,
+      media: { kind: 'image' as const, url: 'https://s.example/1.png' },
+      mediaUrls: ['https://s.example/1.png', 'https://s.example/2.png'],
+    };
+    await expect(publishFacebookMedia(album)).resolves.toEqual({
+      postId: '111_42',
+      permalink: 'https://www.facebook.com/post/42',
+      aiLabelApplied: false,
+    });
+    const first = new URLSearchParams(String(call(0).init.body));
+    expect(call(0).url.toString()).toBe('https://graph.facebook.com/v23.0/111/photos');
+    expect(first.get('published')).toBe('false');
+    expect(first.get('url')).toBe('https://s.example/1.png');
+    const feed = new URLSearchParams(String(call(2).init.body));
+    expect(call(2).url.toString()).toBe('https://graph.facebook.com/v23.0/111/feed');
+    expect(feed.get('message')).toBe('hello');
+    expect(JSON.parse(feed.get('attached_media[0]') ?? '{}')).toEqual({ media_fbid: 'photo-1' });
+    expect(JSON.parse(feed.get('attached_media[1]') ?? '{}')).toEqual({ media_fbid: 'photo-2' });
+  });
+
   it('posts the video by URL to the Page and returns the id and permalink', async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ id: 'vid-1' }))

@@ -95,4 +95,48 @@ describe('publish_existing with a local image', () => {
     expect(request.mock.calls.map(([path]) => path)).toEqual(['/api/videos/upload-url']);
     expect(JSON.stringify(response)).not.toContain('X-Amz-Signature');
   });
+
+  it('reads every carousel image before uploading any of them', async () => {
+    const { client, request, put } = fakeClient(200);
+    const missing = join(dir, 'missing.png');
+    const response = await handlePublishExisting(client, { ...ARGS, imagePaths: [imagePath, missing] });
+    expect(response.isError).toBe(true);
+    expect(request.mock.calls.map(([path]) => path)).toEqual([]);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('uploads every imagePaths entry and publishes them as one carousel', async () => {
+    const SECOND_ID = '55555555-5555-4555-8555-555555555555';
+    const secondPath = join(dir, 'second.png');
+    await writeFile(secondPath, PNG);
+    const put = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', put);
+    let mints = 0;
+    const request = vi.fn(async (path: string, _init?: unknown): Promise<unknown> => {
+      if (path === '/api/videos/upload-url') {
+        mints += 1;
+        const uploadId = mints === 1 ? UPLOAD_ID : SECOND_ID;
+        return { success: true, uploadId, signedUrl: SIGNED_URL, token: 't', storagePath: 'u/direct-uploads/x.png', expiresAt: '2026-12-11T10:15:00.000Z', maxBytes: 8 * 1024 * 1024 };
+      }
+      if (path.startsWith('/api/videos/uploads/')) {
+        return { success: true, uploadId: UPLOAD_ID, status: 'ready', contentType: 'image/png', sizeBytes: PNG.length };
+      }
+      if (path === '/api/media/publish-existing') {
+        return { success: true, mode: 'scheduled', replayed: false, schedule: { id: 'sched-1' }, slots: [{ id: 'slot-1', slot_at: '2026-12-20T20:00:00.000Z', title: 'T', status: 'ready' }] };
+      }
+      throw new Error(`unexpected request ${path}`);
+    });
+    const client = {
+      request,
+      getHeaders: () => ({ 'Content-Type': 'application/json' }),
+      listSocialAccounts: vi.fn(async () => ({ authenticated: true, accounts: [{ provider: 'instagram', recordId: 'rec-2', igUserId: 'ig-1', username: 'maria' }] })),
+      listPersonas: vi.fn(async () => ({ personas: [] })),
+    } as unknown as PostEngineerClient;
+    const response = await handlePublishExisting(client, { ...ARGS, imagePaths: [imagePath, secondPath] });
+    expect(response.isError).not.toBe(true);
+    expect(put).toHaveBeenCalledTimes(2);
+    const publishCall = request.mock.calls.find(([path]) => path === '/api/media/publish-existing');
+    const publishBody = JSON.parse((publishCall?.[1] as { body: string }).body) as { media: unknown };
+    expect(publishBody.media).toEqual({ kind: 'upload', uploadId: UPLOAD_ID, uploadIds: [UPLOAD_ID, SECOND_ID] });
+  });
 });

@@ -220,6 +220,109 @@ describe('resolveExistingMedia', () => {
     expect(store.getVideoUpload).not.toHaveBeenCalled();
   });
 
+  it('resolves every carousel upload in order and claims each one', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) =>
+        readyUpload({
+          id,
+          storage_path: `${USER_ID}/${id}.jpg`,
+          declared_content_type: 'image/jpeg',
+          detected_content_type: 'image/jpeg',
+        }),
+      ),
+      openVideoUpload: vi.fn(async () => mediaFile(JPEG_BYTES)),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId], mediaContentType: 'image/jpeg' });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
+    expect(resolved?.items.map((item) => item.name)).toEqual([`${UPLOAD_ID}.jpg`, `${secondId}.jpg`]);
+    expect(resolved?.cleanups).toEqual([
+      { bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.jpg` },
+      { bucket: 'videos', path: `${USER_ID}/${secondId}.jpg` },
+    ]);
+    expect(resolved?.media.name).toBe(`${UPLOAD_ID}.jpg`);
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(secondId, NOW);
+  });
+
+  it('fails the whole carousel when a later upload is gone', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) => (id === secondId ? null : readyUpload())),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId] });
+    expect(await resolveExistingMedia(store, fail, slot, NOW)).toBeNull();
+    expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
+  });
+
+  it('claims the remaining carousel uploads with the existing slot stamp on resume', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const stamp = '2026-12-01T11:00:00.000Z';
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) =>
+        id === UPLOAD_ID
+          ? readyUpload({ id, status: 'consumed', consumed_at: stamp, storage_path: `${USER_ID}/${id}.jpg`, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })
+          : readyUpload({ id, storage_path: `${USER_ID}/${id}.jpg`, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }),
+      ),
+      openVideoUpload: vi.fn(async () => mediaFile(JPEG_BYTES)),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId], mediaContentType: 'image/jpeg', mediaClaimedAt: stamp });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW);
+    expect(resolved?.items).toHaveLength(2);
+    expect(store.claimVideoUpload).toHaveBeenCalledTimes(1);
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(secondId, new Date(stamp));
+    expect(store.updateSlot).toHaveBeenCalledWith(SLOT_ID, { media_claimed_at: stamp });
+  });
+
+  it('releases the earlier carousel files when a later claim throws', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const opened: Array<ReturnType<typeof mediaFile>> = [];
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) => readyUpload({ id, storage_path: `${USER_ID}/${id}.mp4` })),
+      openVideoUpload: vi.fn(async () => {
+        const file = mediaFile();
+        opened.push(file);
+        return file;
+      }),
+      claimVideoUpload: vi.fn(async (id: string, now: Date) => {
+        if (id === secondId) throw new Error('claim exploded');
+        return readyUpload({ id, status: 'consumed', consumed_at: now.toISOString() });
+      }),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId] });
+    await expect(resolveExistingMedia(store, fail, slot, NOW)).rejects.toThrow('claim exploded');
+    expect(opened).toHaveLength(2);
+    expect(opened[0].release).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases every earlier carousel file even when one release throws', async () => {
+    const secondId = '00000000-0000-4000-8000-0000000000a2';
+    const thirdId = '00000000-0000-4000-8000-0000000000a3';
+    const opened: Array<ReturnType<typeof mediaFile>> = [];
+    const store = makeStore({
+      getVideoUpload: vi.fn(async (id: string) => readyUpload({ id, storage_path: `${USER_ID}/${id}.mp4` })),
+      openVideoUpload: vi.fn(async () => {
+        const file = mediaFile();
+        if (opened.length === 0) {
+          file.release = vi.fn(async () => {
+            throw new Error('release exploded');
+          });
+        }
+        opened.push(file);
+        return file;
+      }),
+      claimVideoUpload: vi.fn(async (id: string, now: Date) => {
+        if (id === thirdId) throw new Error('claim exploded');
+        return readyUpload({ id, status: 'consumed', consumed_at: now.toISOString() });
+      }),
+    });
+    const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId, thirdId] });
+    await expect(resolveExistingMedia(store, fail, slot, NOW)).rejects.toThrow('claim exploded');
+    expect(opened).toHaveLength(3);
+    expect(opened[0].release).toHaveBeenCalledTimes(1);
+    expect(opened[1].release).toHaveBeenCalledTimes(1);
+  });
+
   it('uses the row the plan already loaded instead of reading it again', async () => {
     const store = makeStore();
     const loaded = readyUpload({ storage_path: `${USER_ID}/loaded.mp4` });
@@ -555,6 +658,7 @@ describe('resolveExistingMedia text', () => {
     const resolved = await resolveExistingMedia(store, fail, slot, NOW);
     expect(resolved).toEqual({
       media: { name: 'post.txt', bytes: null, contentType: 'text/plain' },
+      items: [{ name: 'post.txt', bytes: null, contentType: 'text/plain' }],
       cleanup: null,
     });
     expect(store.openVideoUpload).not.toHaveBeenCalled();

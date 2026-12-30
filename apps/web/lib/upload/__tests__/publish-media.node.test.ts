@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
 import {
   cleanupPublishMedia,
+  deletePublishMedia,
   PUBLISH_MEDIA_BUCKET,
   PUBLISH_MEDIA_MAX_AGE_MS,
   PUBLISH_MEDIA_URL_TTL_SECONDS,
@@ -118,6 +119,29 @@ describe('uploadPublishMedia', () => {
       uploadPublishMedia(Buffer.from('v'), 'facebook/1794650460355_3c764afd.mp4', 'video/mp4', deps),
     ).rejects.toThrow('R2 storage is not configured; missing R2_ACCOUNT_ID, R2_SECRET_ACCESS_KEY');
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('deletePublishMedia', () => {
+  it('issues a signed DELETE for the publish-media object', async () => {
+    const { deps, calls } = fakeFetch(() => new Response(null, { status: 204 }));
+    await deletePublishMedia('instagram/1794650460355_3c764afd.jpg', deps);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('DELETE');
+    expect(calls[0].url).toBe(`${BUCKET_URL}/publish-media/instagram/1794650460355_3c764afd.jpg`);
+  });
+
+  it('warns instead of throwing when the delete fails', async () => {
+    const { deps } = fakeFetch(() => new Response('nope', { status: 500 }));
+    await expect(deletePublishMedia('instagram/1794650460355_3c764afd.jpg', deps)).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith('Publish media delete failed', {
+      metadata: { path: 'instagram/1794650460355_3c764afd.jpg', status: 500 },
+    });
+  });
+
+  it('rejects a path outside the publish media shape', async () => {
+    const { deps } = fakeFetch(() => new Response(null, { status: 204 }));
+    await expect(deletePublishMedia('../final-1.mp4', deps)).rejects.toThrow('Invalid publish media path');
   });
 });
 

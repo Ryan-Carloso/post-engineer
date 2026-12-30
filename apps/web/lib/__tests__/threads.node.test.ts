@@ -130,6 +130,32 @@ describe('publishThreadsMedia', () => {
     expect(containerBody.has('video_url')).toBe(false);
   });
 
+  it('creates carousel item containers and one CAROUSEL container for multiple images', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'k1' }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'FINISHED' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'k2' }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'FINISHED' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'c1' }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'FINISHED' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'p1' }))
+      .mockResolvedValueOnce(jsonResponse({ permalink: 'https://www.threads.net/@a/post/z' }));
+    const carousel = {
+      ...input,
+      media: { kind: 'image' as const, url: 'https://s.example/1.jpg' },
+      mediaUrls: ['https://s.example/1.jpg', 'https://s.example/2.jpg'],
+    };
+    await expect(publishThreadsMedia(carousel)).resolves.toEqual({ postId: 'p1', permalink: 'https://www.threads.net/@a/post/z' });
+    const childBody = new URLSearchParams(String((mockFetch.mock.calls[0][1] as RequestInit).body));
+    expect(childBody.get('media_type')).toBe('IMAGE');
+    expect(childBody.get('is_carousel_item')).toBe('true');
+    expect(childBody.get('image_url')).toBe('https://s.example/1.jpg');
+    const carouselBody = new URLSearchParams(String((mockFetch.mock.calls[4][1] as RequestInit).body));
+    expect(carouselBody.get('media_type')).toBe('CAROUSEL');
+    expect(carouselBody.get('children')).toBe('k1,k2');
+    expect(String(mockFetch.mock.calls[6][0])).toContain('/42/threads_publish');
+  });
+
   it('never publishes a container that errored, and surfaces Meta\'s reason', async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ id: 'c1' }))

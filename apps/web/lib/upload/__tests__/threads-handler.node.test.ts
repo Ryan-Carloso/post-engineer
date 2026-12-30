@@ -34,6 +34,29 @@ import { FirstCommentError } from '@/lib/first-comment/http';
 
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
+describe('handleThreadsUpload carousel guards', () => {
+  it('cleans up the staged primary when staging a carousel extra throws', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    const fd = formData({ video: new File([png], 'primary.png', { type: 'image/png' }) });
+    fd.append('video', new File([png], 'extra.png', { type: 'image/png' }));
+    vi.mocked(uploadPublishMedia)
+      .mockResolvedValueOnce('https://s.example/primary.png')
+      .mockRejectedValueOnce(new Error('storage down'));
+    await expect(handleThreadsUpload(fd, 'user-1')).rejects.toThrow('storage down');
+    expect(cleanupPublishMedia).toHaveBeenCalledWith('threads');
+    expect(publishThreadsMedia).not.toHaveBeenCalled();
+  });
+
+  it('rejects a video post carrying extra files instead of dropping them', async () => {
+    const fd = formData();
+    fd.append('video', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'extra.png', { type: 'image/png' }));
+    const result = await handleThreadsUpload(fd, 'user-1');
+    expect(result.success).toBe(false);
+    expect(result.results[0].error).toContain('Carousel posts accept images only');
+    expect(publishThreadsMedia).not.toHaveBeenCalled();
+  });
+});
+
 function formData(overrides: { caption?: string; video?: File; ids?: string[] } = {}): FormData {
   const fd = new FormData();
   fd.append('video', overrides.video ?? new File([MP4_BYTES], 'clip.mp4', { type: 'video/mp4' }));

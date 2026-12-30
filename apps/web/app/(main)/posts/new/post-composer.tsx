@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,12 +13,13 @@ import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers
 import { useI18n } from '@/lib/i18n/provider';
 import { formatFileSize } from '@/lib/ui';
 import { AccountField } from './account-field';
-import { MissingIssuesHint, resolveEmptyReason, useMissingSubmissionIssues } from './submit-readiness';
+import { resolveEmptyReason, useMissingSubmissionIssues } from './submit-readiness';
 import { MediaField, type MediaSelection } from './media-field';
 import { PersonaField } from './persona-field';
 import { PostFields } from './post-fields';
+import { ComposerSidebar } from './composer-sidebar';
+import { useMediaPreviewLifecycle } from './use-media-previews';
 import { ResultPanel } from './result-panel';
-import { WhenField } from './when-field';
 import { usePinterestBoardsQuery } from './boards';
 import { usePersonaSuggestion } from './use-persona-suggestion';
 import {
@@ -33,11 +34,10 @@ import {
   browserTimezone,
   createDraft,
   defaultPublishAt,
-  mediaKindOf,
-  mediaMaxBytes,
+  MAX_CAROUSEL_IMAGES,
+  planFileSelection,
   providersForMedia,
   publishAtBounds,
-  resolveMediaContentType,
   selectedProviders,
   TIMEZONES,
   type ComposerDraft,
@@ -47,7 +47,7 @@ import {
 import {
   ComposerRequestError,
   publishExisting,
-  uploadMediaFile,
+  uploadMediaFiles,
   type PublishResult,
   type UploadedMedia,
 } from '@/lib/post-composer/request';
@@ -69,7 +69,7 @@ export function PostComposer() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<ComposerDraft>(() => createDraft('UTC'));
-  const [media, setMedia] = useState<MediaSelection | null>(null);
+  const [mediaList, setMediaList] = useState<MediaSelection[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const [issues, setIssues] = useState<ComposerIssue[]>([]);
   const [failure, setFailure] = useState<'upload' | 'publish' | null>(null);
@@ -134,10 +134,7 @@ export function PostComposer() {
     });
   }
 
-  useEffect(() => {
-    if (media === null) return undefined;
-    return () => URL.revokeObjectURL(media.previewUrl);
-  }, [media]);
+  useMediaPreviewLifecycle(mediaList);
 
   if (
     draft.pinterestBoardId !== '' &&
@@ -179,48 +176,82 @@ export function PostComposer() {
     clearFeedback();
   }, [clearFeedback]);
 
-  const onSelectFile = useCallback(
-    (file: File) => {
-      const contentType = resolveMediaContentType(file);
-      if (contentType === null) {
+  const onSelectFiles = useCallback(
+    (files: File[]) => {
+      const base = mediaList.length > 0 && mediaList[0]?.kind === 'image' ? mediaList : [];
+      const plan = planFileSelection(files, base.length);
+      if (plan.kind === 'empty') return;
+      if (plan.kind === 'unsupported') {
         setFileError(t('composer.mediaUnsupported'));
         return;
       }
-      const limit = mediaMaxBytes(contentType);
-      if (file.size > limit) {
-        setFileError(t('composer.mediaTooLarge', { limit: formatFileSize(limit) }));
+      if (plan.kind === 'tooLarge') {
+        setFileError(t('composer.mediaTooLarge', { limit: formatFileSize(plan.limit) }));
         return;
       }
-      const kind = mediaKindOf(contentType);
+      if (plan.kind === 'full') {
+        setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
+        return;
+      }
+      const [firstFile] = files;
+      if (firstFile === undefined) return;
       setFileError(null);
-      setMedia({
-        file,
-        contentType,
-        kind,
-        previewUrl: URL.createObjectURL(file),
-      });
       resetSubmission();
-      setDraft((current) => ({
-        ...current,
-        mediaKind: kind,
-        accounts: pruneAccounts(current.accounts, kind),
-      }));
+      if (plan.kind === 'video') {
+        setMediaList([
+          { file: firstFile, contentType: plan.file.contentType, kind: 'video', previewUrl: URL.createObjectURL(firstFile) },
+        ]);
+        setDraft((current) => ({
+          ...current,
+          mediaKind: 'video',
+          mediaCount: 1,
+          accounts: pruneAccounts(current.accounts, 'video'),
+        }));
+        return;
+      }
+      if (plan.truncated) setFileError(t('composer.mediaTooMany', { max: MAX_CAROUSEL_IMAGES }));
+      setMediaList([
+        ...base,
+        ...plan.accepted.map((item, index) => {
+          const file = files[index] ?? firstFile;
+          return { file, contentType: item.contentType, kind: item.kind, previewUrl: URL.createObjectURL(file) };
+        }),
+      ]);
+      setDraft((current) => {
+        const baseCount = current.mediaKind === 'image' ? current.mediaCount : 0;
+        return {
+          ...current,
+          mediaKind: 'image',
+          mediaCount: Math.min(baseCount + plan.accepted.length, MAX_CAROUSEL_IMAGES),
+          accounts: pruneAccounts(current.accounts, 'image'),
+        };
+      });
     },
-    [resetSubmission, t],
+    [mediaList, resetSubmission, t],
   );
 
-  const onRemoveFile = useCallback(() => {
-    setMedia(null);
-    setFileError(null);
-    resetSubmission();
-    setDraft((current) => ({ ...current, mediaKind: null, pinterestBoardId: '' }));
-  }, [resetSubmission]);
+  const onRemoveFile = useCallback(
+    (previewUrl: string) => {
+      setFileError(null);
+      resetSubmission();
+      const next = mediaList.filter((item) => item.previewUrl !== previewUrl);
+      if (next.length === mediaList.length) return;
+      setMediaList(next);
+      setDraft((current) => ({
+        ...current,
+        mediaKind: next.length === 0 ? null : current.mediaKind,
+        mediaCount: next.length,
+        pinterestBoardId: next.length === 0 ? '' : current.pinterestBoardId,
+      }));
+    },
+    [mediaList, resetSubmission],
+  );
 
   const onSelectTextMode = useCallback(() => {
-    setMedia(null);
+    setMediaList([]);
     setFileError(null);
     resetSubmission();
-    setDraft((current) => ({ ...current, mediaKind: 'text', accounts: pruneAccounts(current.accounts, 'text') }));
+    setDraft((current) => ({ ...current, mediaKind: 'text', mediaCount: 0, accounts: pruneAccounts(current.accounts, 'text') }));
   }, [resetSubmission]);
 
   const onClearTextMode = useCallback(() => {
@@ -282,7 +313,7 @@ export function PostComposer() {
       return;
     }
     const textOnly = submission.plan.mediaKind === 'text';
-    if (!textOnly && media === null) return;
+    if (!textOnly && mediaList.length === 0) return;
     clearFeedback();
     const idempotencyKey = idempotencyKeyRef.current ?? crypto.randomUUID();
     idempotencyKeyRef.current = idempotencyKey;
@@ -290,14 +321,15 @@ export function PostComposer() {
       let uploaded: UploadedMedia | { kind: 'text' };
       if (textOnly) {
         uploaded = { kind: 'text' };
-      } else if (media === null) {
+      } else if (mediaList.length === 0) {
         return;
       } else {
         let fileUpload = uploadRef.current;
         if (fileUpload === null) {
           setStatus({ kind: 'uploading', percent: 0 });
-          fileUpload = await uploadMediaFile(media.file, media.contentType, (percent) =>
-            setStatus({ kind: 'uploading', percent }),
+          fileUpload = await uploadMediaFiles(
+            mediaList.map((item) => ({ file: item.file, contentType: item.contentType })),
+            (percent) => setStatus({ kind: 'uploading', percent }),
           );
           uploadRef.current = fileUpload;
         }
@@ -330,7 +362,7 @@ export function PostComposer() {
   };
 
   const resetAll = (): void => {
-    setMedia(null);
+    setMediaList([]);
     setFileError(null);
     setIssues([]);
     setFailure(null);
@@ -406,12 +438,12 @@ export function PostComposer() {
               emptyReason={emptyReason}
             />
             <MediaField
-              media={media}
+              media={mediaList}
               textMode={draft.mediaKind === 'text'}
               issue={issueFor('media')}
               error={fileError}
               disabled={busy}
-              onSelect={onSelectFile}
+              onSelect={onSelectFiles}
               onRemove={onRemoveFile}
               onSelectText={onSelectTextMode}
               onClearText={onClearTextMode}
@@ -429,60 +461,31 @@ export function PostComposer() {
             />
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
-            <WhenField
-              mode={draft.mode}
-              publishAt={draft.publishAt}
-              timezone={draft.timezone}
-              min={bounds.min}
-              max={bounds.max}
-              issues={issues
-                .filter((issue) => issue.field === 'schedule')
-                .map((issue) => t(issue.key, issue.vars))}
-              timezones={timezones}
-              disabled={busy}
-              onModeChange={(mode) => changeDraft({ mode })}
-              onPublishAtChange={(publishAt) => {
-                setPublishAtTouched(true);
-                changeDraft({ publishAt });
-              }}
-              onTimezoneChange={(timezone) => {
-                setTimezoneTouched(true);
-                if (!publishAtTouched) {
-                  changeDraft({ timezone, publishAt: defaultPublishAt(new Date(), timezone) });
-                  return;
-                }
-                changeDraft({ timezone });
-              }}
-            />
-
-            {failure !== null ? (
-              <div
-                role="alert"
-                className="rounded-xl border border-destructive/25 bg-destructive-soft px-3 py-2.5"
-                data-testid="composer-error"
-              >
-                <p className="text-sm font-semibold text-destructive">{t('composer.errorTitle')}</p>
-                <p className="mt-1 text-xs text-destructive">
-                  {failure === 'upload' ? t('composer.errorUpload') : t('composer.errorPublish')}
-                </p>
-              </div>
-            ) : null}
-
-            <div>
-              <Button
-                type="submit"
-                size="lg"
-                disabled={busy || missingIssues.length > 0}
-                aria-describedby={missingIssues.length > 0 ? 'composer-submit-hint' : undefined}
-                className="w-full"
-                data-testid="composer-submit"
-              >
-                {submitLabel}
-              </Button>
-              <MissingIssuesHint issues={missingIssues} />
-            </div>
-          </aside>
+          <ComposerSidebar
+            draft={draft}
+            bounds={bounds}
+            scheduleIssues={issues
+              .filter((issue) => issue.field === 'schedule')
+              .map((issue) => t(issue.key, issue.vars))}
+            timezones={timezones}
+            busy={busy}
+            failure={failure}
+            submitLabel={submitLabel}
+            missingIssues={missingIssues}
+            onModeChange={(mode) => changeDraft({ mode })}
+            onPublishAtChange={(publishAt) => {
+              setPublishAtTouched(true);
+              changeDraft({ publishAt });
+            }}
+            onTimezoneChange={(timezone) => {
+              setTimezoneTouched(true);
+              if (!publishAtTouched) {
+                changeDraft({ timezone, publishAt: defaultPublishAt(new Date(), timezone) });
+                return;
+              }
+              changeDraft({ timezone });
+            }}
+          />
         </form>
       )}
     </div>

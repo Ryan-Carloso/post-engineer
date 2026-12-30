@@ -28,6 +28,7 @@ import { publishFacebookMedia, FACEBOOK_TEXT_MAX_CHARS } from '@/lib/facebook';
 import { logger } from '@/lib/logger';
 
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
 
 function formData(overrides: { caption?: string | null; video?: File | null; ids?: string[] } = {}): FormData {
   const fd = new FormData();
@@ -50,6 +51,16 @@ beforeEach(() => {
 });
 
 describe('handleFacebookUpload', () => {
+  it('rejects extra images on a native-scheduled post instead of dropping them', async () => {
+    const fd = formData({ video: new File([JPEG_BYTES], 'photo.jpg', { type: 'image/jpeg' }) });
+    fd.append('video', new File([JPEG_BYTES], 'extra.jpg', { type: 'image/jpeg' }));
+    fd.append('publishAt', new Date(Date.now() + 3_600_000).toISOString());
+    const result = await handleFacebookUpload(fd, 'user-1');
+    expect(result.success).toBe(false);
+    expect(result.results[0].error).toContain('single image only');
+    expect(publishFacebookMedia).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['JPEG', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]), 'image/jpeg', 'jpg'],
     ['PNG', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]), 'image/png', 'png'],

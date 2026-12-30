@@ -58,6 +58,7 @@ export interface AccountPublishResult {
 export interface PublishAccountsInput {
   slot: PublishSlot;
   media: SlotMedia;
+  mediaItems?: SlotMedia[];
   thumbnail?: ResolvedThumbnail;
   title: string;
   description: string;
@@ -160,6 +161,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
   const round: ProviderRound = {
     slot,
     media,
+    mediaItems: input.mediaItems ?? [media],
     title,
     description,
     thumbnail,

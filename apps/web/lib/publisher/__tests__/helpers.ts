@@ -30,6 +30,7 @@ export function makeSchedule(overrides: Partial<PublishSchedule> = {}): PublishS
 }
 
 export function makeSlot(overrides: Partial<PublishSlot> = {}): PublishSlot {
+  const mediaRef = overrides.mediaRef === undefined ? UPLOAD_ID : overrides.mediaRef;
   return {
     id: SLOT_ID,
     userId: USER_ID,
@@ -38,6 +39,7 @@ export function makeSlot(overrides: Partial<PublishSlot> = {}): PublishSlot {
     firstComment: null,
     mediaKind: 'upload',
     mediaRef: UPLOAD_ID,
+    mediaRefs: mediaRef === null ? [] : [mediaRef],
     mediaContentType: 'video/mp4',
     mediaClaimedAt: null,
     outcomes: [],

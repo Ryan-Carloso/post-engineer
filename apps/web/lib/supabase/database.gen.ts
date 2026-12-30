@@ -1093,6 +1093,7 @@ export interface Database {
         experiment_assignment_id: string | null;
         prompt_ref: string | null;
         schedule_mode: 'native' | 'site';
+        media_refs: string[];
         };
         Insert: {
         id?: string;
@@ -1130,6 +1131,7 @@ export interface Database {
         experiment_assignment_id?: string | null;
         prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
+        media_refs?: string[];
         };
         Update: {
         id?: string;
@@ -1167,6 +1169,7 @@ export interface Database {
         experiment_assignment_id?: string | null;
         prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
+        media_refs?: string[];
         };
         Relationships: [];
       };

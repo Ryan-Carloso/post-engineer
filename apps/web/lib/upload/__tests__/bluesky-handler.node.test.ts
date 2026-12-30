@@ -58,7 +58,7 @@ function makeFile(sizeBytes: number, type = 'video/mp4'): File {
   return new File([new Uint8Array(sizeBytes)], 'clip.mp4', { type });
 }
 
-function formData(overrides: Record<string, string | File | string[]> = {}): FormData {
+function formData(overrides: Record<string, string | File | string[] | File[]> = {}): FormData {
   const fd = new FormData();
   const merged: Record<string, unknown> = {
     video: makeFile(1000),
@@ -156,6 +156,36 @@ describe('handleBlueskyUpload', () => {
     const res = await handleBlueskyUpload(formData({ video: makeFile(100_000_001) }), USER_ID);
     expect(res.success).toBe(false);
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('publishes multiple images as one post with an images embed', async () => {
+    mockHappyFetch();
+    const png = (name: string): File =>
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], name, { type: 'image/png' });
+    const res = await handleBlueskyUpload(formData({ video: [png('a.png'), png('b.png')] }), USER_ID);
+    expect(res.success).toBe(true);
+    expect(savedCalls.filter((call) => call.url.includes('uploadBlob'))).toHaveLength(2);
+    const posted = savedCalls.find((call) => call.url.includes('createRecord'));
+    const body = JSON.parse(String(posted!.body)) as {
+      record: { embed: { $type: string; images: unknown[] } };
+    };
+    expect(body.record.embed.$type).toBe('app.bsky.embed.images');
+    expect(body.record.embed.images).toHaveLength(2);
+  });
+
+  it('truncates a carousel to the bluesky cap of four images', async () => {
+    mockHappyFetch();
+    const png = (name: string): File =>
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], name, { type: 'image/png' });
+    const files = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png'].map(png);
+    const res = await handleBlueskyUpload(formData({ video: files }), USER_ID);
+    expect(res.success).toBe(true);
+    expect(savedCalls.filter((call) => call.url.includes('uploadBlob'))).toHaveLength(4);
+    const posted = savedCalls.find((call) => call.url.includes('createRecord'));
+    const body = JSON.parse(String(posted!.body)) as {
+      record: { embed: { images: unknown[] } };
+    };
+    expect(body.record.embed.images).toHaveLength(4);
   });
 
   it('publishes: fetches owner tokens, uploads video, waits for processing and posts', async () => {

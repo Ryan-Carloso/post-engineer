@@ -36,7 +36,7 @@ vi.mock('../replay', async (importOriginal) => ({
 }));
 vi.mock('../slot-media', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../slot-media')>()),
-  stageSlotMedia: vi.fn(async () => ({ media: { kind: 'upload', ref: UPLOAD_ID, contentType: 'video/mp4', storedImagePath: null } })),
+  stageSlotMedia: vi.fn(async () => ({ media: { kind: 'upload', ref: UPLOAD_ID, refs: [UPLOAD_ID], contentType: 'video/mp4', storedImagePath: null } })),
 }));
 vi.mock('../asap', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../asap')>()),

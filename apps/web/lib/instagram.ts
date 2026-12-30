@@ -346,6 +346,58 @@ export class InstagramService {
     }
   }
 
+  async publishCarouselMedia(
+    igUserId: string,
+    accessToken: string,
+    caption: string,
+    mediaUrls: string[],
+    aiLabel = false,
+    callSignal?: AbortSignal,
+  ): Promise<InstagramPublishResult> {
+    try {
+      const [coverUrl] = mediaUrls;
+      if (coverUrl === undefined) {
+        throw new Error('Instagram carousel requires at least one image');
+      }
+      const children: string[] = [];
+      for (const mediaUrl of mediaUrls) {
+        const childId = await createInstagramContainer({
+          apiVersion: this.apiVersion,
+          igUserId,
+          accessToken,
+          caption: '',
+          mediaUrl,
+          isVideo: false,
+          aiLabel: false,
+          isCarouselItem: true,
+          signal: callSignal,
+        });
+        await this.waitForContainer(childId, accessToken, callSignal);
+        children.push(childId);
+      }
+      const creationId = await createInstagramContainer({
+        apiVersion: this.apiVersion,
+        igUserId,
+        accessToken,
+        caption,
+        mediaUrl: coverUrl,
+        isVideo: false,
+        aiLabel,
+        children,
+        signal: callSignal,
+      });
+      await this.waitForContainer(creationId, accessToken, callSignal);
+      return await publishInstagramContainer(this.apiVersion, igUserId, accessToken, creationId, callSignal);
+    } catch (error) {
+      logger.error('[instagram] publishCarouselMedia failed', error, {
+        igUserId,
+        mediaType: 'CAROUSEL',
+        message: error instanceof Error ? error.message : String(error),
+      });
+      this.handleApiError(error, 'publishCarouselMedia', { log: false });
+    }
+  }
+
   private pollFailure(error: unknown, creationId: string, attempt: number): void {
     if (error instanceof InstagramApiError) throw error;
     logger.warn('[instagram] waitForContainer polling failed', {

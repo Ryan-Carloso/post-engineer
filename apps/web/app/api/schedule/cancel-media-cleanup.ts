@@ -12,6 +12,7 @@ function refsOf(slot: ScheduleCancelSlot, userId: string): SlotMediaRefs {
     userId,
     mediaKind: slot.mediaKind,
     mediaRef: slot.mediaRef,
+    mediaRefs: slot.mediaRefs,
     thumbnailUploadId: slot.thumbnailUploadId,
   };
 }
@@ -32,6 +33,7 @@ async function requeueUnpurgedMedia(
         status: 'cancelled',
         media_kind: slot.mediaKind,
         media_ref: slot.mediaRef,
+        media_refs: slot.mediaRefs,
         thumbnail_upload_id: slot.thumbnailUploadId,
         media_expires_at: new Date().toISOString(),
       },

@@ -319,11 +319,43 @@ export interface PublishFacebookMediaInput {
   pageAccessToken: string;
   pageId: string;
   media: { kind: 'video' | 'image'; url: string };
+  mediaUrls?: string[];
   description: string;
   aiLabel?: boolean;
   signal?: AbortSignal;
   onPermalinkError: (error: unknown) => void;
   onAiLabelError?: (error: unknown) => void;
+}
+
+async function publishFacebookPhotoAlbum(input: PublishFacebookMediaInput): Promise<string> {
+  const page = encodeURIComponent(input.pageId);
+  const photoIds: string[] = [];
+  const mediaUrls = input.mediaUrls;
+  if (mediaUrls === undefined) {
+    throw new FacebookError('FACEBOOK_PUBLISH_FAILED: carousel media urls missing', 502);
+  }
+  for (const url of mediaUrls) {
+    const photo = await facebookFetch(
+      'FACEBOOK_PUBLISH_FAILED',
+      `${FACEBOOK_GRAPH}/${page}/photos`,
+      callInit(formPost({ url, published: 'false' }, input.pageAccessToken), input.signal),
+    );
+    const photoId = readOptionalString(photo, 'id');
+    if (photoId === null) throw new FacebookError('FACEBOOK_PUBLISH_FAILED: missing id', 502);
+    photoIds.push(photoId);
+  }
+  const attached: Record<string, string> = { message: input.description };
+  photoIds.forEach((photoId, index) => {
+    attached[`attached_media[${index}]`] = JSON.stringify({ media_fbid: photoId });
+  });
+  const feed = await facebookFetch(
+    'FACEBOOK_PUBLISH_FAILED',
+    `${FACEBOOK_GRAPH}/${page}/feed`,
+    callInit(formPost(attached, input.pageAccessToken), input.signal),
+  );
+  const postId = readOptionalString(feed, 'id');
+  if (postId === null) throw new FacebookError('FACEBOOK_PUBLISH_FAILED: missing id', 502);
+  return postId;
 }
 
 const FACEBOOK_AI_LABEL_GRAPH = `${FACEBOOK_GRAPH_ORIGIN}/v27.0`;
@@ -337,17 +369,23 @@ export async function publishFacebookMedia(
   input: PublishFacebookMediaInput,
 ): Promise<FacebookPublishResult> {
   const page = encodeURIComponent(input.pageId);
-  const published = input.media.kind === 'image'
-    ? await facebookFetch(
+  const isAlbum = input.media.kind === 'image' && input.mediaUrls !== undefined && input.mediaUrls.length > 1;
+  let published: JsonRecord;
+  if (isAlbum) {
+    published = { id: await publishFacebookPhotoAlbum(input) };
+  } else if (input.media.kind === 'image') {
+    published = await facebookFetch(
       'FACEBOOK_PUBLISH_FAILED',
       `${FACEBOOK_GRAPH}/${page}/photos`,
       callInit(formPost({ url: input.media.url, message: input.description }, input.pageAccessToken), input.signal),
-    )
-    : await facebookFetch(
+    );
+  } else {
+    published = await facebookFetch(
       'FACEBOOK_PUBLISH_FAILED',
       `${FACEBOOK_GRAPH_VIDEO}/${page}/videos`,
       callInit(formPost({ file_url: input.media.url, description: input.description }, input.pageAccessToken), input.signal),
     );
+  }
   const postId = readOptionalString(published, 'id');
   if (postId === null) throw new FacebookError('FACEBOOK_PUBLISH_FAILED: missing id', 502);
 

@@ -55,6 +55,7 @@ export interface PublishSlot {
   firstComment: string | null;
   mediaKind: string | null;
   mediaRef: string | null;
+  mediaRefs: string[];
   slotAt?: string | null;
   mediaContentType: string | null;
   mediaClaimedAt: string | null;
@@ -198,6 +199,13 @@ function scriptChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'script
   return scriptId === null ? {} : { scriptId };
 }
 
+function mediaRefsOf(raw: Record<string, unknown>): string[] {
+  const refs = stringList(raw.media_refs).filter((ref) => ref !== '');
+  const primary = optionalString(raw.media_ref);
+  if (refs.length > 0) return refs;
+  return primary === null ? [] : [primary];
+}
+
 export function parseClaimedSlot(raw: unknown): PublishSlot {
   if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id === '') {
     throw new Error('claim_next_publish_slot returned a row without an id');
@@ -211,6 +219,7 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     firstComment: optionalString(raw.first_comment),
     mediaKind: optionalString(raw.media_kind),
     mediaRef: optionalString(raw.media_ref),
+    mediaRefs: mediaRefsOf(raw),
     mediaContentType: optionalString(raw.media_content_type),
     mediaClaimedAt: optionalString(raw.media_claimed_at),
     ...youtubeChoiceOf(raw),

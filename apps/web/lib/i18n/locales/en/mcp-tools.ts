@@ -20,7 +20,7 @@ export const mcpToolDescEn = {
   toolDescScriptsWrite: 'Write video scripts, and take the next ready one',
   toolDescExperiments: 'Compare your prompts in each account and read the A/B tests of a persona',
   toolDescExperimentsWrite: 'Queue, assign and stop the A/B tests of a persona',
-  toolDescPublishVideo: 'Upload a finished video or image, or write text for Blogger, and publish it now or schedule it; Ghost takes images only',
+  toolDescPublishVideo: 'Upload a finished video or image, or write text for Blogger, and publish it now or schedule it; several photos publish as one carousel where the network supports it; Ghost takes images only',
   toolDescCommerce: 'Whop commerce: connection status, products, revenue per post and persona',
   toolDescCommerceWrite: 'Create and publish a Whop product with pricing; create tracked checkout links for posts',
   toolDescSkills: 'Read the official Post Engineer skills with their promptRefs',

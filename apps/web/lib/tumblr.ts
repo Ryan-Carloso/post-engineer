@@ -49,6 +49,7 @@ export interface CreateTumblrPostInput {
   accessToken: string;
   text: string;
   media?: TumblrPostMedia | null;
+  mediaItems?: TumblrPostMedia[];
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
 }
@@ -258,63 +259,87 @@ export async function fetchTumblrBlogInfo(
   return blog;
 }
 
-export function buildTumblrNpfContent(text: string, mediaContentType?: string | null): Record<string, unknown>[] {
+export function buildTumblrNpfContent(
+  text: string,
+  mediaContentType?: string | string[] | null,
+): Record<string, unknown>[] {
   const blocks: Record<string, unknown>[] = [];
   const trimmed = assertTumblrTextAllowed(text);
-  if (mediaContentType !== undefined && mediaContentType !== null && mediaContentType !== '') {
-    const kind = assertTumblrMediaAllowed(mediaContentType);
-    const identifier = 'media-1';
-    const media = { type: mediaContentType, identifier };
+  const contentTypes = (Array.isArray(mediaContentType) ? mediaContentType : [mediaContentType])
+    .filter((value): value is string => value !== undefined && value !== null && value !== '');
+  const [firstType] = contentTypes;
+  if (firstType !== undefined) {
+    const kind = assertTumblrMediaAllowed(firstType);
     if (kind === 'video') {
-      blocks.push({ type: kind, media });
+      if (contentTypes.length > 1) {
+        throw new TumblrError('content_rejected', 'Tumblr carousel posts accept images only.', 400);
+      }
+      blocks.push({ type: kind, media: { type: firstType, identifier: 'media-1' } });
     } else {
-      blocks.push({ type: kind, media: [media] });
+      const media = contentTypes.map((type, index) => {
+        if (assertTumblrMediaAllowed(type) !== 'image') {
+          throw new TumblrError('content_rejected', 'Tumblr carousel posts accept images only.', 400);
+        }
+        return { type, identifier: `media-${index + 1}` };
+      });
+      blocks.push({ type: kind, media });
     }
   }
   if (trimmed !== '') blocks.push({ type: 'text', text: trimmed });
   return blocks;
 }
 
-export function buildTumblrNpfPayload(text: string, mediaContentType?: string | null): Record<string, unknown> {
+export function buildTumblrNpfPayload(text: string, mediaContentType?: string | string[] | null): Record<string, unknown> {
   return {
     content: buildTumblrNpfContent(text, mediaContentType),
     state: 'published',
   };
 }
 
+function tumblrMediaBlob(media: TumblrPostMedia): Blob {
+  if (media.bytes instanceof Blob) return media.bytes;
+  const copy = new Uint8Array(media.bytes.byteLength);
+  copy.set(media.bytes);
+  return new Blob([copy], { type: media.contentType });
+}
+
 export function buildTumblrMultipart(
   text: string,
-  media: TumblrPostMedia,
+  media: TumblrPostMedia | TumblrPostMedia[],
 ): FormData {
-  const kind = assertTumblrMediaAllowed(media.contentType);
-  if (media.bytes instanceof Blob) {
-    if (media.bytes.size > TUMBLR_MEDIA_MAX_BYTES[kind]) {
-      assertTumblrMediaAllowed(media.contentType, media.bytes.size);
-    }
-  } else {
-    assertTumblrMediaAllowed(media.contentType, media.bytes.byteLength);
+  const items = Array.isArray(media) ? media : [media];
+  const [first] = items;
+  if (first === undefined) {
+    throw new TumblrError('content_rejected', 'Tumblr media is missing.', 400);
   }
-  const payload = buildTumblrNpfPayload(text, media.contentType);
+  const kind = assertTumblrMediaAllowed(first.contentType);
+  for (const item of items) {
+    const itemKind = assertTumblrMediaAllowed(item.contentType);
+    if (items.length > 1 && itemKind !== 'image') {
+      throw new TumblrError('content_rejected', 'Tumblr carousel posts accept images only.', 400);
+    }
+    const size = item.bytes instanceof Blob ? item.bytes.size : item.bytes.byteLength;
+    if (size > TUMBLR_MEDIA_MAX_BYTES[itemKind]) {
+      assertTumblrMediaAllowed(item.contentType, size);
+    }
+  }
+  const payload = buildTumblrNpfPayload(text, items.map((item) => item.contentType));
   const content = payload.content as Array<Record<string, unknown>>;
   const mediaBlock = content.find((block) => block.type === kind);
   const mediaValue = mediaBlock === undefined ? null : mediaBlock.media;
-  const mediaEntry = Array.isArray(mediaValue) ? recordOf(mediaValue[0]) : recordOf(mediaValue);
-  const identifier = mediaEntry === null ? null : stringOf(mediaEntry.identifier);
-  if (identifier === null) {
-    throw new TumblrError('content_rejected', 'Tumblr media identifier is missing.', 400);
-  }
+  const entries = (Array.isArray(mediaValue) ? mediaValue : [mediaValue])
+    .map((entry) => recordOf(entry))
+    .map((entry) => (entry === null ? null : stringOf(entry.identifier)));
   const form = new FormData();
   form.append('json', JSON.stringify(payload));
-  let blob: Blob;
-  if (media.bytes instanceof Blob) {
-    blob = media.bytes;
-  } else {
-    const copy = new Uint8Array(media.bytes.byteLength);
-    copy.set(media.bytes);
-    blob = new Blob([copy], { type: media.contentType });
-  }
-  const filename = media.filename ?? (kind === 'image' ? 'image.jpg' : 'video.mp4');
-  form.append(identifier, blob, filename);
+  items.forEach((item, index) => {
+    const identifier = entries[index];
+    if (identifier === null || identifier === undefined) {
+      throw new TumblrError('content_rejected', 'Tumblr media identifier is missing.', 400);
+    }
+    const filename = item.filename ?? (kind === 'image' ? 'image.jpg' : 'video.mp4');
+    form.append(identifier, tumblrMediaBlob(item), filename);
+  });
   return form;
 }
 
@@ -329,7 +354,8 @@ export async function createTumblrPost(
   input: CreateTumblrPostInput,
 ): Promise<TumblrCreatedPost> {
   const trimmedText = assertTumblrTextAllowed(input.text);
-  if (trimmedText === '' && (input.media === undefined || input.media === null)) {
+  const mediaInput = input.mediaItems !== undefined && input.mediaItems.length > 0 ? input.mediaItems : input.media;
+  if (trimmedText === '' && (mediaInput === undefined || mediaInput === null)) {
     throw new TumblrError('content_rejected', 'Tumblr post needs text or media.', 400);
   }
   const blogName = normalizeTumblrBlogName(input.blogName);
@@ -352,7 +378,7 @@ export async function createTumblrPost(
   const url = fixedApiUrl(`/v2/blog/${blogPath}/posts`);
   const headers = authHeaders(input.accessToken);
   let init: RequestInit;
-  if (input.media === undefined || input.media === null) {
+  if (mediaInput === undefined || mediaInput === null) {
     init = {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
@@ -360,7 +386,7 @@ export async function createTumblrPost(
       signal: input.signal,
     };
   } else {
-    const form = buildTumblrMultipart(trimmedText, input.media);
+    const form = buildTumblrMultipart(trimmedText, mediaInput);
     init = {
       method: 'POST',
       headers,

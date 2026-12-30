@@ -179,6 +179,7 @@ function queueContext(client: unknown): PublishExistingContext {
     reconnectWarning: null,
     copyWarning: null,
     uploadRow: uploadRow() as never,
+    uploadRows: [uploadRow()] as never,
     thumbnailRow: null,
     thumbnail: null,
     image: null,

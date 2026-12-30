@@ -50,6 +50,18 @@ export async function uploadPublishMedia(
   return presignR2Get(`${PUBLISH_MEDIA_PREFIX}/${path}`, PUBLISH_MEDIA_URL_TTL_SECONDS);
 }
 
+export async function deletePublishMedia(path: string, deps: PublishMediaDeps = defaultDeps): Promise<void> {
+  if (!MEDIA_PATH.test(path)) {
+    throw new Error(`Invalid publish media path: ${path}`);
+  }
+  const { client, bucketUrl } = r2Config();
+  const del = await client.sign(r2ObjectUrl(bucketUrl, `${PUBLISH_MEDIA_PREFIX}/${path}`), { method: 'DELETE' });
+  const response = await deps.fetch(del, { signal: AbortSignal.timeout(LIST_DELETE_TIMEOUT_MS) });
+  if (!response.ok) {
+    logger.warn('Publish media delete failed', { metadata: { path, status: response.status } });
+  }
+}
+
 export async function presignPublishMedia(objectKey: string): Promise<string> {
   if (!ARCHIVE_PATH.test(objectKey)) {
     throw new Error(`Invalid video storage path: ${objectKey}`);

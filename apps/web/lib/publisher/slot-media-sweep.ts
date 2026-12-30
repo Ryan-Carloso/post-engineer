@@ -15,6 +15,7 @@ interface ExpiringRow {
   user_id: string | null;
   media_kind: string | null;
   media_ref: string | null;
+  media_refs: string[] | null;
   thumbnail_upload_id: string | null;
 }
 
@@ -51,8 +52,8 @@ async function usedByAnotherSlot(
     .neq('id', refs.slotId)
     .or(`status.in.(${LIVE_UPLOAD_SLOT_STATUSES.join(',')}),media_expires_at.gt.${now.toISOString()}`);
   const { data, error } = await (isUuid(ref)
-    ? others.or(`media_ref.eq.${ref},thumbnail_upload_id.eq.${ref}`)
-    : others.eq('media_ref', ref)
+    ? others.or(`media_ref.eq.${ref},thumbnail_upload_id.eq.${ref},media_refs.cs.{${ref}}`)
+    : others.or(`media_ref.eq.${ref},media_refs.cs.{${JSON.stringify(ref)}}`)
   ).limit(1);
   if (error === null) return data.length > 0;
   logger.error('[scheduler/slot-media-sweep] shared media check failed; stored file kept', error, {
@@ -105,15 +106,25 @@ export interface SlotMediaRefs {
   userId: string | null;
   mediaKind: string | null;
   mediaRef: string | null;
+  mediaRefs?: string[];
   thumbnailUploadId: string | null;
+}
+
+function allMediaRefs(refs: SlotMediaRefs): string[] {
+  if (refs.mediaRefs !== undefined && refs.mediaRefs.length > 0) return refs.mediaRefs;
+  if (refs.mediaRef === null) return [];
+  return [refs.mediaRef];
 }
 
 export async function purgeSlotMedia(supabase: SupabaseClient, refs: SlotMediaRefs, now: Date): Promise<boolean> {
   let ok = true;
-  const image = imageCleanup({ mediaKind: refs.mediaKind, mediaRef: refs.mediaRef, userId: refs.userId });
-  if (image !== null && !(await removeImageObject(supabase, refs, image.path, now))) ok = false;
-  if (refs.mediaKind === 'upload' && refs.mediaRef !== null) {
-    if (!(await removeUploadObject(supabase, refs, refs.mediaRef, now))) ok = false;
+  const allRefs = allMediaRefs(refs);
+  for (const ref of allRefs) {
+    const image = imageCleanup({ mediaKind: refs.mediaKind, mediaRef: ref, userId: refs.userId });
+    if (image !== null && !(await removeImageObject(supabase, refs, image.path, now))) ok = false;
+    if (refs.mediaKind === 'upload') {
+      if (!(await removeUploadObject(supabase, refs, ref, now))) ok = false;
+    }
   }
   if (refs.thumbnailUploadId !== null) {
     if (!(await removeUploadObject(supabase, refs, refs.thumbnailUploadId, now))) ok = false;
@@ -127,6 +138,7 @@ function refsOf(row: ExpiringRow): SlotMediaRefs {
     userId: row.user_id,
     mediaKind: row.media_kind,
     mediaRef: row.media_ref,
+    mediaRefs: Array.isArray(row.media_refs) ? row.media_refs.filter((ref): ref is string => typeof ref === 'string') : [],
     thumbnailUploadId: row.thumbnail_upload_id,
   };
 }
@@ -134,7 +146,7 @@ function refsOf(row: ExpiringRow): SlotMediaRefs {
 function expiringMedia(supabase: SupabaseClient, nowIso: string) {
   return supabase
     .from('scheduled_posts')
-    .select('id, user_id, media_kind, media_ref, thumbnail_upload_id')
+    .select('id, user_id, media_kind, media_ref, media_refs, thumbnail_upload_id')
     .in('status', [...PURGEABLE_STATUSES])
     .lte('media_expires_at', nowIso);
 }
@@ -151,6 +163,7 @@ async function expireListedSlot(
       media_expires_at: null,
       media_kind: null,
       media_ref: null,
+      media_refs: [],
       media_content_type: null,
       thumbnail_upload_id: null,
     })

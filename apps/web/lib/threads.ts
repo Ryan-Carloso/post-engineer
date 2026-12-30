@@ -161,6 +161,7 @@ export interface PublishThreadsMediaInput {
   accessToken: string;
   userId: string;
   media: { kind: 'video' | 'image'; url: string };
+  mediaUrls?: string[];
   text: string;
   aiLabel?: boolean;
   sleep?: (ms: number) => Promise<void>;
@@ -208,8 +209,40 @@ async function waitForContainer(
   throw new ThreadsError('THREADS_CONTAINER_TIMEOUT: container did not finish processing', 504);
 }
 
+async function createThreadsCarouselContainer(input: PublishThreadsMediaInput, urls: string[]): Promise<string> {
+  const { accessToken, userId, text } = input;
+  const children: string[] = [];
+  for (const url of urls) {
+    const child = await threadsFetch(
+      'THREADS_CONTAINER_FAILED',
+      `${THREADS_GRAPH}/${encodeURIComponent(userId)}/threads`,
+      formPost({ media_type: 'IMAGE', image_url: url, is_carousel_item: 'true', access_token: accessToken }),
+      input.signal,
+    );
+    const childId = requireId('THREADS_CONTAINER_FAILED', child);
+    await waitForContainer(childId, accessToken, input.sleep ?? realSleep, input.signal);
+    children.push(childId);
+  }
+  const container = await threadsFetch(
+    'THREADS_CONTAINER_FAILED',
+    `${THREADS_GRAPH}/${encodeURIComponent(userId)}/threads`,
+    formPost({
+      media_type: 'CAROUSEL',
+      children: children.join(','),
+      text,
+      ...(input.aiLabel === true ? { is_made_with_ai: 'true' } : {}),
+      access_token: accessToken,
+    }),
+    input.signal,
+  );
+  return requireId('THREADS_CONTAINER_FAILED', container);
+}
+
 export async function createThreadsContainer(input: PublishThreadsMediaInput): Promise<string> {
   const { accessToken, userId, media, text } = input;
+  if (media.kind === 'image' && input.mediaUrls !== undefined && input.mediaUrls.length > 1) {
+    return createThreadsCarouselContainer(input, input.mediaUrls);
+  }
   const mediaParams: Record<string, string> = media.kind === 'image' ? { media_type: 'IMAGE', image_url: media.url } : { media_type: 'VIDEO', video_url: media.url };
   const container = await threadsFetch(
     'THREADS_CONTAINER_FAILED',

@@ -181,6 +181,20 @@ describe('posts', () => {
     expect(headers['Linkedin-Version']).toBe(LINKEDIN_API_VERSION);
   });
 
+  it('member post with several image URNs uses the multiImage content', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(
+      JSON.stringify({ id: 'urn:li:share:791' }),
+      { status: 201, headers: { 'x-restli-id': 'urn:li:share:791' } },
+    ));
+    const urn = await createLinkedInMemberPost('at-1', 'member-123', ['urn:li:image:I1', 'urn:li:image:I2'], 'album');
+    expect(urn).toBe('urn:li:share:791');
+    const [, init] = mockFetch.mock.calls[0];
+    const body = JSON.parse((init as RequestInit).body as string);
+    expect(body.content).toEqual({
+      multiImage: { images: [{ id: 'urn:li:image:I1' }, { id: 'urn:li:image:I2' }] },
+    });
+  });
+
   it('organization post uses author=organization', async () => {
     mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ id: 'urn:li:share:790' }), { status: 201 }));
     const urn = await createLinkedInOrganizationPost('at-1', 'urn:li:organization:111', 'urn:li:video:V1', 'post da page');

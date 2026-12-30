@@ -21,7 +21,7 @@ export const mcpToolDescPt = {
   toolDescScriptsWrite: 'Escreva roteiros de vídeo e pegue o próximo pronto',
   toolDescExperiments: 'Compara seus prompts em cada conta e lê os testes A/B de uma persona',
   toolDescExperimentsWrite: 'Coloque na fila, atribua e pare os testes A/B de uma persona',
-  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto, ou escreva texto para o Blogger, e publique agora ou agende; Ghost aceita apenas imagens',
+  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto, ou escreva texto para o Blogger, e publique agora ou agende; várias fotos publicam como um carrossel onde a rede suporta; Ghost aceita apenas imagens',
   toolDescCommerce: 'Comércio Whop: estado da conexão, produtos, receita por post e persona',
   toolDescCommerceWrite: 'Crie e publique um produto Whop com preços; crie links de checkout rastreados para posts',
   toolDescSkills: 'Lê as skills oficiais do Post Engineer com seus promptRefs',

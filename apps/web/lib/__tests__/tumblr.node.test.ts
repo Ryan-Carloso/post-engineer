@@ -18,6 +18,7 @@ import {
 import { TumblrError } from '@/lib/errors';
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
 function jsonResponse(body: unknown, init: { status?: number; headers?: Record<string, string> } = {}): Response {
@@ -224,6 +225,34 @@ describe('Tumblr NPF payload', () => {
     expect(payload.content[1]).toEqual({ type: 'text', text: 'caption' });
   });
 
+  it('builds one image block with every carousel image and one file part per image', async () => {
+    const form = buildTumblrMultipart('caption', [
+      { bytes: PNG_BYTES, contentType: 'image/png', filename: 'one.png' },
+      { bytes: PNG_BYTES, contentType: 'image/png', filename: 'two.png' },
+    ]);
+    const entries = [...form.entries()];
+    expect(entries.map(([name]) => name)).toEqual(['json', 'media-1', 'media-2']);
+    const payload = JSON.parse(String(entries[0][1])) as { content: Array<Record<string, unknown>> };
+    expect(payload.content[0]).toEqual({
+      type: 'image',
+      media: [
+        { type: 'image/png', identifier: 'media-1' },
+        { type: 'image/png', identifier: 'media-2' },
+      ],
+    });
+    expect((entries[1][1] as File).name).toBe('one.png');
+    expect((entries[2][1] as File).name).toBe('two.png');
+  });
+
+  it('rejects a carousel that mixes a video in', () => {
+    expect(() =>
+      buildTumblrMultipart('caption', [
+        { bytes: PNG_BYTES, contentType: 'image/png' },
+        { bytes: MP4_BYTES, contentType: 'video/mp4' },
+      ]),
+    ).toThrow(TumblrError);
+  });
+
   it('names the video file part with the singular media identifier', async () => {
     const form = buildTumblrMultipart('caption', { bytes: MP4_BYTES, contentType: 'video/mp4', filename: 'clip.mp4' });
     const entries = [...form.entries()];
@@ -265,6 +294,48 @@ describe('createTumblrPost', () => {
     expect(payload.state).toBe('published');
     const media = payload.content[0].media as { identifier: string };
     expect(form.get(media.identifier)).toBeInstanceOf(Blob);
+  });
+
+  it('publishes a carousel from mediaItems alone, without a primary media', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ response: { id: 555 } }));
+    const created = await createTumblrPost({
+      blogIdentifier: 'blog-uuid-1',
+      blogName: 'alpha',
+      accessToken: 'access-1',
+      text: 'two photos',
+      mediaItems: [
+        { bytes: JPEG_BYTES, contentType: 'image/jpeg' },
+        { bytes: PNG_BYTES, contentType: 'image/png' },
+      ],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(created.id).toBe('555');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBeInstanceOf(FormData);
+    const form = init.body as FormData;
+    const payload = JSON.parse(String(form.get('json'))) as { content: Array<Record<string, unknown>> };
+    const media = payload.content[0].media as Array<{ identifier: string }>;
+    expect(media).toHaveLength(2);
+    expect(form.get(media[0].identifier)).toBeInstanceOf(Blob);
+    expect(form.get(media[1].identifier)).toBeInstanceOf(Blob);
+  });
+
+  it('publishes a captionless carousel from mediaItems alone', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ response: { id: 556 } }));
+    const created = await createTumblrPost({
+      blogIdentifier: 'blog-uuid-1',
+      blogName: 'alpha',
+      accessToken: 'access-1',
+      text: '',
+      mediaItems: [
+        { bytes: JPEG_BYTES, contentType: 'image/jpeg' },
+        { bytes: PNG_BYTES, contentType: 'image/png' },
+      ],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(created.id).toBe('556');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBeInstanceOf(FormData);
   });
 
   it('treats a 2xx response with no post id as publish_unknown', async () => {

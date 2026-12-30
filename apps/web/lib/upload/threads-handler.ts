@@ -20,6 +20,7 @@ import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
+import { hasExtraMedia, stageCarouselUrls } from '@/lib/upload/extra-media';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import {
   publishCallOf,
@@ -105,6 +106,66 @@ function readThreadsForm(formData: FormData): ThreadsForm {
   return { accountIds, aiLabel: aiLabelRaw === 'true', caption, firstCommentText: firstComment.text, rawFile: formData.get('video') };
 }
 
+async function publishThreadsForAccount(input: {
+  supabase: ReturnType<typeof createSupabaseServiceClient>;
+  call: PublishCall | undefined;
+  accountId: string;
+  ownerUserId: string;
+  media: { kind: 'image' | 'video'; url: string };
+  mediaUrls: string[] | undefined;
+  caption: string;
+  aiLabel: boolean;
+  firstCommentText: string | null;
+}): Promise<ThreadsAccountResult> {
+  const { supabase, call, accountId, ownerUserId } = input;
+  try {
+    const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'threads', accountId);
+    const live = liveThreadsToken(tokens, accountId, ownerUserId);
+    if ('failure' in live) return live.failure;
+    const accessToken = live.accessToken;
+
+    const published = await publishThreads({
+      accessToken,
+      userId: accountId,
+      media: input.media,
+      ...(input.mediaUrls === undefined ? {} : { mediaUrls: input.mediaUrls }),
+      text: input.caption,
+      aiLabel: input.aiLabel,
+      onPermalinkError: (error) => logger.warn('upload-content/threads: permalink read failed', { account_id: accountId, error: String(error) }),
+    }, call);
+
+    await touchSocialAccountAfterPublish(
+      '[publish-threads] last_used_at touch failed after publishing',
+      supabase,
+      ownerUserId,
+      'threads',
+      accountId,
+    );
+    if (published === null) return { accountId, success: true };
+    return {
+      accountId,
+      success: true,
+      postId: published.postId,
+      ...(published.permalink === null ? {} : { permalink: published.permalink }),
+      ...(await attemptFirstComment({ provider: 'threads', accountId, text: input.firstCommentText }, async (text) => {
+        await postThreadsFirstComment({
+          accessToken,
+          userId: accountId,
+          postId: published.postId,
+          text,
+          signal: call?.signal,
+        });
+        return 'posted';
+      })),
+    };
+  } catch (error) {
+    const remote = remoteAccountResult(accountId, error);
+    if (remote !== null) return remote;
+    reportAccountUnauthorized('threads', accountId, ownerUserId, error);
+    return accountFailure(accountId, error);
+  }
+}
+
 export async function handleThreadsUpload(
   formData: FormData,
   ownerUserId: string,
@@ -130,65 +191,46 @@ export async function handleThreadsUpload(
   });
   if (!staged.ok) return rejected(staged.error);
   const media = { kind: staged.kind, url: staged.url };
+  if (staged.kind !== 'image' && hasExtraMedia(formData, 'video')) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
+    }
+    return rejected('Carousel posts accept images only');
+  }
+  let carousel: Awaited<ReturnType<typeof stageCarouselUrls>>;
+  try {
+    carousel = await stageCarouselUrls(formData, 'threads', ownerUserId, 'video', staged.url, staged.kind === 'image');
+  } catch (error) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
+    }
+    throw error;
+  }
+  if (!carousel.ok) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
+    }
+    return rejected(carousel.error);
+  }
+  const mediaUrls = carousel.urls;
 
   const supabase = createSupabaseServiceClient();
   const results: ThreadsAccountResult[] = [];
 
   for (const accountId of accountIds) {
-    try {
-      const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'threads', accountId);
-      const live = liveThreadsToken(tokens, accountId, ownerUserId);
-      if ('failure' in live) {
-        results.push(live.failure);
-        continue;
-      }
-      const accessToken = live.accessToken;
-
-      const published = await publishThreads({
-        accessToken,
-        userId: accountId,
-        media,
-        text: caption,
-        aiLabel,
-        onPermalinkError: (error) => logger.warn('upload-content/threads: permalink read failed', { account_id: accountId, error: String(error) }),
-      }, call);
-
-      await touchSocialAccountAfterPublish(
-        '[publish-threads] last_used_at touch failed after publishing',
+    results.push(
+      await publishThreadsForAccount({
         supabase,
+        call,
+        accountId,
         ownerUserId,
-        'threads',
-        accountId,
-      );
-      if (published === null) {
-        results.push({ accountId, success: true });
-        continue;
-      }
-      results.push({
-        accountId,
-        success: true,
-        postId: published.postId,
-        ...(published.permalink === null ? {} : { permalink: published.permalink }),
-        ...(await attemptFirstComment({ provider: 'threads', accountId, text: firstCommentText }, async (text) => {
-          await postThreadsFirstComment({
-            accessToken,
-            userId: accountId,
-            postId: published.postId,
-            text,
-            signal: call?.signal,
-          });
-          return 'posted';
-        })),
-      });
-    } catch (error) {
-      const remote = remoteAccountResult(accountId, error);
-      if (remote !== null) {
-        results.push(remote);
-        continue;
-      }
-      reportAccountUnauthorized('threads', accountId, ownerUserId, error);
-      results.push(accountFailure(accountId, error));
-    }
+        media,
+        mediaUrls,
+        caption,
+        aiLabel,
+        firstCommentText,
+      }),
+    );
   }
 
   if (!staged.usedArchive) {
