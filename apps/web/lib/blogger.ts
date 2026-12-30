@@ -274,6 +274,26 @@ export async function fetchBloggerBlogInfo(
   return blog;
 }
 
+export async function fetchBloggerPost(
+  blogId: string,
+  postId: string,
+  accessToken: string,
+  options?: { fetchImpl?: typeof fetch; signal?: AbortSignal },
+): Promise<Record<string, unknown>> {
+  const url = new URL(fixedBloggerUrl(
+    BLOGGER_API_ORIGIN,
+    `/blogger/v3/blogs/${encodeURIComponent(blogId)}/posts/${encodeURIComponent(postId)}`,
+  ));
+  url.searchParams.set('fetchBody', 'false');
+  return bloggerJson(
+    url.toString(),
+    { method: 'GET', headers: authHeaders(accessToken), signal: options?.signal },
+    options?.fetchImpl ?? fetch,
+    [accessToken],
+    { stage: 'profile', allowedOrigin: BLOGGER_API_ORIGIN },
+  );
+}
+
 export async function fetchBloggerAvatarUrl(
   accessToken: string,
   options?: { fetchImpl?: typeof fetch; signal?: AbortSignal },

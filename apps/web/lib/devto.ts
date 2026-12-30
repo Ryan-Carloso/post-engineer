@@ -130,7 +130,7 @@ function isAbortLike(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
-type DevtoRequestKind = 'profile' | 'upload' | 'article';
+type DevtoRequestKind = 'profile' | 'upload' | 'article' | 'stats';
 
 function statusErrorCode(status: number, kind: DevtoRequestKind): DevtoError['code'] {
   if (status === 401 || status === 403) return 'invalid_credentials';
@@ -150,6 +150,7 @@ function statusMessage(status: number, kind: DevtoRequestKind): string {
       ? `Dev.to did not confirm the article (${status}); it may have been created.`
       : `Dev.to rejected the article (${status}).`;
   }
+  if (kind === 'stats') return `Dev.to article stats request failed (${status}).`;
   return `Dev.to profile request failed (${status}).`;
 }
 
@@ -282,6 +283,28 @@ export async function getDevtoUser(apiKey: string, signal?: AbortSignal): Promis
     name: typeof name === 'string' && name.trim() !== '' ? name.trim() : username.trim(),
     profileImage: typeof profileImage === 'string' ? profileImage : '',
   };
+}
+
+const DEVTO_STATS_PAGE_SIZE = 100;
+const DEVTO_STATS_MAX_PAGES = 10;
+
+export async function fetchDevtoArticleStats(apiKey: string, articleId: string): Promise<Record<string, unknown>> {
+  for (let page = 1; page <= DEVTO_STATS_MAX_PAGES; page += 1) {
+    const { data } = await requestDevto({
+      apiKey,
+      path: `/articles/me/published?page=${page}&per_page=${DEVTO_STATS_PAGE_SIZE}`,
+      method: 'GET',
+      kind: 'stats',
+      followRedirects: true,
+    });
+    if (!Array.isArray(data)) {
+      throw new DevtoError('invalid_response', 'Dev.to returned an invalid article list.', 502);
+    }
+    const article: unknown = data.find((entry: unknown) => isRecord(entry) && String(entry.id) === articleId);
+    if (isRecord(article)) return article;
+    if (data.length < DEVTO_STATS_PAGE_SIZE) break;
+  }
+  throw new DevtoError('invalid_response', 'Dev.to no longer lists this article.', 404);
 }
 
 export async function uploadDevtoImage(input: DevtoImageInput & { signal?: AbortSignal }): Promise<{ url: string }> {

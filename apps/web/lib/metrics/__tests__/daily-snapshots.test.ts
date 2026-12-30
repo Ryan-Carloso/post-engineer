@@ -24,7 +24,7 @@ function deps(posts: LivePost[]): DailySnapshotDeps {
 
 describe('collectDailySnapshots', () => {
   it('stores every counter network in one write and skips networks without counters', async () => {
-    const d = deps([post('a', 'instagram'), post('b', 'threads'), post('c', 'pinterest')]);
+    const d = deps([post('a', 'instagram'), post('b', 'threads'), post('c', 'wordpress')]);
     await expect(collectDailySnapshots(d, 'user-1')).resolves.toBe(2);
     expect(d.save).toHaveBeenCalledTimes(1);
     const [, rows, fetchedAt] = vi.mocked(d.save).mock.calls[0];

@@ -107,22 +107,43 @@ export const PROVIDER_DAILY_METRICS = {
   linkedin: 'counters',
   threads: 'counters',
   facebook: 'counters',
-  pinterest: 'no-counters',
-  '3speak': 'no-counters',
+  pinterest: 'counters',
+  '3speak': 'counters',
   fanvue: 'no-counters',
   telegram: 'no-counters',
-  tumblr: 'no-counters',
+  tumblr: 'counters',
   ghost: 'no-counters',
   wordpress: 'no-counters',
-  blogger: 'no-counters',
-  mastodon: 'no-counters',
-  devto: 'no-counters',
+  blogger: 'counters',
+  mastodon: 'counters',
+  devto: 'counters',
   hashnode: 'no-counters',
 } as const satisfies Record<SocialProvider, ProviderDailyMetrics>;
 
 export const DAILY_METRICS_COUNTER_PROVIDERS: readonly SocialProvider[] = SOCIAL_PROVIDERS.filter(
   (provider) => PROVIDER_DAILY_METRICS[provider] === 'counters',
 );
+
+type ProviderPostViews = 'reported' | 'not-reported';
+export const PROVIDER_POST_VIEWS = {
+  youtube: 'reported',
+  instagram: 'reported',
+  bluesky: 'not-reported',
+  linkedin: 'not-reported',
+  threads: 'reported',
+  facebook: 'reported',
+  pinterest: 'reported',
+  '3speak': 'reported',
+  fanvue: 'not-reported',
+  telegram: 'not-reported',
+  tumblr: 'not-reported',
+  ghost: 'not-reported',
+  wordpress: 'not-reported',
+  blogger: 'not-reported',
+  mastodon: 'not-reported',
+  devto: 'reported',
+  hashnode: 'not-reported',
+} as const satisfies Record<SocialProvider, ProviderPostViews>;
 
 export const TOKEN_REFRESH_PENDING_PROVIDERS = ['linkedin'] as const satisfies readonly SocialProvider[];
 const TOKEN_REFRESH_ON_USE_PROVIDERS = ['kick'] as const satisfies readonly AccountProvider[];

@@ -18,6 +18,7 @@ vi.mock('@/lib/instagram', () => ({
 import {
   DAILY_METRICS_COUNTER_PROVIDERS,
   PROVIDER_DAILY_METRICS,
+  PROVIDER_POST_VIEWS,
   SOCIAL_PROVIDERS,
 } from '@/lib/contracts/providers';
 import { COUNTER_FETCHERS, NO_COUNTERS_FETCHER } from '../provider-counters';
@@ -38,7 +39,9 @@ describe('provider daily metrics coverage', () => {
     );
     expect(DAILY_METRICS_COUNTER_PROVIDERS).toEqual(declared);
     expect(DAILY_METRICS_COUNTER_PROVIDERS).toEqual([
-      'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook',
+      ...SOCIAL_PROVIDERS.filter((provider) => (
+        !['fanvue', 'telegram', 'ghost', 'wordpress', 'hashnode'].includes(provider)
+      )),
     ]);
   });
 
@@ -53,6 +56,12 @@ describe('provider daily metrics coverage', () => {
       } else {
         expect(COUNTER_FETCHERS[provider]).toBe(NO_COUNTERS_FETCHER);
       }
+    }
+  });
+
+  it('never promises views from a provider whose counters are not collected', () => {
+    for (const provider of SOCIAL_PROVIDERS) {
+      if (PROVIDER_POST_VIEWS[provider] === 'reported') expect(PROVIDER_DAILY_METRICS[provider]).toBe('counters');
     }
   });
 

@@ -325,6 +325,27 @@ export function tumblrPostUrl(blogName: string | null | undefined, postId: strin
   return `https://${cleanName}.tumblr.com/post/${encodeURIComponent(cleanId)}`;
 }
 
+export async function fetchTumblrPostNotes(
+  blogIdentifier: string,
+  postId: string,
+  accessToken: string,
+  options?: { fetchImpl?: typeof fetch; signal?: AbortSignal },
+): Promise<Record<string, unknown>> {
+  const url = new URL(fixedApiUrl(`/v2/blog/${encodeURIComponent(blogIdentifier)}/notes`));
+  url.searchParams.set('id', postId);
+  url.searchParams.set('mode', 'conversation');
+  const body = await tumblrJson(
+    url.toString(),
+    { method: 'GET', headers: authHeaders(accessToken), signal: options?.signal },
+    options?.fetchImpl ?? fetch,
+    [accessToken],
+    { stage: 'profile' },
+  );
+  const response = recordOf(body.response);
+  if (response === null) throw new TumblrError('api_error', 'Tumblr did not return the post notes.', 502);
+  return response;
+}
+
 export async function createTumblrPost(
   input: CreateTumblrPostInput,
 ): Promise<TumblrCreatedPost> {
