@@ -231,21 +231,20 @@ export function PostComposer() {
   );
 
   const onRemoveFile = useCallback(
-    (index: number) => {
+    (previewUrl: string) => {
       setFileError(null);
       resetSubmission();
-      setMediaList((current) => current.filter((_, candidate) => candidate !== index));
-      setDraft((current) => {
-        const nextCount = Math.max(0, current.mediaCount - 1);
-        return {
-          ...current,
-          mediaKind: nextCount === 0 ? null : current.mediaKind,
-          mediaCount: nextCount,
-          pinterestBoardId: nextCount === 0 ? '' : current.pinterestBoardId,
-        };
-      });
+      const next = mediaList.filter((item) => item.previewUrl !== previewUrl);
+      if (next.length === mediaList.length) return;
+      setMediaList(next);
+      setDraft((current) => ({
+        ...current,
+        mediaKind: next.length === 0 ? null : current.mediaKind,
+        mediaCount: next.length,
+        pinterestBoardId: next.length === 0 ? '' : current.pinterestBoardId,
+      }));
     },
-    [resetSubmission],
+    [mediaList, resetSubmission],
   );
 
   const onSelectTextMode = useCallback(() => {

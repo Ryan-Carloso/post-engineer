@@ -37,7 +37,7 @@ export function MediaField({
   error: string | null;
   disabled: boolean;
   onSelect: (files: File[]) => void;
-  onRemove: (index: number) => void;
+  onRemove: (previewUrl: string) => void;
   onSelectText: () => void;
   onClearText: () => void;
 }) {
@@ -163,7 +163,7 @@ export function MediaField({
                 variant="ghost"
                 size="sm"
                 disabled={disabled}
-                onClick={() => onRemove(0)}
+                onClick={() => onRemove(first.previewUrl)}
               >
                 <Trash2 aria-hidden />
                 {t('composer.mediaRemove')}
@@ -197,7 +197,7 @@ export function MediaField({
                     variant="ghost"
                     size="sm"
                     disabled={disabled}
-                    onClick={() => onRemove(index)}
+                    onClick={() => onRemove(item.previewUrl)}
                     aria-label={`${t('composer.mediaRemove')} ${item.file.name}`}
                   >
                     <Trash2 aria-hidden />

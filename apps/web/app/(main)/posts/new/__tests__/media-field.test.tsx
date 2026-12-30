@@ -156,7 +156,7 @@ describe('MediaField', () => {
     const { onRemove } = renderField({ media: [videoMedia()] });
     fireEvent.click(screen.getByRole('button', { name: /composer\.mediaRemove/ }));
     expect(onRemove).toHaveBeenCalledTimes(1);
-    expect(onRemove).toHaveBeenCalledWith(0);
+    expect(onRemove).toHaveBeenCalledWith('blob:video');
   });
 
   it('renders two images as a carousel grid with the count and per-image remove', () => {
@@ -166,7 +166,7 @@ describe('MediaField', () => {
     expect(screen.getByText(/composer\.mediaCarouselCount/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /composer\.mediaAddMore/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'composer.mediaRemove second.jpg' }));
-    expect(onRemove).toHaveBeenCalledWith(1);
+    expect(onRemove).toHaveBeenCalledWith('blob:image-2');
   });
 
   it('accepts a dropped file', () => {
