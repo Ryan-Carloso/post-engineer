@@ -55,7 +55,7 @@ export interface TokenRefreshCandidate {
 interface RefreshedToken {
   accessToken: string;
   refreshToken?: string;
-  expiresInSeconds: number;
+  expiresInSeconds: number | null;
 }
 
 export type SaveRefreshedResult = 'saved' | 'row_changed';
@@ -71,7 +71,7 @@ export interface TokenRefreshStore {
   saveRefreshed(
     candidate: TokenRefreshCandidate,
     tokens: SocialTokenPayload,
-    expiresAt: Date,
+    expiresAt: Date | null,
   ): Promise<SaveRefreshedResult>;
   getCandidate?(accountId: string): Promise<TokenRefreshCandidate | null>;
   acquireLease?(accountId: string, ownerId: string, now: Date, leaseMs: number): Promise<boolean>;
@@ -91,7 +91,7 @@ export interface TokenRefreshDeps {
   refreshers: Record<TokenRefreshProvider, TokenRefresher>;
   isUnauthorized: (error: unknown) => boolean;
   reportBroken: (candidate: TokenRefreshCandidate, error: unknown) => Promise<void>;
-  rearm: (accountId: string, expiresAt: Date, provider: TokenRefreshProvider) => Promise<unknown>;
+  rearm: (accountId: string, expiresAt: Date | null, provider: TokenRefreshProvider) => Promise<unknown>;
   track: (event: string, properties: Record<string, unknown>) => void;
   logger: TokenRefreshLogger;
   now: () => Date;
@@ -110,7 +110,11 @@ function validateRefreshed(provider: TokenRefreshProvider, refreshed: RefreshedT
   if (typeof refreshed.accessToken !== 'string' || refreshed.accessToken === '') {
     throw new Error(`${provider} token refresh returned no access token`);
   }
-  if (!Number.isFinite(refreshed.expiresInSeconds) || refreshed.expiresInSeconds <= 0) {
+  if (refreshed.expiresInSeconds === null) {
+    if (provider !== 'facebook') {
+      throw new Error(`${provider} token refresh returned an invalid expires_in`);
+    }
+  } else if (!Number.isFinite(refreshed.expiresInSeconds) || refreshed.expiresInSeconds <= 0) {
     throw new Error(`${provider} token refresh returned an invalid expires_in`);
   }
   if (
@@ -179,13 +183,20 @@ async function refreshCandidateOnce(
       candidate.provider,
       await deps.refreshers[candidate.provider](candidate.tokens, candidate),
     );
-    const expiresAt = new Date(deps.now().getTime() + refreshed.expiresInSeconds * 1000);
+    const expiresAt =
+      refreshed.expiresInSeconds === null
+        ? null
+        : new Date(deps.now().getTime() + refreshed.expiresInSeconds * 1000);
     const nextTokens: SocialTokenPayload = {
       ...candidate.tokens,
       access_token: refreshed.accessToken,
-      expiry_date: expiresAt.getTime(),
       ...(refreshed.refreshToken !== undefined ? { refresh_token: refreshed.refreshToken } : {}),
     };
+    if (expiresAt === null) {
+      delete nextTokens.expiry_date;
+    } else {
+      nextTokens.expiry_date = expiresAt.getTime();
+    }
     const saved = await deps.store.saveRefreshed(candidate, nextTokens, expiresAt);
     if (saved === 'row_changed') {
       deps.logger.info('[token-refresh] account changed during refresh, kept the newer row', {

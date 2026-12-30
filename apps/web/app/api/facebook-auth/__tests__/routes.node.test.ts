@@ -156,6 +156,25 @@ describe('GET /api/facebook-auth/callback', () => {
     expect(serialized).not.toContain('ptok-');
   });
 
+  it('stores a null expiry and no expiry_date when the user token never expires', async () => {
+    ownerAuth();
+    vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue({ accessToken: 'user-long-tok', expiresInSeconds: null });
+    vi.mocked(fetchFacebookPages).mockResolvedValue([PAGES[0]]);
+
+    const body = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
+
+    expect(body.type).toBe('facebook-oauth-success');
+    expect(upsertSocialAccount).toHaveBeenCalledTimes(1);
+    const input = vi.mocked(upsertSocialAccount).mock.calls[0][1];
+    expect(input.tokenExpiresAt).toBeNull();
+    expect(input.tokens).toEqual({
+      access_token: 'ptok-111',
+      refresh_token: 'user-long-tok',
+      token_type: 'bearer',
+    });
+    expect('expiry_date' in input.tokens).toBe(false);
+  });
+
   it('reports an account that manages no Page instead of connecting nothing silently', async () => {
     ownerAuth();
     vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue({ accessToken: 'user-long-tok', expiresInSeconds: 5184000 });
