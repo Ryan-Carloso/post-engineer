@@ -197,7 +197,15 @@ export async function handleThreadsUpload(
     }
     return rejected('Carousel posts accept images only');
   }
-  const carousel = await stageCarouselUrls(formData, 'threads', ownerUserId, 'video', staged.url, staged.kind === 'image');
+  let carousel: Awaited<ReturnType<typeof stageCarouselUrls>>;
+  try {
+    carousel = await stageCarouselUrls(formData, 'threads', ownerUserId, 'video', staged.url, staged.kind === 'image');
+  } catch (error) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
+    }
+    throw error;
+  }
   if (!carousel.ok) {
     if (!staged.usedArchive) {
       await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
