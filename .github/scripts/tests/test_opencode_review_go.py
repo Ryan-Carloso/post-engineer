@@ -174,7 +174,7 @@ def test_scrub_step_redacts_the_go_key(tmp_path):
         "Check for review API keys",
         "Mask provider secrets",
         "Configure review providers",
-        "Run OpenCode review (parallel race)",
+        "Run OpenCode review (fallback)",
         "Scrub secrets from review output",
     ],
 )
@@ -196,7 +196,7 @@ def test_the_go_model_goes_first_and_is_not_part_of_the_fallback_race():
 
 
 def race_head_start_block() -> str:
-    run = step("Run OpenCode review (parallel race)")["run"]
+    run = step("Run OpenCode review (fallback)")["run"]
     start = run.index('if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then')
     return run[start:run.index(".github/scripts/review-chunked.sh")].rsplit("if [", 1)[0]
 
@@ -267,7 +267,7 @@ def test_scrub_step_redacts_the_groq_key(tmp_path):
         "Check for review API keys",
         "Mask provider secrets",
         "Configure review providers",
-        "Run OpenCode review (parallel race)",
+        "Run OpenCode review (fallback)",
         "Scrub secrets from review output",
     ],
 )
@@ -295,7 +295,7 @@ def test_groq_provider_is_left_to_the_builtin_config(tmp_path):
 
 
 def groq_race_block() -> str:
-    run = step("Run OpenCode review (parallel race)")["run"]
+    run = step("Run OpenCode review (fallback)")["run"]
     start = run.index('groq_models="${REVIEW_GROQ_MODELS')
     return run[start:run.index("run_free_race() {")]
 
@@ -334,7 +334,7 @@ def test_groq_models_are_skipped_without_its_key_and_the_skip_is_logged():
     ],
 )
 def test_free_classification_covers_the_groq_contestants(model, expected):
-    run = step("Run OpenCode review (parallel race)")["run"]
+    run = step("Run OpenCode review (fallback)")["run"]
     start = run.index("is_free() {")
     function = run[start:run.index("}", start) + 1]
     result = subprocess.run(
@@ -358,7 +358,7 @@ def test_no_mistral_or_modal_reviewer_remains():
 def test_the_review_is_a_single_race_with_no_second_pass():
     steps = workflow()["jobs"]["review"]["steps"]
     racing = [s["name"] for s in steps if "review-race.sh" in s.get("run", "")]
-    assert racing == ["Run OpenCode review (parallel race)"]
+    assert racing == ["Run OpenCode review (fallback)"]
     assert not (ROOT / ".github" / "review" / "verify-prompt.md").exists()
 
 
@@ -390,7 +390,7 @@ def test_the_comment_names_the_single_review_model(tmp_path, free, banner):
 
 
 def test_go_key_always_reviews_chunked_never_race():
-    run = step("Run OpenCode review (parallel race)")["run"]
+    run = step("Run OpenCode review (fallback)")["run"]
     assert 'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in run
     for threshold in ("120000", "-gt 40", "-gt 1500"):
         assert threshold not in run
@@ -431,7 +431,7 @@ def run_review_step(tmp_path, chunked_ok, race_ok):
     output = tmp_path / "output"
     output.write_text("")
     result = subprocess.run(
-        ["bash", "-c", step("Run OpenCode review (parallel race)")["run"]],
+        ["bash", "-c", step("Run OpenCode review (fallback)")["run"]],
         cwd=tmp_path,
         env=clean_env(
             OPENCODE_GO_API_KEY=GO_KEY,
@@ -454,6 +454,7 @@ def test_beam_success_never_touches_the_free_race(tmp_path):
     assert calls == ["chunked"]
     assert "model=opencode-go/beam-contributor" in output
     assert "REVIEW_FREE=false" in (tmp_path / "review-meta.env").read_text()
+    assert "REVIEW_SOURCE=opencode" in (tmp_path / "review-meta.env").read_text()
 
 
 def test_beam_no_verdict_falls_back_to_the_free_race(tmp_path):

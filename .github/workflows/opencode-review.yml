@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
           if [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "has_opencode_go_key=false" >> "$GITHUB_OUTPUT"
-            echo "OPENCODE_GO_API_KEY secret is not set. Add it in repo Settings > Secrets and variables > Actions to enable the OpenCode Go primary reviewer; review will use the free race only."
+            echo "OPENCODE_GO_API_KEY secret is not set. Add it in repo Settings > Secrets and variables > Actions to enable the OpenCode Go fallback reviewer (it runs only when the Muse primary fails); without it a Muse failure falls back to the free race only."
           else
             echo "has_opencode_go_key=true" >> "$GITHUB_OUTPUT"
           fi
@@ -68,7 +68,7 @@ jobs:
           fi
           if [ -z "${MUSE_AUTH_JSON:-}" ]; then
             echo "has_muse_key=false" >> "$GITHUB_OUTPUT"
-            echo "MUSE_AUTH_JSON secret is not set. Add the Muse subscription auth.json content in repo Settings > Secrets and variables > Actions to enable the Muse shadow review; the OpenCode review will run unchanged."
+            echo "MUSE_AUTH_JSON secret is not set. Add the Muse subscription auth.json content in repo Settings > Secrets and variables > Actions to enable the Muse Ember primary review; without it the review falls back to OpenCode."
           else
             echo "has_muse_key=true" >> "$GITHUB_OUTPUT"
           fi
@@ -113,26 +113,6 @@ jobs:
             echo "::add-mask::${OPENCODE_ZEN_API_KEY}"
           fi
 
-      - name: Install OpenCode (pinned release)
-        if: steps.check.outputs.has_key == 'true'
-        env:
-          OPENCODE_VERSION: "1.19.5"
-          OPENCODE_SHA256: "588310a336fa3b9df36b3f0225b26f679d453efaad0cf3d66c3651ef3ec1647a"
-        run: |
-          set -euo pipefail
-          URL="https://github.com/sst/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-x64.tar.gz"
-          curl -fsSL "$URL" -o /tmp/opencode.tar.gz
-          echo "${OPENCODE_SHA256}  /tmp/opencode.tar.gz" | sha256sum -c -
-          mkdir -p "$HOME/.opencode/bin"
-          tar -xzf /tmp/opencode.tar.gz -C "$HOME/.opencode/bin"
-          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
-          rm -f /tmp/opencode.tar.gz
-          echo "Installed OpenCode v${OPENCODE_VERSION} (checksum verified)."
-
-      - name: Verify OpenCode install
-        if: steps.check.outputs.has_key == 'true'
-        run: opencode --version
-
       - name: Install Muse (launcher, subscription mode)
         continue-on-error: true
         if: steps.check.outputs.has_muse_key == 'true'
@@ -169,95 +149,6 @@ jobs:
           dest.chmod(0o600)
           print("restored Muse subscription auth.json; contents not printed")
           EOF
-
-      - name: Configure review providers
-        if: steps.check.outputs.has_key == 'true'
-        env:
-          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: |
-          set -euo pipefail
-          cfg="${RUNNER_TEMP}/opencode-review"
-          mkdir -p "$cfg/agent"
-          cp .opencode/agent/reviewer.md "$cfg/agent/reviewer.md"
-          cp .opencode/agent/reviewer-notools.md "$cfg/agent/reviewer-notools.md"
-          export REVIEW_CONFIG="${cfg}/opencode.json"
-          python3 <<'EOF'
-          import json, os
-          from collections import defaultdict
-
-          def add(groups, spec):
-              if not spec or "/" not in spec:
-                  return
-              provider, model = spec.split("/", 1)
-              groups[provider].add(model)
-
-          groups = defaultdict(set)
-          specs = os.environ["REVIEW_MODELS"].split(",")
-          specs.append(os.environ.get("REVIEW_PRIMARY_MODEL", ""))
-          specs.extend(os.environ.get("REVIEW_GROQ_MODELS", "").split(","))
-          for spec in specs:
-              add(groups, spec.strip())
-          providers = {}
-          endpoints = {
-              "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
-              "opencode-go": ("OpenCode Go", "https://opencode.ai/zen/go/v1", "OPENCODE_GO_API_KEY"),
-          }
-          model_options = {"opencode-go": {"reasoningEffort": "high"}}
-          capabilities = {
-              "beam-contributor": {"interleaved": {"field": "reasoning_content"}, "limit": {"context": 1048576, "output": 131072}},
-              "iceman-contributor-free": {"interleaved": {"field": "reasoning_content"}, "limit": {"context": 1048576, "output": 131072}},
-              "nvidia/nemotron-3-ultra-550b-a55b:free": {"limit": {"context": 1000000, "output": 65536}},
-          }
-          def model_entry(provider, model):
-              entry = {"name": model, "reasoning": True, "tool_call": True, "temperature": True, "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 262144, "output": 65536}}
-              entry.update(capabilities.get(model, {}))
-              if provider in model_options:
-                  entry["options"] = model_options[provider]
-              return entry
-          for provider, models in groups.items():
-              if provider not in endpoints:
-                  print(f"leaving provider {provider} to the built-in config")
-                  continue
-              name, base_url, key_var = endpoints[provider]
-              if not os.environ.get(key_var):
-                  continue
-              providers[provider] = {
-                  "npm": "@ai-sdk/openai-compatible",
-                  "name": name,
-                  "options": {
-                      "baseURL": base_url,
-                      "apiKey": "{env:%s}" % key_var,
-                  },
-                  "models": {model: model_entry(provider, model) for model in sorted(models)},
-              }
-          config = {
-              "$schema": "https://opencode.ai/config.json",
-              "instructions": [os.path.abspath(".github/review/review-instructions.md")],
-              "provider": providers,
-          }
-          dest = os.environ["REVIEW_CONFIG"]
-          with open(dest, "w") as handle:
-              json.dump(config, handle, indent=2)
-          print("wrote", dest, "with providers:", ", ".join(providers))
-          EOF
-          {
-            echo "OPENCODE_DISABLE_PROJECT_CONFIG=1"
-            echo "OPENCODE_DISABLE_AUTOUPDATE=1"
-            echo "OPENCODE_CONFIG=${cfg}/opencode.json"
-            echo "OPENCODE_CONFIG_DIR=${cfg}"
-          } >> "$GITHUB_ENV"
-
-      - name: Assert reviewer agent loaded
-        if: steps.check.outputs.has_key == 'true'
-        run: |
-          set -euo pipefail
-          opencode agent list | tee agent-list.txt
-          grep -E '^reviewer \(primary\)$' agent-list.txt
-          grep -E '^reviewer-notools \(primary\)$' agent-list.txt
 
       - name: Collect PR diff
         if: steps.check.outputs.has_key == 'true'
@@ -358,10 +249,162 @@ jobs:
             --extra mechanical-checks.md heuristics.md \
             > pr-context.md
 
-      - name: Run OpenCode review (parallel race)
+      - name: Run Muse review (primary)
+        id: muse-review
+        continue-on-error: true
+        if: steps.check.outputs.has_muse_key == 'true'
+        run: |
+          set -euo pipefail
+          .github/scripts/review-muse.sh "$REVIEW_MUSE_MODEL" pr.diff pr-context.md .github/review/review-checklist.md
+
+      - name: Verify Muse review grounding
+        id: muse-grounding
+        if: steps.check.outputs.has_muse_key == 'true' && steps.muse-review.outcome == 'success'
+        run: |
+          set -euo pipefail
+          set +e
+          python3 .github/scripts/verify-review-grounding.py \
+            muse-review.md muse-review.verified.md --context pr-context.md --files pr-files.txt
+          status=$?
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          if [ "$status" -eq 0 ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "Muse review grounding exited ${status}; the Muse output does not count as a review, falling back to OpenCode." >&2
+          fi
+
+      - name: Promote Muse review
+        id: muse-promote
+        if: steps.muse-grounding.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          cp muse-review.md review.md
+          cp muse-review.md review-raw.md
+          cp muse-review.verified.md review.verified.md
+          cat muse-chunk-*.stderr.txt > review-stderr.txt 2>/dev/null || : > review-stderr.txt
+          chosen=$(cat muse-winner.txt)
+          cat > review-meta.env <<EOF
+          REVIEW_MODEL=$chosen
+          REVIEW_FREE=false
+          REVIEW_SOURCE=muse
+          EOF
+          echo "Muse primary review is the posted review; model=$chosen"
+
+      - name: Install OpenCode (pinned release)
+        if: steps.check.outputs.has_key == 'true' && steps.muse-grounding.outputs.ok != 'true'
+        env:
+          OPENCODE_VERSION: "1.19.5"
+          OPENCODE_SHA256: "588310a336fa3b9df36b3f0225b26f679d453efaad0cf3d66c3651ef3ec1647a"
+        run: |
+          set -euo pipefail
+          URL="https://github.com/sst/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-x64.tar.gz"
+          curl -fsSL "$URL" -o /tmp/opencode.tar.gz
+          echo "${OPENCODE_SHA256}  /tmp/opencode.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.opencode/bin"
+          tar -xzf /tmp/opencode.tar.gz -C "$HOME/.opencode/bin"
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          rm -f /tmp/opencode.tar.gz
+          echo "Installed OpenCode v${OPENCODE_VERSION} (checksum verified)."
+
+      - name: Verify OpenCode install
+        if: steps.check.outputs.has_key == 'true' && steps.muse-grounding.outputs.ok != 'true'
+        run: opencode --version
+
+      - name: Configure review providers
+        if: steps.check.outputs.has_key == 'true' && steps.muse-grounding.outputs.ok != 'true'
+        env:
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set -euo pipefail
+          cfg="${RUNNER_TEMP}/opencode-review"
+          mkdir -p "$cfg/agent"
+          cp .opencode/agent/reviewer.md "$cfg/agent/reviewer.md"
+          cp .opencode/agent/reviewer-notools.md "$cfg/agent/reviewer-notools.md"
+          export REVIEW_CONFIG="${cfg}/opencode.json"
+          python3 <<'EOF'
+          import json, os
+          from collections import defaultdict
+
+          def add(groups, spec):
+              if not spec or "/" not in spec:
+                  return
+              provider, model = spec.split("/", 1)
+              groups[provider].add(model)
+
+          groups = defaultdict(set)
+          specs = os.environ["REVIEW_MODELS"].split(",")
+          specs.append(os.environ.get("REVIEW_PRIMARY_MODEL", ""))
+          specs.extend(os.environ.get("REVIEW_GROQ_MODELS", "").split(","))
+          for spec in specs:
+              add(groups, spec.strip())
+          providers = {}
+          endpoints = {
+              "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+              "opencode-go": ("OpenCode Go", "https://opencode.ai/zen/go/v1", "OPENCODE_GO_API_KEY"),
+          }
+          model_options = {"opencode-go": {"reasoningEffort": "high"}}
+          capabilities = {
+              "beam-contributor": {"interleaved": {"field": "reasoning_content"}, "limit": {"context": 1048576, "output": 131072}},
+              "iceman-contributor-free": {"interleaved": {"field": "reasoning_content"}, "limit": {"context": 1048576, "output": 131072}},
+              "nvidia/nemotron-3-ultra-550b-a55b:free": {"limit": {"context": 1000000, "output": 65536}},
+          }
+          def model_entry(provider, model):
+              entry = {"name": model, "reasoning": True, "tool_call": True, "temperature": True, "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 262144, "output": 65536}}
+              entry.update(capabilities.get(model, {}))
+              if provider in model_options:
+                  entry["options"] = model_options[provider]
+              return entry
+          for provider, models in groups.items():
+              if provider not in endpoints:
+                  print(f"leaving provider {provider} to the built-in config")
+                  continue
+              name, base_url, key_var = endpoints[provider]
+              if not os.environ.get(key_var):
+                  continue
+              providers[provider] = {
+                  "npm": "@ai-sdk/openai-compatible",
+                  "name": name,
+                  "options": {
+                      "baseURL": base_url,
+                      "apiKey": "{env:%s}" % key_var,
+                  },
+                  "models": {model: model_entry(provider, model) for model in sorted(models)},
+              }
+          config = {
+              "$schema": "https://opencode.ai/config.json",
+              "instructions": [os.path.abspath(".github/review/review-instructions.md")],
+              "provider": providers,
+          }
+          dest = os.environ["REVIEW_CONFIG"]
+          with open(dest, "w") as handle:
+              json.dump(config, handle, indent=2)
+          print("wrote", dest, "with providers:", ", ".join(providers))
+          EOF
+          {
+            echo "OPENCODE_DISABLE_PROJECT_CONFIG=1"
+            echo "OPENCODE_DISABLE_AUTOUPDATE=1"
+            echo "OPENCODE_CONFIG=${cfg}/opencode.json"
+            echo "OPENCODE_CONFIG_DIR=${cfg}"
+          } >> "$GITHUB_ENV"
+
+      - name: Assert reviewer agent loaded
+        if: steps.check.outputs.has_key == 'true' && steps.muse-grounding.outputs.ok != 'true'
+        run: |
+          set -euo pipefail
+          opencode agent list | tee agent-list.txt
+          grep -E '^reviewer \(primary\)$' agent-list.txt
+          grep -E '^reviewer-notools \(primary\)$' agent-list.txt
+
+      - name: Run OpenCode review (fallback)
         id: review
         continue-on-error: true
-        if: steps.check.outputs.has_key == 'true'
+        if: steps.check.outputs.has_key == 'true' && steps.muse-grounding.outputs.ok != 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -414,6 +457,7 @@ jobs:
           cat > review-meta.env <<EOF
           REVIEW_MODEL=$chosen
           REVIEW_FREE=$free
+          REVIEW_SOURCE=opencode
           EOF
           echo "model=$chosen" >> "$GITHUB_OUTPUT"
           wc -c review.md
@@ -430,17 +474,9 @@ jobs:
           set -e
           echo "status=$status" >> "$GITHUB_OUTPUT"
 
-      - name: Run Muse shadow review (advisory, not posted)
-        id: muse-shadow
-        continue-on-error: true
-        if: steps.check.outputs.has_muse_key == 'true' && steps.check.outputs.has_key == 'true'
-        run: |
-          set -euo pipefail
-          .github/scripts/review-muse-shadow.sh "$REVIEW_MUSE_MODEL" pr.diff pr-context.md .github/review/review-checklist.md
-
       - name: Scrub secrets from review output
         id: scrub
-        if: always() && steps.check.outputs.has_key == 'true' && (steps.review.outcome == 'success' || steps.muse-shadow.outcome == 'success')
+        if: always() && steps.check.outputs.has_key == 'true' && (steps.review.outcome == 'success' || steps.muse-review.outcome == 'success')
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -461,6 +497,8 @@ jobs:
               "review.md",
               "review-raw.md",
               "review-stderr.txt",
+              "muse-review.md",
+              "muse-review.verified.md",
           )
           files += tuple(
               sorted(
@@ -493,7 +531,7 @@ jobs:
               except Exception:
                   muse_meta = {}
               muse_secrets = [v for v in (muse_meta.get("access_token"), muse_meta.get("api_key")) if v]
-          for path in sorted(glob.glob("muse-shadow-*")):
+          for path in sorted(glob.glob("muse-*")):
               if not os.path.isfile(path):
                   continue
               text = open(path, encoding="utf-8").read()
@@ -506,17 +544,6 @@ jobs:
                   open(path, "w", encoding="utf-8").write(text)
                   print(f"scrubbed Muse secret occurrence from {path}")
           EOF
-
-      - name: Publish Muse shadow to job summary
-        continue-on-error: true
-        if: steps.check.outputs.has_muse_key == 'true' && steps.scrub.outcome == 'success' && steps.muse-shadow.outcome == 'success'
-        run: |
-          set -euo pipefail
-          {
-            echo "## Muse shadow review — ${REVIEW_MUSE_MODEL} (advisory only, scrubbed, not posted, does not replace the review above)"
-            echo ""
-            cat muse-shadow-review.md
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload review artifacts
         if: always() && steps.scrub.outcome == 'success'
@@ -535,11 +562,12 @@ jobs:
             attempt-*.stderr.txt
             chunk-*.md
             chunk-*.stderr.txt
-            muse-shadow-*.md
-            muse-shadow-*.stderr.txt
+            muse-*.md
+            muse-*.stderr.txt
+            muse-winner.txt
 
       - name: Post review as a new PR comment
-        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
+        if: steps.check.outputs.has_key == 'true' && (steps.review.outcome == 'success' || steps.muse-grounding.outputs.ok == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -550,11 +578,19 @@ jobs:
           MARKER="<!-- opencode-review -->"
           review_model=$(sed -n 's/^REVIEW_MODEL=//p' review-meta.env)
           review_free=$(sed -n 's/^REVIEW_FREE=//p' review-meta.env)
+          review_source=$(sed -n 's/^REVIEW_SOURCE=//p' review-meta.env)
           {
             echo "$MARKER"
-            echo "## OpenCode review — ${HEAD_SHORT}"
+            echo "## Review — ${HEAD_SHORT}"
             echo ""
             echo "Review model: \`${review_model}\`."
+            if [ "$review_source" = "muse" ]; then
+              echo ""
+              echo "Reviewer: Muse Ember 1.1 (primary reviewer)."
+            elif [ "$review_source" = "opencode" ]; then
+              echo ""
+              echo "Reviewer: OpenCode fallback — the Muse primary produced no valid review."
+            fi
             if [ "$review_free" = "true" ]; then
               echo ""
               echo "> Low-confidence review: the posted findings came from a free model."
@@ -580,8 +616,11 @@ jobs:
         run: |
           set -euo pipefail
           fail=0
-          if [ "${{ steps.review.outcome }}" != "success" ]; then
-            echo "Advisory: no model produced a review (review step outcome: ${{ steps.review.outcome }}). The LLM review is advisory; this does not fail the job." >&2
+          if [ "${STEPS_MUSE_OK}" != "true" ] && [ "${STEPS_REVIEW_OUTCOME}" != "success" ]; then
+            echo "Advisory: no reviewer produced a review (Muse primary ok: ${STEPS_MUSE_OK:-unset}; OpenCode fallback outcome: ${STEPS_REVIEW_OUTCOME}). The LLM review is advisory; this does not fail the job." >&2
+          fi
+          if [ -n "${STEPS_MUSE_GROUNDING_OUTPUTS_STATUS}" ] && [ "${STEPS_MUSE_GROUNDING_OUTPUTS_STATUS}" != "0" ]; then
+            echo "Advisory: Muse review grounding exited ${STEPS_MUSE_GROUNDING_OUTPUTS_STATUS}. The LLM review is advisory; this does not fail the job." >&2
           fi
           if [ -n "${STEPS_GROUNDING_OUTPUTS_STATUS}" ] && [ "${STEPS_GROUNDING_OUTPUTS_STATUS}" != "0" ]; then
             echo "Advisory: review grounding exited ${STEPS_GROUNDING_OUTPUTS_STATUS}. The LLM review is advisory; this does not fail the job." >&2
@@ -589,7 +628,7 @@ jobs:
           if [ -f review.verified.md ] && head -n 1 review.verified.md | grep -q 'review-grounding: not-reviewed'; then
             echo "Advisory: review-grounding: not-reviewed — the review output was not in the required format, so treat this PR as NOT reviewed. The LLM review is advisory; this does not fail the job." >&2
           fi
-          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
+          if [ ! -f review.verified.md ] && { [ "${STEPS_MUSE_OK}" = "true" ] || [ "${STEPS_REVIEW_OUTCOME}" = "success" ]; }; then
             echo "Advisory: no verified review was produced. The LLM review is advisory; this does not fail the job." >&2
           fi
           if [ "${STEPS_MECHANICAL_OUTPUTS_STATUS}" != "0" ]; then
@@ -600,3 +639,6 @@ jobs:
         env:
           STEPS_MECHANICAL_OUTPUTS_STATUS: ${{ steps.mechanical.outputs.status }}
           STEPS_GROUNDING_OUTPUTS_STATUS: ${{ steps.grounding.outputs.status }}
+          STEPS_MUSE_GROUNDING_OUTPUTS_STATUS: ${{ steps.muse-grounding.outputs.status }}
+          STEPS_REVIEW_OUTCOME: ${{ steps.review.outcome }}
+          STEPS_MUSE_OK: ${{ steps.muse-grounding.outputs.ok }}

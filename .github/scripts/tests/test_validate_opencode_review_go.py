@@ -49,8 +49,8 @@ def test_the_committed_workflow_passes():
             "the LLM review step is advisory and cannot fail the job",
         ),
         (
-            'if [ "${{ steps.review.outcome }}" != "success" ]; then',
-            'if [ "${{ steps.review.outcome }}" != "success" ]; then\n            fail=1',
+            'if [ "${STEPS_MUSE_OK}" != "true" ] && [ "${STEPS_REVIEW_OUTCOME}" != "success" ]; then',
+            'if [ "${STEPS_MUSE_OK}" != "true" ] && [ "${STEPS_REVIEW_OUTCOME}" != "success" ]; then\n            fail=1',
             "only the deterministic mechanical checks fail the job",
         ),
     ],
