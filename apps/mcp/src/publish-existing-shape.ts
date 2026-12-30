@@ -173,6 +173,13 @@ function refineCarouselIds(value: PublishExistingValue, ctx: z.RefinementCtx): v
   if (value.imagePaths !== undefined && new Set(value.imagePaths).size !== value.imagePaths.length) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['imagePaths'], message: 'imagePaths must not repeat an image: each image can appear once in a carousel.' });
   }
+  if (
+    value.thumbnailUploadId !== undefined &&
+    value.uploadId !== undefined &&
+    value.thumbnailUploadId.toLowerCase() === value.uploadId.toLowerCase()
+  ) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['thumbnailUploadId'], message: 'thumbnailUploadId must be a different upload than the video.' });
+  }
   const isCarousel = value.uploadIds !== undefined || value.imagePaths !== undefined;
   if (isCarousel && value.thumbnailUploadId !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['thumbnailUploadId'], message: 'thumbnailUploadId is for a single video; a carousel of images takes no thumbnail.' });

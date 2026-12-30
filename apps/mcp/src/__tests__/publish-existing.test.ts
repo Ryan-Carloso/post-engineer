@@ -188,6 +188,14 @@ describe('publish_existing carousel', () => {
     ).toBe(false);
   });
 
+  it('rejects a thumbnail that is the video upload itself', () => {
+    const parsed = PublishExistingSchema.safeParse(args({ uploadId: FIRST, thumbnailUploadId: FIRST }));
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(JSON.stringify(parsed.error.issues)).toContain('thumbnailUploadId must be a different upload than the video.');
+    }
+  });
+
   it('rejects repeated uploadIds even when uploadId is omitted', () => {
     const parsed = PublishExistingSchema.safeParse(args({ uploadId: undefined, uploadIds: [FIRST, FIRST] }));
     expect(parsed.success).toBe(false);
