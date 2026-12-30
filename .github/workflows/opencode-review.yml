@@ -151,7 +151,7 @@ jobs:
           EOF
 
       - name: Collect PR diff
-        if: steps.check.outputs.has_key == 'true'
+        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -212,7 +212,7 @@ jobs:
 
       - name: Run mechanical checks
         id: mechanical
-        if: steps.check.outputs.has_key == 'true'
+        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
         run: |
           set -euo pipefail
           set +e
@@ -224,7 +224,7 @@ jobs:
           cat mechanical-checks.md
 
       - name: Run review heuristics
-        if: steps.check.outputs.has_key == 'true'
+        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
         run: |
           set -euo pipefail
           set +e
@@ -237,7 +237,7 @@ jobs:
           cat heuristics.md
 
       - name: Build review context
-        if: steps.check.outputs.has_key == 'true'
+        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -476,7 +476,7 @@ jobs:
 
       - name: Scrub secrets from review output
         id: scrub
-        if: always() && steps.check.outputs.has_key == 'true' && (steps.review.outcome == 'success' || steps.muse-review.outcome == 'success')
+        if: always() && (steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true') && (steps.review.outcome == 'success' || steps.muse-review.outcome == 'success')
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -567,7 +567,7 @@ jobs:
             muse-winner.txt
 
       - name: Post review as a new PR comment
-        if: steps.check.outputs.has_key == 'true' && (steps.review.outcome == 'success' || steps.muse-grounding.outputs.ok == 'true')
+        if: steps.muse-grounding.outputs.ok == 'true' || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
