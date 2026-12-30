@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyBillingReason,
   disputeLedgerAmount,
+  type DisputeLedgerEntry,
   extractWhopEvent,
   moneyAmount,
   refundLedgerAmount,
@@ -34,11 +35,28 @@ describe('whop classification', () => {
     expect(refundLedgerAmount('succeeded', '9.00')).toBe('-9.00');
     expect(refundLedgerAmount('pending', '9.00')).toBe('0.00');
     expect(refundLedgerAmount('failed', '9.00')).toBe('0.00');
-    expect(disputeLedgerAmount('needs_response', '9.00')).toBe('-9.00');
-    expect(disputeLedgerAmount('prevented', '9.00')).toBe('-9.00');
-    expect(disputeLedgerAmount('lost', '9.00')).toBe('-9.00');
-    expect(disputeLedgerAmount('won', '9.00')).toBe('9.00');
-    expect(disputeLedgerAmount('warning_closed', '9.00')).toBe('9.00');
+  });
+
+  it.each([
+    [['needs_response', 'under_review', 'lost'], ['-9.00', '0.00', '0.00']],
+    [['needs_response', 'under_review', 'won'], ['-9.00', '0.00', '9.00']],
+    [['warning_needs_response', 'warning_closed'], ['-9.00', '9.00']],
+    [['prevented'], ['-9.00']],
+    [['won'], ['0.00']],
+    [['needs_response', 'won', 'under_review'], ['-9.00', '9.00', '0.00']],
+    [['needs_response', 'something_new'], ['-9.00', '0.00']],
+  ])('counts a dispute once through %j', (statuses, amounts) => {
+    const recorded: DisputeLedgerEntry[] = [{ kind: 'dispute_fee', status: 'needs_response', amount: '-15.00' }];
+    for (const status of statuses) {
+      recorded.push({ kind: 'dispute', status, amount: disputeLedgerAmount(status, '9.00', recorded) });
+    }
+    expect(recorded.slice(1).map((entry) => entry.amount)).toEqual(amounts);
+  });
+
+  it('adds nothing for a dispute event without an amount', () => {
+    const recorded = [{ kind: 'dispute', status: 'needs_response', amount: '-9.00' }];
+    expect(disputeLedgerAmount('under_review', null, recorded)).toBe('0.00');
+    expect(disputeLedgerAmount('won', null, recorded)).toBe('9.00');
   });
 });
 

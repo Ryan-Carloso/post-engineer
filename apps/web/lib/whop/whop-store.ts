@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import type { DisputeLedgerEntry } from '@/lib/whop/whop-core';
 
 export type WhopConnectionRow = Database['public']['Tables']['whop_connections']['Row'];
 export type WhopIntentRow = Database['public']['Tables']['whop_creation_intents']['Row'];
@@ -248,6 +249,17 @@ export class WhopStore {
       .maybeSingle();
     if (error) throw error;
     return data as WhopLedgerRow | null;
+  }
+
+  async ledgerForDispute(disputeId: string, businessId: string | null): Promise<DisputeLedgerEntry[]> {
+    if (businessId === null) return [];
+    const { data, error } = await this.supabase
+      .from('whop_ledger')
+      .select('kind, status, amount::text')
+      .eq('dispute_id', disputeId)
+      .eq('business_id', businessId);
+    if (error) throw error;
+    return (data === null ? [] : data) as DisputeLedgerEntry[];
   }
 
   async applyPendingAdjustments(paymentId: string, ownerId: string, personaId: string, postId: string): Promise<void> {

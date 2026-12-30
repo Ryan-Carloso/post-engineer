@@ -141,6 +141,22 @@ describe('whop store', () => {
   });
 });
 
+describe('whop store dispute rows', () => {
+  it('reads the rows of one dispute and none without a business', async () => {
+    const rows = [{ kind: 'dispute', status: 'lost', amount: '-9.00' }];
+    const { client } = fakeSupabase([ok(rows), ok(null)]);
+    const store = new WhopStore(client);
+    await expect(store.ledgerForDispute('dp_1', 'biz_1')).resolves.toEqual(rows);
+    await expect(store.ledgerForDispute('dp_1', 'biz_1')).resolves.toEqual([]);
+    await expect(store.ledgerForDispute('dp_1', null)).resolves.toEqual([]);
+  });
+
+  it('throws a read failure instead of recording a wrong amount', async () => {
+    const { client } = fakeSupabase([{ data: null, error: { message: 'boom' } }]);
+    await expect(new WhopStore(client).ledgerForDispute('dp_1', 'biz_1')).rejects.toThrow('boom');
+  });
+});
+
 describe('whop store persona ownership scope', () => {
   it('returns only personas owned by the owner', async () => {
     const { client } = fakeSupabase([ok([{ id: 'persona-1' }])]);
