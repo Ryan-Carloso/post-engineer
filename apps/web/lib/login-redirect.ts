@@ -1,4 +1,3 @@
-import { isOwnVercelPreviewHost } from '@/lib/vercel-preview-host';
 import { isSafeNextPath } from '@/lib/safe-next-path';
 
 export const PROD_AUTH_CALLBACK = 'https://post-engineer.com/auth/callback';
@@ -26,7 +25,7 @@ function stripTrailingSlashes(value: string): string {
 }
 
 export function shouldShowOAuthDebug(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || isOwnVercelPreviewHost(hostname);
+  return isLoopbackHost(hostname);
 }
 
 export function hostnameFromOrigin(origin: string | null): string | null {
@@ -63,10 +62,6 @@ export function resolveLoginRedirectUrl(
   next: string | null,
   relayUrl: string | null = authRelayUrl(),
 ): string {
-  if (isOwnVercelPreviewHost(hostname)) {
-    const previewCallback = `${origin}/auth/callback`;
-    return `${PROD_AUTH_CALLBACK}?next=${encodeURIComponent(previewCallback)}`;
-  }
   const callback = callbackFor(origin);
   if (callback === null) return withSafeNext(PROD_AUTH_CALLBACK, next);
   if (isLoopbackHost(hostname)) {

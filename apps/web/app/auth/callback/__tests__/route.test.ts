@@ -173,20 +173,11 @@ describe('GET /auth/callback', () => {
   });
 });
 
-describe('GET /auth/callback — Vercel preview relay', () => {
+describe('GET /auth/callback — hosted relay targets', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
-  });
-
-  it('passes code through to a vercel.app preview callback URL', async () => {
-    const previewUrl = 'https://post-enginner-git-fix-xyz-ryan-carlosos-projects.vercel.app/auth/callback';
-    const requestUrl = `https://post-engineer.com/auth/callback?code=abc123&next=${encodeURIComponent(previewUrl)}`;
-    const res = await GET(makeRequest(requestUrl));
-    expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toBe(`${previewUrl}?code=abc123`);
-    expect(mockCreateServerClient).not.toHaveBeenCalled();
   });
 
   it('does NOT relay to a vercel.app URL with a different path', async () => {
@@ -232,6 +223,8 @@ describe('GET /auth/callback — Vercel preview relay', () => {
   });
 
   it.each([
+    'https://post-enginner-git-fix-xyz-ryan-carlosos-projects.vercel.app/auth/callback',
+    'https://post-engineer-git-main-ryan-carlosos-projects.vercel.app/auth/callback',
     'https://post-enginner-ryan-carlosos-projects.vercel.app-not-ours-post-enginner-ryan-carlosos-projects.vercel.app/auth/callback',
     'https://post-enginner-x.evil-ryan-carlosos-projects.vercel.app/auth/callback',
     'https://user:pass@post-enginner-git-fix-xyz-ryan-carlosos-projects.vercel.app/auth/callback',
