@@ -23,6 +23,24 @@ returns trigger
 language plpgsql
 as $$
 begin
+  if tg_op = 'UPDATE' then
+    if new.media_ref is distinct from old.media_ref
+      and not (new.media_refs is distinct from old.media_refs) then
+      new.media_refs := case
+        when new.media_ref is null then '{}'::text[]
+        else array[new.media_ref]
+      end;
+      return new;
+    end if;
+    if new.media_refs is distinct from old.media_refs
+      and not (new.media_ref is distinct from old.media_ref) then
+      new.media_ref := case
+        when cardinality(new.media_refs) = 0 then null
+        else new.media_refs[1]
+      end;
+      return new;
+    end if;
+  end if;
   if new.media_ref is not null and cardinality(new.media_refs) = 0 then
     new.media_refs := array[new.media_ref];
   elsif new.media_ref is null and cardinality(new.media_refs) > 0 then
