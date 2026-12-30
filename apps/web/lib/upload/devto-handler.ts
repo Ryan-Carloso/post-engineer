@@ -21,6 +21,7 @@ interface DevtoAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
   retryAfterSeconds?: number;
 }
 

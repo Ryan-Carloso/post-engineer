@@ -35,6 +35,7 @@ interface PinterestAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
   pendingRemote?: PendingRemote;
 }
 

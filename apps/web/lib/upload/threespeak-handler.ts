@@ -20,6 +20,7 @@ interface ThreespeakAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
 }
 
 export interface ThreespeakUploadResponse {

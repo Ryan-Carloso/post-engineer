@@ -288,6 +288,8 @@ describe('handleBlueskyUpload', () => {
     const res = await handleBlueskyUpload(formData({ video: new File([big], 'big.jpg', { type: 'image/jpeg' }) }), USER_ID);
     expect(res.success).toBe(false);
     expect(res.results[0].error).toContain('Bluesky 1 MB limit');
+    expect(res.results[0].errorCode).toBe('content_rejected');
+    expect(res.results[0].detail).toBe(res.results[0].error);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 

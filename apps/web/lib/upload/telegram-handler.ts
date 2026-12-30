@@ -21,6 +21,7 @@ interface TelegramAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
   warnings?: FirstCommentWarningCode[];
 }
 

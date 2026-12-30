@@ -27,6 +27,7 @@ interface LinkedinAccountResult {
   postId?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
   warnings?: FirstCommentWarningCode[];
 }
 

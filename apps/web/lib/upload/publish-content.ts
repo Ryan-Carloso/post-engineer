@@ -42,6 +42,7 @@ export interface PublishContentRejected {
   status: number;
   errorCode: UploadAccountErrorCode;
   error: string;
+  detail?: string;
   retryAfterSeconds?: number;
   cause: unknown;
 }
@@ -62,6 +63,7 @@ function rejection(cause: unknown): PublishContentRejected {
     errorCode,
     error: cause instanceof Error ? cause.message : 'Unknown upload error',
     cause,
+    ...(classified.detail === undefined ? {} : { detail: classified.detail }),
     ...(classified.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: classified.retryAfterSeconds }),
   };
 }
