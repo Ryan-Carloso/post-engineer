@@ -91,6 +91,8 @@ def test_grounded_finding_is_kept(verifier, repo, tmp_path, monkeypatch, capsys)
     assert "### MINOR: magic number" in published
     assert "**Location:** apps/web/lib/thing.ts:2-2" in published
     assert "corrected" not in published
+    assert "Verdict: REQUEST_CHANGES" in published
+    assert "No material findings." not in published
 
 
 def test_wrong_line_numbers_are_reanchored(
@@ -210,8 +212,35 @@ def test_heading_or_blockquote_verdict_tail_is_recomputed_with_findings(
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
     assert "### MINOR: magic number" in published
-    assert "REQUEST_CHANGES" not in published
-    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" in published
+    assert "Verdict: APPROVE" not in published
+    assert published.count("Verdict:") == 1
+
+
+def test_grounded_finding_with_model_approve_requests_changes(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = GROUNDED_FINDING + "\nNo material findings.\n\nVerdict: APPROVE\n"
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert "### MINOR: magic number" in published
+    assert "No material findings." not in published
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert published.count("Verdict:") == 1
+
+
+def test_unverified_only_review_drops_no_material_findings_line(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    review = (
+        GROUNDED_FINDING.replace("return 42;", "return 99;")
+        + "\nNo material findings.\n\nVerdict: APPROVE\n"
+    )
+    rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert verifier.UNVERIFIED_SECTION_HEADING in published
+    assert "No material findings." not in published
+    assert published.rstrip().endswith("Verdict: APPROVE")
 
 
 def test_unparseable_findings_format_is_not_published(
@@ -310,7 +339,8 @@ def test_backticked_location_is_kept_and_reanchored(verifier, tmp_path, monkeypa
     assert "sem prova dupla" in published
     assert "**Location:** pkg/mod.py:56-56" in published
     assert "corrected from 61" in published
-    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" in published
+    assert "Verdict: APPROVE" not in published
     assert "Looking at the PR diff" not in published
     for line in published.splitlines():
         if line.startswith("**Location:**"):
@@ -354,6 +384,7 @@ def test_pr224_heading_reanchors_onto_line_206(verifier, tmp_path, monkeypatch, 
     assert "corrected from 61" in published
     assert "Raw provider response body leaked to PostHog without secret scrubbing" in published
     assert "Looking at the PR diff" not in published
+    assert "Verdict: REQUEST_CHANGES" in published
 
 
 def test_path_traversal_finding_posts_approve_with_unverified_note(
@@ -394,6 +425,7 @@ def test_partial_drop_stays_green_and_lists_the_drop(
     assert published.index(verifier.UNVERIFIED_SECTION_HEADING) < published.index(
         "### MAJOR: missing file"
     )
+    assert "Verdict: REQUEST_CHANGES" in published
 
 
 def test_fuzzy_wrapped_path_with_matching_quote_stays_in_the_main_list(
@@ -575,15 +607,17 @@ def test_demoted_finding_raises_no_flag(
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
     assert "⚑ proven findings" not in published
+    assert "Verdict: REQUEST_CHANGES" in published
 
 
 def test_grounded_minor_raises_no_flag(verifier, repo, tmp_path, monkeypatch, capsys):
     rc, published, _ = run_main(verifier, monkeypatch, capsys, GROUNDED_FINDING, tmp_path)
     assert rc == 0
     assert "⚑ proven findings" not in published
+    assert "Verdict: REQUEST_CHANGES" in published
 
 
-def test_major_without_double_proof_is_demoted_and_does_not_block(
+def test_major_without_double_proof_is_demoted_and_still_blocks(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
     review = DOUBLE_PROOF_FINDING.replace("### CRITICAL:", "### MAJOR:").replace(
@@ -594,8 +628,8 @@ def test_major_without_double_proof_is_demoted_and_does_not_block(
     assert rc == 0
     assert "### MINOR: caller ignores the scrub contract" in published
     assert "sem prova dupla" in published
-    assert "Verdict: APPROVE" in published
-    assert "Verdict: REQUEST_CHANGES" not in published
+    assert "Verdict: REQUEST_CHANGES" in published
+    assert "Verdict: APPROVE" not in published
 
 
 def test_suggested_fix_fence_is_not_double_proof(
@@ -609,7 +643,7 @@ def test_suggested_fix_fence_is_not_double_proof(
     assert rc == 0
     assert "### MINOR: caller ignores the scrub contract" in published
     assert "sem prova dupla" in published
-    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" in published
 
 
 def test_repeated_call_site_quote_is_not_double_proof(
@@ -623,7 +657,7 @@ def test_repeated_call_site_quote_is_not_double_proof(
     assert rc == 0
     assert "### MINOR: caller ignores the scrub contract" in published
     assert "sem prova dupla" in published
-    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" in published
 
 
 def test_all_unverified_review_verdict_becomes_approve(
@@ -657,21 +691,23 @@ def test_all_unverified_noncanonical_verdict_line_becomes_approve(
 def test_grounded_review_bold_verdict_line_is_recomputed(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
-    review = GROUNDED_FINDING + "\n**Verdict: REQUEST_CHANGES**\n"
+    review = GROUNDED_FINDING + "\n**Verdict: APPROVE**\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
-    assert published.rstrip().endswith("Verdict: APPROVE")
-    assert "REQUEST_CHANGES" not in published
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert "Verdict: APPROVE" not in published
+    assert published.count("Verdict:") == 1
 
 
 def test_grounded_review_noted_verdict_line_is_recomputed(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
-    review = GROUNDED_FINDING + "\nVerdict: REQUEST_CHANGES (model note)\n"
+    review = GROUNDED_FINDING + "\nVerdict: APPROVE (model note)\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
-    assert published.rstrip().endswith("Verdict: APPROVE")
-    assert "REQUEST_CHANGES" not in published
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert "Verdict: APPROVE" not in published
+    assert published.count("Verdict:") == 1
 
 
 def test_prose_only_review_verdict_is_normalized_to_approve(
@@ -706,11 +742,12 @@ def test_bullet_prefixed_verdict_lines_are_derived_not_copied(
     assert published.rstrip().endswith("Verdict: APPROVE")
     assert "REQUEST_CHANGES" not in published
 
-    review = GROUNDED_FINDING + "\n- Verdict: REQUEST_CHANGES\n"
+    review = GROUNDED_FINDING + "\n- Verdict: APPROVE\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
-    assert published.rstrip().endswith("Verdict: APPROVE")
-    assert "REQUEST_CHANGES" not in published
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert "Verdict: APPROVE" not in published
+    assert published.count("Verdict:") == 1
 
     review = (
         GROUNDED_FINDING.replace("return 42;", "return 99;")
@@ -731,21 +768,23 @@ def test_star_wrapped_verdict_token_is_derived_not_copied(
     assert published.rstrip().endswith("Verdict: APPROVE")
     assert "REQUEST_CHANGES" not in published
 
-    review = GROUNDED_FINDING + "\n**Verdict**: REQUEST_CHANGES\n"
+    review = GROUNDED_FINDING + "\n**Verdict**: APPROVE\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
-    assert published.rstrip().endswith("Verdict: APPROVE")
-    assert "REQUEST_CHANGES" not in published
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert "Verdict: APPROVE" not in published
+    assert published.count("Verdict:") == 1
 
 
 def test_triple_star_verdict_line_is_routed_to_the_tail(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
-    review = GROUNDED_FINDING + "\n***Verdict: REQUEST_CHANGES***\n"
+    review = GROUNDED_FINDING + "\n***Verdict: APPROVE***\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
-    assert published.rstrip().endswith("Verdict: APPROVE")
-    assert "REQUEST_CHANGES" not in published
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert "Verdict: APPROVE" not in published
+    assert published.count("Verdict:") == 1
 
 
 def test_grounded_findings_without_model_verdict_get_derived_verdict(
@@ -753,7 +792,7 @@ def test_grounded_findings_without_model_verdict_get_derived_verdict(
 ):
     rc, published, _ = run_main(verifier, monkeypatch, capsys, GROUNDED_FINDING, tmp_path)
     assert rc == 0
-    assert published.rstrip().endswith("Verdict: APPROVE")
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
 
 
 def test_mixed_canonical_and_noted_verdict_lines_collapse_to_derived(
@@ -765,8 +804,8 @@ def test_mixed_canonical_and_noted_verdict_lines_collapse_to_derived(
     )
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
-    assert published.rstrip().endswith("Verdict: APPROVE")
-    assert "REQUEST_CHANGES" not in published
+    assert published.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert "Verdict: APPROVE" not in published
     assert published.count("Verdict:") == 1
 
 
@@ -794,7 +833,7 @@ def test_model_approve_is_overridden_by_proven_critical(
     assert "Verdict: APPROVE" not in published
 
 
-def test_unverified_critical_does_not_block_a_grounded_review(
+def test_unverified_critical_is_listed_while_grounded_finding_requests_changes(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
     review = (
@@ -806,17 +845,18 @@ def test_unverified_critical_does_not_block_a_grounded_review(
     assert rc == 0
     assert verifier.UNVERIFIED_SECTION_HEADING in published
     assert "CRITICAL: invented leak" in published
-    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" in published
 
 
-def test_minor_only_review_verdict_recomputed_to_approve(
+def test_minor_only_review_verdict_recomputed_to_request_changes(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
-    review = GROUNDED_FINDING + "\nVerdict: REQUEST_CHANGES\n"
+    review = GROUNDED_FINDING + "\nVerdict: APPROVE\n"
     rc, published, _ = run_main(verifier, monkeypatch, capsys, review, tmp_path)
     assert rc == 0
     assert "### MINOR: magic number" in published
-    assert "Verdict: APPROVE" in published
+    assert "Verdict: REQUEST_CHANGES" in published
+    assert "Verdict: APPROVE" not in published
 
 
 def test_review_prompts_require_english():

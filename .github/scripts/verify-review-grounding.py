@@ -24,16 +24,17 @@ This revision:
    unmatched one is posted in full under ``## Unverified findings`` with
    the cited location and a best-guess file (cleaned path, else a unique
    basename match against ``--files``). The posted Verdict line is
-   derived from grounding, never copied from the model: a completed
-   review with no grounded finding posts the unverified note above the
-   Unverified section and ``Verdict: APPROVE`` (exit 0) — an ungrounded
-   finding must not make a reviewed PR look dirty. Only a review with no
-   parseable findings at all starts with the not-reviewed marker, posts
-   ``Verdict: NOT REVIEWED`` and exits 1.
+   derived from grounding, never copied from the model: any grounded
+   finding (MINOR included) posts ``Verdict: REQUEST_CHANGES``; a
+   completed review with no grounded finding posts the unverified note
+   above the Unverified section and ``Verdict: APPROVE`` (exit 0) — an
+   ungrounded finding must not make a reviewed PR look dirty. Only a
+   review with no parseable findings at all starts with the not-reviewed
+   marker, posts ``Verdict: NOT REVIEWED`` and exits 1.
 
 5. Double proof (review-double-proof.py): a CRITICAL/MAJOR without a
    second, distinct verbatim quote of the callee/contract definition is
-   demoted to MINOR and the Verdict line is recomputed from what remains.
+   demoted to MINOR; any grounded finding still requests changes.
 
 Usage:
     python3 verify-review-grounding.py <review.md> <output.md> \\
@@ -595,10 +596,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     if unverified:
         parts.append(render_unverified(unverified))
-    if tail.strip():
-        parts.append(double_proof.recompute_verdict(tail.strip(), proven > 0) if kept else double_proof.verdict_approve(tail.strip()))
-    else:
-        parts.append(double_proof.recompute_verdict("", proven > 0))
+    parts.append(double_proof.recompute_verdict(tail.strip(), bool(kept), findings=True))
     body = double_proof.with_flag("\n\n".join(parts), proven) + "\n"
     dst.write_text(body, encoding="utf-8")
     print(f"{len(kept)} of {len(findings)} findings survived")

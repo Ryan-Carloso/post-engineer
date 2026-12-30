@@ -70,8 +70,8 @@ A `CRITICAL` or `MAJOR` finding needs **two** verbatim quotes:
 
 Read the callee's body before you grade severity. A finding published with
 only one quote is automatically demoted to `MINOR` by the grounding
-verifier and does not block merge — so when you cannot produce both
-quotes, write the finding as `MINOR` yourself.
+verifier — so when you cannot produce both quotes, write the finding as
+`MINOR` yourself.
 
 Two real false positives from this repo:
 
@@ -133,8 +133,6 @@ Rules for `**Location:**`:
 
 After the findings, write one line: `Verdict: APPROVE | REQUEST_CHANGES`.
 
-- REQUEST_CHANGES only when at least one `### CRITICAL` or `### MAJOR`
-  finding exists. Only a proven CRITICAL or MAJOR blocks merge.
-- APPROVE with zero findings, together with the line `No material findings.`
-- APPROVE is also correct when the only findings are `### MINOR`: a MINOR
-  is advisory and never blocks merge on its own.
+- REQUEST_CHANGES when any grounded finding exists — `CRITICAL`, `MAJOR`
+  or `MINOR`. Every finding must be fixed before merge.
+- APPROVE only with zero findings, together with the line `No material findings.`
