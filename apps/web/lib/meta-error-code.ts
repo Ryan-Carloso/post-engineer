@@ -15,6 +15,7 @@ export function readMetaErrorSubcode(body: unknown): number | undefined {
 }
 
 const FACEBOOK_AI_LABEL_UNSUPPORTED_POST = /unsupported post request|does not support this operation/i;
+const FACEBOOK_AI_LABEL_DEPRECATED_STATUSES = /singular statuses API is deprecated/i;
 
 export function isUnsupportedFacebookAiLabelError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
@@ -23,6 +24,7 @@ export function isUnsupportedFacebookAiLabelError(error: unknown): boolean {
   if (!record.message.includes('FACEBOOK_AI_LABEL_FAILED')) return false;
   if (record.aiLabelUnsupported === true) return true;
   if (record.providerCode === 3) return true;
+  if (record.providerCode === 12) return FACEBOOK_AI_LABEL_DEPRECATED_STATUSES.test(record.message);
   return record.providerCode === 100 && record.providerSubcode === 33 && FACEBOOK_AI_LABEL_UNSUPPORTED_POST.test(record.message);
 }
 

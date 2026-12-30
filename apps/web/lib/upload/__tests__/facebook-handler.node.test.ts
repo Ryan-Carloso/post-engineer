@@ -166,6 +166,21 @@ describe('handleFacebookUpload', () => {
     );
   });
 
+  it('warns instead of erroring when Meta answers code 12 (singular statuses deprecated) for the AI label edit', async () => {
+    const fd = formData();
+    fd.set('aiLabel', 'true');
+    await handleFacebookUpload(fd, 'user-1');
+    const { onAiLabelError } = vi.mocked(publishFacebookMedia).mock.calls[0][0];
+    onAiLabelError?.(
+      new FacebookError('FACEBOOK_AI_LABEL_FAILED: (#12) singular statuses API is deprecated for versions v2.4 and higher', 400, 12),
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      'upload-content/facebook: AI label edit unsupported; the post is live without the AI disclosure',
+      { account_id: '111', reason: 'facebook_ai_label_unsupported' },
+    );
+  });
+
   it('passes aiLabel false when the form omits it', async () => {
     await handleFacebookUpload(formData(), 'user-1');
     expect(vi.mocked(publishFacebookMedia).mock.calls[0][0]).toMatchObject({ aiLabel: false });
