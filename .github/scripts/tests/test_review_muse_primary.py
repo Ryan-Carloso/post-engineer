@@ -207,11 +207,14 @@ def test_promote_step_publishes_the_muse_review_as_the_review(tmp_path: Path):
     assert "steps.muse-grounding.outputs.ok == 'true'" in promote["if"]
 
 
-def test_prep_steps_run_for_a_muse_only_review():
+def test_prep_steps_are_never_muse_key_gated():
+    # has_key is set unconditionally by the check step, so prep runs for
+    # whichever reviewer ends up reviewing — including the no-secret
+    # OpenCode fallback, which would otherwise have no diff or context.
     for name in ("Collect PR diff", "Run mechanical checks", "Run review heuristics", "Build review context"):
         condition = step(name)["if"]
-        assert "steps.check.outputs.has_key == 'true'" in condition, name
-        assert "steps.check.outputs.has_muse_key == 'true'" in condition, name
+        assert condition == "steps.check.outputs.has_key == 'true'", name
+        assert "has_muse_key" not in condition, name
     scrub = step("Scrub secrets from review output")
     assert "steps.check.outputs.has_muse_key == 'true'" in scrub["if"]
     post = step("Post review as a new PR comment")

@@ -155,7 +155,7 @@ jobs:
           EOF
 
       - name: Collect PR diff
-        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
+        if: steps.check.outputs.has_key == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -216,7 +216,7 @@ jobs:
 
       - name: Run mechanical checks
         id: mechanical
-        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
+        if: steps.check.outputs.has_key == 'true'
         run: |
           set -euo pipefail
           set +e
@@ -228,7 +228,7 @@ jobs:
           cat mechanical-checks.md
 
       - name: Run review heuristics
-        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
+        if: steps.check.outputs.has_key == 'true'
         run: |
           set -euo pipefail
           set +e
@@ -241,7 +241,7 @@ jobs:
           cat heuristics.md
 
       - name: Build review context
-        if: steps.check.outputs.has_key == 'true' || steps.check.outputs.has_muse_key == 'true'
+        if: steps.check.outputs.has_key == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
