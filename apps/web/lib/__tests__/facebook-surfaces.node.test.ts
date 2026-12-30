@@ -15,6 +15,8 @@ const repoRoot = findRepoRoot(import.meta.url);
 describe('Facebook Pages across the shared surfaces', () => {
   it('maps total views, likes and comments and leaves saves unknown', () => {
     expect(facebookCounters({ total_video_views: 10, likes: 3, comments: 2 })).toEqual({ views: 10, likes: 3, comments: 2, saves: null });
+    expect(facebookCounters({ blue_reels_play_count: 500, fb_reels_total_plays: 527 }).views).toBe(527);
+    expect(facebookCounters({ blue_reels_play_count: 500 }).views).toBe(500);
     expect(facebookCounters({})).toEqual({ views: null, likes: null, comments: null, saves: null });
   });
 
