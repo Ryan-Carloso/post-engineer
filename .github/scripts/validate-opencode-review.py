@@ -7,12 +7,9 @@ Guards the design decisions of the PR review workflow:
 - OpenCode is the fallback only: its install/configure/review steps run solely when the Muse review produced no grounded review (no secret, script error, timeout, or a grounding failure — a NOT REVIEWED Muse output never counts as success); inside the fallback, the OpenCode Go model (Iceman) reviews in parallel chunks and the free race runs only after a total chunked failure
 - direct `opencode run` (no --standalone flag), no third-party wrapper
 - static model chain in REVIEW_MODELS: OpenCode free models via the built-in provider (never redefined as openai-compatible), configured models declare full capabilities
-- the job always runs; the OpenCode Go fallback runs only when OPENCODE_GO_API_KEY is set and its absence is logged, never faked; the primary model is never beaten by a reserve
-- Go fallback always reviews in parallel chunks (race produced 0 bytes/timeout); the free race runs only without the Go key or after the chunked fallback (tool-free chunk retry included) produced no verdict at all
-- both keys masked in logs and scrubbed from review.md before the comment is posted
-- a new PR comment per push, never updated in place (header carries head SHA and names the reviewer that produced the verdict)
-- least-privilege permissions, superseded-run cancellation
-- .env* cleanup before the agent runs (real secrets are gitignored and never committed)
+- the job always runs; the OpenCode Go fallback runs only when OPENCODE_GO_API_KEY is set and its absence is logged, never faked; the primary model is never beaten by a reserve; Go fallback always reviews in parallel chunks (race produced 0 bytes/timeout); the free race runs only without the Go key or after the chunked fallback (tool-free chunk retry included) produced no verdict at all
+- both keys masked in logs and scrubbed from review.md before the comment is posted; a new PR comment per push, never updated in place (header carries head SHA and names the reviewer that produced the verdict)
+- least-privilege permissions, superseded-run cancellation; .env* cleanup before the agent runs (real secrets are gitignored and never committed)
 - the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR; the rubric is attached to every run; Muse chunk 15m, chunk 15m, one 10m retry, job 60m
 - the LLM review is advisory (tribunal 2026-12-27): its steps are continue-on-error, its verdict and failure modes are logged but never fail the job, proven CRITICAL/MAJOR findings raise the ⚑ flag in the comment, and only the deterministic mechanical checks fail the job
 - the Groq model joins the free race only when GROQ_API_KEY is set; a missing key logs the secret name and skips the contestant, never fails the review; the groq provider stays built-in, never redefined
