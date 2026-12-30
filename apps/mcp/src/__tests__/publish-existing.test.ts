@@ -188,6 +188,14 @@ describe('publish_existing carousel', () => {
     ).toBe(false);
   });
 
+  it('rejects repeated uploadIds even when uploadId is omitted', () => {
+    const parsed = PublishExistingSchema.safeParse(args({ uploadId: undefined, uploadIds: [FIRST, FIRST] }));
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(JSON.stringify(parsed.error.issues)).toContain('uploadIds must not repeat an upload');
+    }
+  });
+
   it('rejects imagePaths that repeat an image', () => {
     const parsed = PublishExistingSchema.safeParse(
       args({ mediaKind: 'image', uploadId: undefined, imagePaths: ['/tmp/a.png', '/tmp/a.png'] }),

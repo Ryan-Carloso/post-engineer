@@ -161,12 +161,12 @@ function refineCarousel(value: PublishExistingValue, ctx: z.RefinementCtx): void
 }
 
 function refineCarouselIds(value: PublishExistingValue, ctx: z.RefinementCtx): void {
-  if (value.uploadIds !== undefined && value.uploadId !== undefined) {
+  if (value.uploadIds !== undefined) {
     const lowered = value.uploadIds.map((id) => id.toLowerCase());
     if (new Set(lowered).size !== lowered.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadIds'], message: 'uploadIds must not repeat an upload: each image can appear once in a carousel.' });
     }
-    if (lowered[0] !== value.uploadId.toLowerCase()) {
+    if (value.uploadId !== undefined && lowered[0] !== value.uploadId.toLowerCase()) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadIds'], message: 'uploadIds must start with uploadId: the first image is the post primary media.' });
     }
   }
