@@ -337,6 +337,29 @@ describe('restoring access', () => {
     };
   });
 
+  it('keeps access that was changed while the deletion had it paused', async () => {
+    const start = backend.beforeCall;
+    const operatorRevoked = minutes(-60);
+    let selects = 0;
+    backend.beforeCall = (call) => {
+      start(call);
+      if (call === 'select user_profiles') selects += 1;
+      if (call === 'select scheduled_posts' && selects === 2) Object.assign(profile() ?? {}, { access_until: operatorRevoked });
+    };
+    await expect(wipe()).resolves.toEqual({ status: 'publishing' });
+    expect(profile()?.access_until).toBe(operatorRevoked);
+  });
+
+  it('gives access back when the pause could not be read', async () => {
+    let revoked = false;
+    backend.beforeCall = (call) => {
+      if (call === 'rpc revoke_access') revoked = true;
+      if (call === 'select user_profiles' && revoked) backend.failures.set(call, { message: 'down' });
+    };
+    await expect(wipe()).rejects.toThrow('access read failed: down');
+    expect(profile()?.access_until).toBe(ACCESS_UNTIL);
+  });
+
   it('tries again after a failed write', async () => {
     backend.failures.set('update user_profiles', { message: 'down' });
     await expect(wipe()).resolves.toEqual({ status: 'publishing' });

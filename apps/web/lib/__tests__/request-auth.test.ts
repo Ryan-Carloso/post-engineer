@@ -14,6 +14,9 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
+const accountExists = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@/lib/access', () => ({ accountExists }));
+
 const noteMcpToolCaller = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/mcp-tool-telemetry', () => ({ noteMcpToolCaller }));
 
@@ -229,6 +232,27 @@ describe('requireSupabaseSession with OAuth access tokens', () => {
     expect(result.auth?.userId).toBe('user-oauth-789');
     expect(result.auth?.isOAuth).toBe(true);
     expect(noteMcpToolCaller).toHaveBeenCalledWith(request, 'user-oauth-789', 'oauth');
+  });
+
+  it('refuses an OAuth access token whose account was deleted', async () => {
+    const { getOAuthKeys } = await import('../oauth/keys');
+    const { mintAccessToken } = await import('../oauth/tokens');
+    const token = await mintAccessToken(await getOAuthKeys(), {
+      sub: 'user-deleted',
+      clientId: 'mcp_client_abc',
+      scope: 'mcp:tools',
+      resource: getMcpResource(),
+    });
+    accountExists.mockResolvedValueOnce(false);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue({
+      auth: { getClaims: vi.fn().mockResolvedValue({ data: null, error: null }) },
+    } as never);
+    const result = await requireSupabaseSession(
+      new Request('http://localhost:3434/api/persona/list', { headers: { authorization: `Bearer ${token}` } }),
+    );
+    expect(result.auth).toBeNull();
+    expect(result.error?.status).toBe(401);
+    expect(accountExists).toHaveBeenLastCalledWith('user-deleted');
   });
 
   it('rejects an OAuth access token without the mcp:tools scope on web API routes', async () => {
