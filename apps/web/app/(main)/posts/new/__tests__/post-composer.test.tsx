@@ -33,6 +33,14 @@ vi.mock('@/lib/account-card-telemetry', () => ({
 
 vi.mock('@/lib/pinterest-boards', () => ({
   usePinterestBoardsQuery: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
+  usePinterestBoardDialog: (selector: (state: { open: () => void; close: () => void; request: null }) => unknown) =>
+    selector({ open: vi.fn(), close: vi.fn(), request: null }),
+  useCreateBoardMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useSaveDefaultBoardMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+}));
+
+vi.mock('@/lib/pinterest-accounts', () => ({
+  usePinterestAccountsQuery: () => ({ data: { accounts: [] } }),
 }));
 
 vi.mock('@/lib/post-composer/request', async (importOriginal) => {

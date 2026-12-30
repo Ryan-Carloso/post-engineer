@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { parseJsonBody, throwForBadResponse } from '@/lib/api-response';
-import { SetPinterestDefaultBoardResponseSchema } from '@/lib/contracts/accounts';
+import { CreatePinterestBoardResponseSchema, SetPinterestDefaultBoardResponseSchema } from '@/lib/contracts/accounts';
 import type { ServerAccountPayload } from '@/lib/social-accounts-queries';
 
 export interface BoardOption {
@@ -74,10 +74,22 @@ async function saveDefaultBoard(input: { accountId: string; boardId: string }): 
   return SetPinterestDefaultBoardResponseSchema.parse(await parseJsonBody<unknown>(response)).board;
 }
 
-export function useSaveDefaultBoardMutation() {
+async function createBoard(input: { accountId: string; name: string }): Promise<BoardOption> {
+  const response = await fetch('/api/pinterest/boards', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) await throwForBadResponse(response, 'Failed to create the Pinterest board');
+  return CreatePinterestBoardResponseSchema.parse(await parseJsonBody<unknown>(response)).board;
+}
+
+function useDefaultBoardMutation<TInput extends { accountId: string }>(
+  mutationFn: (input: TInput) => Promise<BoardOption>,
+) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: saveDefaultBoard,
+    mutationFn,
     onSuccess: (board, { accountId }) => {
       queryClient.setQueryData<ServerAccountPayload>(['social-accounts'], (current) => current && {
         ...current,
@@ -88,7 +100,15 @@ export function useSaveDefaultBoardMutation() {
         )),
       });
       void queryClient.invalidateQueries({ queryKey: ['social-accounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['pinterest-boards', accountId], refetchType: 'none' });
+      void queryClient.invalidateQueries({ queryKey: ['pinterest-boards', accountId] });
     },
   });
+}
+
+export function useSaveDefaultBoardMutation() {
+  return useDefaultBoardMutation(saveDefaultBoard);
+}
+
+export function useCreateBoardMutation() {
+  return useDefaultBoardMutation(createBoard);
 }
