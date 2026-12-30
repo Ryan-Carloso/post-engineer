@@ -23,29 +23,25 @@ function refreshExpiresAtIso(): string {
 }
 
 function logStoreError(action: string, error: unknown): void {
-  logger.error(`[oauth/token] refresh token store ${action} failed`, error);
+  logger.error(`[oauth/token] token store ${action} failed`, error);
 }
 
-async function registerRefreshToken(claims: RefreshTokenClaims): Promise<boolean> {
-  try {
-    const supabase = createSupabaseServiceClient();
-    const { error } = await supabase.rpc('register_mcp_refresh_token', {
-      p_jti: claims.jti,
-      p_user_id: claims.sub,
-      p_client_id: claims.clientId,
-      p_resource: claims.resource,
-      p_scope: claims.scope,
-      p_expires_at: refreshExpiresAtIso(),
-    });
-    if (error) {
-      logStoreError('registration', error);
-      return false;
-    }
-    return true;
-  } catch (error) {
-    logStoreError('registration', error);
-    return false;
-  }
+async function redeemAuthorizationCode(
+  code: AuthorizationCodeClaims,
+  refresh: RefreshTokenClaims | null,
+): Promise<boolean> {
+  const supabase = createSupabaseServiceClient();
+  const { data, error } = await supabase.rpc('redeem_mcp_authorization_code', {
+    p_code_jti: code.jti,
+    p_user_id: code.sub,
+    p_client_id: code.clientId,
+    p_resource: code.resource,
+    p_scope: code.scope,
+    p_refresh_jti: refresh === null ? null : refresh.jti,
+    p_refresh_expires_at: refreshExpiresAtIso(),
+  });
+  if (error) throw error;
+  return data === true;
 }
 
 async function rotateRefreshToken(
@@ -114,6 +110,69 @@ async function parseBody(request: Request): Promise<Map<string, string> | null> 
   return map;
 }
 
+async function exchangeAuthorizationCode(
+  keys: OAuthKeyMaterial,
+  body: Map<string, string>,
+): Promise<NextResponse> {
+  const code = body.get('code');
+  const redirectUri = body.get('redirect_uri');
+  const clientId = body.get('client_id');
+  const verifier = body.get('code_verifier');
+  if (
+    typeof code !== 'string' ||
+    typeof redirectUri !== 'string' ||
+    typeof clientId !== 'string' ||
+    typeof verifier !== 'string'
+  ) {
+    return invalidGrant('code, redirect_uri, client_id and code_verifier are required.');
+  }
+
+  const claims = await claimsFromAuthorizationCode(keys, code);
+  if (!claims || claims.clientId !== clientId || claims.redirectUri !== redirectUri) {
+    return invalidGrant('Authorization code is invalid or does not match.');
+  }
+  if (!verifyPkceChallenge(verifier, claims.codeChallenge, 'S256')) {
+    return invalidGrant('PKCE verification failed.');
+  }
+
+  let refreshToken: string | null = null;
+  let refreshClaims: RefreshTokenClaims | null = null;
+  if (claims.scope.split(' ').includes('offline_access')) {
+    refreshToken = await mintRefreshToken(keys, {
+      sub: claims.sub,
+      clientId: claims.clientId,
+      scope: claims.scope,
+      resource: claims.resource,
+    });
+    refreshClaims = await verifyRefreshToken(keys, refreshToken);
+  }
+
+  let accepted: boolean;
+  try {
+    accepted = await redeemAuthorizationCode(claims, refreshClaims);
+  } catch (error) {
+    logStoreError('code redemption', error);
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
+  }
+  if (!accepted) {
+    return invalidGrant('Authorization code has already been used.');
+  }
+
+  const access = await mintAccessToken(keys, {
+    sub: claims.sub,
+    clientId: claims.clientId,
+    scope: claims.scope,
+    resource: claims.resource,
+  });
+  return NextResponse.json({
+    access_token: access,
+    token_type: 'Bearer',
+    expires_in: ACCESS_TTL_SECONDS,
+    scope: claims.scope,
+    ...(refreshToken === null ? {} : { refresh_token: refreshToken }),
+  });
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.oauthToken);
   if (limited) return limited;
@@ -130,55 +189,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 
-  if (grantType === 'authorization_code') {
-    const code = body.get('code');
-    const redirectUri = body.get('redirect_uri');
-    const clientId = body.get('client_id');
-    const verifier = body.get('code_verifier');
-    if (
-      typeof code !== 'string' ||
-      typeof redirectUri !== 'string' ||
-      typeof clientId !== 'string' ||
-      typeof verifier !== 'string'
-    ) {
-      return invalidGrant('code, redirect_uri, client_id and code_verifier are required.');
-    }
-
-    const claims = await claimsFromAuthorizationCode(keys, code);
-    if (!claims || claims.clientId !== clientId || claims.redirectUri !== redirectUri) {
-      return invalidGrant('Authorization code is invalid or does not match.');
-    }
-    if (!verifyPkceChallenge(verifier, claims.codeChallenge, 'S256')) {
-      return invalidGrant('PKCE verification failed.');
-    }
-
-    const access = await mintAccessToken(keys, {
-      sub: claims.sub,
-      clientId: claims.clientId,
-      scope: claims.scope,
-      resource: claims.resource,
-    });
-    const response: Record<string, unknown> = {
-      access_token: access,
-      token_type: 'Bearer',
-      expires_in: ACCESS_TTL_SECONDS,
-      scope: claims.scope,
-    };
-    if (claims.scope.split(' ').includes('offline_access')) {
-      const refreshToken = await mintRefreshToken(keys, {
-        sub: claims.sub,
-        clientId: claims.clientId,
-        scope: claims.scope,
-        resource: claims.resource,
-      });
-      const refreshClaims = await verifyRefreshToken(keys, refreshToken).catch(() => null);
-      if (!refreshClaims || !(await registerRefreshToken(refreshClaims))) {
-        return NextResponse.json({ error: 'server_error' }, { status: 500 });
-      }
-      response.refresh_token = refreshToken;
-    }
-    return NextResponse.json(response);
-  }
+  if (grantType === 'authorization_code') return exchangeAuthorizationCode(keys, body);
 
   if (grantType === 'refresh_token') {
     const token = body.get('refresh_token');

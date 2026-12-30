@@ -29,19 +29,22 @@ interface RefreshRecord {
 }
 
 const refreshStore = new Map<string, RefreshRecord>();
+const usedCodes = new Set<string>();
 
 function installServiceClientMock(): void {
   vi.mocked(createSupabaseServiceClient).mockReturnValue({
     rpc: vi.fn(async (fn: string, args: Record<string, string>) => {
-      if (fn === 'register_mcp_refresh_token') {
-        if (!refreshStore.has(args.p_jti)) {
-          refreshStore.set(args.p_jti, {
-            jti: args.p_jti,
+      if (fn === 'redeem_mcp_authorization_code') {
+        if (usedCodes.has(args.p_code_jti)) return { data: false, error: null };
+        usedCodes.add(args.p_code_jti);
+        if (args.p_refresh_jti !== null) {
+          refreshStore.set(args.p_refresh_jti, {
+            jti: args.p_refresh_jti,
             consumedAt: null,
-            expiresAt: Date.parse(args.p_expires_at),
+            expiresAt: Date.parse(args.p_refresh_expires_at),
           });
         }
-        return { data: null, error: null };
+        return { data: true, error: null };
       }
       if (fn === 'rotate_mcp_refresh_token') {
         const record = refreshStore.get(args.p_old_jti);
@@ -84,6 +87,7 @@ afterAll(() => {
 
 beforeEach(() => {
   refreshStore.clear();
+  usedCodes.clear();
   installServiceClientMock();
 });
 
@@ -106,13 +110,13 @@ function jsonBody(body: Record<string, string>): Request {
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
-async function freshCode(): Promise<string> {
+async function freshCode(scope = 'mcp:tools offline_access'): Promise<string> {
   const keys = await getOAuthKeys();
   return mintAuthorizationCode(keys, {
     sub: 'user-1',
     clientId: 'mcp_client_abc',
     redirectUri: 'https://chatgpt.com/connector/callback',
-    scope: 'mcp:tools offline_access',
+    scope,
     resource: getMcpResource(),
     codeChallenge: CHALLENGE,
   });
@@ -173,6 +177,44 @@ describe('POST /oauth/token', () => {
       }),
     );
     expect(response.status).toBe(200);
+  });
+
+  it.each(['mcp:tools offline_access', 'mcp:tools'])('accepts a code with scope %s only once', async (scope) => {
+    const code = await freshCode(scope);
+    const exchange = (value: string): Promise<Response> =>
+      POST(
+        form({
+          grant_type: 'authorization_code',
+          code: value,
+          redirect_uri: 'https://chatgpt.com/connector/callback',
+          client_id: 'mcp_client_abc',
+          code_verifier: VERIFIER,
+        }),
+      );
+    const first = await exchange(code);
+    expect(first.status).toBe(200);
+    expect('refresh_token' in ((await first.json()) as object)).toBe(scope.includes('offline_access'));
+    for (const value of [code, Buffer.from(code, 'utf8').toString('base64')]) {
+      const again = await exchange(value);
+      expect(again.status).toBe(400);
+      const body = (await again.json()) as Record<string, unknown>;
+      expect(body.error).toBe('invalid_grant');
+      expect(body).not.toHaveProperty('access_token');
+    }
+  });
+
+  it('does not use up a code when the exchange is not valid', async () => {
+    const code = await freshCode();
+    const fields = {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'https://chatgpt.com/connector/callback',
+      client_id: 'mcp_client_abc',
+    };
+    const wrong = await POST(form({ ...fields, code_verifier: 'wrong-verifier-value-which-is-long-enough-1234567890' }));
+    expect(wrong.status).toBe(400);
+    const right = await POST(form({ ...fields, code_verifier: VERIFIER }));
+    expect(right.status).toBe(200);
   });
 
   it('rotates refresh tokens', async () => {
@@ -294,10 +336,10 @@ describe('POST /oauth/token', () => {
     expect(second.status).toBe(200);
   });
 
-  it('fails closed with 500 when refresh token registration fails', async () => {
+  it('fails closed with 500 when the code cannot be recorded', async () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue({
       rpc: vi.fn(async (fn: string) => {
-        if (fn === 'register_mcp_refresh_token') {
+        if (fn === 'redeem_mcp_authorization_code') {
           return { data: null, error: { message: 'store down' } };
         }
         return { data: null, error: null };
@@ -317,7 +359,7 @@ describe('POST /oauth/token', () => {
     expect(body.error).toBe('server_error');
     expect(body).not.toHaveProperty('refresh_token');
     expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('registration'),
+      expect.stringContaining('code redemption'),
       expect.anything(),
     );
   });
@@ -356,7 +398,7 @@ describe('POST /oauth/token', () => {
     );
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('refresh token store rotation failed'),
+      expect.stringContaining('token store rotation failed'),
       { message: 'store down' },
     );
   });
