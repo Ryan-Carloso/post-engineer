@@ -354,7 +354,8 @@ export async function createTumblrPost(
   input: CreateTumblrPostInput,
 ): Promise<TumblrCreatedPost> {
   const trimmedText = assertTumblrTextAllowed(input.text);
-  if (trimmedText === '' && (input.media === undefined || input.media === null)) {
+  const mediaInput = input.mediaItems !== undefined && input.mediaItems.length > 0 ? input.mediaItems : input.media;
+  if (trimmedText === '' && (mediaInput === undefined || mediaInput === null)) {
     throw new TumblrError('content_rejected', 'Tumblr post needs text or media.', 400);
   }
   const blogName = normalizeTumblrBlogName(input.blogName);
@@ -377,7 +378,6 @@ export async function createTumblrPost(
   const url = fixedApiUrl(`/v2/blog/${blogPath}/posts`);
   const headers = authHeaders(input.accessToken);
   let init: RequestInit;
-  const mediaInput = input.mediaItems !== undefined && input.mediaItems.length > 0 ? input.mediaItems : input.media;
   if (mediaInput === undefined || mediaInput === null) {
     init = {
       method: 'POST',

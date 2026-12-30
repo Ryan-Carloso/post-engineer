@@ -188,6 +188,16 @@ describe('publish_existing carousel', () => {
     ).toBe(false);
   });
 
+  it('rejects imagePaths that repeat an image', () => {
+    const parsed = PublishExistingSchema.safeParse(
+      args({ mediaKind: 'image', uploadId: undefined, imagePaths: ['/tmp/a.png', '/tmp/a.png'] }),
+    );
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(JSON.stringify(parsed.error.issues)).toContain('imagePaths must not repeat an image');
+    }
+  });
+
   it('rejects a carousel with a thumbnail or a script', () => {
     expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, SECOND], thumbnailUploadId: SECOND })).success).toBe(false);
     expect(PublishExistingSchema.safeParse(args({ uploadId: FIRST, uploadIds: [FIRST, SECOND], scriptId: SECOND })).success).toBe(false);

@@ -320,6 +320,24 @@ describe('createTumblrPost', () => {
     expect(form.get(media[1].identifier)).toBeInstanceOf(Blob);
   });
 
+  it('publishes a captionless carousel from mediaItems alone', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ response: { id: 556 } }));
+    const created = await createTumblrPost({
+      blogIdentifier: 'blog-uuid-1',
+      blogName: 'alpha',
+      accessToken: 'access-1',
+      text: '',
+      mediaItems: [
+        { bytes: JPEG_BYTES, contentType: 'image/jpeg' },
+        { bytes: PNG_BYTES, contentType: 'image/png' },
+      ],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(created.id).toBe('556');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBeInstanceOf(FormData);
+  });
+
   it('treats a 2xx response with no post id as publish_unknown', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ response: { id: null } }));
     await expect(
