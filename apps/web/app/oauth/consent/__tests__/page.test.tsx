@@ -17,12 +17,15 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => ({}) }));
 vi.mock('@/lib/oauth/keys', () => ({ getOAuthKeys: async () => ({}) }));
 vi.mock('@/lib/oauth/tokens', () => ({
-  verifyConsentRequest: async () => ({
-    sub: 'user-1',
-    clientId: 'client-1',
-    scope: 'mcp:tools offline_access',
-    redirectUri: h.redirectUri,
-  }),
+  verifyConsentRequest: async (_keys: unknown, token: string) => {
+    if (token === 'expired-token') throw new Error('expired');
+    return {
+      sub: 'user-1',
+      clientId: 'client-1',
+      scope: 'mcp:tools offline_access',
+      redirectUri: h.redirectUri,
+    };
+  },
 }));
 vi.mock('@/lib/oauth/resolve-client', () => ({
   resolveClient: async () => ({ clientName: 'ChatGPT' }),
@@ -52,6 +55,10 @@ describe('/oauth/consent', () => {
     render(await OAuthConsentPage({ searchParams: Promise.resolve({ request: 'consent-token' }) }));
     expect(screen.getByTestId('oauth-destination')).toHaveTextContent('um programa neste computador');
     expect(screen.getByText('localhost:9876')).toBeVisible();
+  });
+
+  it.each([undefined, 'expired-token'])('does not offer approval for the request %s', async (request) => {
+    await expect(OAuthConsentPage({ searchParams: Promise.resolve({ request }) })).rejects.toThrow('redirect:/landing');
   });
 
   it('does not offer approval when the destination is not allowed', async () => {
