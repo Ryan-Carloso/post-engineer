@@ -1,5 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/mastodon-media', () => ({ fetchMastodonStatus: vi.fn() }));
 vi.mock('@/lib/youtube', () => ({ getYouTubeVideoInfo: vi.fn(), getYouTubeVideoStatistics: vi.fn() }));
 vi.mock('../youtube-retention', () => ({ youtubeRetention: vi.fn() }));
 vi.mock('@/lib/upload/handlers', () => ({ getAuthenticatedClient: vi.fn() }));
@@ -28,6 +30,7 @@ import {
   youtubeCounters,
 } from '../provider-counters';
 import { getLinkedInSocialActions } from '@/lib/linkedin';
+import { fetchMastodonStatus } from '@/lib/mastodon-media';
 import { getThreadsInsights } from '@/lib/threads';
 import { getFacebookVideoInsights } from '@/lib/facebook';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
@@ -230,12 +233,124 @@ describe('fetchProviderCounters (facebook)', () => {
   });
 });
 
-describe('fetchProviderCounters (3speak)', () => {
-  it('returns null counters without calling any provider: 3Speak has no per-video analytics API', async () => {
-    const counters = await fetchProviderCounters('user-1', { provider: '3speak', accountId: 'alice', externalId: 'vid-7' }, CTX);
+describe('fetchProviderCounters (networks read over HTTP)', () => {
+  const NONE = { views: null, likes: null, comments: null, saves: null };
 
-    expect(counters).toEqual({ views: null, likes: null, comments: null, saves: null });
-    expect(getSocialAccountTokens).not.toHaveBeenCalled();
+  function answer(body: unknown, status = 200): ReturnType<typeof vi.fn> {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), {
+      status, headers: { 'content-type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  function stored(tokens: Record<string, unknown>, accountMetadata: Record<string, unknown> = {}): void {
+    const record = { tokens, account: { accountMetadata } } as never;
+    vi.mocked(getSocialAccountTokens).mockResolvedValue(record);
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue(record);
+  }
+
+  function requested(fetchMock: ReturnType<typeof vi.fn>): string {
+    return String(fetchMock.mock.calls[0][0]);
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads 3Speak views by Hive owner and permlink', async () => {
+    stored({ handle: 'alice' });
+    const fetchMock = answer({ cid: 'x', views: 42 });
+    await expect(fetchProviderCounters('user-1', { provider: '3speak', accountId: 'a', externalId: 'abcd1234' }, CTX))
+      .resolves.toEqual({ ...NONE, views: 42 });
+    expect(requested(fetchMock)).toBe('https://play.3speak.tv/api/embed?v=alice%2Fabcd1234&info=true');
+  });
+
+  it('reports a failed 3Speak read with its HTTP status', async () => {
+    stored({ handle: 'alice' });
+    answer({}, 404);
+    await expect(fetchProviderCounters('user-1', { provider: '3speak', accountId: 'a', externalId: 'abcd1234' }, CTX))
+      .rejects.toMatchObject({ status: 404 });
+  });
+
+  it('reads Pinterest lifetime impressions as views', async () => {
+    stored({ access_token: 'tok' });
+    const fetchMock = answer({ id: '9', pin_metrics: { '90d': { impression: 1 }, lifetime_metrics: { impression: 20, reaction: 3, comment: 2 } } });
+    await expect(fetchProviderCounters('user-1', { provider: 'pinterest', accountId: 'a', externalId: '9' }, CTX))
+      .resolves.toEqual({ views: 20, likes: 3, comments: 2, saves: null });
+    expect(requested(fetchMock)).toBe('https://api.pinterest.com/v5/pins/9?pin_metrics=true');
+  });
+
+  it('keeps Pinterest counters null when the Pin has no metrics', async () => {
+    stored({ access_token: 'tok' });
+    answer({ id: '9', pin_metrics: null });
+    await expect(fetchProviderCounters('user-1', { provider: 'pinterest', accountId: 'a', externalId: '9' }, CTX))
+      .resolves.toEqual(NONE);
+  });
+
+  it('finds the Dev.to article in the author list and reads its views', async () => {
+    stored({ access_token: 'key' });
+    answer([{ id: 1, page_views_count: 5 }, { id: 2, page_views_count: 70, public_reactions_count: 4, comments_count: 1 }]);
+    await expect(fetchProviderCounters('user-1', { provider: 'devto', accountId: 'a', externalId: '2' }, CTX))
+      .resolves.toEqual({ views: 70, likes: 4, comments: 1, saves: null });
+  });
+
+  it('looks for an older Dev.to article on the next page', async () => {
+    stored({ access_token: 'key' });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(Array.from({ length: 100 }, (_, index) => ({ id: index + 1000 }))))
+      .mockResolvedValueOnce(Response.json([{ id: 2, page_views_count: 70 }]));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchProviderCounters('user-1', { provider: 'devto', accountId: 'a', externalId: '2' }, CTX))
+      .resolves.toMatchObject({ views: 70 });
+    expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+  });
+
+  it('reports a rejected Dev.to key', async () => {
+    stored({ access_token: 'key' });
+    answer({ error: 'unauthorized' }, 401);
+    await expect(fetchProviderCounters('user-1', { provider: 'devto', accountId: 'a', externalId: '2' }, CTX))
+      .rejects.toMatchObject({ code: 'invalid_credentials' });
+  });
+
+  it('reports a Dev.to article that is no longer listed as gone', async () => {
+    stored({ access_token: 'key' });
+    answer([{ id: 1, page_views_count: 5 }]);
+    await expect(fetchProviderCounters('user-1', { provider: 'devto', accountId: 'a', externalId: '2' }, CTX))
+      .rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it('reads Tumblr likes from the post notes', async () => {
+    stored({ access_token: 'tok' }, { blogIdentifier: 't:abc' });
+    const fetchMock = answer({ meta: { status: 200 }, response: { notes: [], total_notes: 9, total_likes: 6 } });
+    await expect(fetchProviderCounters('user-1', { provider: 'tumblr', accountId: 'a', externalId: '77' }, CTX))
+      .resolves.toEqual({ ...NONE, likes: 6 });
+    expect(requested(fetchMock)).toBe('https://api.tumblr.com/v2/blog/t%3Aabc/notes?id=77&mode=conversation');
+  });
+
+  it('reads Blogger comments from the post', async () => {
+    stored({ access_token: 'tok' });
+    const fetchMock = answer({ id: '5', replies: { totalItems: '3' } });
+    await expect(fetchProviderCounters('user-1', { provider: 'blogger', accountId: '101', externalId: '5' }, CTX))
+      .resolves.toEqual({ ...NONE, comments: 3 });
+    expect(requested(fetchMock)).toBe('https://www.googleapis.com/blogger/v3/blogs/101/posts/5?fetchBody=false');
+  });
+
+  it('reads Mastodon favourites and replies from the account instance', async () => {
+    stored({ access_token: 'tok' }, { instance: 'mastodon.social' });
+    vi.mocked(fetchMastodonStatus).mockResolvedValue({ favourites_count: 8, replies_count: 2 });
+    await expect(fetchProviderCounters('user-1', { provider: 'mastodon', accountId: 'a', externalId: '11' }, CTX))
+      .resolves.toEqual({ ...NONE, likes: 8, comments: 2 });
+    expect(fetchMastodonStatus).toHaveBeenCalledWith('mastodon.social', '11');
+  });
+
+  it('fails instead of guessing when an account lacks what the read needs', async () => {
+    stored({ access_token: 'tok' });
+    const fetchMock = answer({});
+    for (const provider of ['3speak', 'tumblr', 'mastodon'] as const) {
+      await expect(fetchProviderCounters('user-1', { provider, accountId: 'a', externalId: '1' }, CTX)).rejects.toThrow('account has no');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

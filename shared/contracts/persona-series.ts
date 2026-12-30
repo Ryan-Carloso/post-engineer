@@ -107,6 +107,7 @@ const PersonaSeriesNetworkSchema = z.object({
   views: z.array(z.number().nullable()),
   interactions: z.array(z.number().nullable()),
   dataThrough: z.string().nullable(),
+  siteUrl: z.string().optional(),
 });
 export type PersonaSeriesNetworkView = z.infer<typeof PersonaSeriesNetworkSchema>;
 

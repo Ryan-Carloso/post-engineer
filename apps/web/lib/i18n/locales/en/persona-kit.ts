@@ -22,6 +22,8 @@ export const personaKitStrings = {
     noViewsNow: 'No post gained views in this period.',
     noData: 'No metrics for this persona yet.',
     noDailyData: 'no daily data yet',
+    noViews: 'no view counts here',
+    noViewsOpenSite: 'no view counts here, tap the name to see it on the site',
     noDayData: 'no data for this day yet',
     dataThrough: 'complete data up to {date}',
     revenue: 'Revenue',
