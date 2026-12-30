@@ -15,6 +15,7 @@ The workflow's own blocks are extracted and executed where that is safe.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -242,6 +243,40 @@ def test_install_and_restore_steps_are_gated_on_the_muse_output():
     assert "https://api.meta.ai/muse-launcher.sh" in install
     assert "MUSE_LAUNCHER_INSTALL=1" in install
     assert "MUSE_NO_AUTO_UPDATE=1" in install
+
+
+def run_install(tmp_path: Path, expected_sha: str):
+    install = step("Install Muse (launcher, subscription mode)")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    curl.write_text('#!/usr/bin/env bash\nprintf \'#!/usr/bin/env bash\\ntouch "$RUNNER_TEMP/ran"\\n\' > "${@: -1}"\n')
+    curl.chmod(0o755)
+    env = clean_env(
+        PATH=f"{bin_dir}:{os.environ['PATH']}",
+        RUNNER_TEMP=str(tmp_path),
+        GITHUB_PATH=str(tmp_path / "github-path"),
+        GITHUB_ENV=str(tmp_path / "github-env"),
+        MUSE_LAUNCHER_SHA256=expected_sha,
+    )
+    return subprocess.run(["bash", "-c", install["run"]], env=env, cwd=tmp_path, capture_output=True, text=True)
+
+
+def test_install_runs_the_launcher_only_when_the_checksum_matches(tmp_path: Path):
+    launcher = b'#!/usr/bin/env bash\ntouch "$RUNNER_TEMP/ran"\n'
+    result = run_install(tmp_path, hashlib.sha256(launcher).hexdigest())
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "ran").exists()
+    assert (tmp_path / "github-path").read_text().strip() == str(tmp_path / "muse-bin")
+
+
+def test_install_stops_before_running_a_changed_launcher(tmp_path: Path):
+    result = run_install(tmp_path, "0" * 64)
+    assert result.returncode != 0
+    assert "::warning::The Muse launcher changed" in result.stdout
+    assert not (tmp_path / "ran").exists()
+    assert not (tmp_path / "muse-bin").exists()
+    assert not (tmp_path / "github-path").exists()
 
 
 def test_muse_scrub_step_redacts_muse_tokens(tmp_path: Path):
