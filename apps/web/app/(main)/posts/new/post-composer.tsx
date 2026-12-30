@@ -21,6 +21,7 @@ import { ComposerSidebar } from './composer-sidebar';
 import { useMediaPreviewLifecycle } from './use-media-previews';
 import { ResultPanel } from './result-panel';
 import { pinterestBoardOpener, usePinterestBoardsQuery } from '@/lib/pinterest-boards';
+import { PinterestBoardDialog } from '../../accounts/pinterest-board-dialog';
 import { usePersonaSuggestion } from './use-persona-suggestion';
 import {
   personaDraftPatch,
@@ -387,14 +388,6 @@ export function PostComposer() {
     });
   };
 
-  const submitLabel =
-    status.kind === 'uploading'
-      ? t('composer.uploading', { percent: status.percent })
-      : status.kind === 'publishing'
-        ? t('composer.publishing')
-        : draft.mode === 'asap'
-          ? t('composer.submitAsap')
-          : t('composer.submitScheduled');
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
@@ -477,7 +470,7 @@ export function PostComposer() {
             timezones={timezones}
             busy={busy}
             failure={failure}
-            submitLabel={submitLabel}
+            status={status}
             missingIssues={missingIssues}
             onModeChange={(mode) => changeDraft({ mode })}
             onPublishAtChange={(publishAt) => {
@@ -495,6 +488,7 @@ export function PostComposer() {
           />
         </form>
       )}
+      <PinterestBoardDialog />
     </div>
   );
 }
