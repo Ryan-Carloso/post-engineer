@@ -11,6 +11,13 @@ import { getThreadsInsights } from '@/lib/threads';
 import { getFacebookVideoInsights } from '@/lib/facebook';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { PROVIDER_LABELS } from '@/lib/account-options';
+import { fetchBloggerPost } from '@/lib/blogger';
+import { fetchDevtoArticleStats } from '@/lib/devto';
+import { mastodonInstanceFromMetadata } from '@/lib/mastodon-instance';
+import { fetchMastodonStatus } from '@/lib/mastodon-media';
+import { fetchPinterestPinMetrics } from '@/lib/pinterest';
+import { fetchThreespeakVideoInfo } from '@/lib/threespeak-stats';
+import { fetchTumblrPostNotes } from '@/lib/tumblr';
 import type { CounterContext, MeasuredProvider, MetricsCounters, MetricsTarget } from './post-metrics';
 import { youtubeRetention } from './youtube-retention';
 
@@ -94,6 +101,45 @@ export function facebookCounters(insights: Record<string, number>): MetricsCount
   };
 }
 
+function pinterestCounters(lifetime: Record<string, unknown>): MetricsCounters {
+  return {
+    views: parseCount(lifetime.impression),
+    likes: parseCount(lifetime.reaction),
+    comments: parseCount(lifetime.comment),
+    saves: parseCount(lifetime.save),
+  };
+}
+
+function threespeakCounters(info: Record<string, unknown>): MetricsCounters {
+  return { views: parseCount(info.views), likes: null, comments: null, saves: null };
+}
+
+function devtoCounters(article: Record<string, unknown>): MetricsCounters {
+  return {
+    views: parseCount(article.page_views_count),
+    likes: parseCount(article.public_reactions_count),
+    comments: parseCount(article.comments_count),
+    saves: null,
+  };
+}
+
+function mastodonCounters(status: Record<string, unknown>): MetricsCounters {
+  return {
+    views: null,
+    likes: parseCount(status.favourites_count),
+    comments: parseCount(status.replies_count),
+    saves: null,
+  };
+}
+
+function tumblrCounters(notes: Record<string, unknown>): MetricsCounters {
+  return { views: null, likes: parseCount(notes.total_likes), comments: null, saves: null };
+}
+
+function bloggerCounters(post: Record<string, unknown>): MetricsCounters {
+  return { views: null, likes: null, comments: parseCount(readObject(post, 'replies').totalItems), saves: null };
+}
+
 function refreshesBeforeUse(provider: MeasuredProvider): provider is TokenRefreshProvider {
   return (TOKEN_REFRESH_PROVIDERS as readonly string[]).includes(provider);
 }
@@ -115,6 +161,11 @@ export async function ownerAccessToken(userId: string, provider: MeasuredProvide
     throw new Error(`${label} token expired`);
   }
   return tokens.access_token;
+}
+
+function requiredText(provider: MeasuredProvider, value: unknown, field: string): string {
+  if (typeof value === 'string' && value !== '') return value;
+  throw new Error(`${PROVIDER_LABELS[provider]} account has no ${field}`);
 }
 
 type CounterFetcher = (userId: string, target: MetricsTarget, context: CounterContext) => Promise<MetricsCounters>;
@@ -152,16 +203,38 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
     const token = await ownerAccessToken(userId, 'facebook', target.accountId);
     return facebookCounters(await getFacebookVideoInsights(token, target.externalId));
   },
-  pinterest: NO_COUNTERS_FETCHER,
-  '3speak': NO_COUNTERS_FETCHER,
+  async pinterest(userId, target) {
+    const token = await ownerAccessToken(userId, 'pinterest', target.accountId);
+    return pinterestCounters(await fetchPinterestPinMetrics(token, target.externalId));
+  },
+  async '3speak'(userId, target) {
+    const { tokens } = await accessTokens(userId, '3speak', target.accountId);
+    const owner = requiredText('3speak', tokens.handle, 'Hive username');
+    return threespeakCounters(await fetchThreespeakVideoInfo(owner, target.externalId));
+  },
   fanvue: NO_COUNTERS_FETCHER,
   telegram: NO_COUNTERS_FETCHER,
-  tumblr: NO_COUNTERS_FETCHER,
+  async tumblr(userId, target) {
+    const { tokens, account } = await accessTokens(userId, 'tumblr', target.accountId);
+    const token = requiredText('tumblr', tokens.access_token, 'token');
+    const blog = requiredText('tumblr', account.accountMetadata.blogIdentifier, 'blog identifier');
+    return tumblrCounters(await fetchTumblrPostNotes(blog, target.externalId, token));
+  },
   ghost: NO_COUNTERS_FETCHER,
   wordpress: NO_COUNTERS_FETCHER,
-  blogger: NO_COUNTERS_FETCHER,
-  devto: NO_COUNTERS_FETCHER,
-  mastodon: NO_COUNTERS_FETCHER,
+  async blogger(userId, target) {
+    const token = await ownerAccessToken(userId, 'blogger', target.accountId);
+    return bloggerCounters(await fetchBloggerPost(target.accountId, target.externalId, token));
+  },
+  async devto(userId, target) {
+    const token = await ownerAccessToken(userId, 'devto', target.accountId);
+    return devtoCounters(await fetchDevtoArticleStats(token, target.externalId));
+  },
+  async mastodon(userId, target) {
+    const { account } = await accessTokens(userId, 'mastodon', target.accountId);
+    const host = requiredText('mastodon', mastodonInstanceFromMetadata(account.accountMetadata), 'instance');
+    return mastodonCounters(await fetchMastodonStatus(host, target.externalId));
+  },
   hashnode: NO_COUNTERS_FETCHER,
 };
 

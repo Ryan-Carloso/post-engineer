@@ -165,7 +165,6 @@ export function buildAccountCardDisplayReport(input: AccountCardDisplayInput): A
   const reasons: string[] = [];
   if (labelTruncated) reasons.push('label_truncated');
   if (secondaryTruncated) reasons.push('secondary_truncated');
-  if (secondary === null && !input.compact) reasons.push('secondary_missing');
   if (fallback) reasons.push('name_fallback');
   if (thumbnailUrl === null) reasons.push('thumbnail_missing');
   if (input.thumbnailFailed) reasons.push('thumbnail_failed');

@@ -10,6 +10,7 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useUrlState } from '@/hooks/use-url-state';
 import { PROVIDER_LABELS } from '@/lib/account-options';
+import { PROVIDER_POST_VIEWS } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import { LANGUAGE_TAGS } from '@/lib/relative-time';
 import { usePersonaSeriesQuery } from '@/lib/metrics/persona-series-query';
@@ -86,6 +87,8 @@ function metricTotal(data: PersonaSeriesResponse | null, metric: PersonaMetric):
 
 interface SeriesNotes {
   noDailyData: string;
+  noViews: string;
+  noViewsOpenSite: string;
   dataThrough: (date: string) => string;
 }
 
@@ -110,6 +113,7 @@ function chartSeries(data: PersonaSeriesResponse, metric: PersonaMetric, notes: 
   return data.networks.map((network) => {
     const values = metric === 'views' ? network.views : network.interactions;
     const hasData = values.some((value) => value !== null);
+    const viewsMissing = metric === 'views' && !hasData && PROVIDER_POST_VIEWS[network.provider] === 'not-reported';
     return {
       key: network.provider,
       label: PROVIDER_LABELS[network.provider],
@@ -117,7 +121,9 @@ function chartSeries(data: PersonaSeriesResponse, metric: PersonaMetric, notes: 
       values,
       total: sum(values),
       hasData,
-      note: networkNote(network.dataThrough, lastDay, notes),
+      ...(viewsMissing
+        ? { note: network.siteUrl === undefined ? notes.noViews : notes.noViewsOpenSite, siteUrl: network.siteUrl }
+        : { note: networkNote(network.dataThrough, lastDay, notes) }),
     };
   });
 }
@@ -241,12 +247,16 @@ export function PersonaMetricsPanel({ personaId }: { personaId: string }): React
     if (failed || data === null) return { kind: 'error', onRetry: () => { void query.refetch(); } };
     const series = chartSeries(data, metric, {
       noDailyData: t('personaKit.noDailyData'),
+      noViews: t('personaKit.noViews'),
+      noViewsOpenSite: t('personaKit.noViewsOpenSite'),
       dataThrough: (date) => t('personaKit.dataThrough', { date: helpers.dayLabel(date) }),
     });
     const hasData = metric === 'sales'
       ? data.whop.connected || data.whop.totalSales > 0
       : series.some((entry) => entry.values.some((value) => value !== null));
-    const hasAwaitingNetwork = metric !== 'sales' && data.networks.some((network) => network.dataThrough === null);
+    const hasAwaitingNetwork = metric !== 'sales' && data.networks.some((network) => (
+      network.dataThrough === null || (metric === 'views' && PROVIDER_POST_VIEWS[network.provider] === 'not-reported')
+    ));
     if (!hasData && !hasAwaitingNetwork) return { kind: 'empty' };
     return { kind: 'data', data, metric, series };
   };

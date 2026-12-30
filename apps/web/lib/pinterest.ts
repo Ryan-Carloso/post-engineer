@@ -179,6 +179,16 @@ export async function fetchPinterestUserProfile(accessToken: string): Promise<Pi
   };
 }
 
+export async function fetchPinterestPinMetrics(accessToken: string, pinId: string): Promise<Record<string, unknown>> {
+  const body = await pinterestFetch(
+    'PINTEREST_PIN_METRICS_FAILED',
+    `${PINTEREST_API}/pins/${encodeURIComponent(pinId)}?pin_metrics=true`,
+    bearer(accessToken),
+  );
+  const metrics = isRecord(body.pin_metrics) ? body.pin_metrics : null;
+  return metrics !== null && isRecord(metrics.lifetime_metrics) ? metrics.lifetime_metrics : {};
+}
+
 export interface PinterestBoard {
   id: string;
   name: string | null;

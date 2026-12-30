@@ -216,3 +216,23 @@ export async function createMastodonStatus(
     uri: stringField(body, 'uri'),
   };
 }
+
+export async function fetchMastodonStatus(
+  host: string,
+  statusId: string,
+  deps?: MastodonDeps,
+): Promise<Record<string, unknown>> {
+  const endpoint = '/api/v1/statuses/:id';
+  const response = await pinnedRequest(
+    host,
+    `/api/v1/statuses/${encodeURIComponent(statusId)}`,
+    { headers: { Accept: 'application/json' }, timeoutMs: API_TIMEOUT_MS, maxBytes: MAX_JSON_BYTES },
+    deps,
+  );
+  const bodyText = await response.text();
+  if (!response.ok) throw responseError(endpoint, response, bodyText);
+  rejectHtmlSuccess(endpoint, response, bodyText);
+  const body = parseJsonBody(response, bodyText);
+  if (!isRecord(body)) throw new MastodonError('invalid_response', 'Mastodon returned an unreadable status.', 502);
+  return body;
+}

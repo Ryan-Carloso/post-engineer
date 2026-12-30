@@ -31,6 +31,7 @@ import {
   mastodonMediaProblem,
   mastodonTextFits,
 } from '@/lib/mastodon-text';
+import { fetchMastodonStatus } from '@/lib/mastodon-media';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/videos';
 
 async function bodyBytes(body: Blob): Promise<Buffer> {
@@ -973,6 +974,15 @@ describe('Mastodon media upload, polling and status publishing', () => {
     expect(result).toEqual({ id: 'status-2', url: null, uri: 'tag:status-2' });
     const payload = JSON.parse(String(calls[0].options.body)) as Record<string, unknown>;
     expect(payload).toEqual({ status: 'Text only', visibility: 'public' });
+  });
+
+  it('reads a public status without the account token, which lacks read:statuses and would be refused', async () => {
+    const { deps, calls } = harness(() => jsonResponse({ id: '1', favourites_count: 8, replies_count: 2 }));
+    await expect(fetchMastodonStatus('mastodon.example', '1', deps)).resolves.toMatchObject({ favourites_count: 8 });
+    expect(calls[0].url).toBe('https://mastodon.example/api/v1/statuses/1');
+    expect(calls[0].options.headers).toEqual({ Accept: 'application/json' });
+    const gone = harness(() => jsonResponse({ error: 'Record not found' }, 404));
+    await expect(fetchMastodonStatus('mastodon.example', '1', gone.deps)).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it('maps 401 to unauthorized and 422/400 to content_rejected with sanitized detail', async () => {

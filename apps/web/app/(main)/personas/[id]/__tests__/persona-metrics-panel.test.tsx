@@ -255,6 +255,23 @@ describe('PersonaMetricsPanel', () => {
     expect(screen.queryByText('Ainda não há métricas para esta persona.')).not.toBeInTheDocument();
   });
 
+  it('says a network gives no views, even with likes collected, and still counts its interactions', async () => {
+    body = {
+      ...BODY,
+      networks: [
+        { provider: 'bluesky', views: [null], interactions: [3], dataThrough: '2026-12-26', siteUrl: 'https://bsky.app/x' },
+        { provider: 'mastodon', views: [null], interactions: [null], dataThrough: null },
+      ],
+    };
+    show();
+    const legend = await screen.findByTestId('chart-legend');
+    expect(legend).toHaveTextContent('Bluesky sem visualizações aqui, toque no nome para ver no site');
+    expect(legend).toHaveTextContent('Mastodon sem visualizações aqui');
+    fireEvent.click(screen.getByRole('button', { name: 'Interações' }));
+    expect(screen.getByTestId('chart-legend')).toHaveTextContent('Bluesky 3');
+    expect(screen.getByTestId('chart-legend')).toHaveTextContent('Mastodon sem dados diários ainda');
+  });
+
   it('notes the data-through date in the legend when a network lags behind the window end', async () => {
     body = {
       ...BODY,
