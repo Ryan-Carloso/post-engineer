@@ -111,13 +111,13 @@ async function resolveUploads(
       const single: PublishSlot = { ...slot, mediaRef: ref };
       const item = await resolveUpload(store, failPermanently, single, claimNow, index === 0 ? loadedUpload : undefined);
       if (item === null) {
-        for (const done of resolved) await done.release?.();
+        await releaseAll(resolved);
         return null;
       }
       resolved.push(item);
     }
   } catch (error) {
-    for (const done of resolved) await done.release?.();
+    await releaseAll(resolved).catch(() => undefined);
     throw error;
   }
   const [primary] = resolved;
@@ -128,19 +128,31 @@ async function resolveUploads(
   return combineResolvedMedia(resolved, primary);
 }
 
+async function releaseAll(items: ResolvedMedia[]): Promise<void> {
+  const errors: unknown[] = [];
+  for (const item of items) {
+    try {
+      await item.release?.();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, 'one or more media releases failed');
+}
+
 function combineResolvedMedia(resolved: ResolvedMedia[], primary: ResolvedMedia): ResolvedMedia {
-  const releases = resolved.map((item) => item.release).filter((release) => release !== undefined);
   const cleanups = resolved.map((item) => item.cleanup).filter((cleanup) => cleanup !== null);
   return {
     media: primary.media,
     items: resolved.map((item) => item.media),
     cleanup: primary.cleanup,
     ...(cleanups.length === 0 ? {} : { cleanups }),
-    ...(releases.length === 0
+    ...(resolved.every((item) => item.release === undefined)
       ? {}
       : {
         release: async () => {
-          for (const release of releases) await release();
+          await releaseAll(resolved);
         },
       }),
   };
