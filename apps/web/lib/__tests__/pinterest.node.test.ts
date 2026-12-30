@@ -8,6 +8,7 @@ import {
   PINTEREST_VIDEO_MAX_BYTES,
   MAX_BOARD_LIST_PAGES,
   buildPinterestAuthorizationUrl,
+  createPinterestBoard,
   exchangePinterestCodeForToken,
   fetchPinterestBoards,
   fetchPinterestUserProfile,
@@ -144,6 +145,32 @@ describe('fetchPinterestBoards', () => {
     expect(call(0).url.searchParams.get('bookmark')).toBeNull();
     expect(call(1).url.searchParams.get('bookmark')).toBe('bm-1');
     expect(MAX_BOARD_LIST_PAGES).toBe(5);
+  });
+});
+
+describe('createPinterestBoard', () => {
+  it('creates a public board and returns its id and name', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'b9', name: 'Projeto Europa', privacy: 'PUBLIC' }, 201));
+    await expect(createPinterestBoard('at-1', 'Projeto Europa')).resolves.toEqual({
+      id: 'b9',
+      name: 'Projeto Europa',
+      description: null,
+    });
+    const created = call(0);
+    expect(created.url.toString()).toBe('https://api.pinterest.com/v5/boards');
+    expect(created.init.method).toBe('POST');
+    expect(authHeader(created.init)).toBe('Bearer at-1');
+    expect(JSON.parse(String(created.init.body))).toEqual({ name: 'Projeto Europa', privacy: 'PUBLIC' });
+  });
+
+  it('throws a PinterestError when the response has no board id', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ name: 'Projeto Europa' }, 201));
+    await expect(createPinterestBoard('at-1', 'Projeto Europa')).rejects.toThrow(PinterestError);
+  });
+
+  it('surfaces an upstream refusal as a PinterestError with its status', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ code: 3, message: 'not allowed' }, 403));
+    await expect(createPinterestBoard('at-1', 'Projeto Europa')).rejects.toMatchObject({ statusCode: 403 });
   });
 });
 

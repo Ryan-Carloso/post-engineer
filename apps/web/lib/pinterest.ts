@@ -226,6 +226,19 @@ export async function fetchPinterestBoards(accessToken: string): Promise<Pintere
   return boards;
 }
 
+export async function createPinterestBoard(accessToken: string, name: string): Promise<PinterestBoard> {
+  const body = await pinterestFetch('PINTEREST_BOARD_CREATE_FAILED', `${PINTEREST_API}/boards`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ name, privacy: 'PUBLIC' }),
+  });
+  const id = readOptionalString(body, 'id');
+  if (id === null) throw new PinterestError('PINTEREST_BOARD_CREATE_FAILED: missing board id', 502);
+  const boardName = readOptionalString(body, 'name');
+  const description = readOptionalString(body, 'description');
+  return { id, name: boardName, description };
+}
+
 export interface PublishPinterestVideoInput {
   accessToken: string;
   boardId: string;
