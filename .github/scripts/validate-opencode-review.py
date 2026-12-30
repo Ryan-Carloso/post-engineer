@@ -2,18 +2,17 @@
 
 Run: python3 .github/scripts/validate-opencode-review.py
 
-Guards the design decisions of the OpenCode review workflow:
+Guards the design decisions of the PR review workflow:
+- Muse Ember 1.1 is the primary reviewer (owner decision 2026-12-30): when MUSE_AUTH_JSON (the owner's Muse subscription auth.json, restored on the runner for the Muse CLI only — never a META_API_KEY, which would not bill the subscription) is set, the Muse review runs first, passes the same grounding pipeline as any review, and its grounded output is the posted review; a missing secret logs the name and Muse is skipped. The auth.json is the Muse CLI's own login file: only Muse-path steps (restore, token masking, Muse output scrubbing) may parse it — shared steps and the OpenCode configuration never touch it and register no Muse/meta provider
+- OpenCode is the fallback only: its install/configure/review steps run solely when the Muse review produced no grounded review (no secret, script error, timeout, or a grounding failure — a NOT REVIEWED Muse output never counts as success); inside the fallback, the OpenCode Go model (Iceman) reviews in parallel chunks and the free race runs only after a total chunked failure
 - direct `opencode run` (no --standalone flag), no third-party wrapper
 - static model chain in REVIEW_MODELS: OpenCode free models via the built-in provider (never redefined as openai-compatible), configured models declare full capabilities
-- the job always runs; the OpenCode Go primary runs only when OPENCODE_GO_API_KEY is set and its absence is logged, never faked; the primary model is never beaten by a reserve
-- Go primary always reviews in parallel chunks (race produced 0 bytes/timeout); the free race runs only without the Go key or after the chunked primary (tool-free chunk retry included) produced no verdict at all
-- both keys masked in logs and scrubbed from review.md before the comment is posted
-- a new PR comment per push, never updated in place (header carries head SHA)
-- least-privilege permissions, superseded-run cancellation
-- .env* cleanup before the agent runs (real secrets are gitignored and never committed)
-- the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR; the rubric is attached to every run; chunk 15m, one 10m retry, Muse shadow 15m, job 60m
-- the LLM review is advisory (tribunal 2026-12-27): its step is continue-on-error, its verdict and failure modes are logged but never fail the job, proven CRITICAL/MAJOR findings raise the ⚑ flag in the comment, and only the deterministic mechanical checks fail the job
-- the Groq model joins the free race only when GROQ_API_KEY is set; a missing key logs the secret name and skips the contestant, never fails the review; the groq provider stays built-in, never redefined; the Muse shadow review (2026-12-28 owner test) runs only when MUSE_AUTH_JSON (the owner's Muse subscription auth.json, restored on the runner — never a META_API_KEY, which would not bill the subscription) is set; it is advisory (install, restore and shadow steps all continue-on-error, job summary + artifacts only, never posted and never replaces the OpenCode verdict) and a missing secret logs the name and skips it
+- the job always runs; the OpenCode Go fallback runs only when OPENCODE_GO_API_KEY is set and its absence is logged, never faked; the primary model is never beaten by a reserve; Go fallback always reviews in parallel chunks (race produced 0 bytes/timeout); the free race runs only without the Go key or after the chunked fallback (tool-free chunk retry included) produced no verdict at all
+- both keys masked in logs and scrubbed from review.md before the comment is posted; a new PR comment per push, never updated in place (header carries head SHA and names the reviewer that produced the verdict)
+- least-privilege permissions, superseded-run cancellation; .env* cleanup before the agent runs (real secrets are gitignored and never committed)
+- the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR; the rubric is attached to every run; Muse chunk 15m, chunk 15m, one 10m retry, job 60m
+- the LLM review is advisory (tribunal 2026-12-27): its steps are continue-on-error, its verdict and failure modes are logged but never fail the job, proven CRITICAL/MAJOR findings raise the ⚑ flag in the comment, and only the deterministic mechanical checks fail the job
+- the Groq model joins the free race only when GROQ_API_KEY is set; a missing key logs the secret name and skips the contestant, never fails the review; the groq provider stays built-in, never redefined
 """
 from __future__ import annotations
 
@@ -101,7 +100,7 @@ def main() -> int:
     check(
         "no Mistral or Modal reviewer remains",
         not any(x in text.lower() for x in ("mistral", "vibe")) and re.search(r"\bmodal\b", text.lower()) is None,
-        "the reviewer is OpenCode Go primary plus the free race",
+        "the reviewer is Muse primary with the OpenCode Go plus free race fallback",
     )
     check(
         "OPENCODE_ZEN_API_KEY masked and scrubbed",
@@ -189,7 +188,7 @@ def main() -> int:
         'model_options = {"opencode-go": {"reasoningEffort": "high"}}' in text,
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
-    race_section = text.split("Run OpenCode review (parallel race)", 1)[1]
+    race_section = text.split("Run OpenCode review (fallback)", 1)[1]
     check("the Go primary always reviews in parallel chunks, never a partial verdict",
           'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in race_section
           and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in race_section
@@ -207,10 +206,10 @@ def main() -> int:
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
     )
-    required_minutes = 15 + 10 + 12 + 15 + 3
+    required_minutes = 15 + 15 + 10 + 12 + 3
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
-    check("job timeout covers chunked + race + Muse shadow", timeout_minutes >= required_minutes, f"timeout-minutes is {timeout_minutes}; chunk 15m + retry 10m + race 12m + Muse shadow 15m + overhead needs at least {required_minutes}m")
+    check("job timeout covers Muse primary + chunked + race", timeout_minutes >= required_minutes, f"timeout-minutes is {timeout_minutes}; Muse chunk 15m + chunk 15m + retry 10m + race 12m + overhead needs at least {required_minutes}m")
     check(
         "review is not skipped when paid keys are missing",
         "has_key=false" not in text,
@@ -335,7 +334,7 @@ def main() -> int:
         '"${ZAI_API_KEY:-}"' in text and '"${OPENROUTER_API_KEY:-}"' in text,
         "the attempt list must be built from the keys actually present",
     )
-    race_step = text.split("Run OpenCode review (parallel race)", 1)[1].split("\n      - name:", 1)[0]
+    race_step = text.split("Run OpenCode review (fallback)", 1)[1].split("\n      - name:", 1)[0]
     go_checks = [
         ("opencode go primary gets the head start only with its own key",
          'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in race_step
@@ -376,7 +375,7 @@ def main() -> int:
     )
     check(
         "masking happens before any LLM output is logged",
-        text.index("Mask provider secrets") < text.index("Verify review grounding"),
+        text.index("Mask provider secrets") < text.index("Verify Muse review grounding"),
         "the add-mask step must precede the grounding step, which echoes dropped finding headings",
     )
     check(
@@ -479,9 +478,15 @@ def main() -> int:
     check("retry reviewer is primary with every read tool denied", re.search(r"^mode:\s*primary\s*$", notools_fm, re.M) is not None and all(re.search(rf"^  {t}:\s*deny\s*$", notools_fm, re.M) is not None for t in ("read", "grep", "glob", "list", "edit", "bash", "task")) and "Do not call any tool" in notools, "Beam leaks tool-call markup into read paths and the chunk dies with no verdict; the retry must have no tool surface to poison")
     check("both reviewer agents are installed and asserted loaded", 'cp .opencode/agent/reviewer-notools.md "$cfg/agent/reviewer-notools.md"' in text and "grep -E '^reviewer-notools \\(primary\\)$' agent-list.txt" in text)
     check("free race fallback runs only after the chunked primary fails", "if ! .github/scripts/review-chunked.sh" in race_step and race_step.index("if ! .github/scripts/review-chunked.sh") < race_step.index("falling back to the free race") and "unset REVIEW_FIRST_MODEL" in race_step and race_step.count(".github/scripts/review-race.sh") == 1, "a reserve verdict must never replace a Beam verdict that exists, and the fallback race must not re-run Beam as its first model")
-    shadow_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "muse-shadow"); muse_script = (Path(__file__).resolve().parent / "review-muse-shadow.sh").read_text()
-    check("muse shadow gated on MUSE_AUTH_JSON, subscription restore never prints, advisory step", "has_muse_key=" in text and "steps.check.outputs.has_muse_key == 'true'" in text and "MUSE_AUTH_JSON secret is not set" in text and "https://api.meta.ai/muse-launcher.sh" in text and "MUSE_LAUNCHER_INSTALL=1" in text and "MUSE_NO_AUTO_UPDATE=1" in text and "dest.chmod(0o600)" in text and "contents not printed" in text and "has no providers.meta.access_token" in text and shadow_step.get("continue-on-error") is True and next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == "Install Muse (launcher, subscription mode)").get("continue-on-error") is True and next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == "Restore Muse subscription auth").get("continue-on-error") is True and ".github/scripts/review-muse-shadow.sh" in shadow_step["run"] and "gh pr comment" not in shadow_step["run"] and "review.md" not in shadow_step["run"].replace("muse-shadow-review.md", "") and "$GITHUB_STEP_SUMMARY" not in shadow_step["run"] and "Publish Muse shadow to job summary" in text and text.index("Scrub secrets from review output") < text.index("Publish Muse shadow to job summary") and next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == "Publish Muse shadow to job summary").get("continue-on-error") is True and "steps.muse-shadow.outcome == 'success'" in text and "(steps.review.outcome == 'success' || steps.muse-shadow.outcome == 'success')" in text, "without MUSE_AUTH_JSON the shadow is skipped by name and the OpenCode review runs unchanged; the shadow never posts or replaces the verdict")
-    check("muse shadow uses subscription exec tool-free with verdict gate and chunk budget", "muse exec" in muse_script and '--model "$model"' in muse_script and "--preset empty" in muse_script and "--disable-write" in muse_script and "--disable-shell" in muse_script and "env -u META_API_KEY" in muse_script and "grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)' \"muse-shadow-chunk-$i.md\"" in muse_script and "limit=15m" in muse_script and "--target-bytes 25000 --max-chunks 6" in muse_script, "the shadow must review from the attached chunk only and fail on a missing Verdict line, like the chunked review")
+    muse_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "muse-review"); muse_script = (Path(__file__).resolve().parent / "review-muse.sh").read_text()
+    check("muse gated on MUSE_AUTH_JSON, subscription restore never prints, advisory step", "has_muse_key=" in text and "steps.check.outputs.has_muse_key == 'true'" in text and "MUSE_AUTH_JSON secret is not set" in text and "falls back to OpenCode" in text and "https://api.meta.ai/muse-launcher.sh" in text and "MUSE_LAUNCHER_INSTALL=1" in text and "MUSE_NO_AUTO_UPDATE=1" in text and "dest.chmod(0o600)" in text and "contents not printed" in text and "has no providers.meta.access_token" in text and muse_step.get("continue-on-error") is True and next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == "Install Muse (launcher, subscription mode)").get("continue-on-error") is True and next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == "Restore Muse subscription auth").get("continue-on-error") is True and ".github/scripts/review-muse.sh" in muse_step["run"], "without MUSE_AUTH_JSON the Muse primary is skipped by name and the OpenCode fallback runs; a Muse failure never fails the job")
+    check("muse uses subscription exec tool-free with verdict gate and chunk budget", "muse exec" in muse_script and '--model "$model"' in muse_script and "--preset empty" in muse_script and "--disable-write" in muse_script and "--disable-shell" in muse_script and "env -u META_API_KEY" in muse_script and "grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)' \"muse-chunk-$i.md\"" in muse_script and "limit=15m" in muse_script and "--target-bytes 25000 --max-chunks 6" in muse_script, "the Muse primary must review from the attached chunk only and fail on a missing Verdict line, like the chunked review")
+    step_names = [s.get("name") for s in doc["jobs"]["review"]["steps"]]
+    opencode_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "review")
+    check("muse is the primary reviewer and opencode runs only as its fallback", text.index("Run Muse review (primary)") < text.index("Run OpenCode review (fallback)") and "steps.muse-grounding.outputs.ok != 'true'" in opencode_step["if"] and all("steps.muse-grounding.outputs.ok != 'true'" in next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == name)["if"] for name in ("Install OpenCode (pinned release)", "Verify OpenCode install", "Configure review providers", "Assert reviewer agent loaded")) and all("has_muse_key" not in next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == name)["if"] for name in ("Collect PR diff", "Run mechanical checks", "Run review heuristics", "Build review context")) and not any("shadow" in (name or "").lower() for name in step_names) and "muse-shadow" not in text and "review-muse-shadow" not in text, "owner decision 2026-12-30: OpenCode runs only when the Muse primary produced no grounded review; the diff/context prep steps are never Muse-key-gated (has_key is set on every run) so the no-secret fallback always has a diff and context to review; no shadow step remains")
+    muse_grounding_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "muse-grounding")
+    muse_promote_step = next(s for s in doc["jobs"]["review"]["steps"] if s.get("id") == "muse-promote")
+    check("the muse review is posted only after the shared grounding pipeline approves it", "verify-review-grounding.py" in muse_grounding_step["run"] and "muse-review.md muse-review.verified.md" in muse_grounding_step["run"] and "steps.muse-review.outcome == 'success'" in muse_grounding_step["if"] and 'echo "ok=true" >> "$GITHUB_OUTPUT"' in muse_grounding_step["run"] and "steps.muse-grounding.outputs.ok == 'true'" in muse_promote_step["if"] and "muse-review.verified.md" in muse_promote_step["run"] and "REVIEW_SOURCE=muse" in muse_promote_step["run"] and "REVIEW_SOURCE=opencode" in race_step and "steps.muse-grounding.outputs.ok == 'true'" in next(s for s in doc["jobs"]["review"]["steps"] if s.get("name") == "Post review as a new PR comment")["if"] and "Muse Ember 1.1 (primary reviewer)" in text and "OpenCode fallback" in text, "the posted review is the grounded Muse output; a NOT REVIEWED Muse output (grounding exit 1) leaves ok unset and the OpenCode fallback runs")
     print()
     if FAILURES:
         print(f"{len(FAILURES)} check(s) failed.")

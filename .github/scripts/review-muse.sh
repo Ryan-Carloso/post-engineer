@@ -9,15 +9,15 @@ notools_prompt=".github/review/review-prompt-notools.md"
 rubric_file=".github/REVIEW_RUBRIC.md"
 
 count=$(python3 .github/scripts/review-chunks.py split "$diff_file" \
-  --target-bytes 25000 --max-chunks 6 --prefix muse-shadow-chunk)
+  --target-bytes 25000 --max-chunks 6 --prefix muse-chunk)
 if [ "$count" -eq 0 ]; then
-  echo "No reviewable diff; nothing for the Muse shadow review." >&2
-  printf 'No material findings.\n\nVerdict: APPROVE\n' > muse-shadow-review.md
-  echo "$model" > muse-shadow-winner.txt
+  echo "No reviewable diff; nothing for the Muse primary review." >&2
+  printf 'No material findings.\n\nVerdict: APPROVE\n' > muse-review.md
+  echo "$model" > muse-winner.txt
   exit 0
 fi
 limit=15m
-echo "Muse shadow review: $count chunk(s) in parallel with $model (timeout $limit each)."
+echo "Muse primary review: $count chunk(s) in parallel with $model (timeout $limit each)."
 
 run_chunk() {
   local i="$1"
@@ -25,7 +25,7 @@ run_chunk() {
     cat "$notools_prompt"
     echo
     echo "---"
-    echo "Shadow chunk $((i + 1)) of $count. No tools are available in this run;"
+    echo "Chunk $((i + 1)) of $count. No tools are available in this run;"
     echo "review only the chunk diff below, using the attached context, checklist"
     echo "and rubric. Use the same finding format and end with exactly one"
     echo "Verdict line."
@@ -39,9 +39,9 @@ run_chunk() {
     echo "=== PR CONTEXT ($context_file) ==="
     cat "$context_file"
     echo
-    echo "=== CHUNK DIFF (muse-shadow-chunk-$i.diff) ==="
-    cat "muse-shadow-chunk-$i.diff"
-  } > "muse-shadow-chunk-$i-prompt.md"
+    echo "=== CHUNK DIFF (muse-chunk-$i.diff) ==="
+    cat "muse-chunk-$i.diff"
+  } > "muse-chunk-$i-prompt.md"
   (
     set +e
     timeout "$limit" env -u META_API_KEY MUSE_NO_AUTO_UPDATE=1 muse exec \
@@ -55,27 +55,27 @@ run_chunk() {
       --no-session-log \
       --disable-request-user-input \
       --disable-reminders \
-      --prompt-file "muse-shadow-chunk-$i-prompt.md" \
-      < /dev/null > "muse-shadow-chunk-$i.md" 2> "muse-shadow-chunk-$i.stderr.txt"
-    echo $? > "muse-shadow-chunk-$i.rc"
+      --prompt-file "muse-chunk-$i-prompt.md" \
+      < /dev/null > "muse-chunk-$i.md" 2> "muse-chunk-$i.stderr.txt"
+    echo $? > "muse-chunk-$i.rc"
   ) &
 }
 
 collect_chunk() {
   local i="$1"
   local rc
-  rc=$(cat "muse-shadow-chunk-$i.rc" 2>/dev/null || echo 1)
+  rc=$(cat "muse-chunk-$i.rc" 2>/dev/null || echo 1)
   if ! [[ "$rc" =~ ^[0-9]+$ ]]; then
     rc=1
   fi
-  echo "muse shadow chunk $((i + 1))/$count: exit $rc, $(wc -c < "muse-shadow-chunk-$i.md") bytes" >&2
-  if [ "$rc" -ne 0 ] || [ ! -s "muse-shadow-chunk-$i.md" ]; then
-    tail -c 2000 "muse-shadow-chunk-$i.stderr.txt" >&2 || true
+  echo "muse chunk $((i + 1))/$count: exit $rc, $(wc -c < "muse-chunk-$i.md") bytes" >&2
+  if [ "$rc" -ne 0 ] || [ ! -s "muse-chunk-$i.md" ]; then
+    tail -c 2000 "muse-chunk-$i.stderr.txt" >&2 || true
     return 1
   fi
-  sed -i -E 's/^\*\*Verdict: (APPROVE|REQUEST_CHANGES)\*\*[[:space:]]*$/Verdict: \1/' "muse-shadow-chunk-$i.md"
-  if ! grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)' "muse-shadow-chunk-$i.md"; then
-    echo "muse shadow chunk $((i + 1)) wrote no Verdict line; failing the shadow review." >&2
+  sed -i -E 's/^\*\*Verdict: (APPROVE|REQUEST_CHANGES)\*\*[[:space:]]*$/Verdict: \1/' "muse-chunk-$i.md"
+  if ! grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)' "muse-chunk-$i.md"; then
+    echo "muse chunk $((i + 1)) wrote no Verdict line; failing the Muse review." >&2
     return 1
   fi
   return 0
@@ -94,13 +94,13 @@ for i in $(seq 0 $((count - 1))); do
 done
 
 if [ "$failed" -ne 0 ]; then
-  echo "Muse shadow review failed; no partial shadow verdict will be written." >&2
+  echo "Muse primary review failed; no partial Muse verdict will be written." >&2
   exit 1
 fi
 
 reviews=()
 for i in $(seq 0 $((count - 1))); do
-  reviews+=("muse-shadow-chunk-$i.md")
+  reviews+=("muse-chunk-$i.md")
 done
-python3 .github/scripts/review-chunks.py merge "${reviews[@]}" --out muse-shadow-review.md
-echo "$model" > muse-shadow-winner.txt
+python3 .github/scripts/review-chunks.py merge "${reviews[@]}" --out muse-review.md
+echo "$model" > muse-winner.txt
