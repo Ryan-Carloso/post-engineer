@@ -141,3 +141,17 @@ describe('fetchPersonaSeries Whop sales', () => {
     expect(result.whop).toMatchObject({ connected: false, totalSales: 0 });
   });
 });
+
+describe('fetchPersonaSeries site links', () => {
+  it('adds the newest post link to a bound network, and none when nothing was published there', async () => {
+    salesRows.mockResolvedValue([]);
+    vi.mocked(loadLivePosts).mockResolvedValueOnce([{
+      id: 'post-1', personaId: PERSONA, publishedAt: '2026-12-29T10:00:00.000Z',
+      outcomes: [{ provider: 'mastodon', status: 'published', permalink: 'https://mastodon.social/@a/1' }],
+    }]);
+    vi.mocked(getPersonaDefaultAccounts).mockResolvedValueOnce({ mastodon: ['m-1'], tumblr: ['t-1'] } as never);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });
+    const links = Object.fromEntries(result.networks.map((network) => [network.provider, network.siteUrl]));
+    expect(links).toEqual({ mastodon: 'https://mastodon.social/@a/1', tumblr: undefined });
+  });
+});

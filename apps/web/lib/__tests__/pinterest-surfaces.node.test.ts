@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { PROVIDER_LABELS, accountOption, scheduleAccountIds } from '@/lib/account-options';
 import { resolvePublishLinks } from '@/lib/publish-links';
-import { COUNTER_FETCHERS } from '@/lib/metrics/provider-counters';
+import { PROVIDER_DAILY_METRICS, PROVIDER_POST_VIEWS } from '@/lib/contracts/providers';
 import { PINTEREST_DESCRIPTION_MAX_CHARS as PINTEREST_LIB_MAX_CHARS } from '@/lib/pinterest';
 import { OAUTH_CONNECT_PROVIDERS } from '@/lib/oauth-connect';
 import { PROVIDER_REGISTRY } from '@/lib/providers/registry';
@@ -13,9 +13,9 @@ import type { SocialAccountRecord } from '@/lib/social-accounts';
 const repoRoot = findRepoRoot(import.meta.url);
 
 describe('Pinterest across the shared surfaces', () => {
-  it('reports every counter as unknown: Standard access reads no per-Pin metrics', async () => {
-    const counters = await COUNTER_FETCHERS.pinterest('u', { provider: 'pinterest', accountId: 'a', externalId: '1' }, { window: '7d', now: new Date() });
-    expect(counters).toEqual({ views: null, likes: null, comments: null, saves: null });
+  it('collects per-Pin metrics and shows their views', () => {
+    expect(PROVIDER_DAILY_METRICS.pinterest).toBe('counters');
+    expect(PROVIDER_POST_VIEWS.pinterest).toBe('reported');
   });
 
   it('pins the description ceiling to the publisher plan', () => {

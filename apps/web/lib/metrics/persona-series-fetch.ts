@@ -7,6 +7,7 @@ import type { SocialProvider } from '@/lib/providers/registry';
 import type { PersonaSeriesQuery, PersonaSeriesResponse } from './metrics-query';
 import { counterSeriesFor, loadLivePosts, youtubeSeriesFor } from './live-counts-store';
 import { withProvisionalYouTubeDays } from './counter-series';
+import { networkSiteUrls } from './network-site-url';
 import { aggregatePersonaSeries, aggregateWhopSales, personaSeriesDays, personaSeriesWindow } from './persona-series';
 
 export type PersonaSeriesComputed = Omit<PersonaSeriesResponse, 'success' | 'period'>;
@@ -57,12 +58,20 @@ export async function fetchPersonaSeries(
     }),
     expectedProviders(supabase, userId, query.personaId),
   ]);
-  const computed = aggregatePersonaSeries(
+  const aggregated = aggregatePersonaSeries(
     withProvisionalYouTubeDays(youtubeSeries, counterSeries),
     periodDays,
     endDate,
     boundProviders,
   );
+  const siteUrls = networkSiteUrls(posts);
+  const computed = {
+    ...aggregated,
+    networks: aggregated.networks.map((network) => {
+      const siteUrl = siteUrls.get(network.provider);
+      return siteUrl === undefined ? network : { ...network, siteUrl };
+    }),
+  };
 
   const store = new WhopStore();
   const owned = await store.personaIdsOwnedBy(userId, [query.personaId]);

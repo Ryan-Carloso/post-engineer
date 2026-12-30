@@ -85,6 +85,16 @@ describe('PersonaMetricsChart', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
+  it('links a network without data to its site', () => {
+    show([
+      ...SERIES,
+      { key: 'tumblr', label: 'Tumblr', color: '#36465d', values: [null, null, null], total: 0, hasData: false, note: 'no views', siteUrl: 'https://a.tumblr.com/post/1' },
+    ]);
+    const link = screen.getByRole('link', { name: 'Tumblr', hidden: true });
+    expect(link).toHaveAttribute('href', 'https://a.tumblr.com/post/1');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('draws and lists only networks with a total, and folds the rest', () => {
     show([...SERIES, { key: 'bluesky', label: 'Bluesky', color: '#0285ff', values: [0, 0, 0], total: 0 }]);
     expect(screen.getAllByRole('listitem')).toHaveLength(2);

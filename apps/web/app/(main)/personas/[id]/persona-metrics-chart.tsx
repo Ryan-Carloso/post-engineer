@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment } from 'react';
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { useI18n } from '@/lib/i18n/provider';
@@ -35,6 +36,7 @@ export interface PersonaChartSeries {
   total: number;
   hasData?: boolean;
   note?: string;
+  siteUrl?: string;
 }
 
 interface PersonaMetricsChartProps {
@@ -59,12 +61,26 @@ function IsolatedDot({ values, color, cx, cy, index }: {
   return <circle cx={cx} cy={cy} r={3} fill={color} />;
 }
 
-function groupByNote(series: readonly PersonaChartSeries[]): Array<{ note: string | undefined; labels: string[] }> {
-  const groups: Array<{ note: string | undefined; labels: string[] }> = [];
+interface NoteGroup {
+  note: string | undefined;
+  entries: PersonaChartSeries[];
+}
+
+function NetworkName({ entry }: { entry: PersonaChartSeries }): React.ReactElement {
+  if (entry.siteUrl === undefined) return <>{entry.label}</>;
+  return (
+    <a href={entry.siteUrl} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
+      {entry.label}
+    </a>
+  );
+}
+
+function groupByNote(series: readonly PersonaChartSeries[]): NoteGroup[] {
+  const groups: NoteGroup[] = [];
   for (const entry of series) {
     const group = groups.find((candidate) => candidate.note === entry.note);
-    if (group === undefined) groups.push({ note: entry.note, labels: [entry.label] });
-    else group.labels.push(entry.label);
+    if (group === undefined) groups.push({ note: entry.note, entries: [entry] });
+    else group.entries.push(entry);
   }
   return groups;
 }
@@ -130,9 +146,15 @@ export function PersonaMetricsChart({ days, series, dayLabel, formatNumber }: Pe
             {quiet.length === 0 ? null : (
               <p className="mt-2">{quiet.map((entry) => `${entry.label} ${formatNumber(entry.total)}`).join(', ')}</p>
             )}
-            {waiting.map(({ note, labels }) => (
-              <p key={labels.join()} className="mt-1">
-                {labels.join(', ')} {note}
+            {waiting.map(({ note, entries }) => (
+              <p key={entries.map((entry) => entry.key).join()} className="mt-1">
+                {entries.map((entry, index) => (
+                  <Fragment key={entry.key}>
+                    {index === 0 ? null : ', '}
+                    <NetworkName entry={entry} />
+                  </Fragment>
+                ))}{' '}
+                {note}
               </p>
             ))}
           </details>
