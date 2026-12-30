@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 
@@ -21,7 +21,7 @@ import { PostFields } from '../post-fields';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { createDraft, type ComposerDraft, type ComposerField } from '@/lib/post-composer/compose';
 import type { SocialProvider } from '@/lib/contracts/providers';
-import type { BoardOption } from '../boards';
+import type { BoardOption } from '@/lib/pinterest-boards';
 
 const BOARDS: BoardOption[] = [
   { id: 'board-1', name: 'Summer' },
@@ -184,6 +184,14 @@ describe('PostFields', () => {
     expect(screen.getByText('composer.boardError')).toBeInTheDocument();
     expect(screen.getByText('composer.validationBoard')).toBeInTheDocument();
     expect(screen.getByLabelText('composer.boardLabel')).toBeDisabled();
+  });
+
+  it('says when the account has no board, but not while boards load', () => {
+    renderFields({ providers: ['pinterest'], boardsLoading: true });
+    expect(screen.queryByText('composer.boardNone')).toBeNull();
+    cleanup();
+    renderFields({ providers: ['pinterest'] });
+    expect(screen.getByText('composer.boardNone')).toBeInTheDocument();
   });
 
   it('hides the board select for non-pinterest providers', () => {

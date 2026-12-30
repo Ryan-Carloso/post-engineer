@@ -37,7 +37,7 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingContextFailureWithAccounts } from './plan-validation';
-import { resolvePublishAiLabel, wordpressConstraintFailure } from './preflight';
+import { resolvePublishAiLabel, withPinterestBoard, wordpressConstraintFailure } from './preflight';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 
 const ROUTE = 'POST /api/media/publish-existing';
@@ -171,6 +171,16 @@ async function publishExistingContextPlanFailure(
   }
 }
 
+async function postSourceFailure(
+  supabase: PublishExistingContext['supabase'],
+  requested: PublishExistingContext['input'],
+  userId: string,
+): Promise<NextResponse | null> {
+  const promptFailure = await promptVersionError(supabase, requested, userId);
+  if (promptFailure !== null || requested.scriptId === undefined) return promptFailure;
+  return validatePublishScript(supabase, userId, requested.scriptId, requested.personaId, ROUTE);
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -189,7 +199,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!parsed.ok) return rejectInvalidRequest(parsed.issues);
   const checked = checkPublishExistingSemantics(parsed.value);
   if (!checked.ok) return rejectInvalidRequest(checked.issues);
-  const input = checked.value;
+  const requested = checked.value;
 
   const limited = await applyRateLimit(request, RATE_LIMITS.publishExisting, userId);
   if (limited) return limited;
@@ -197,7 +207,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (blocked) return blocked;
 
   const supabase = createSupabaseServiceClient();
-  const { personaId } = input;
+  const { personaId } = requested;
   const gate = resolvePublishGate(auth);
   if (!gate.ok) {
     return apiErrorResponse(gate.failure.status, gate.failure.error, {
@@ -206,35 +216,32 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
-  const promptFailure = await promptVersionError(supabase, input, userId);
-  if (promptFailure !== null) return promptFailure;
-
-  if (input.scriptId !== undefined) {
-    const scriptFailure = await validatePublishScript(supabase, userId, input.scriptId, personaId, ROUTE);
-    if (scriptFailure !== null) return scriptFailure;
-  }
+  const sourceFailure = await postSourceFailure(supabase, requested, userId);
+  if (sourceFailure !== null) return sourceFailure;
 
   const resolved = await resolvePublishAccounts(
     supabase,
     userId,
     personaId,
-    input.publishing.providers,
-    input.publishing.accounts,
+    requested.publishing.providers,
+    requested.publishing.accounts,
     ROUTE,
   );
   const reconnectWarning = resolved instanceof NextResponse ? null : resolved.reconnectWarning;
-  const idem = resolveIdempotency(userId, input.idempotencyKey, request, PUBLISH_EXISTING_NAMESPACE);
+  const idem = resolveIdempotency(userId, requested.idempotencyKey, request, PUBLISH_EXISTING_NAMESPACE);
   const copyWarning = await nearDuplicateCopyWarning(supabase, {
     userId,
     personaId,
-    title: input.title,
-    description: input.description,
+    title: requested.title,
+    description: requested.description,
     excludeScheduleId: idem.scheduleId,
   });
-  const replay = await replayExisting(supabase, input, idem.scheduleId, userId, reconnectWarning, copyWarning);
+  const replay = await replayExisting(supabase, requested, idem.scheduleId, userId, reconnectWarning, copyWarning);
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
+  const input = await withPinterestBoard(supabase, userId, requested, accountIds);
+  if (input instanceof NextResponse) return input;
   const planFailure = await publishExistingPlanOrClaimFailure(
     supabase,
     { input, userId, personaId, accountIds },

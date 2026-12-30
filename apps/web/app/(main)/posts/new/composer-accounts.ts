@@ -2,6 +2,7 @@ import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers
 import { providersForMedia, type ComposerDraft, type ComposerMediaKind } from '@/lib/post-composer/compose';
 import { emptyPersonaDefaultAccounts, totalBoundAccounts, type PersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { PersonaRecord } from '@/lib/persona-record';
+import type { PublicAccountItem } from '@/lib/providers/registry';
 
 export function pruneAccounts(
   accounts: Partial<Record<SocialProvider, string[]>>,
@@ -73,4 +74,12 @@ export function onlyPublishablePersona(personas: readonly PersonaRecord[]): Pers
   const [persona, ...others] = personas;
   if (persona === undefined || others.length > 0 || persona.boundAccounts === undefined) return null;
   return totalBoundAccounts(persona.boundAccounts) > 0 ? persona : null;
+}
+
+export function defaultBoardOf(accounts: readonly PublicAccountItem[] | undefined, accountId: string | null): string | null {
+  if (accounts === undefined || accountId === null) return null;
+  for (const account of accounts) {
+    if (account.provider === 'pinterest' && account.providerAccountId === accountId) return account.defaultBoard?.id ?? null;
+  }
+  return null;
 }

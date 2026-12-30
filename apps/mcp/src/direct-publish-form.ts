@@ -49,10 +49,11 @@ function pinterestFields(input: DirectPublishFieldInput): {
   title: string;
   description: string;
   caption: string;
-  boardId: string;
+  boardId?: string;
 } {
-  if (input.boardId === undefined || input.boardId.trim().length === 0) {
-    throw new Error('boardId is required for pinterest.');
+  const boardId = input.boardId?.trim();
+  if (boardId === '') {
+    throw new Error('boardId must not be blank for pinterest: omit it to use the default board of the account.');
   }
   const explicitDescription = input.description?.trim() ?? '';
   const description = explicitDescription !== '' ? explicitDescription : (input.caption?.trim() ?? '');
@@ -60,7 +61,7 @@ function pinterestFields(input: DirectPublishFieldInput): {
     throw new Error('description or caption is required for pinterest.');
   }
   return {
-    boardId: input.boardId.trim(),
+    ...(boardId === undefined ? {} : { boardId }),
     description,
     caption: input.caption?.trim() ?? '',
     title: input.title?.trim() ?? '',
@@ -86,7 +87,7 @@ export function requireDirectPublishFields(input: DirectPublishFieldInput): Dire
       ({ tags, privacyStatus } = youtubeFields(input));
     }
   } else if (input.provider === 'pinterest') {
-    ({ title, description, caption, boardId } = pinterestFields(input));
+    ({ title, description, caption, boardId = '' } = pinterestFields(input));
   } else {
     if (input.caption === undefined || input.caption.trim().length === 0) {
       throw new Error(`caption is required for ${input.provider}.`);

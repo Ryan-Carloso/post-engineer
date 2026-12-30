@@ -52,16 +52,30 @@ describe('GET /api/persona/coverage', () => {
     );
     const body = await response.json();
     expect(body).toEqual({ success: true, ...COVERAGE });
-    expect(getPersonaCoverage).toHaveBeenCalledWith({ marker: 'server' }, 'user-1', PERSONA, expect.any(Date));
+    expect(getPersonaCoverage).toHaveBeenCalledWith({ marker: 'server' }, 'user-1', PERSONA, expect.any(Date), null);
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
     expect(createSupabaseServerClient).toHaveBeenCalled();
+  });
+
+  it('passes the time of the post to look for sibling posts', async () => {
+    await get(`?personaId=${PERSONA}&at=2026-12-28T18:00:00.000Z`);
+    expect(getPersonaCoverage).toHaveBeenCalledWith(
+      { marker: 'server' }, 'user-1', PERSONA, expect.any(Date), new Date('2026-12-28T18:00:00.000Z'),
+    );
+  });
+
+  it('rejects a malformed post time', async () => {
+    const response = await get(`?personaId=${PERSONA}&at=yesterday`);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ field: 'at' });
+    expect(getPersonaCoverage).not.toHaveBeenCalled();
   });
 
   it('uses the service client for api-key callers', async () => {
     session({ userId: 'user-1', accessToken: 't', isApiKey: true });
     const response = await get(`?personaId=${PERSONA}`);
     expect(response.status).toBe(200);
-    expect(getPersonaCoverage).toHaveBeenCalledWith({ marker: 'service' }, 'user-1', PERSONA, expect.any(Date));
+    expect(getPersonaCoverage).toHaveBeenCalledWith({ marker: 'service' }, 'user-1', PERSONA, expect.any(Date), null);
   });
 
   it('answers 401 without a session and reads nothing', async () => {

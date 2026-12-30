@@ -45,6 +45,7 @@ table['GET /api/blogger-connect/callback'] = 'blogger_oauth_completed';
 table['GET /api/blogger-connect/blogs'] = 'blogger_blogs_listed';
 table['POST /api/blogger-connect/select'] = 'blogger_blog_connected';
 table['GET /api/pinterest/boards'] = 'pinterest_boards_listed';
+table['PUT /api/pinterest/boards'] = 'pinterest_default_board_saved';
 table['GET /api/persona/bible'] = 'persona_bible_fetched';
 table['GET /api/persona/delete-preview'] = 'persona_delete_preview_fetched';
 table['GET /api/persona/identity-card'] = 'persona_identity_card_fetched';

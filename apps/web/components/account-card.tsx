@@ -8,7 +8,7 @@ import { TrashIcon } from '@/lib/ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import type { AccountProvider } from '@/lib/providers/registry';
-import { AccountTile, AccountTileContext } from '@/components/account-tile';
+import { AccountTile, AccountTileContext, type AccountTileAction } from '@/components/account-tile';
 import { Hint } from '@/components/motion/hint';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -30,6 +30,7 @@ export interface AccountCardProps {
   error?: boolean;
   notice?: string;
   onReconnect?: () => void;
+  tileAction?: AccountTileAction;
   fullName?: boolean;
 }
 
@@ -171,6 +172,7 @@ export default function AccountCard({
   error = false,
   notice,
   onReconnect,
+  tileAction,
   fullName = false,
 }: AccountCardProps) {
   const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
@@ -208,6 +210,7 @@ export default function AccountCard({
         removeLabel={tile.removeLabel}
         onRemove={onDisconnect}
         onReconnect={onReconnect}
+        action={tileAction}
         cardRef={cardRef}
         labelRef={labelRef}
       />

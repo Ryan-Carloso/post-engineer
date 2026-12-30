@@ -31,7 +31,7 @@ vi.mock('@/lib/account-card-telemetry', () => ({
   reportAccountCardDisplay: vi.fn(),
 }));
 
-vi.mock('../boards', () => ({
+vi.mock('@/lib/pinterest-boards', () => ({
   usePinterestBoardsQuery: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
 }));
 
@@ -51,7 +51,7 @@ import { chooseOption } from '@/test/choose-option';
 import { usePersonaListQuery, useSocialAccountsQuery } from '@/lib/api';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { ComposerRequestError, publishExisting, uploadMediaFile, uploadMediaFiles } from '@/lib/post-composer/request';
-import { usePinterestBoardsQuery } from '../boards';
+import { usePinterestBoardsQuery } from '@/lib/pinterest-boards';
 import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 
 const YOUTUBE_ACCOUNT = {
@@ -865,6 +865,24 @@ describe('PostComposer', () => {
     } as never);
     rerender(<PostComposer />);
     expect(screen.getByLabelText('composer.boardLabel')).toHaveTextContent('composer.boardSelect');
+  });
+
+  it('starts with the default board of the Pinterest account and keeps another choice', async () => {
+    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+      data: { authenticated: true, accounts: [YOUTUBE_ACCOUNT, { ...PINTEREST_ACCOUNT, defaultBoard: { id: 'board-2', name: 'Board Two' } }] },
+      isLoading: false,
+      isError: false,
+    } as never);
+    vi.mocked(usePinterestBoardsQuery).mockReturnValue({
+      data: [{ id: 'board-1', name: 'Board One' }, { id: 'board-2', name: 'Board Two' }],
+      isLoading: false,
+      isError: false,
+    } as never);
+    render(<PostComposer />, { wrapper: wrapper() });
+    fireEvent.click(screen.getAllByTestId('account-card-select')[1]);
+    expect(screen.getByLabelText('composer.boardLabel')).toHaveTextContent('Board Two');
+    await chooseOption('composer.boardLabel', 'Board One');
+    expect(screen.getByLabelText('composer.boardLabel')).toHaveTextContent('Board One');
   });
 
   it('updates the publish time when the timezone changes', async () => {

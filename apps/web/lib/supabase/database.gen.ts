@@ -1346,6 +1346,8 @@ export interface Database {
         updated_at: string;
         last_used_at: string | null;
         needs_reconnect: boolean;
+        pinterest_board_id: string | null;
+        pinterest_board_name: string | null;
         };
         Insert: {
         id?: string;
@@ -1360,6 +1362,8 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
+        pinterest_board_id?: string | null;
+        pinterest_board_name?: string | null;
         };
         Update: {
         id?: string;
@@ -1374,6 +1378,8 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
+        pinterest_board_id?: string | null;
+        pinterest_board_name?: string | null;
         };
         Relationships: [];
       };

@@ -37,8 +37,8 @@ export function validatePinterestBoard(
   providers: readonly string[],
   boardId: string | undefined,
 ): Checked<string | null> {
-  if (!providers.includes('pinterest')) return { ok: true, value: null };
-  if (boardId === undefined || boardId.trim() === '') {
+  if (!providers.includes('pinterest') || boardId === undefined) return { ok: true, value: null };
+  if (boardId.trim() === '') {
     return {
       ok: false,
       issues: [invalid('Pinterest publishing needs a board: set publishing.pinterestBoardId.', 'publishing.pinterestBoardId')],

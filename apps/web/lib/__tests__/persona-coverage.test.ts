@@ -7,6 +7,7 @@ interface FakeTables {
   persona_default_accounts: unknown;
   schedules: unknown;
   scheduled_posts: unknown;
+  social_accounts: unknown;
 }
 
 type FakeErrors = Partial<Record<keyof FakeTables, { code: string; message: string }>>;
@@ -18,9 +19,17 @@ function fakeSupabase(tables: FakeTables, errors: FakeErrors = {}): SupabaseClie
     let rangeFrom = 0;
     let rangeTo = Number.POSITIVE_INFINITY;
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'in', 'limit', 'or', 'order']) {
+    let rows = rawData;
+    for (const method of ['select', 'eq', 'in', 'limit', 'order']) {
       builder[method] = () => builder;
     }
+    builder.or = (filter: string) => {
+      const window = /^and\(slot_at\.gte\.(.+),slot_at\.lte\.(.+)\)$/.exec(filter);
+      if (window !== null && Array.isArray(rows)) {
+        rows = (rows as { slot_at: string }[]).filter((row) => row.slot_at >= window[1] && row.slot_at <= window[2]);
+      }
+      return builder;
+    };
     builder.range = (fromIndex: number, toIndex: number) => {
       rangeFrom = fromIndex;
       rangeTo = toIndex;
@@ -30,7 +39,7 @@ function fakeSupabase(tables: FakeTables, errors: FakeErrors = {}): SupabaseClie
     builder.single = async () => (tableError ? { data: null, error: tableError } : { data: { id: 'p1' }, error: null });
     builder.then = (onFulfilled: (value: unknown) => unknown) =>
       Promise.resolve({
-        data: Array.isArray(rawData) ? rawData.slice(rangeFrom, rangeTo + 1) : rawData,
+        data: Array.isArray(rows) ? rows.slice(rangeFrom, rangeTo + 1) : rows,
         error: tableError,
       }).then(onFulfilled);
     return builder;
@@ -51,13 +60,14 @@ function baseTables(overrides: Partial<FakeTables> = {}): FakeTables {
       { provider: 'pinterest', provider_account_id: 'pin1' },
     ],
     schedules: [
-      { id: 's1', providers: ['youtube'], pinterest_board_id: null },
-      { id: 's2', providers: ['blogger'], pinterest_board_id: null },
+      { id: 's1', providers: ['youtube'] },
+      { id: 's2', providers: ['blogger'] },
     ],
     scheduled_posts: [
       { schedule_id: 's1', status: 'published', slot_at: RECENT, published_at: RECENT },
       { schedule_id: 's2', status: 'published', slot_at: OLD, published_at: OLD },
     ],
+    social_accounts: [{ provider_account_id: 'pin1', pinterest_board_id: null }],
     ...overrides,
   };
 }
@@ -100,7 +110,6 @@ describe('getPersonaCoverage', () => {
     const schedules = Array.from({ length: 201 }, (_, index) => ({
       id: `s${index}`,
       providers: index === 200 ? ['blogger'] : ['youtube'],
-      pinterest_board_id: null,
     }));
     const tables = baseTables({
       schedules,
@@ -132,7 +141,7 @@ describe('getPersonaCoverage', () => {
 
   it('skips slots whose schedule is unknown and providers that are not social providers', async () => {
     const tables = baseTables({
-      schedules: [{ id: 's1', providers: ['youtube', 'kick'], pinterest_board_id: null }],
+      schedules: [{ id: 's1', providers: ['youtube', 'kick'] }],
       scheduled_posts: [
         { schedule_id: 'ghost', status: 'published', slot_at: RECENT, published_at: RECENT },
         { schedule_id: 's1', status: 'published', slot_at: RECENT, published_at: RECENT },
@@ -142,13 +151,46 @@ describe('getPersonaCoverage', () => {
     expect(coverage.recentProviders).toEqual(['youtube']);
   });
 
-  it('drops the no-board reason when any persona schedule carries a board', async () => {
-    const tables = baseTables({
-      schedules: [{ id: 's1', providers: ['youtube'], pinterest_board_id: 'board-1' }],
-      scheduled_posts: [{ schedule_id: 's1', status: 'published', slot_at: RECENT, published_at: RECENT }],
-    });
+  it('drops the no-board reason once every Pinterest account has a default board', async () => {
+    const tables = baseTables({ social_accounts: [{ provider_account_id: 'pin1', pinterest_board_id: 'board-1' }] });
     const coverage = await getPersonaCoverage(fakeSupabase(tables), 'u1', 'p1', NOW);
     expect(coverage.pinterestHasBoard).toBe(true);
     expect(coverage.gaps).toContainEqual({ provider: 'pinterest', reason: null });
+  });
+
+  it('keeps the no-board reason while one of the Pinterest accounts has no default board', async () => {
+    const tables = baseTables({
+      persona_default_accounts: [
+        { provider: 'pinterest', provider_account_id: 'pin1' },
+        { provider: 'pinterest', provider_account_id: 'pin2' },
+      ],
+      social_accounts: [{ provider_account_id: 'pin1', pinterest_board_id: 'board-1' }],
+    });
+    const coverage = await getPersonaCoverage(fakeSupabase(tables), 'u1', 'p1', NOW);
+    expect(coverage.pinterestHasBoard).toBe(false);
+  });
+
+  it('lists the networks of active posts within ten minutes of the post', async () => {
+    const tables = baseTables({
+      schedules: [
+        { id: 's1', providers: ['mastodon', 'devto'] },
+        { id: 's2', providers: ['bluesky'] },
+        { id: 's3', providers: ['tumblr'] },
+      ],
+      scheduled_posts: [
+        { schedule_id: 's1', status: 'published', slot_at: OLD, published_at: OLD },
+        { schedule_id: 's2', status: 'published', slot_at: '2026-12-01T12:11:00.000Z', published_at: OLD },
+        { schedule_id: 's3', status: 'failed', slot_at: OLD, published_at: null },
+      ],
+    });
+    const coverage = await getPersonaCoverage(fakeSupabase(tables), 'u1', 'p1', NOW, new Date(OLD));
+    expect(coverage.providersAtSameTime).toEqual(['mastodon', 'devto']);
+    expect(coverage.recentProviders).toEqual([]);
+  });
+
+  it('throws when the default board read fails', async () => {
+    await expect(
+      getPersonaCoverage(fakeSupabase(baseTables(), { social_accounts: { code: 'X', message: 'boom' } }), 'u1', 'p1', NOW),
+    ).rejects.toThrow('Failed to load the Pinterest default boards: boom');
   });
 });

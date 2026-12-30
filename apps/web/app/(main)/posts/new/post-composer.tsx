@@ -20,13 +20,14 @@ import { PostFields } from './post-fields';
 import { ComposerSidebar } from './composer-sidebar';
 import { useMediaPreviewLifecycle } from './use-media-previews';
 import { ResultPanel } from './result-panel';
-import { usePinterestBoardsQuery } from './boards';
+import { usePinterestBoardsQuery } from '@/lib/pinterest-boards';
 import { usePersonaSuggestion } from './use-persona-suggestion';
 import {
   personaDraftPatch,
   pruneAccounts,
   pruneDisconnectedAccounts,
   suggestPersona,
+  defaultBoardOf,
 } from './composer-accounts';
 import { serverIssues } from '@/lib/post-composer/server-issues';
 import {
@@ -121,6 +122,7 @@ export function PostComposer() {
   const pinterestAccountId = (draft.accounts.pinterest ?? [])[0] ?? null;
   const boardsQuery = usePinterestBoardsQuery(pinterestAccountId);
   const boards = boardsQuery.data ?? [];
+  const defaultBoardId = defaultBoardOf(accountsQuery.data?.accounts, pinterestAccountId);
 
   if (mounted && !timezoneTouched) {
     setTimezoneTouched(true);
@@ -142,6 +144,10 @@ export function PostComposer() {
     !boardsQuery.data.some((board) => board.id === draft.pinterestBoardId)
   ) {
     setDraft((current) => ({ ...current, pinterestBoardId: '' }));
+  }
+
+  if (draft.pinterestBoardId === '' && defaultBoardId !== null && boards.some((board) => board.id === defaultBoardId)) {
+    setDraft((current) => ({ ...current, pinterestBoardId: defaultBoardId }));
   }
 
   const busy = status.kind === 'uploading' || status.kind === 'publishing';

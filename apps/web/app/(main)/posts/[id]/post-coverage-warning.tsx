@@ -11,23 +11,23 @@ export function PostCoverageWarning({
   personaId,
   postProviders,
   mediaKind,
-  pinterestBoardId,
+  postAt,
 }: {
   personaId: string | null;
   postProviders: readonly string[];
   mediaKind: ComposerMediaKind | null;
-  pinterestBoardId: string | null;
+  postAt: string;
 }) {
   const { t } = useI18n();
-  const coverageQuery = usePersonaCoverageQuery(personaId);
+  const coverageQuery = usePersonaCoverageQuery(personaId, postAt);
   if (personaId === null || mediaKind === null) return null;
   const coverage = coverageQuery.data?.success ? coverageQuery.data : null;
   if (coverage === null) return null;
   const gaps = postCoverageGaps({
     boundProviders: coverage.boundProviders,
-    postProviders,
+    postProviders: [...postProviders, ...coverage.providersAtSameTime],
     mediaKind,
-    pinterestBoardId,
+    pinterestHasBoard: coverage.pinterestHasBoard,
   });
   if (gaps.length === 0) return null;
   return (

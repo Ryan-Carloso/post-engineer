@@ -995,6 +995,32 @@ describe('POST /api/media/publish-existing', () => {
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBeNull();
   });
 
+  it.each([
+    ['uses the default board of the account when none is sent', 'board-default', 200],
+    ['refuses the post before using the upload when the account has no default board', null, 400],
+  ] as const)('%s', async (_name, savedBoard, status) => {
+    const client = fakeSupabase({ socialRows: [{ provider: 'pinterest', provider_account_id: 'p1', pinterest_board_id: savedBoard }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Ready video',
+        description: 'Edited outside.',
+        publishing: { mode: 'asap', providers: ['pinterest'], accounts: { pinterest: ['p1'] } },
+        privacyStatus: 'public',
+      }),
+    );
+    expect(response.status).toBe(status);
+    if (savedBoard === null) {
+      expect(await response.json()).toMatchObject({ field: 'publishing.pinterestBoardId' });
+      expect(client.__insertedSchedules).toEqual([]);
+      expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
+    } else {
+      expect(vi.mocked(dispatchPublish).mock.calls[0]?.[1].get('boardId')).toBe(savedBoard);
+    }
+  });
+
   it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const)(
     'answers 400 naming firstComment when %s is selected without one',
     async (provider) => {

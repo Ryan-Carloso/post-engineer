@@ -66,5 +66,7 @@ describe('Pinterest across the shared surfaces', () => {
       accountName: 'Maker',
       profilePictureUrl: 'https://i.pinimg.com/p.jpg',
     });
+    const board = { id: 'b1', name: 'Receitas' };
+    expect(PROVIDER_REGISTRY.pinterest.toPublicAccount({ ...record, pinterestBoard: board })).toMatchObject({ defaultBoard: board });
   });
 });

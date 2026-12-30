@@ -59,6 +59,7 @@ export const postComposerStrings = {
     boardSelect: 'Escolha uma pasta',
     boardLoading: 'Carregando pastas…',
     boardError: 'Não foi possível carregar as pastas do Pinterest.',
+    boardNone: 'Esta conta não tem nenhuma pasta. Crie uma no Pinterest para poder publicar.',
     whenLabel: 'Quando publicar',
     modeAsap: 'Publicar agora',
     modeScheduled: 'Agendar',

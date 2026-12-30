@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -12,6 +13,7 @@ import { getPersonaCoverage } from '@/lib/persona-coverage';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 
 const ROUTE = 'GET /api/persona/coverage';
+const PostAtSchema = z.iso.datetime({ offset: true }).nullable();
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const session = await requireSupabaseSession(request);
@@ -21,7 +23,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const auth = session.auth;
   const limited = await applyRateLimit(request, RATE_LIMITS.personaCoverage, auth.userId);
   if (limited) return limited;
-  const parsed = parsePersonaPublishingAccountsQuery(new URL(request.url).searchParams);
+  const params = new URL(request.url).searchParams;
+  const parsed = parsePersonaPublishingAccountsQuery(params);
   if (!parsed.ok) {
     return apiErrorResponse(400, parsed.error, {
       route: ROUTE,
@@ -29,12 +32,26 @@ async function getHandler(request: Request): Promise<NextResponse> {
       field: 'personaId',
     });
   }
+  const postAt = PostAtSchema.safeParse(params.get('at'));
+  if (!postAt.success) {
+    return apiErrorResponse(400, 'at must be an ISO date with a time zone.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'at',
+    });
+  }
   const supabase: SupabaseClient =
     auth.isApiKey === true || auth.isOAuth === true
       ? createSupabaseServiceClient()
       : await createSupabaseServerClient();
   try {
-    const coverage = await getPersonaCoverage(supabase, auth.userId, parsed.personaId, new Date());
+    const coverage = await getPersonaCoverage(
+      supabase,
+      auth.userId,
+      parsed.personaId,
+      new Date(),
+      postAt.data === null ? null : new Date(postAt.data),
+    );
     return NextResponse.json({ success: true, ...coverage });
   } catch (error) {
     const code =

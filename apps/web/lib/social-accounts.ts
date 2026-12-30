@@ -31,10 +31,11 @@ export interface SocialAccountRecord {
   updatedAt: string;
   lastUsedAt: string | null;
   needsReconnect: boolean;
+  pinterestBoard?: { id: string; name: string };
 }
 
 export const SOCIAL_ACCOUNT_PUBLIC_COLUMNS =
-  'id, user_id, provider, provider_account_id, account_name, account_metadata, token_expires_at, created_at, updated_at, last_used_at, needs_reconnect';
+  'id, user_id, provider, provider_account_id, account_name, account_metadata, token_expires_at, created_at, updated_at, last_used_at, needs_reconnect, pinterest_board_id, pinterest_board_name';
 
 interface SocialAccountPublicRow {
   id: string;
@@ -48,6 +49,8 @@ interface SocialAccountPublicRow {
   updated_at: string;
   last_used_at: string | null;
   needs_reconnect: boolean | null;
+  pinterest_board_id?: string | null;
+  pinterest_board_name?: string | null;
 }
 
 export interface UpsertSocialAccountParams {
@@ -58,6 +61,12 @@ export interface UpsertSocialAccountParams {
   accountMetadata?: Record<string, unknown>;
   tokens: SocialTokenPayload;
   tokenExpiresAt?: Date | null;
+}
+
+function pinterestBoardOf(row: SocialAccountPublicRow): SocialAccountRecord['pinterestBoard'] {
+  const { pinterest_board_id: id, pinterest_board_name: name } = row;
+  if (typeof id !== 'string' || id === '') return undefined;
+  return { id, name: typeof name === 'string' && name !== '' ? name : id };
 }
 
 function rowToRecord(row: SocialAccountPublicRow): SocialAccountRecord {
@@ -73,6 +82,7 @@ function rowToRecord(row: SocialAccountPublicRow): SocialAccountRecord {
     updatedAt: row.updated_at,
     lastUsedAt: row.last_used_at,
     needsReconnect: row.needs_reconnect === true,
+    pinterestBoard: pinterestBoardOf(row),
   };
 }
 

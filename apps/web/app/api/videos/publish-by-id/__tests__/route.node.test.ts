@@ -41,7 +41,7 @@ vi.mock('@/lib/supabase/service', () => {
   const personaRow = {
     select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: '33333333-3333-4333-8333-333333333333' }, error: null }) }) }) }),
   };
-  const accounts = { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }], error: null }) }) };
+  const accounts = { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }, { provider: 'pinterest', provider_account_id: 'pin-1' }], error: null }) }) };
   const tables: Record<string, unknown> = { personas: personaRow };
   return { createSupabaseServiceClient: vi.fn(() => ({ from: (table: string) => tables[table] ?? accounts })) };
 });
@@ -62,6 +62,7 @@ vi.mock('@/lib/videos/publish-uploaded', async () => {
 vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn(() => ({})) }));
 vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'interval') }));
 vi.mock('@/lib/native/seed-wiring', () => ({ seedNativeSlot: vi.fn(async () => 'seeded') }));
+vi.mock('@/lib/pinterest-default-board', () => ({ requirePinterestBoard: vi.fn(async () => 'board-default') }));
 vi.mock('../direct-slot', async () => {
   const { VideoUploadError } = await import('@/lib/videos/signed-upload');
   return {
@@ -77,6 +78,8 @@ vi.mock('../direct-slot', async () => {
 import { POST } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
+import { requirePinterestBoard } from '@/lib/pinterest-default-board';
+import { ValidationError } from '@/lib/errors';
 import { queueDirectPublish } from '../direct-slot';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
@@ -124,6 +127,21 @@ describe('POST /api/videos/publish-by-id', () => {
     expect(call?.[2]).toMatchObject({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'] });
     expect(call?.[0].syncDispatch).toBe(syncSlotDispatch);
     expect(call?.[0].seedNative).toBe(seedNativeSlot);
+  });
+
+  it('queues a pin on the default board of the account', async () => {
+    const response = await POST(jsonRequest({ uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['pin-1'], caption: 'hi' }));
+    expect(response.status).toBe(200);
+    expect(requirePinterestBoard).toHaveBeenCalledWith(expect.anything(), 'user-uuid-1', ['pin-1'], null, 'boardId');
+    expect(vi.mocked(queueDirectPublish).mock.calls[0]?.[2]).toMatchObject({ boardId: 'board-default' });
+  });
+
+  it('answers 400 naming boardId when there is no board to use', async () => {
+    vi.mocked(requirePinterestBoard).mockRejectedValueOnce(new ValidationError('Pinterest publishing needs a board.', 'boardId'));
+    const response = await POST(jsonRequest({ uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['pin-1'], caption: 'hi' }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ field: 'boardId' });
+    expect(queueDirectPublish).not.toHaveBeenCalled();
   });
 
   it('maps a consumed upload to 409', async () => {

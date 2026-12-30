@@ -5,6 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import { requirePinterestBoard } from '@/lib/pinterest-default-board';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -48,7 +49,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const input = parsePublishBody(body);
+    const requested = parsePublishBody(body);
     const supabase = createSupabaseServiceClient();
     const gate = resolvePublishGate(auth);
     if (!gate.ok) {
@@ -58,7 +59,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
         extra: gateFailureExtra(gate.failure),
       });
     }
-    const binding = await validateDirectPersonaBinding(supabase, auth.userId, input.personaId, input.provider, input.accountIds);
+    const binding = await validateDirectPersonaBinding(supabase, auth.userId, requested.personaId, requested.provider, requested.accountIds);
     if (binding !== null) {
       return apiErrorResponse(binding.failure.status, binding.failure.error, {
         route: ROUTE,
@@ -66,6 +67,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
         field: binding.failure.field,
       });
     }
+    const input = requested.provider === 'pinterest'
+      ? { ...requested, boardId: await requirePinterestBoard(supabase, auth.userId, requested.accountIds, requested.boardId ?? null, 'boardId') }
+      : requested;
     await assertUploadNotScheduled(supabase, auth.userId, input.uploadId);
     const slot = await queueDirectPublish(
       {

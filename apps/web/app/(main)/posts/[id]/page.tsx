@@ -145,7 +145,6 @@ export default function PostDetailPage() {
           providers={slotDetail.schedule.providers}
           nativeAccounts={slotDetail.nativeAccounts}
           personaId={slotDetail.schedule.personaId}
-          pinterestBoardId={slotDetail.schedule.pinterestBoardId}
         />
       )}
     </DetailPage>
@@ -183,7 +182,6 @@ export const SlotDetail = ({
   providers = EMPTY_PROVIDERS,
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaId = null,
-  pinterestBoardId = null,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -199,7 +197,6 @@ export const SlotDetail = ({
   providers?: readonly string[];
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaId?: string | null;
-  pinterestBoardId?: string | null;
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -236,7 +233,7 @@ export const SlotDetail = ({
       personaId={personaId}
       postProviders={providers}
       mediaKind={composerMediaKindForSlot(slot.media)}
-      pinterestBoardId={pinterestBoardId}
+      postAt={slot.slotAt}
     />
   );
   const mediaNode = slotMediaNode(slot, publishLinks);

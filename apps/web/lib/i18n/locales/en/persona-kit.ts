@@ -30,7 +30,7 @@ export const personaKitStrings = {
     whop: 'Whop sales',
     coverageTitle: 'Network coverage',
     coverageIdle: 'Nothing went out in the last 7 days on: {networks}',
-    coverageNoBoard: 'no board',
+    coverageNoBoard: 'choose a board in Channels',
     unsaved: 'You have unsaved changes',
   },
 };

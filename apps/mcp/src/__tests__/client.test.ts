@@ -1166,11 +1166,11 @@ describe('publishVideoDirect', () => {
     expect(calls().some((entry) => entry.url.endsWith('/complete') || entry.url.endsWith('/publish-by-id'))).toBe(false);
   });
 
-  it('fails fast for pinterest without a boardId or any copy, without fetching', async () => {
+  it('fails fast for pinterest with a blank boardId or without any copy, without fetching', async () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await expect(
-      client.publishVideoDirect({ provider: 'pinterest', personaId: PERSONA_ID, videoPath, accountIds: ['pin-1'], caption: 'c' }),
-    ).rejects.toThrow(/boardId is required for pinterest/);
+      client.publishVideoDirect({ provider: 'pinterest', personaId: PERSONA_ID, videoPath, accountIds: ['pin-1'], caption: 'c', boardId: ' ' }),
+    ).rejects.toThrow(/boardId/);
     await expect(
       client.publishVideoDirect({ provider: 'pinterest', personaId: PERSONA_ID, videoPath, accountIds: ['pin-1'], boardId: 'b' }),
     ).rejects.toThrow(/description or caption is required for pinterest/);

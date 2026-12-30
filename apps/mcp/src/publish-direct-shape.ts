@@ -56,7 +56,7 @@ export const PublishVideoDirectShape = {
   boardId: z
     .string()
     .optional()
-    .describe('Pinterest only: the board to publish the pin to (the id from accounts (action: list_boards)). Required for pinterest.'),
+    .describe('Pinterest only: the board id from accounts (action: list_boards). Omit it to use the default board of the account.'),
   firstComment: z
     .string()
     .trim()
@@ -131,7 +131,7 @@ export function requireProviderPublishFields(
       });
     }
   }
-  if (value.provider === 'pinterest') blank('boardId', value.boardId);
+  if (value.provider === 'pinterest' && value.boardId !== undefined) blank('boardId', value.boardId);
 }
 
 export const PublishVideoDirectSchema = z

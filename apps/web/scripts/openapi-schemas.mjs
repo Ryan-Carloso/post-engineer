@@ -270,7 +270,7 @@ export const operationSchemas = {
               },
               ['publishAt', 'timezone'],
             ),
-            pinterestBoardId: str,
+            pinterestBoardId: { type: 'string', description: 'Pinterest board of this post. Omit it to use the default board chosen for the account.' },
           },
           ['mode', 'providers'],
         ),

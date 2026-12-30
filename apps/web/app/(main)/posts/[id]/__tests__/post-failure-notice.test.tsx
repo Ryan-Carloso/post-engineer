@@ -164,7 +164,7 @@ describe('PostFailureNotice', () => {
     expect(failures[0]).toHaveTextContent('posts.failurePermissionDenied:{"provider":"WordPress"}');
     expect(failures[1]).toHaveTextContent('posts.failureProviderUnavailable:{"provider":"WordPress"}');
     const details = document.querySelector('[data-post-failure] details');
-    expect(details).toHaveTextContent('rest_cannot_create token=secret');
+    expect(details).toHaveTextContent('WordPress: rest_cannot_create token=secret');
   });
 
   it('still tells the user a post failed when it has no error text, without an empty disclosure', () => {
@@ -578,7 +578,7 @@ describe('PostFailureNotice', () => {
     );
 
     const details = document.querySelector('[data-post-failure] details code');
-    expect(details?.textContent).toBe('slot error\n\nfirst detail\n\nsecond detail');
+    expect(details?.textContent).toBe('slot error\n\nYouTube: first detail\n\nMastodon: second detail');
     expect(screen.getAllByTestId('provider-failure')).toHaveLength(3);
   });
 });

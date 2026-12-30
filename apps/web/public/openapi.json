@@ -1817,7 +1817,8 @@
                         ]
                       },
                       "pinterestBoardId": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Pinterest board of this post. Omit it to use the default board chosen for the account."
                       }
                     },
                     "required": [
