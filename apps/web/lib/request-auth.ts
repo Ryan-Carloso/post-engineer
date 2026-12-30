@@ -7,6 +7,7 @@ import { resolveApiKey, validateApiKeyFormat } from '@/lib/api-keys';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyAccessToken } from '@/lib/oauth/tokens';
 import { getMcpResource, MCP_TOOL_SCOPE } from '@/lib/oauth/config';
+import { isTransientAuthError } from '@/lib/auth-error';
 import { noteMcpToolCaller } from '@/lib/mcp-tool-telemetry';
 import { onUserActivity } from '@/lib/dispatch/user-activity';
 import { rememberResolvedSessionUser } from '@/lib/session-user-cache';
@@ -20,6 +21,10 @@ interface SupabaseSessionAuth {
   isOAuth?: boolean;
   keyId?: string;
   displayName?: string;
+}
+
+export interface SessionCheckOptions {
+  confirmSession?: boolean;
 }
 
 function displayNameFromUserMetadata(userMetadata: unknown): string | undefined {
@@ -50,13 +55,19 @@ function rememberWebSession(request: Request | undefined, auth: SupabaseSessionA
   }
 }
 
-export async function requireSupabaseSession(request?: Request): Promise<SupabaseSessionAuthResult> {
-  const result = await resolveSupabaseSession(request);
+export async function requireSupabaseSession(
+  request?: Request,
+  options: SessionCheckOptions = {},
+): Promise<SupabaseSessionAuthResult> {
+  const result = await resolveSupabaseSession(request, options);
   if (result.auth !== null) rememberWebSession(request, result.auth);
   return result;
 }
 
-export async function requireWebSession(request: Request): Promise<SupabaseSessionAuthResult> {
+export async function requireWebSession(
+  request: Request,
+  options: SessionCheckOptions = {},
+): Promise<SupabaseSessionAuthResult> {
   if (request.headers.has('authorization') || request.headers.has('x-api-key')) {
     markWebSessionRejection(request);
     return {
@@ -71,12 +82,15 @@ export async function requireWebSession(request: Request): Promise<SupabaseSessi
       ),
     };
   }
-  const result = await resolveCookieSupabaseSession();
+  const result = await resolveCookieSupabaseSession(options);
   if (result.auth !== null) rememberWebSession(request, result.auth);
   return result;
 }
 
-async function resolveSupabaseSession(request?: Request): Promise<SupabaseSessionAuthResult> {
+async function resolveSupabaseSession(
+  request: Request | undefined,
+  options: SessionCheckOptions,
+): Promise<SupabaseSessionAuthResult> {
   if (request) {
     const authHeader = request.headers.get('authorization');
     const xApiKey = request.headers.get('x-api-key');
@@ -121,10 +135,25 @@ async function resolveSupabaseSession(request?: Request): Promise<SupabaseSessio
     }
   }
 
-  return resolveCookieSupabaseSession();
+  return resolveCookieSupabaseSession(options);
 }
 
-async function resolveCookieSupabaseSession(): Promise<SupabaseSessionAuthResult> {
+type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+async function endedSessionError(supabase: ServerClient, userId: string): Promise<SupabaseSessionAuthResult | null> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error === null) return data.user.id === userId ? null : unauthorized();
+  if (!isTransientAuthError(error)) return unauthorized();
+  return {
+    auth: null,
+    error: NextResponse.json(
+      { success: false, error: 'Your session could not be checked. Try again.' },
+      { status: 503 },
+    ),
+  };
+}
+
+async function resolveCookieSupabaseSession(options: SessionCheckOptions): Promise<SupabaseSessionAuthResult> {
   const supabase = await createSupabaseServerClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const claims = claimsData?.claims;
@@ -140,6 +169,8 @@ async function resolveCookieSupabaseSession(): Promise<SupabaseSessionAuthResult
   if (!accessToken) {
     return unauthorized();
   }
+  const ended = options.confirmSession === true ? await endedSessionError(supabase, userId) : null;
+  if (ended !== null) return ended;
 
   return {
     auth: {

@@ -456,3 +456,45 @@ describe('requireWebSession', () => {
     expect(result.error?.status).toBe(401);
   });
 });
+
+describe('confirmSession', () => {
+  function cookieSession(getUser: () => Promise<unknown>) {
+    const auth = {
+      getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: 'user-1' } }, error: null }),
+      getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'token' } }, error: null }),
+      getUser: vi.fn(getUser),
+    };
+    vi.mocked(createSupabaseServerClient).mockResolvedValue({ auth } as never);
+    return auth;
+  }
+
+  const request = () => new Request('http://localhost:3434/api/api-keys', { method: 'POST' });
+  const live = async () => ({ data: { user: { id: 'user-1' } }, error: null });
+
+  it.each([
+    ['requireSupabaseSession', requireSupabaseSession],
+    ['requireWebSession', requireWebSession],
+  ])('%s accepts a session the auth server still knows', async (_name, check) => {
+    const auth = cookieSession(live);
+    const result = await check(request(), { confirmSession: true });
+    expect(result.auth?.userId).toBe('user-1');
+    expect(auth.getUser).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['ended', { data: { user: null }, error: { name: 'AuthApiError', status: 403 } }, 401],
+    ['of another user', { data: { user: { id: 'user-2' } }, error: null }, 401],
+    ['that cannot be checked right now', { data: { user: null }, error: { name: 'AuthApiError', status: 503 } }, 503],
+  ])('refuses a session %s', async (_label, answer, status) => {
+    cookieSession(async () => answer);
+    const result = await requireSupabaseSession(request(), { confirmSession: true });
+    expect(result.auth).toBeNull();
+    expect(result.error?.status).toBe(status);
+  });
+
+  it('does not ask the auth server on routes that did not request it', async () => {
+    const auth = cookieSession(live);
+    await requireSupabaseSession(request());
+    expect(auth.getUser).not.toHaveBeenCalled();
+  });
+});
