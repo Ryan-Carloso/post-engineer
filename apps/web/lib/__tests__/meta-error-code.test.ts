@@ -54,12 +54,18 @@ describe('readMetaErrorCode / readMetaErrorSubcode', () => {
         new FacebookError('FACEBOOK_AI_LABEL_FAILED: Meta returned no Page post id for this media', 502, undefined, undefined, { aiLabelUnsupported: true }),
       ),
     ).toBe(true);
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError('FACEBOOK_AI_LABEL_FAILED: (#12) singular statuses API is deprecated for versions v2.4 and higher', 400, 12),
+      ),
+    ).toBe(true);
   });
 
   it('does not classify other Facebook failures as unsupported AI label failures', () => {
     expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_AI_LABEL_FAILED: status 500', 500))).toBe(false);
     expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_PUBLISH_FAILED: (#3) capability', 400, 3))).toBe(false);
     expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_AI_LABEL_FAILED: invalid parameter', 400, 100, 123))).toBe(false);
+    expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_AI_LABEL_FAILED: invalid parameter', 400, 12))).toBe(false);
     expect(isUnsupportedFacebookAiLabelError(new Error('FACEBOOK_AI_LABEL_FAILED: (#3) capability'))).toBe(false);
     expect(isUnsupportedFacebookAiLabelError(null)).toBe(false);
   });
