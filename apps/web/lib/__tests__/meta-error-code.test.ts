@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
-import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
+import { FacebookError } from '@/lib/errors';
+import { isUnsupportedFacebookAiLabelError, readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
 
 describe('readMetaErrorCode / readMetaErrorSubcode', () => {
   const metaBody = {
@@ -30,6 +31,37 @@ describe('readMetaErrorCode / readMetaErrorSubcode', () => {
     };
     expect(readMetaErrorCode(body)).toBe(190);
     expect(readMetaErrorSubcode(body)).toBeUndefined();
+  });
+
+  it('classifies the AI label capability and unsupported-post rejections as unsupported', () => {
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError('FACEBOOK_AI_LABEL_FAILED: (#3) Application does not have the capability to make this API call.', 400, 3),
+      ),
+    ).toBe(true);
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError(
+          "FACEBOOK_AI_LABEL_FAILED: Unsupported post request. Object with ID '2091072488278195' does not exist, cannot be loaded due to missing permissions, or does not support this operation.",
+          400,
+          100,
+          33,
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError('FACEBOOK_AI_LABEL_FAILED: Meta returned no Page post id for this media', 502, undefined, undefined, { aiLabelUnsupported: true }),
+      ),
+    ).toBe(true);
+  });
+
+  it('does not classify other Facebook failures as unsupported AI label failures', () => {
+    expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_AI_LABEL_FAILED: status 500', 500))).toBe(false);
+    expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_PUBLISH_FAILED: (#3) capability', 400, 3))).toBe(false);
+    expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_AI_LABEL_FAILED: invalid parameter', 400, 100, 123))).toBe(false);
+    expect(isUnsupportedFacebookAiLabelError(new Error('FACEBOOK_AI_LABEL_FAILED: (#3) capability'))).toBe(false);
+    expect(isUnsupportedFacebookAiLabelError(null)).toBe(false);
   });
 
   it('returns undefined for non-envelope bodies and non-numeric fields', () => {

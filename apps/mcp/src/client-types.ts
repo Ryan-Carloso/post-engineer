@@ -72,7 +72,7 @@ export interface CompletedVideoUpload {
 }
 
 export interface PublishExistingInput {
-  media: { kind: 'upload'; uploadId: string } | { kind: 'text' };
+  media: { kind: 'upload'; uploadId: string; uploadIds?: string[] } | { kind: 'text' };
   accounts: Partial<Record<SocialProvider, string[]>>;
   title: string;
   description: string;

@@ -4,6 +4,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import { publishFacebookMedia, FACEBOOK_TEXT_MAX_CHARS, FACEBOOK_VIDEO_MAX_BYTES } from '@/lib/facebook';
+import { isUnsupportedFacebookAiLabelError } from '@/lib/meta-error-code';
 import { facebookScheduleParams, facebookScheduleUrl, type FacebookScheduledKind } from '@/lib/native/facebook';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
@@ -11,6 +12,7 @@ import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
+import { hasExtraMedia, stageCarouselUrls } from '@/lib/upload/extra-media';
 
 interface FacebookAccountResult {
   accountId: string;
@@ -131,6 +133,7 @@ interface FacebookAccountInput {
   form: FacebookForm;
   accountId: string;
   media: { kind: 'video' | 'image'; url: string };
+  mediaUrls?: string[];
   ownerUserId: string;
   signal?: AbortSignal;
 }
@@ -167,11 +170,18 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     pageAccessToken,
     pageId: accountId,
     media,
+    ...(input.mediaUrls === undefined ? {} : { mediaUrls: input.mediaUrls }),
     description: form.caption,
     aiLabel: form.aiLabel,
     signal: input.signal,
     onPermalinkError: (error) => logger.warn('upload-content/facebook: permalink read failed', { account_id: accountId, error: String(error) }),
-    onAiLabelError: (error) => logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { account_id: accountId }),
+    onAiLabelError: (error) => {
+      if (isUnsupportedFacebookAiLabelError(error)) {
+        logger.warn('upload-content/facebook: AI label edit unsupported; the post is live without the AI disclosure', { account_id: accountId, reason: 'facebook_ai_label_unsupported' });
+        return;
+      }
+      logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { account_id: accountId });
+    },
   });
   await touchSocialAccountAfterPublish(
     '[publish-facebook] last_used_at touch failed after publishing',
@@ -188,14 +198,15 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
   };
 }
 
-export async function handleFacebookUpload(
+type FacebookMediaPrep =
+  | { ok: true; media: { kind: 'image' | 'video'; url: string }; mediaUrls: string[] | undefined; usedArchive: boolean }
+  | { ok: false; response: FacebookUploadResponse };
+
+async function prepareFacebookMedia(
   formData: FormData,
   ownerUserId: string,
-  signal?: AbortSignal,
-): Promise<FacebookUploadResponse> {
-  const read = readFacebookForm(formData);
-  if (!read.ok) return rejected(read.error);
-  const form = read.form;
+  form: FacebookForm,
+): Promise<FacebookMediaPrep> {
   const staged = await stageFormPublishMedia({
     provider: 'facebook',
     label: 'Facebook',
@@ -210,20 +221,67 @@ export async function handleFacebookUpload(
       kind: formData.get('storedMediaKind'),
     },
   });
-  if (!staged.ok) return rejected(staged.error);
-  const media = { kind: staged.kind, url: staged.url };
+  if (!staged.ok) return { ok: false, response: rejected(staged.error) };
+  const failWithCleanup = async (error: string): Promise<FacebookMediaPrep> => {
+    if (!staged.usedArchive) {
+      await runAfterResponse('facebook publish media cleanup', () => cleanupPublishMedia('facebook'));
+    }
+    return { ok: false, response: rejected(error) };
+  };
+  if (staged.kind !== 'image' && hasExtraMedia(formData, 'video')) {
+    return failWithCleanup('Carousel posts accept images only');
+  }
+  if (form.publishAt !== null && hasExtraMedia(formData, 'video')) {
+    return failWithCleanup('Native-scheduled Facebook posts support a single image only');
+  }
+  let carousel: Awaited<ReturnType<typeof stageCarouselUrls>>;
+  try {
+    carousel = await stageCarouselUrls(
+      formData,
+      'facebook',
+      ownerUserId,
+      'video',
+      staged.url,
+      staged.kind === 'image' && form.publishAt === null,
+    );
+  } catch (error) {
+    if (!staged.usedArchive) {
+      await runAfterResponse('facebook publish media cleanup', () => cleanupPublishMedia('facebook'));
+    }
+    throw error;
+  }
+  if (!carousel.ok) return failWithCleanup(carousel.error);
+  return {
+    ok: true,
+    media: { kind: staged.kind, url: staged.url },
+    mediaUrls: carousel.urls,
+    usedArchive: staged.usedArchive,
+  };
+}
+
+export async function handleFacebookUpload(
+  formData: FormData,
+  ownerUserId: string,
+  signal?: AbortSignal,
+): Promise<FacebookUploadResponse> {
+  const read = readFacebookForm(formData);
+  if (!read.ok) return rejected(read.error);
+  const form = read.form;
+  const prep = await prepareFacebookMedia(formData, ownerUserId, form);
+  if (!prep.ok) return prep.response;
+  const { media, mediaUrls } = prep;
 
   const results: FacebookAccountResult[] = [];
   for (const accountId of form.accountIds) {
     try {
-      results.push(await publishFacebookAccount({ form, accountId, media, ownerUserId, signal }));
+      results.push(await publishFacebookAccount({ form, accountId, media, ...(mediaUrls === undefined ? {} : { mediaUrls }), ownerUserId, signal }));
     } catch (error) {
       reportAccountUnauthorized('facebook', accountId, ownerUserId, error);
       results.push(accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error')));
     }
   }
 
-  if (!staged.usedArchive) {
+  if (!prep.usedArchive) {
     await runAfterResponse('facebook publish media cleanup', () => cleanupPublishMedia('facebook'));
   }
 

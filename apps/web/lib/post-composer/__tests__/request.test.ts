@@ -5,6 +5,7 @@ import {
   buildPublishBody,
   publishExisting,
   uploadMediaFile,
+  uploadMediaFiles,
 } from '../request';
 import type { SubmissionPlan } from '../compose';
 
@@ -67,6 +68,7 @@ class FakeXhr {
 
 const PLAN: SubmissionPlan = {
   mediaKind: 'video',
+  mediaCount: 1,
   mode: 'asap',
   providers: ['youtube'],
   accounts: { youtube: ['ch-1'] },
@@ -98,7 +100,53 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('uploadMediaFiles', () => {
+  it('uploads every file in order and returns all upload ids for a carousel', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ success: true, uploadId: 'upload-1', signedUrl: 'https://storage.test/sign-1' }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true, uploadId: 'upload-1' }))
+      .mockResolvedValueOnce(
+        jsonResponse({ success: true, uploadId: 'upload-2', signedUrl: 'https://storage.test/sign-2' }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ success: true, uploadId: 'upload-2' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const progress: number[] = [];
+    const files = [
+      { file: new File(['a'], 'one.jpg', { type: 'image/jpeg' }), contentType: 'image/jpeg' as const },
+      { file: new File(['b'], 'two.png', { type: 'image/png' }), contentType: 'image/png' as const },
+    ];
+    const pending = uploadMediaFiles(files, (percent) => progress.push(percent));
+    for (let index = 0; index < 2; index += 1) {
+      await vi.waitFor(() => expect(FakeXhr.instances).toHaveLength(index + 1));
+      FakeXhr.instances[index].emitProgress(50, 100);
+      FakeXhr.instances[index].emitLoad(200);
+    }
+    await expect(pending).resolves.toEqual({
+      kind: 'upload',
+      uploadId: 'upload-1',
+      uploadIds: ['upload-1', 'upload-2'],
+    });
+    expect(progress).toEqual([25, 50, 75, 100]);
+  });
+
+  it('throws an upload error when no files are given', async () => {
+    await expect(uploadMediaFiles([], () => undefined)).rejects.toBeInstanceOf(ComposerRequestError);
+  });
+});
+
 describe('buildPublishBody', () => {
+  it('sends uploadIds for a carousel upload', () => {
+    const body = buildPublishBody(
+      PLAN,
+      { kind: 'upload', uploadId: 'upload-1', uploadIds: ['upload-1', 'upload-2'] },
+      'key-1',
+    );
+    expect(body.media).toEqual({ kind: 'upload', uploadId: 'upload-1', uploadIds: ['upload-1', 'upload-2'] });
+  });
+
   it('sends the media, publishing plan and idempotency key', () => {
     const body = buildPublishBody(PLAN, { kind: 'upload', uploadId: 'upload-1' }, 'key-1');
     expect(body).toEqual({

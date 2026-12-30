@@ -19,6 +19,7 @@ export interface PublishExistingContext {
   reconnectWarning: AccountNeedsReconnectWarning | null;
   copyWarning: NearDuplicateCopyWarning | null;
   uploadRow: VideoUploadRow | null;
+  uploadRows: VideoUploadRow[];
   image: { buffer: Buffer; contentType: ImageContentType } | null;
   thumbnailRow: VideoUploadRow | null;
   thumbnail: YoutubeThumbnail | null;

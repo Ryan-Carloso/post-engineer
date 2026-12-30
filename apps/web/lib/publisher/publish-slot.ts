@@ -178,7 +178,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   );
   if (resolved === null) return false;
   try {
-    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait, ready.mastodonLimits, ready.accountLimits);
+    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait, ready.mastodonLimits, ready.accountLimits, resolved.items);
   } finally {
     await resolved.release?.();
   }
@@ -392,6 +392,7 @@ async function publishResolvedSlot(
   wait: PublishWait | undefined,
   mastodonLimits: MastodonTextLimitsByAccount,
   accountLimits: Record<string, AccountPublishLimits>,
+  mediaItems?: SlotMedia[],
 ): Promise<boolean> {
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
@@ -403,6 +404,7 @@ async function publishResolvedSlot(
   const result = await publishSlotAccounts({
     slot,
     media,
+    ...(mediaItems === undefined ? {} : { mediaItems }),
     thumbnail,
     title,
     description,

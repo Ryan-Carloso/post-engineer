@@ -13,6 +13,7 @@ import {
   normalizeTumblrBlogName,
   type TumblrPostMedia,
 } from '@/lib/tumblr';
+import { providerMaxMediaItems } from '@/lib/contracts/providers';
 import { accountFailure, providerAccountFailure } from '@/lib/upload/account-error';
 import { reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
@@ -31,14 +32,40 @@ function rejected(error: string): TumblrUploadResponse {
 interface TumblrFormMedia {
   media: TumblrPostMedia;
   filename: string;
+  items?: TumblrPostMedia[];
 }
 
 function defaultFilenameOf(kind: 'image' | 'video'): string {
   return kind === 'image' ? 'image.jpg' : 'video.mp4';
 }
 
+function readCarouselItems(formData: FormData, fieldName: string): TumblrPostMedia[] | TumblrUploadResponse | undefined {
+  const files = formData
+    .getAll(fieldName)
+    .filter((entry): entry is File => entry instanceof File)
+    .slice(0, providerMaxMediaItems('tumblr'));
+  if (files.length <= 1) return undefined;
+  const items: TumblrPostMedia[] = [];
+  for (const file of files) {
+    try {
+      if (assertTumblrMediaAllowed(file.type, file.size) !== 'image') {
+        return rejected('Tumblr carousel posts accept images only');
+      }
+    } catch (error) {
+      return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
+    }
+    items.push({
+      bytes: file,
+      contentType: file.type,
+      filename: file.name === '' ? defaultFilenameOf('image') : file.name,
+    });
+  }
+  return items;
+}
+
 async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | TumblrUploadResponse> {
-  const raw = formData.get('video') ?? formData.get('image') ?? formData.get('file');
+  const fieldName = ['video', 'image', 'file'].find((name) => formData.get(name) instanceof File) ?? 'video';
+  const raw = formData.get(fieldName);
   if (!(raw instanceof File)) {
     return rejected('Tumblr requires an image (JPEG/PNG) or video (MP4/MOV) file');
   }
@@ -48,12 +75,24 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
   } catch (error) {
     return rejected(error instanceof Error ? error.message : 'Tumblr media is invalid');
   }
+  let items: TumblrPostMedia[] | undefined;
+  if (kind === 'image') {
+    const carousel = readCarouselItems(formData, fieldName);
+    if (carousel !== undefined && !Array.isArray(carousel)) return carousel;
+    items = carousel;
+  } else {
+    const extraFiles = formData.getAll(fieldName).filter((entry): entry is File => entry instanceof File);
+    if (extraFiles.length > 1) {
+      return rejected('Carousel posts accept images only');
+    }
+  }
   return {
     media: {
       bytes: raw,
       contentType: raw.type,
     },
     filename: raw.name === '' ? defaultFilenameOf(kind) : raw.name,
+    ...(items === undefined ? {} : { items }),
   };
 }
 
@@ -110,6 +149,7 @@ async function publishOne(input: {
         ...media.media,
         filename: media.filename,
       },
+      ...(media.items === undefined ? {} : { mediaItems: media.items }),
       ...(signal === undefined ? {} : { signal }),
     });
 

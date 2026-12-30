@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
-import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
+import { createSupabaseVideoUploadStore, type VideoUploadRow } from '@/lib/videos/signed-upload';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
 import { violatedConstraint } from './constraint-violations';
@@ -20,12 +20,13 @@ import type { DistributedSlot } from '@/lib/schedule/slot-distribution';
 export interface StagedSlotMedia {
   kind: ScheduledMediaKind | null;
   ref: string | null;
+  refs: string[];
   contentType: string | null;
   storedImagePath: string | null;
 }
 
-function slotMediaColumns(media: StagedSlotMedia): { media_kind: ScheduledMediaKind | null; media_ref: string | null; media_content_type: string | null } {
-  return { media_kind: media.kind, media_ref: media.ref, media_content_type: media.contentType };
+function slotMediaColumns(media: StagedSlotMedia): { media_kind: ScheduledMediaKind | null; media_ref: string | null; media_refs: string[]; media_content_type: string | null } {
+  return { media_kind: media.kind, media_ref: media.ref, media_refs: media.refs, media_content_type: media.contentType };
 }
 
 export function readySlotRows(ctx: PublishExistingContext, scheduleId: string, slots: DistributedSlot[], media: StagedSlotMedia) {
@@ -48,22 +49,34 @@ export function readySlotRows(ctx: PublishExistingContext, scheduleId: string, s
   }).map((row) => ({ ...row, status: 'ready', ...slotMediaColumns(media) }));
 }
 
+function contextUploadRows(ctx: PublishExistingContext): VideoUploadRow[] {
+  if (ctx.uploadRows.length > 0) return ctx.uploadRows;
+  return ctx.uploadRow === null ? [] : [ctx.uploadRow];
+}
+
+async function extendUploadHolds(ctx: PublishExistingContext): Promise<NextResponse | null> {
+  const store = createSupabaseVideoUploadStore();
+  for (const [index, row] of contextUploadRows(ctx).entries()) {
+    const extended = await store.updateUpload(row.id, 'ready', {
+      expires_at: uploadHoldUntil(new Date()),
+    });
+    if (!extended) {
+      return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
+        route: ctx.route,
+        code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
+        field: index === 0 ? 'media.uploadId' : 'media.uploadIds',
+      });
+    }
+  }
+  return null;
+}
+
 export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ media: StagedSlotMedia } | { error: NextResponse }> {
   const route = ctx.route;
   try {
     if (ctx.uploadRow !== null) {
-      const extended = await createSupabaseVideoUploadStore().updateUpload(ctx.uploadRow.id, 'ready', {
-        expires_at: uploadHoldUntil(new Date()),
-      });
-      if (!extended) {
-        return {
-          error: apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
-            route,
-            code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
-            field: 'media.uploadId',
-          }),
-        };
-      }
+      const holdFailure = await extendUploadHolds(ctx);
+      if (holdFailure !== null) return { error: holdFailure };
       if (ctx.thumbnailRow !== null && !(await extendThumbnailExpiry(ctx.thumbnailRow.id))) {
         return {
           error: apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
@@ -73,17 +86,18 @@ export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ med
           }),
         };
       }
-      const contentType = ctx.uploadRow.declared_content_type ?? ctx.uploadRow.detected_content_type ?? 'video/mp4';
-      return { media: { kind: 'upload', ref: ctx.uploadRow.id, contentType, storedImagePath: null } };
+      const contentType = ctx.uploadRow.detected_content_type ?? ctx.uploadRow.declared_content_type ?? 'video/mp4';
+      const refs = contextUploadRows(ctx).map((row) => row.id);
+      return { media: { kind: 'upload', ref: ctx.uploadRow.id, refs, contentType, storedImagePath: null } };
     }
     if (ctx.image !== null) {
       const storedImagePath = await storeScheduledImage(ctx.userId, ctx.image.buffer, ctx.image.contentType);
-      return { media: { kind: 'image', ref: storedImagePath, contentType: ctx.image.contentType, storedImagePath } };
+      return { media: { kind: 'image', ref: storedImagePath, refs: [storedImagePath], contentType: ctx.image.contentType, storedImagePath } };
     }
     if (ctx.input.media.kind === 'text') {
-      return { media: { kind: 'text', ref: null, contentType: null, storedImagePath: null } };
+      return { media: { kind: 'text', ref: null, refs: [], contentType: null, storedImagePath: null } };
     }
-    return { media: { kind: null, ref: null, contentType: null, storedImagePath: null } };
+    return { media: { kind: null, ref: null, refs: [], contentType: null, storedImagePath: null } };
   } catch (error) {
     if (error instanceof ExistingMediaError) {
       return { error: apiErrorResponse(error.status, error.message, { route, code: error.code }) };
@@ -113,7 +127,11 @@ export async function rollbackSlotInsert(
   await discardStagedImage(supabase, media, scheduleId, userId);
   if (uploadTaken) {
     const taken = uploadAlreadyScheduledError();
-    return apiErrorResponse(taken.status, taken.message, { route, code: taken.code, field: 'media.uploadId' });
+    return apiErrorResponse(taken.status, taken.message, {
+      route,
+      code: taken.code,
+      field: contextUploadRows(ctx).length > 1 ? 'media.uploadIds' : 'media.uploadId',
+    });
   }
   if (assignmentTaken) {
     return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.EXPERIMENT_ASSIGNMENT_USED), {

@@ -215,20 +215,20 @@ interface ProviderMediaCapability {
 }
 export const PROVIDER_MEDIA_CAPABILITIES = {
   youtube: { image: false, video: true, text: false, maxItems: 1 },
-  instagram: { image: true, video: true, text: false, maxItems: 1 },
-  bluesky: { image: true, video: true, text: false, maxItems: 1 },
-  linkedin: { image: true, video: true, text: false, maxItems: 1 },
-  threads: { image: true, video: true, text: false, maxItems: 1 },
-  facebook: { image: true, video: true, text: false, maxItems: 1 },
+  instagram: { image: true, video: true, text: false, maxItems: 10 },
+  bluesky: { image: true, video: true, text: false, maxItems: 4 },
+  linkedin: { image: true, video: true, text: false, maxItems: 9 },
+  threads: { image: true, video: true, text: false, maxItems: 10 },
+  facebook: { image: true, video: true, text: false, maxItems: 10 },
   pinterest: { image: true, video: true, text: false, maxItems: 1 },
   '3speak': { image: false, video: true, text: false, maxItems: 1 },
   fanvue: { image: false, video: true, text: false, maxItems: 1 },
   telegram: { image: true, video: true, text: false, maxItems: 1 },
-  tumblr: { image: true, video: true, text: false, maxItems: 1 },
+  tumblr: { image: true, video: true, text: false, maxItems: 10 },
   ghost: { image: true, video: false, text: false, maxItems: 1 },
   wordpress: { image: true, video: true, text: false, maxItems: 1 },
   blogger: { image: false, video: false, text: true, maxItems: 0 },
-  mastodon: { image: true, video: true, text: false, maxItems: 1 },
+  mastodon: { image: true, video: true, text: false, maxItems: 4 },
   devto: { image: true, video: false, text: false, maxItems: 1 },
   hashnode: { image: true, video: false, text: false, maxItems: 1 },
 } as const satisfies Record<SocialProvider, ProviderMediaCapability>;
@@ -238,6 +238,13 @@ type ImageProvider = {
 export const IMAGE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider): provider is ImageProvider => PROVIDER_MEDIA_CAPABILITIES[provider].image);
 export function providerAcceptsMediaKind(provider: SocialProvider, kind: ProviderMediaKind): boolean {
   return PROVIDER_MEDIA_CAPABILITIES[provider][kind];
+}
+const MAX_MEDIA_ITEMS_PER_POST = 10;
+export function providerMaxMediaItems(provider: SocialProvider): number {
+  return Math.min(PROVIDER_MEDIA_CAPABILITIES[provider].maxItems, MAX_MEDIA_ITEMS_PER_POST);
+}
+export function providerSupportsMultipleImages(provider: SocialProvider): boolean {
+  return PROVIDER_MEDIA_CAPABILITIES[provider].image && providerMaxMediaItems(provider) > 1;
 }
 type TextOnlyProvider = {
   [Provider in SocialProvider]: (typeof PROVIDER_MEDIA_CAPABILITIES)[Provider]['text'] extends true ? Provider : never;

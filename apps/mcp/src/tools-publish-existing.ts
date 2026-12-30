@@ -84,21 +84,60 @@ async function resolveTargets(
   return { kind: 'ok', value: { accounts: bound, note } };
 }
 
+type CheckedImage = { buffer: Buffer; mimeType: string };
+
+async function readCheckedImage(imagePath: string): Promise<Resolved<CheckedImage>> {
+  let image: CheckedImage;
+  try {
+    image = await readLocalImage(imagePath);
+  } catch (error) {
+    return { kind: 'response', response: failure(getErrorMessage(error)) };
+  }
+  if (image.mimeType !== 'image/jpeg' && image.mimeType !== 'image/png') {
+    return { kind: 'response', response: failure('Image posts take a JPEG or PNG; convert the WebP first.') };
+  }
+  return { kind: 'ok', value: image };
+}
+
+async function uploadLocalImage(client: PostEngineerClient, imagePath: string): Promise<Resolved<string>> {
+  const image = await readCheckedImage(imagePath);
+  if (image.kind === 'response') return image;
+  const uploadId = await uploadBytes(client, 'media', image.value.mimeType, new Uint8Array(image.value.buffer));
+  return { kind: 'ok', value: uploadId };
+}
+
+async function resolveImagePaths(
+  client: PostEngineerClient,
+  imagePaths: string[],
+): Promise<Resolved<PublishExistingInput['media']>> {
+  const images: CheckedImage[] = [];
+  for (const imagePath of imagePaths) {
+    const image = await readCheckedImage(imagePath);
+    if (image.kind === 'response') return image;
+    images.push(image.value);
+  }
+  const uploadIds: string[] = [];
+  for (const image of images) {
+    uploadIds.push(await uploadBytes(client, 'media', image.mimeType, new Uint8Array(image.buffer)));
+  }
+  const [first] = uploadIds;
+  if (first === undefined) return { kind: 'response', response: failure('imagePaths needs at least two images.') };
+  return { kind: 'ok', value: { kind: 'upload', uploadId: first, uploadIds } };
+}
+
 async function resolveMedia(client: PostEngineerClient, args: PublishExistingArgs): Promise<Resolved<PublishExistingInput['media']>> {
   if (args.mediaKind === 'text') return { kind: 'ok', value: { kind: 'text' } };
-  if (args.mediaKind === 'upload' && args.uploadId !== undefined) return { kind: 'ok', value: { kind: 'upload', uploadId: args.uploadId } };
+  if (args.mediaKind === 'upload' && args.uploadId !== undefined) {
+    return {
+      kind: 'ok',
+      value: { kind: 'upload', uploadId: args.uploadId, ...(args.uploadIds === undefined ? {} : { uploadIds: args.uploadIds }) },
+    };
+  }
+  if (args.imagePaths !== undefined) return resolveImagePaths(client, args.imagePaths);
   if (args.imagePath !== undefined) {
-    let image: { buffer: Buffer; mimeType: string };
-    try {
-      image = await readLocalImage(args.imagePath);
-    } catch (error) {
-      return { kind: 'response', response: failure(getErrorMessage(error)) };
-    }
-    if (image.mimeType !== 'image/jpeg' && image.mimeType !== 'image/png') {
-      return { kind: 'response', response: failure('Image posts take a JPEG or PNG; convert the WebP first.') };
-    }
-    const uploadId = await uploadBytes(client, 'media', image.mimeType, new Uint8Array(image.buffer));
-    return { kind: 'ok', value: { kind: 'upload', uploadId } };
+    const uploaded = await uploadLocalImage(client, args.imagePath);
+    if (uploaded.kind === 'response') return uploaded;
+    return { kind: 'ok', value: { kind: 'upload', uploadId: uploaded.value } };
   }
   return { kind: 'response', response: failure(`mediaKind ${args.mediaKind} needs its media reference.`) };
 }

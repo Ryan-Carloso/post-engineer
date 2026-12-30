@@ -249,6 +249,7 @@ function youtubeRetrySchedule(
 export interface ProviderRound {
   slot: PublishSlot;
   media: SlotMedia;
+  mediaItems: SlotMedia[];
   title: string;
   description: string;
   thumbnail: ResolvedThumbnail;
@@ -420,7 +421,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   });
   await round.syncAlarm?.();
 
-  const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
+  const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media, round.mediaItems);
   if (provider === 'mastodon') form.append('publishKey', slot.id);
   const schedule = provider === 'youtube'
     ? youtubeRetrySchedule(slot, started, clock(), nativePlan)

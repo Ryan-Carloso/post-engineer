@@ -49,6 +49,7 @@ async function readUploadAlarm(deps: AlarmDeps, uploadId: string, after: Date | 
 interface SlotMediaRow {
   media_kind: string | null;
   media_ref: string | null;
+  media_refs: string[] | null;
   media_expires_at: string | null;
   thumbnail_upload_id: string | null;
 }
@@ -56,7 +57,7 @@ interface SlotMediaRow {
 async function readSlotAlarms(deps: AlarmDeps, slotId: string, after: Date | null): Promise<AlarmSyncResult> {
   const { data, error } = await deps.supabase
     .from('scheduled_posts')
-    .select('media_kind, media_ref, media_expires_at, thumbnail_upload_id')
+    .select('media_kind, media_ref, media_refs, media_expires_at, thumbnail_upload_id')
     .eq('id', slotId)
     .maybeSingle();
   if (error) throw new Error(`scheduled_posts media expiry read failed: ${error.message}`);
@@ -66,7 +67,12 @@ async function readSlotAlarms(deps: AlarmDeps, slotId: string, after: Date | nul
   if (slot.media_expires_at !== null) {
     results.push(await setMediaAlarm(deps, 'slot_image', slotId, slot.media_expires_at, after));
   }
-  for (const uploadId of [slot.media_kind === 'upload' ? slot.media_ref : null, slot.thumbnail_upload_id]) {
+  let uploadRefs: string[] = [];
+  if (slot.media_kind === 'upload') {
+    if (Array.isArray(slot.media_refs) && slot.media_refs.length > 0) uploadRefs = slot.media_refs;
+    else if (slot.media_ref !== null) uploadRefs = [slot.media_ref];
+  }
+  for (const uploadId of [...uploadRefs, slot.thumbnail_upload_id]) {
     if (uploadId !== null) results.push(await readUploadAlarm(deps, uploadId, after));
   }
   return results.includes('scheduled') ? 'scheduled' : 'none';

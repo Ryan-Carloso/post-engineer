@@ -11,6 +11,7 @@ import {
   mediaMaxBytes,
   missingSubmissionIssues,
   parseTags,
+  planFileSelection,
   providersForMedia,
   publishAtBounds,
   resolveMediaContentType,
@@ -54,6 +55,17 @@ describe('post-composer compose', () => {
     expect(result.plan.tags).toEqual(['vlog', 'lisbon']);
     expect(result.plan.privacyStatus).toBe('public');
     expect(result.plan.schedule).toBeNull();
+  });
+
+  it('carries the carousel image count into the plan and clamps it at 10', () => {
+    const result = build({ mediaKind: 'image', mediaCount: 3, accounts: { instagram: ['ig-1'] } });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.mediaCount).toBe(3);
+    const clamped = build({ mediaKind: 'image', mediaCount: 14, accounts: { instagram: ['ig-1'] } });
+    expect(clamped.ok).toBe(true);
+    if (!clamped.ok) return;
+    expect(clamped.plan.mediaCount).toBe(10);
   });
 
   it('omits caption, tags and privacy from a scheduled plan', () => {
@@ -526,5 +538,77 @@ describe('post-composer compose text-only Blogger', () => {
         missingSubmissionIssues(partial, { now: NOW, boundAccounts: null }).map((issue) => issue.field),
       ).toEqual(['title', 'description']);
     });
+  });
+});
+
+describe('planFileSelection', () => {
+  const image = (size = 1024): { type: string; name: string; size: number } => ({
+    type: 'image/jpeg',
+    name: 'photo.jpg',
+    size,
+  });
+  const video = (size = 1024): { type: string; name: string; size: number } => ({
+    type: 'video/mp4',
+    name: 'clip.mp4',
+    size,
+  });
+
+  it('returns empty for no files', () => {
+    expect(planFileSelection([], 0)).toEqual({ kind: 'empty' });
+  });
+
+  it('rejects an unsupported content type', () => {
+    expect(planFileSelection([{ type: 'image/gif', name: 'anim.gif', size: 10 }], 0)).toEqual({
+      kind: 'unsupported',
+    });
+  });
+
+  it('rejects a file over its size limit with the limit', () => {
+    expect(planFileSelection([image(9 * 1024 * 1024)], 0)).toEqual({
+      kind: 'tooLarge',
+      limit: 8 * 1024 * 1024,
+    });
+    expect(planFileSelection([video(201 * 1024 * 1024)], 0)).toEqual({
+      kind: 'tooLarge',
+      limit: 200 * 1024 * 1024,
+    });
+  });
+
+  it('rejects a batch mixing a video with other files', () => {
+    expect(planFileSelection([image(), video()], 0)).toEqual({ kind: 'unsupported' });
+    expect(planFileSelection([video(), video()], 0)).toEqual({ kind: 'unsupported' });
+  });
+
+  it('plans a single video', () => {
+    expect(planFileSelection([video()], 0)).toEqual({
+      kind: 'video',
+      file: { contentType: 'video/mp4', kind: 'video' },
+    });
+  });
+
+  it('plans images up to the carousel cap', () => {
+    const plan = planFileSelection([image(), image(), image()], 0);
+    expect(plan).toEqual({
+      kind: 'images',
+      accepted: [
+        { contentType: 'image/jpeg', kind: 'image' },
+        { contentType: 'image/jpeg', kind: 'image' },
+        { contentType: 'image/jpeg', kind: 'image' },
+      ],
+      truncated: false,
+    });
+  });
+
+  it('truncates images to the remaining carousel room', () => {
+    const plan = planFileSelection([image(), image(), image()], 8);
+    expect(plan.kind).toBe('images');
+    if (plan.kind === 'images') {
+      expect(plan.accepted).toHaveLength(2);
+      expect(plan.truncated).toBe(true);
+    }
+  });
+
+  it('reports full when the carousel already holds the cap', () => {
+    expect(planFileSelection([image()], 10)).toEqual({ kind: 'full' });
   });
 });

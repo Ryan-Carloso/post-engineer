@@ -178,6 +178,7 @@ async function insertSlot(
       status: 'ready',
       media_kind: 'upload',
       media_ref: row.id,
+      media_refs: [row.id],
       media_content_type: row.detected_content_type ?? row.declared_content_type ?? 'video/mp4',
     })
     .select('id')

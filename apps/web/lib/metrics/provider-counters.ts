@@ -94,7 +94,7 @@ export function threadsCounters(insights: Record<string, number>): MetricsCounte
 
 export function facebookCounters(insights: Record<string, number>): MetricsCounters {
   return {
-    views: parseCount(insights.total_video_views),
+    views: parseCount(insights.fb_reels_total_plays ?? insights.blue_reels_play_count ?? insights.total_video_views),
     likes: parseCount(insights.likes),
     comments: parseCount(insights.comments),
     saves: null,

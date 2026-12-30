@@ -576,6 +576,40 @@ describe('Instagram publish reconciliation', () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
+  it('publishes a carousel: one child container per image, then one CAROUSEL container and one publish', async () => {
+    const remembered: PendingRemote[] = [];
+    mockPost
+      .mockResolvedValueOnce({ data: { id: 'child-1' } })
+      .mockResolvedValueOnce({ data: { id: 'child-2' } })
+      .mockResolvedValueOnce({ data: { id: 'parent-1' } })
+      .mockResolvedValueOnce({ data: { id: 'post-9' } });
+    mockGet.mockImplementation((url: string) => {
+      if (url.includes('post-9')) return Promise.resolve({ data: { permalink: 'https://instagram.com/p/post9' } });
+      return Promise.resolve(containerState('FINISHED'));
+    });
+    const carouselInput = {
+      igUserId: 'ig-1',
+      accessToken: 'tok',
+      caption: CAPTION,
+      mediaUrl: 'https://example.com/1.jpg',
+      mediaUrls: ['https://example.com/1.jpg', 'https://example.com/2.jpg'],
+      isVideo: false,
+      aiLabel: false,
+    };
+    const result = await publishInstagramAccount(makeCall(null, remembered), carouselInput);
+    expect(result?.postId).toBe('post-9');
+    const creates = createPosts();
+    expect(creates).toHaveLength(3);
+    const paramsOf = (call: unknown[]): Record<string, unknown> =>
+      (call[2] as { params: Record<string, unknown> }).params;
+    expect(paramsOf(creates[0])).toMatchObject({ is_carousel_item: true, image_url: 'https://example.com/1.jpg' });
+    expect(paramsOf(creates[1])).toMatchObject({ is_carousel_item: true, image_url: 'https://example.com/2.jpg' });
+    expect(paramsOf(creates[2])).toMatchObject({ media_type: 'CAROUSEL', children: 'child-1,child-2' });
+    expect(publishPosts()).toHaveLength(1);
+    expect(remembered.length).toBeGreaterThan(0);
+    expect(remembered.every((remote) => remote.id === 'parent-1')).toBe(true);
+  });
+
   it('logs a definitive publish rejection as an error, not a warning-only retry', async () => {
     mockPost
       .mockResolvedValueOnce({ data: { id: 'c1' } })

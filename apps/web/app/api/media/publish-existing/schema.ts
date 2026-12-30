@@ -26,7 +26,17 @@ export type ImageContentType = (typeof IMAGE_CONTENT_TYPES)[number];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MediaSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('upload'), uploadId: z.string().regex(UUID_PATTERN, 'uploadId must be a UUID.') }).strict(),
+  z
+    .object({
+      kind: z.literal('upload'),
+      uploadId: z.string().regex(UUID_PATTERN, 'uploadId must be a UUID.'),
+      uploadIds: z
+        .array(z.string().regex(UUID_PATTERN, 'uploadIds entries must be UUIDs.'))
+        .min(1, 'uploadIds must not be empty.')
+        .max(10, 'uploadIds accepts at most 10 images.')
+        .optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('image'),
@@ -76,6 +86,35 @@ const BodySchema = z
   .strict();
 
 type PublishExistingMediaInput = z.infer<typeof MediaSchema>;
+
+export function mediaUploadIds(media: PublishExistingMediaInput): string[] {
+  if (media.kind !== 'upload') return [];
+  return media.uploadIds ?? [media.uploadId];
+}
+
+function scriptIdIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
+  if (input.scriptId === undefined) return [];
+  if (input.media.kind !== 'upload') {
+    return [invalid('scriptId needs a video: use media.kind upload.', 'scriptId')];
+  }
+  if (mediaUploadIds(input.media).length > 1) {
+    return [invalid('scriptId needs a single video: a carousel of images cannot carry a script.', 'scriptId')];
+  }
+  return [];
+}
+
+function uploadIdsIssues(media: PublishExistingMediaInput): ValidationIssue[] {
+  if (media.kind !== 'upload' || media.uploadIds === undefined) return [];
+  const issues: ValidationIssue[] = [];
+  const lowered = media.uploadIds.map((id) => id.toLowerCase());
+  if (new Set(lowered).size !== lowered.length) {
+    issues.push(invalid('uploadIds must not repeat an upload: each image can appear once in a carousel.', 'media.uploadIds'));
+  }
+  if (lowered[0] !== media.uploadId.toLowerCase()) {
+    issues.push(invalid('uploadIds must start with uploadId: the first image is the post primary media.', 'media.uploadIds'));
+  }
+  return issues;
+}
 
 export interface PublishExistingRequest {
   media: PublishExistingMediaInput;
@@ -251,6 +290,7 @@ export function checkPublishExistingSemantics(
   const mode = input.publishing.mode;
   issues.push(...scheduleModeIssues(input));
   issues.push(...scheduleDeliveryIssues(input));
+  issues.push(...uploadIdsIssues(input.media));
 
   if (input.media.kind === 'image' && providers.ok) {
     const issue = imageProvidersIssue(providers.value);
@@ -268,9 +308,7 @@ export function checkPublishExistingSemantics(
     if (issue !== null) issues.push(issue);
   }
 
-  if (input.scriptId !== undefined && input.media.kind !== 'upload') {
-    issues.push(invalid('scriptId needs a video: use media.kind upload.', 'scriptId'));
-  }
+  issues.push(...scriptIdIssues(input));
 
   const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
   issues.push(...youtubeAsapMetadataIssues(input, youtubeAsap));
@@ -317,8 +355,14 @@ function thumbnailIssue(
   if (media.kind !== 'upload') {
     return invalid('thumbnailUploadId needs a video: use media.kind upload.', 'thumbnailUploadId');
   }
+  if (mediaUploadIds(media).length > 1) {
+    return invalid('thumbnailUploadId is for a single video; a carousel of images takes no thumbnail.', 'thumbnailUploadId');
+  }
   if (media.uploadId.toLowerCase() === thumbnailUploadId.toLowerCase()) {
     return invalid('thumbnailUploadId must be a different upload than the video.', 'thumbnailUploadId');
+  }
+  if (media.uploadIds?.some((id) => id.toLowerCase() === thumbnailUploadId.toLowerCase())) {
+    return invalid('thumbnailUploadId must be a different upload than the carousel images.', 'thumbnailUploadId');
   }
   return null;
 }

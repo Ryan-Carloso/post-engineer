@@ -230,7 +230,7 @@ interface PostRequestBody {
   commentary: string;
   visibility: string;
   distribution: { feedDistribution: string; targetEntities: string[]; thirdPartyDistributionChannels: string[] };
-  content: { media: { id: string; title?: string } };
+  content: { media: { id: string; title?: string } } | { multiImage: { images: { id: string }[] } };
   lifecycleState: string;
   isReshareDisabledByAuthor: boolean;
 }
@@ -272,10 +272,13 @@ async function createPost(
 export async function createLinkedInMemberPost(
   accessToken: string,
   memberId: string,
-  mediaUrn: string,
+  mediaUrn: string | string[],
   commentary: string,
   signal?: AbortSignal,
 ): Promise<string> {
+  const content = Array.isArray(mediaUrn)
+    ? { multiImage: { images: mediaUrn.map((id) => ({ id })) } }
+    : { media: { id: mediaUrn } };
   return createPost(accessToken, {
     author: `urn:li:person:${memberId}`,
     commentary,
@@ -285,7 +288,7 @@ export async function createLinkedInMemberPost(
       targetEntities: [],
       thirdPartyDistributionChannels: [],
     },
-    content: { media: { id: mediaUrn } },
+    content,
     lifecycleState: 'PUBLISHED',
     isReshareDisabledByAuthor: false,
   }, signal);
@@ -294,10 +297,13 @@ export async function createLinkedInMemberPost(
 export async function createLinkedInOrganizationPost(
   accessToken: string,
   organizationUrn: string,
-  mediaUrn: string,
+  mediaUrn: string | string[],
   commentary: string,
   signal?: AbortSignal,
 ): Promise<string> {
+  const content = Array.isArray(mediaUrn)
+    ? { multiImage: { images: mediaUrn.map((id) => ({ id })) } }
+    : { media: { id: mediaUrn } };
   return createPost(accessToken, {
     author: organizationUrn,
     commentary,
@@ -307,7 +313,7 @@ export async function createLinkedInOrganizationPost(
       targetEntities: [],
       thirdPartyDistributionChannels: [],
     },
-    content: { media: { id: mediaUrn } },
+    content,
     lifecycleState: 'PUBLISHED',
     isReshareDisabledByAuthor: false,
   }, signal);

@@ -9,7 +9,7 @@ import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
 import { UploadIcon, formatFileSize } from '@/lib/ui';
-import type { ComposerMediaKind, MediaContentType } from '@/lib/post-composer/compose';
+import { MAX_CAROUSEL_IMAGES, type ComposerMediaKind, type MediaContentType } from '@/lib/post-composer/compose';
 
 export interface MediaSelection {
   file: File;
@@ -31,13 +31,13 @@ export function MediaField({
   onSelectText,
   onClearText,
 }: {
-  media: MediaSelection | null;
+  media: MediaSelection[];
   textMode: boolean;
   issue: string | null;
   error: string | null;
   disabled: boolean;
-  onSelect: (file: File) => void;
-  onRemove: () => void;
+  onSelect: (files: File[]) => void;
+  onRemove: (previewUrl: string) => void;
   onSelectText: () => void;
   onClearText: () => void;
 }) {
@@ -46,9 +46,14 @@ export function MediaField({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFiles = (files: FileList | null): void => {
-    const [file] = files === null ? [] : Array.from(files);
-    if (file !== undefined) onSelect(file);
+    if (files === null) return;
+    const list = Array.from(files);
+    if (list.length > 0) onSelect(list);
   };
+
+  const [first] = media;
+  const isVideo = first !== undefined && first.kind === 'video';
+  const canAddMore = !isVideo && media.length > 0 && media.length < MAX_CAROUSEL_IMAGES;
 
   return (
     <Card as="section"
@@ -73,6 +78,7 @@ export function MediaField({
         id={inputId}
         type="file"
         accept={ACCEPT}
+        multiple
         className="sr-only"
         tabIndex={-1}
         aria-hidden
@@ -96,7 +102,7 @@ export function MediaField({
           </Button>
         </div>
       )}
-      {!textMode && media === null && (
+      {!textMode && media.length === 0 && (
         <div className="mt-4 flex flex-col items-center gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-8 text-center">
           <span className="flex size-11 items-center justify-center rounded-full bg-sunken text-muted-text">
             <UploadIcon />
@@ -124,35 +130,22 @@ export function MediaField({
           </Button>
         </div>
       )}
-      {!textMode && media !== null && (
+      {!textMode && isVideo && first !== undefined && (
         <div className="mt-4 space-y-3">
           <div className="overflow-hidden rounded-xl border border-line bg-black">
-            {media.kind === 'video' ? (
-              <video
-                src={media.previewUrl}
-                controls
-                playsInline
-                className="max-h-80 w-full object-contain"
-                data-testid="composer-video-preview"
-              />
-            ) : (
-              <Image
-                src={media.previewUrl}
-                alt={media.file.name}
-                width={1280}
-                height={720}
-                unoptimized
-                className="mx-auto size-auto max-h-80 max-w-full object-contain"
-                data-testid="composer-image-preview"
-              />
-            )}
+            <video
+              src={first.previewUrl}
+              controls
+              playsInline
+              className="max-h-80 w-full object-contain"
+              data-testid="composer-video-preview"
+            />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-ink">{media.file.name}</p>
+              <p className="truncate text-sm font-semibold text-ink">{first.file.name}</p>
               <p className="text-xs text-muted-text">
-                {media.kind === 'video' ? t('composer.mediaVideo') : t('composer.mediaImage')},{' '}
-                {formatFileSize(media.file.size)}
+                {t('composer.mediaVideo')}, {formatFileSize(first.file.size)}
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
@@ -170,12 +163,67 @@ export function MediaField({
                 variant="ghost"
                 size="sm"
                 disabled={disabled}
-                onClick={onRemove}
+                onClick={() => onRemove(first.previewUrl)}
               >
                 <Trash2 aria-hidden />
                 {t('composer.mediaRemove')}
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+      {!textMode && !isVideo && media.length > 0 && (
+        <div className="mt-4 space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="composer-image-grid">
+            {media.map((item, index) => (
+              <div key={`${item.previewUrl}-${index}`} className="space-y-2">
+                <div className="overflow-hidden rounded-xl border border-line bg-black">
+                  <Image
+                    src={item.previewUrl}
+                    alt={item.file.name}
+                    width={640}
+                    height={360}
+                    unoptimized
+                    className="aspect-4/3 w-full object-cover"
+                    data-testid={index === 0 ? 'composer-image-preview' : undefined}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-xs text-muted-text">
+                    {item.file.name} <span className="text-line">({formatFileSize(item.file.size)})</span>
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={disabled}
+                    onClick={() => onRemove(item.previewUrl)}
+                    aria-label={`${t('composer.mediaRemove')} ${item.file.name}`}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-text">
+              {media.length > 1
+                ? t('composer.mediaCarouselCount', { count: media.length })
+                : `${t('composer.mediaImage')}, ${formatFileSize(first?.file.size ?? 0)}`}
+            </p>
+            {canAddMore && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() => inputRef.current?.click()}
+              >
+                <UploadIcon />
+                {t('composer.mediaAddMore')}
+              </Button>
+            )}
           </div>
         </div>
       )}
