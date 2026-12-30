@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { redirectUriAllowed, clientRedirectUrl } from '../redirect-uri';
+import { redirectUriAllowed, clientRedirectUrl, redirectDestination } from '../redirect-uri';
 
 const UNSAFE = [
   'javascript:alert(1)',
@@ -44,5 +44,20 @@ describe('clientRedirectUrl', () => {
 
   it.each(UNSAFE)('returns null for %j', (value) => {
     expect(clientRedirectUrl(value, { code: 'c', state: 's' })).toBeNull();
+  });
+});
+
+describe('redirectDestination', () => {
+  it.each([
+    ['https://app.example.com/callback', { host: 'app.example.com', isLocal: false }],
+    ['https://known.example@app.example.com/callback', { host: 'app.example.com', isLocal: false }],
+    ['https://ex\u00e4mple.com/callback', { host: 'xn--exmple-cua.com', isLocal: false }],
+    ['http://127.0.0.1:4321/callback', { host: '127.0.0.1:4321', isLocal: true }],
+  ])('names the host of %s', (uri, expected) => {
+    expect(redirectDestination(uri)).toEqual(expected);
+  });
+
+  it.each(['http://app.example.com/callback', 'not a url'])('has no destination for %s', (uri) => {
+    expect(redirectDestination(uri)).toBeNull();
   });
 });
