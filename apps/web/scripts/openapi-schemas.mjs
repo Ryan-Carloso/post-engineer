@@ -220,10 +220,6 @@ export const operationSchemas = {
       },
     }),
   },
-  'PUT /api/pinterest/boards': {
-    request: object({ accountId: str, boardId: str }, ['accountId', 'boardId']),
-    response: success({ board: object({ id: str, name: str }, ['id', 'name']) }),
-  },
   'DELETE /api/account': {
     query: [
       { name: 'provider', required: true, enum: providers },

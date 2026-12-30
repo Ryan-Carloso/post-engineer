@@ -11,7 +11,6 @@ import { usePersonaListQuery, useSocialAccountsQuery } from '@/lib/api';
 import { accountOption, type AccountOption } from '@/lib/account-options';
 import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
-import type { PublicAccountItem } from '@/lib/providers/registry';
 import { formatFileSize } from '@/lib/ui';
 import { AccountField } from './account-field';
 import { resolveEmptyReason, useMissingSubmissionIssues } from './submit-readiness';
@@ -28,6 +27,7 @@ import {
   pruneAccounts,
   pruneDisconnectedAccounts,
   suggestPersona,
+  defaultBoardOf,
 } from './composer-accounts';
 import { serverIssues } from '@/lib/post-composer/server-issues';
 import {
@@ -65,14 +65,6 @@ type SubmitStatus =
   | { kind: 'done'; result: PublishResult };
 
 const subscribe = (): (() => void) => () => undefined;
-
-function defaultBoardOf(accounts: readonly PublicAccountItem[] | undefined, accountId: string | null): string | null {
-  if (accounts === undefined || accountId === null) return null;
-  for (const account of accounts) {
-    if (account.provider === 'pinterest' && account.providerAccountId === accountId) return account.defaultBoard?.id ?? null;
-  }
-  return null;
-}
 
 export function PostComposer() {
   const { t } = useI18n();
