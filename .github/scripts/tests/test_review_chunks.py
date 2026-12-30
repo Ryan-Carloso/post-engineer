@@ -68,6 +68,18 @@ def test_merge_rejects_chunk_without_verdict():
     raise AssertionError("chunk without verdict must fail the merge")
 
 
+def test_merge_minor_finding_forces_request_changes_without_no_material_findings():
+    merged = chunks.merge_reviews(
+        [
+            "### MINOR: advisory finding\n\n**Location:** a.ts:1\n\nVerdict: APPROVE\n",
+        ]
+    )
+    assert "### MINOR: advisory finding" in merged
+    assert "No material findings." not in merged
+    assert merged.rstrip().endswith("Verdict: REQUEST_CHANGES")
+    assert merged.count("Verdict:") == 1
+
+
 def test_merge_mixed_verdicts_has_no_mid_document_no_material_findings():
     merged = chunks.merge_reviews(
         [
