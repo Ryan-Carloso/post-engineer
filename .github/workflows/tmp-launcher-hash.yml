@@ -1,0 +1,17 @@
+name: Launcher hash
+on:
+  pull_request:
+    paths: ['.github/workflows/tmp-launcher-hash.yml']
+permissions: {}
+jobs:
+  hash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hash the launcher without running it
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            curl -fsSL "https://api.meta.ai/muse-launcher.sh" -o "$RUNNER_TEMP/launcher"
+            sha256sum "$RUNNER_TEMP/launcher"; wc -c < "$RUNNER_TEMP/launcher"; sleep 5
+          done
