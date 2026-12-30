@@ -96,6 +96,15 @@ describe('publish_existing with a local image', () => {
     expect(JSON.stringify(response)).not.toContain('X-Amz-Signature');
   });
 
+  it('reads every carousel image before uploading any of them', async () => {
+    const { client, request, put } = fakeClient(200);
+    const missing = join(dir, 'missing.png');
+    const response = await handlePublishExisting(client, { ...ARGS, imagePaths: [imagePath, missing] });
+    expect(response.isError).toBe(true);
+    expect(request.mock.calls.map(([path]) => path)).toEqual([]);
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it('uploads every imagePaths entry and publishes them as one carousel', async () => {
     const SECOND_ID = '55555555-5555-4555-8555-555555555555';
     const secondPath = join(dir, 'second.png');

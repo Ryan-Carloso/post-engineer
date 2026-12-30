@@ -84,8 +84,10 @@ async function resolveTargets(
   return { kind: 'ok', value: { accounts: bound, note } };
 }
 
-async function uploadLocalImage(client: PostEngineerClient, imagePath: string): Promise<Resolved<string>> {
-  let image: { buffer: Buffer; mimeType: string };
+type CheckedImage = { buffer: Buffer; mimeType: string };
+
+async function readCheckedImage(imagePath: string): Promise<Resolved<CheckedImage>> {
+  let image: CheckedImage;
   try {
     image = await readLocalImage(imagePath);
   } catch (error) {
@@ -94,7 +96,13 @@ async function uploadLocalImage(client: PostEngineerClient, imagePath: string): 
   if (image.mimeType !== 'image/jpeg' && image.mimeType !== 'image/png') {
     return { kind: 'response', response: failure('Image posts take a JPEG or PNG; convert the WebP first.') };
   }
-  const uploadId = await uploadBytes(client, 'media', image.mimeType, new Uint8Array(image.buffer));
+  return { kind: 'ok', value: image };
+}
+
+async function uploadLocalImage(client: PostEngineerClient, imagePath: string): Promise<Resolved<string>> {
+  const image = await readCheckedImage(imagePath);
+  if (image.kind === 'response') return image;
+  const uploadId = await uploadBytes(client, 'media', image.value.mimeType, new Uint8Array(image.value.buffer));
   return { kind: 'ok', value: uploadId };
 }
 
@@ -102,11 +110,15 @@ async function resolveImagePaths(
   client: PostEngineerClient,
   imagePaths: string[],
 ): Promise<Resolved<PublishExistingInput['media']>> {
-  const uploadIds: string[] = [];
+  const images: CheckedImage[] = [];
   for (const imagePath of imagePaths) {
-    const uploaded = await uploadLocalImage(client, imagePath);
-    if (uploaded.kind === 'response') return uploaded;
-    uploadIds.push(uploaded.value);
+    const image = await readCheckedImage(imagePath);
+    if (image.kind === 'response') return image;
+    images.push(image.value);
+  }
+  const uploadIds: string[] = [];
+  for (const image of images) {
+    uploadIds.push(await uploadBytes(client, 'media', image.mimeType, new Uint8Array(image.buffer)));
   }
   const [first] = uploadIds;
   if (first === undefined) return { kind: 'response', response: failure('imagePaths needs at least two images.') };
