@@ -35,17 +35,17 @@ update public.scheduled_posts set media_ref = 'scheduled-media/u/z.jpg' where id
 select pg_temp.expect_value($$select media_refs::text from public.scheduled_posts where id = '20000000-0000-0000-0000-000000000001'$$,
   '{scheduled-media/u/z.jpg}', 'an update of only media_ref rewrites media_refs to match');
 
-update public.scheduled_posts set media_ref = null where id = '20000000-0000-0000-0000-000000000001';
+update public.scheduled_posts set media_kind = 'text', media_ref = null where id = '20000000-0000-0000-0000-000000000001';
 select pg_temp.expect_value($$select media_refs::text || ':' || (media_ref is null)::text from public.scheduled_posts where id = '20000000-0000-0000-0000-000000000001'$$,
-  '{}:true', 'clearing only media_ref clears media_refs instead of restoring the ref');
+  '{}:true', 'clearing media_ref (as a text post) clears media_refs instead of restoring the ref');
 
 update public.scheduled_posts set media_refs = array['scheduled-media/u/y.jpg', 'scheduled-media/u/x.jpg'] where id = '20000000-0000-0000-0000-000000000002';
 select pg_temp.expect_value($$select media_ref from public.scheduled_posts where id = '20000000-0000-0000-0000-000000000002'$$,
   'scheduled-media/u/y.jpg', 'an update of only media_refs moves media_ref to the first ref');
 
-update public.scheduled_posts set media_refs = '{}' where id = '20000000-0000-0000-0000-000000000002';
+update public.scheduled_posts set media_kind = 'text', media_refs = '{}' where id = '20000000-0000-0000-0000-000000000002';
 select pg_temp.expect_value($$select (media_ref is null)::text from public.scheduled_posts where id = '20000000-0000-0000-0000-000000000002'$$,
-  'true', 'clearing only media_refs clears media_ref');
+  'true', 'clearing media_refs (as a text post) clears media_ref');
 
 update public.scheduled_posts
 set media_ref = 'scheduled-media/u/p.jpg', media_refs = array['scheduled-media/u/p.jpg', 'scheduled-media/u/q.jpg']
