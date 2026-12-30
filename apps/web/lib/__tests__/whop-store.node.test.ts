@@ -4,17 +4,18 @@ import { WhopStore } from '@/lib/whop/whop-store';
 type Result = { data: unknown; error: { code?: string; message: string } | null };
 
 function fakeSupabase(results: Result[]) {
-  const calls: Array<{ table: string; ops: string[] }> = [];
+  const calls: Array<{ table: string; ops: string[]; filters: unknown[][] }> = [];
   let index = 0;
   const from = (table: string) => {
-    const record = { table, ops: [] as string[] };
+    const record = { table, ops: [] as string[], filters: [] as unknown[][] };
     calls.push(record);
     const result = results[index];
     index += 1;
     const builder: Record<string, unknown> = {};
     for (const op of ['select', 'eq', 'in', 'gte', 'order', 'limit', 'insert', 'update', 'delete', 'upsert']) {
-      builder[op] = () => {
+      builder[op] = (...args: unknown[]) => {
         record.ops.push(op);
+        if (op === 'eq') record.filters.push(args);
         return builder;
       };
     }
@@ -67,8 +68,13 @@ describe('whop store', () => {
     await store.deleteConnection('persona-1');
     await store.pickVariant('persona-1', 'plan_1', 'prod_1');
     await store.saveOAuthState({ state_hash: 'hash-1' } as never);
-    await expect(store.consumeOAuthState('hash-1')).resolves.toMatchObject({ state_hash: 'hash-1' });
+    await expect(store.consumeOAuthState('hash-1', 'owner-1')).resolves.toMatchObject({ state_hash: 'hash-1' });
     expect(calls.map((call) => call.table)).toContain('whop_oauth_states');
+    expect(calls.at(-1)).toMatchObject({
+      table: 'whop_oauth_states',
+      ops: ['delete', 'eq', 'eq', 'select'],
+      filters: [['state_hash', 'hash-1'], ['owner_id', 'owner-1']],
+    });
   });
 
   it('writes intents and checkout links', async () => {

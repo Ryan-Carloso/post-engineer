@@ -171,6 +171,7 @@ describe('whop routes', () => {
     const ok = await callbackGet(new Request('https://x.test/api/whop-auth/callback?code=c&state=s'));
     expect(ok.status).toBe(200);
     expect(await ok.text()).toContain('whop-oauth-success');
+    expect(h.service.completeConnect).toHaveBeenCalledWith(expect.any(String), 'c', 's');
     const missing = await callbackGet(new Request('https://x.test/api/whop-auth/callback'));
     expect(await missing.text()).toContain('whop-oauth-error');
   });

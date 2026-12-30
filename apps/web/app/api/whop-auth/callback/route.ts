@@ -20,10 +20,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     return oauthPopupResponse('whop-oauth-error', { error: 'Whop authorization could not be completed.' });
   }
   try {
-    const connection = await whopService().completeConnect(code, state);
-    if (connection.owner_id !== auth.userId) {
-      return oauthPopupResponse('whop-oauth-error', { error: 'Whop authorization could not be completed.' });
-    }
+    const connection = await whopService().completeConnect(auth.userId, code, state);
     return oauthPopupResponse('whop-oauth-success', { businessId: connection.business_id });
   } catch (error) {
     whopErrorResponse(error, ROUTE);
