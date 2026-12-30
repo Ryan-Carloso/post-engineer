@@ -52,7 +52,7 @@ select pg_temp.expect_value($$select family_id from public.mcp_oauth_refresh_tok
 select pg_temp.expect_value($$select pg_temp.rotate('a1', 'a3')$$, 'false', 'a used token is refused');
 select pg_temp.expect_value($$select pg_temp.tokens()$$, 'a1,a2,b1', 'an immediate retry does not end the connection');
 
-update public.mcp_oauth_refresh_tokens set consumed_at = now() - interval '2 minutes' where jti = 'a1';
+update public.mcp_oauth_refresh_tokens set consumed_at = now() - interval '2 minutes', expires_at = now() - interval '1 minute' where jti = 'a1';
 select pg_temp.expect_value($$select pg_temp.rotate('a1', 'a3')$$, 'false', 'a token used earlier is refused');
 select pg_temp.expect_value($$select pg_temp.tokens()$$, 'b1', 'later reuse ends that approval and no other');
 select pg_temp.expect_value($$select pg_temp.rotate('a2', 'a4')$$, 'false', 'the rest of the ended approval stops working');
