@@ -11,16 +11,22 @@ vi.mock('@/lib/api-error-reporting', () => ({
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({ __mock: 'service' })) }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
-vi.mock('@/lib/pinterest-tokens', () => ({ getValidPinterestAccessTokenForBoards: vi.fn(async () => 'at-1') }));
+vi.mock('@/lib/pinterest-tokens', () => ({
+  getValidPinterestAccessToken: vi.fn(async () => 'at-1'),
+  getValidPinterestAccessTokenForBoards: vi.fn(async () => 'at-1'),
+}));
 vi.mock('@/lib/pinterest', () => ({ fetchPinterestBoards: vi.fn() }));
 
-import { GET } from '@/app/api/pinterest/boards/route';
+vi.mock('@/lib/pinterest-default-board', () => ({ savePinterestDefaultBoard: vi.fn() }));
+
+import { GET, PUT } from '@/app/api/pinterest/boards/route';
 import { requireSupabaseSession } from '@/lib/request-auth';
+import { savePinterestDefaultBoard } from '@/lib/pinterest-default-board';
 import { getValidPinterestAccessTokenForBoards } from '@/lib/pinterest-tokens';
 import { fetchPinterestBoards } from '@/lib/pinterest';
 import { AccountNotFoundError, PinterestError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { ListPinterestBoardsResponseSchema } from '@/lib/contracts/accounts';
+import { ListPinterestBoardsResponseSchema, SetPinterestDefaultBoardResponseSchema } from '@/lib/contracts/accounts';
 
 const BOARDS = 'https://app.example/api/pinterest/boards';
 
@@ -106,5 +112,43 @@ describe('GET /api/pinterest/boards', () => {
     vi.mocked(fetchPinterestBoards).mockRejectedValue(new PinterestError('PINTEREST_BOARDS_FAILED: boom', 500));
     const res = await GET(new NextRequest(`${BOARDS}?accountId=user-9`));
     expect(res.status).toBe(502);
+  });
+});
+
+describe('PUT /api/pinterest/boards', () => {
+  const put = (body: unknown): ReturnType<typeof PUT> => PUT(new NextRequest(BOARDS, { method: 'PUT', body: JSON.stringify(body) }));
+
+  it('saves a board of the account as its default', async () => {
+    const res = await put({ accountId: ' user-9 ', boardId: 'b2' });
+    expect(res.status).toBe(200);
+    const body: unknown = await res.json();
+    expect(SetPinterestDefaultBoardResponseSchema.parse(body)).toEqual({ success: true, board: { id: 'b2', name: 'Board Two' } });
+    expect(savePinterestDefaultBoard).toHaveBeenCalledWith('user-1', 'user-9', { id: 'b2', name: 'Board Two' });
+  });
+
+  it('refuses a board of another account', async () => {
+    const res = await put({ accountId: 'user-9', boardId: 'elsewhere' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field: 'boardId' });
+    expect(savePinterestDefaultBoard).not.toHaveBeenCalled();
+  });
+
+  it.each([[{ boardId: 'b1' }, 'accountId'], [{ accountId: 'user-9', boardId: ' ' }, 'boardId']])('rejects %j', async (body, field) => {
+    const res = await put(body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field });
+    expect(fetchPinterestBoards).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an account of someone else', async () => {
+    vi.mocked(savePinterestDefaultBoard).mockRejectedValueOnce(new AccountNotFoundError('nope'));
+    const res = await put({ accountId: 'user-9', boardId: 'b1' });
+    expect(res.status).toBe(404);
+  });
+
+  it('requires a session', async () => {
+    const authError = NextResponse.json({ success: false }, { status: 401 });
+    vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: null, error: authError } as never);
+    expect((await put({ accountId: 'user-9', boardId: 'b1' })).status).toBe(401);
   });
 });

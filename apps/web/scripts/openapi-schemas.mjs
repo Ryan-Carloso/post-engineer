@@ -220,6 +220,10 @@ export const operationSchemas = {
       },
     }),
   },
+  'PUT /api/pinterest/boards': {
+    request: object({ accountId: str, boardId: str }, ['accountId', 'boardId']),
+    response: success({ board: object({ id: str, name: str }, ['id', 'name']) }),
+  },
   'DELETE /api/account': {
     query: [
       { name: 'provider', required: true, enum: providers },
@@ -270,7 +274,7 @@ export const operationSchemas = {
               },
               ['publishAt', 'timezone'],
             ),
-            pinterestBoardId: str,
+            pinterestBoardId: { type: 'string', description: 'Pinterest board of this post. Omit it to use the default board chosen for the account.' },
           },
           ['mode', 'providers'],
         ),

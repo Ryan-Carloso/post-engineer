@@ -43,7 +43,7 @@ describe('postCoverageGaps', () => {
       boundProviders: boundProvidersOf(boundWith(['youtube', 'bluesky', 'tumblr'])),
       postProviders: ['youtube'],
       mediaKind: 'video',
-      pinterestBoardId: null,
+      pinterestHasBoard: false,
     });
     expect(gaps).toEqual([
       { provider: 'bluesky', reason: null },
@@ -56,7 +56,7 @@ describe('postCoverageGaps', () => {
       boundProviders: boundProvidersOf(boundWith(['youtube', 'bluesky'])),
       postProviders: ['youtube', 'bluesky'],
       mediaKind: 'video',
-      pinterestBoardId: null,
+      pinterestHasBoard: false,
     });
     expect(gaps).toEqual([]);
   });
@@ -66,7 +66,7 @@ describe('postCoverageGaps', () => {
       boundProviders: boundProvidersOf(boundWith(['youtube', 'blogger', 'ghost'])),
       postProviders: ['youtube'],
       mediaKind: 'video',
-      pinterestBoardId: null,
+      pinterestHasBoard: false,
     });
     expect(gaps).toEqual([]);
   });
@@ -76,27 +76,27 @@ describe('postCoverageGaps', () => {
       boundProviders: boundProvidersOf(boundWith(['youtube', 'blogger'])),
       postProviders: [],
       mediaKind: 'text',
-      pinterestBoardId: null,
+      pinterestHasBoard: false,
     });
     expect(gaps).toEqual([{ provider: 'blogger', reason: null }]);
   });
 
-  it('shows the no-board reason for Pinterest when the post has no board', () => {
+  it('shows the no-board reason for Pinterest when an account has no default board', () => {
     const gaps = postCoverageGaps({
       boundProviders: boundProvidersOf(boundWith(['youtube', 'pinterest'])),
       postProviders: ['youtube'],
       mediaKind: 'video',
-      pinterestBoardId: null,
+      pinterestHasBoard: false,
     });
     expect(gaps).toEqual([{ provider: 'pinterest', reason: 'no-board' }]);
   });
 
-  it('shows no reason for Pinterest when the post carries a board id', () => {
+  it('shows no reason for Pinterest when its accounts have a default board', () => {
     const gaps = postCoverageGaps({
       boundProviders: boundProvidersOf(boundWith(['pinterest'])),
       postProviders: [],
       mediaKind: 'image',
-      pinterestBoardId: 'board-9',
+      pinterestHasBoard: true,
     });
     expect(gaps).toEqual([{ provider: 'pinterest', reason: null }]);
   });

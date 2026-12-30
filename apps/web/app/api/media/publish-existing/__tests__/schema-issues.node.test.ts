@@ -183,7 +183,7 @@ describe('checkPublishExistingSemantics issues', () => {
         publishing: publishing({ providers: [' youtube '] }),
       })),
     ).toEqual([]);
-    expect(issuesOf(input({ publishing: publishing({ providers: [' pinterest '] }) }))).toEqual([
+    expect(issuesOf(input({ publishing: publishing({ providers: [' pinterest '], pinterestBoardId: ' ' }) }))).toEqual([
       issue('Pinterest publishing needs a board: set publishing.pinterestBoardId.', 'publishing.pinterestBoardId'),
     ]);
     expect(

@@ -2030,6 +2030,18 @@
                     "type": "boolean",
                     "default": "false",
                     "notNull": true
+                },
+                {
+                    "name": "pinterest_board_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "pinterest_board_name",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {

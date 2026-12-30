@@ -59,6 +59,7 @@ export const postComposerStrings = {
     boardSelect: 'Choose a board',
     boardLoading: 'Loading boards…',
     boardError: 'Could not load the Pinterest boards.',
+    boardNone: 'This account has no board. Create one on Pinterest to publish.',
     whenLabel: 'When to publish',
     modeAsap: 'Publish now',
     modeScheduled: 'Schedule',

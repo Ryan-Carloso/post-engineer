@@ -82,6 +82,7 @@ const PinterestAccountSchema = z.object({
   providerAccountId: z.string(),
   accountName: z.string().nullable(),
   profilePictureUrl: z.string().optional(),
+  defaultBoard: z.object({ id: z.string(), name: z.string() }).optional(),
   ...accountTimestamps,
 });
 
@@ -346,6 +347,16 @@ export type PinterestBoard = z.infer<typeof PinterestBoardSchema>;
 export const ListPinterestBoardsResponseSchema = z.object({
   success: z.literal(true),
   boards: z.array(PinterestBoardSchema),
+});
+
+export const SetPinterestDefaultBoardBodySchema = z.strictObject({
+  accountId: nonBlank('accountId is required.'),
+  boardId: nonBlank('boardId is required.'),
+});
+
+export const SetPinterestDefaultBoardResponseSchema = z.object({
+  success: z.literal(true),
+  board: PinterestBoardSchema,
 });
 
 export const PersonaPublishingAccountsSchema = z.object({

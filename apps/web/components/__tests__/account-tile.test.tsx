@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import AccountCard, { type AccountCardProps } from '@/components/account-card';
 import { AccountTileContext } from '@/components/account-tile';
 import { I18nProvider } from '@/lib/i18n/provider';
@@ -47,5 +47,18 @@ describe('AccountTile', () => {
     renderTile({ notice: 'Pausado — retoma sozinho' });
     expect(screen.getByTestId('account-notice')).toHaveTextContent('Pausado — retoma sozinho');
     expect(screen.getByTestId('3speak-remove-button')).toBeInTheDocument();
+  });
+
+  it('keeps the fixed height with an extra action, which a broken account hides', () => {
+    const onClick = vi.fn();
+    const tileAction = { label: 'Escolher pasta', icon: <svg />, attention: true, onClick };
+    expect(renderTile({ tileAction })).toHaveClass('h-16');
+    const action = screen.getByRole('button', { name: 'Escolher pasta' });
+    expect(action).toHaveClass('text-warning');
+    fireEvent.click(action);
+    expect(onClick).toHaveBeenCalledOnce();
+    cleanup();
+    renderTile({ tileAction, error: true });
+    expect(screen.queryByRole('button', { name: 'Escolher pasta' })).toBeNull();
   });
 });

@@ -54,6 +54,7 @@ export interface PinterestAccountData {
   providerAccountId: string;
   accountName: string | null;
   profilePictureUrl?: string;
+  defaultBoard?: { id: string; name: string };
   connectedAt: number;
   lastUsed: number;
   status?: AccountSyncStatus;

@@ -8,7 +8,7 @@ import { logger } from '@/lib/logger';
 import { TIMEOUT_CONFIG } from '@/lib/timeout';
 import { HttpStatusError } from '@/lib/errors';
 
-interface ServerAccountPayload {
+export interface ServerAccountPayload {
   authenticated: boolean;
   accounts: PublicAccountItem[];
   refreshPending?: boolean;

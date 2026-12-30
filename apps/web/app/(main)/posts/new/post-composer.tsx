@@ -11,6 +11,7 @@ import { usePersonaListQuery, useSocialAccountsQuery } from '@/lib/api';
 import { accountOption, type AccountOption } from '@/lib/account-options';
 import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
+import type { PublicAccountItem } from '@/lib/providers/registry';
 import { formatFileSize } from '@/lib/ui';
 import { AccountField } from './account-field';
 import { resolveEmptyReason, useMissingSubmissionIssues } from './submit-readiness';
@@ -20,7 +21,7 @@ import { PostFields } from './post-fields';
 import { ComposerSidebar } from './composer-sidebar';
 import { useMediaPreviewLifecycle } from './use-media-previews';
 import { ResultPanel } from './result-panel';
-import { usePinterestBoardsQuery } from './boards';
+import { usePinterestBoardsQuery } from '@/lib/pinterest-boards';
 import { usePersonaSuggestion } from './use-persona-suggestion';
 import {
   personaDraftPatch,
@@ -64,6 +65,14 @@ type SubmitStatus =
   | { kind: 'done'; result: PublishResult };
 
 const subscribe = (): (() => void) => () => undefined;
+
+function defaultBoardOf(accounts: readonly PublicAccountItem[] | undefined, accountId: string | null): string | null {
+  if (accounts === undefined || accountId === null) return null;
+  for (const account of accounts) {
+    if (account.provider === 'pinterest' && account.providerAccountId === accountId) return account.defaultBoard?.id ?? null;
+  }
+  return null;
+}
 
 export function PostComposer() {
   const { t } = useI18n();
@@ -121,6 +130,7 @@ export function PostComposer() {
   const pinterestAccountId = (draft.accounts.pinterest ?? [])[0] ?? null;
   const boardsQuery = usePinterestBoardsQuery(pinterestAccountId);
   const boards = boardsQuery.data ?? [];
+  const defaultBoardId = defaultBoardOf(accountsQuery.data?.accounts, pinterestAccountId);
 
   if (mounted && !timezoneTouched) {
     setTimezoneTouched(true);
@@ -142,6 +152,10 @@ export function PostComposer() {
     !boardsQuery.data.some((board) => board.id === draft.pinterestBoardId)
   ) {
     setDraft((current) => ({ ...current, pinterestBoardId: '' }));
+  }
+
+  if (draft.pinterestBoardId === '' && defaultBoardId !== null && boards.some((board) => board.id === defaultBoardId)) {
+    setDraft((current) => ({ ...current, pinterestBoardId: defaultBoardId }));
   }
 
   const busy = status.kind === 'uploading' || status.kind === 'publishing';

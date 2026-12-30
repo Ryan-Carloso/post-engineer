@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { Folder } from 'lucide-react';
 import AccountCard from '@/components/account-card';
+import type { AccountTileAction } from '@/components/account-tile';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ApiKeyConnectDialog, KeyConnectDialog, WordpressConnectDialog } from '@/components/ui/social-accounts-section';
 import { MastodonConnectDialog } from '@/components/ui/mastodon-connect-dialog';
@@ -24,6 +26,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
+import { usePinterestBoardDialog } from '@/lib/pinterest-boards';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';
 import { useUploadStore } from '@/lib/store';
@@ -111,7 +114,7 @@ interface StoredOAuthAccount extends StoredNameAccount {
   profilePictureUrl?: string;
 }
 
-function StoredOAuthAccountsSection<Account extends PublicAccountItem & StoredOAuthAccount>({ provider, query, oauth }: { provider: OAuthConnectProvider; query: AccountListQuery<Account>; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean } }): ReactNode {
+function StoredOAuthAccountsSection<Account extends PublicAccountItem & StoredOAuthAccount>({ provider, query, oauth, tileAction }: { provider: OAuthConnectProvider; query: AccountListQuery<Account>; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean }; tileAction?: (account: Account) => AccountTileAction }): ReactNode {
   const connect = useOAuthConnect(provider, oauth);
   return (
     <ProviderAccountsSection
@@ -120,7 +123,7 @@ function StoredOAuthAccountsSection<Account extends PublicAccountItem & StoredOA
       labelKey={`accounts.${provider}Label`}
       descriptionKey={`accounts.${provider}Description`}
       query={query}
-      renderAccount={(account, onDisconnect) => <AccountCard key={account.recordId} type={provider} name={storedName(account)} labelOrigin={storedLabelOrigin(account)} thumbnail={account.profilePictureUrl} error={account.status === 'error'} onReconnect={connect.reconnect} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+      renderAccount={(account, onDisconnect) => <AccountCard key={account.recordId} type={provider} name={storedName(account)} labelOrigin={storedLabelOrigin(account)} thumbnail={account.profilePictureUrl} error={account.status === 'error'} onReconnect={connect.reconnect} tileAction={tileAction?.(account)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
       onConnect={connect.onConnect}
       connectError={connect.connectError}
       connectDisabled={connect.connectDisabled}
@@ -138,7 +141,21 @@ export function FacebookAccountsSection(): ReactNode {
 }
 
 export function PinterestAccountsSection(): ReactNode {
-  return <StoredOAuthAccountsSection provider="pinterest" query={usePinterestAccountsQuery()} oauth={usePinterestOAuth()} />;
+  const { t } = useI18n();
+  const openBoardDialog = usePinterestBoardDialog((state) => state.open);
+  return (
+    <StoredOAuthAccountsSection
+      provider="pinterest"
+      query={usePinterestAccountsQuery()}
+      oauth={usePinterestOAuth()}
+      tileAction={({ providerAccountId, defaultBoard }) => ({
+        label: defaultBoard === undefined ? t('accounts.boardChoose') : t('accounts.boardChange', { board: defaultBoard.name }),
+        icon: <Folder aria-hidden />,
+        attention: defaultBoard === undefined,
+        onClick: () => openBoardDialog({ accountId: providerAccountId, onlyIfMissing: false }),
+      })}
+    />
+  );
 }
 
 export function FanvueAccountsSection(): ReactNode {

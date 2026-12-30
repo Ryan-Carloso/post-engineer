@@ -94,7 +94,7 @@ describe('parsePublishBody', () => {
   it('enforces provider-specific required fields', () => {
     expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'youtube', accountIds: ['x'], title: 'T', description: 'D' })).toThrow(/tags/);
     expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['x'] })).toThrow(/Caption/);
-    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['x'], caption: 'c' })).toThrow(/boardId/);
+    expect(parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['x'], caption: 'c' }).boardId).toBeUndefined();
     expect(
       parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['x'], caption: 'c', boardId: 'b1' }).boardId,
     ).toBe('b1');

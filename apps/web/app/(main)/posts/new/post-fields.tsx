@@ -18,7 +18,7 @@ import {
   type ComposerField,
   type ComposerPrivacy,
 } from '@/lib/post-composer/compose';
-import type { BoardOption } from './boards';
+import type { BoardOption } from '@/lib/pinterest-boards';
 
 const PRIVACY_OPTIONS: ReadonlyArray<{ value: ComposerPrivacy; key: TranslationKey }> = [
   { value: 'public', key: 'composer.privacyPublic' },
@@ -177,6 +177,7 @@ export function PostFields({
             />
             <FieldHint>{t('composer.boardHint')}</FieldHint>
             {boardsError ? <InlineFieldError message={t('composer.boardError')} /> : null}
+            {!boardsLoading && !boardsError && boards.length === 0 ? <InlineFieldError message={t('composer.boardNone')} /> : null}
             {issueFor('board') !== null && <InlineFieldError message={issueFor('board') ?? ''} />}
           </div>
         ) : null}

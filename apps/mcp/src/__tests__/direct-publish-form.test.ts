@@ -52,9 +52,10 @@ describe('requireDirectPublishFields', () => {
     ).toEqual({ title: '', description: '', tags: [], privacyStatus: '', caption: 'hi', boardId: '', firstComment: 'First!' });
   });
 
-  it('requires a boardId for pinterest and falls back from description to caption', () => {
+  it('leaves an omitted pinterest boardId to the server, rejects a blank one and falls back from description to caption', () => {
     const base = { provider: 'pinterest' as const, personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['user-9'] };
-    expect(() => requireDirectPublishFields({ ...base, caption: 'c' })).toThrow(/boardId is required for pinterest/);
+    expect(requireDirectPublishFields({ ...base, caption: 'c' }).boardId).toBe('');
+    expect(() => requireDirectPublishFields({ ...base, caption: 'c', boardId: ' ' })).toThrow(/boardId/);
     expect(() => requireDirectPublishFields({ ...base, boardId: 'b1' })).toThrow(
       /description or caption is required for pinterest/,
     );

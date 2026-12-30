@@ -13,6 +13,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { isSocialProvider, type PublicAccountItem } from '@/lib/providers/registry';
 import { PlusIcon } from '@/lib/ui';
 import { AccountsSection } from '../accounts/accounts-section';
+import { PinterestBoardDialog } from '../accounts/pinterest-board-dialog';
 import { RefreshProfilesButton } from '../accounts/refresh-profiles-button';
 import { NewPersonaCard } from './new-persona-card';
 import type { ChannelAccounts, PendingConnection } from './persona-networks';
@@ -82,6 +83,7 @@ function Channels({ personas, creating, onNewPersonaClose }: { personas: Persona
         <PersonasList personas={personas} channels={channels} />
       </div>
       {channels === null ? null : <AccountsSection accounts={channels.unassigned} connected={channels.connected} />}
+      <PinterestBoardDialog />
     </>
   );
 }

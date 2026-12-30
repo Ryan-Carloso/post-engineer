@@ -33,6 +33,7 @@ describe('PersonaCoverageWarning', () => {
         success: true,
         boundProviders: ['youtube', 'blogger', 'tumblr'],
         recentProviders: ['youtube'],
+        providersAtSameTime: [],
         pinterestHasBoard: true,
         gaps: [
           { provider: 'tumblr', reason: null },
@@ -56,6 +57,7 @@ describe('PersonaCoverageWarning', () => {
         success: true,
         boundProviders: ['youtube'],
         recentProviders: ['youtube'],
+        providersAtSameTime: [],
         pinterestHasBoard: true,
         gaps: [],
       },
@@ -79,6 +81,7 @@ describe('PersonaCoverageWarning', () => {
         success: true,
         boundProviders: ['pinterest'],
         recentProviders: [],
+        providersAtSameTime: [],
         pinterestHasBoard: false,
         gaps: [{ provider: 'pinterest', reason: 'no-board' }],
       },

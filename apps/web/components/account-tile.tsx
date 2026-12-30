@@ -17,6 +17,13 @@ export const AccountTileContext = createContext<{ removeLabel: string | null } |
 
 export const ACCOUNT_GRID_CLASS = 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3';
 
+export interface AccountTileAction {
+  label: string;
+  icon: ReactNode;
+  attention: boolean;
+  onClick: () => void;
+}
+
 interface AccountTileProps {
   type: AccountProvider;
   label: string;
@@ -25,11 +32,12 @@ interface AccountTileProps {
   removeLabel: string | null;
   onRemove?: () => void;
   onReconnect?: () => void;
+  action?: AccountTileAction;
   cardRef: Ref<HTMLElement>;
   labelRef: Ref<HTMLParagraphElement>;
 }
 
-export function AccountTile({ type, label, error, notice, removeLabel, onRemove, onReconnect, cardRef, labelRef }: AccountTileProps): ReactNode {
+export function AccountTile({ type, label, error, notice, removeLabel, onRemove, onReconnect, action, cardRef, labelRef }: AccountTileProps): ReactNode {
   const { t } = useI18n();
   const canReconnect = error && onReconnect !== undefined;
   const actionLabel = removeLabel ?? t('accounts.disconnect');
@@ -64,6 +72,21 @@ export function AccountTile({ type, label, error, notice, removeLabel, onRemove,
           {t('accounts.reconnect')}
         </Button>
       ) : null}
+      {action === undefined || error ? null : (
+        <Hint label={action.label}>
+          <Button
+            variant="ghost"
+            type="button"
+            size="icon"
+            data-testid={`${type}-action-button`}
+            aria-label={action.label}
+            className={cn('shrink-0', action.attention ? 'bg-warning-soft text-warning hover:bg-warning/15' : 'text-muted-text')}
+            onClick={action.onClick}
+          >
+            {action.icon}
+          </Button>
+        </Hint>
+      )}
       {onRemove === undefined || canReconnect ? null : (
         <Hint label={actionLabel}>
           <Button

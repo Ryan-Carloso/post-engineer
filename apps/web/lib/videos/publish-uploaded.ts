@@ -112,8 +112,8 @@ function validateTitleFields(input: PublishUploadedInput): void {
 }
 
 function validatePinterestFields(input: PublishUploadedInput): void {
-  if (input.boardId === undefined || input.boardId.trim() === '') {
-    throw new ValidationError('boardId is required for pinterest.', 'boardId');
+  if (input.boardId !== undefined && input.boardId.trim() === '') {
+    throw new ValidationError('boardId must not be blank: omit it to use the default board of the account.', 'boardId');
   }
   const description = (input.description ?? '').trim() !== '' ? input.description : input.caption;
   if (description === undefined || description.trim() === '') {

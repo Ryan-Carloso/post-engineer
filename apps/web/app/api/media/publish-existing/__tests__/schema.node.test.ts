@@ -284,17 +284,17 @@ describe('checkPublishExistingSemantics', () => {
     expect(unlisted.ok).toBe(true);
   });
 
-  it('requires a pinterest board id when pinterest is targeted', () => {
-    const parsed = parsePublishExistingBody({
-      ...ASAP_BODY,
-      publishing: { mode: 'asap', providers: ['pinterest'], accounts: { pinterest: ['pin-1'] } },
-    });
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) {
-      const checked = checkPublishExistingSemantics(parsed.value);
-      expect(checked.ok).toBe(false);
-      if (!checked.ok) expect(checked.issues[0]?.field).toBe('publishing.pinterestBoardId');
-    }
+  it('rejects a blank pinterest board and leaves an omitted one to the default of the account', () => {
+    const check = (board: { pinterestBoardId?: string }) => {
+      const parsed = parsePublishExistingBody({
+        ...ASAP_BODY,
+        publishing: { mode: 'asap', providers: ['pinterest'], accounts: { pinterest: ['pin-1'] }, ...board },
+      });
+      if (!parsed.ok) throw new Error('the body did not parse');
+      return checkPublishExistingSemantics(parsed.value);
+    };
+    expect(check({ pinterestBoardId: ' ' })).toMatchObject({ ok: false, issues: [{ field: 'publishing.pinterestBoardId' }] });
+    expect(check({})).toMatchObject({ ok: true, value: { publishing: { pinterestBoardId: null } } });
   });
 });
 

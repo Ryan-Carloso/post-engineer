@@ -32,14 +32,13 @@ export function postCoverageGaps(input: {
   boundProviders: readonly SocialProvider[];
   postProviders: readonly string[];
   mediaKind: ComposerMediaKind;
-  pinterestBoardId: string | null;
+  pinterestHasBoard: boolean;
 }): CoverageGap[] {
   const compatible = new Set<string>(providersForMedia(input.mediaKind));
   const posted = new Set(input.postProviders);
-  const boardMissing = input.pinterestBoardId === null || input.pinterestBoardId.trim() === '';
   return input.boundProviders
     .filter((provider) => compatible.has(provider) && !posted.has(provider))
-    .map((provider) => ({ provider, reason: gapReason(provider, boardMissing) }));
+    .map((provider) => ({ provider, reason: gapReason(provider, !input.pinterestHasBoard) }));
 }
 
 export function personaCoverageGaps(input: {

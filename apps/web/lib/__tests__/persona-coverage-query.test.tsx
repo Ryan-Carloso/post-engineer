@@ -26,6 +26,7 @@ describe('usePersonaCoverageQuery', () => {
       success: true,
       boundProviders: ['youtube', 'blogger', 'not-a-provider'],
       recentProviders: ['youtube'],
+      providersAtSameTime: ['mastodon', 'nope'],
       pinterestHasBoard: true,
       gaps: [
         { provider: 'blogger', reason: null },
@@ -45,6 +46,7 @@ describe('usePersonaCoverageQuery', () => {
       success: true,
       boundProviders: ['youtube', 'blogger'],
       recentProviders: ['youtube'],
+      providersAtSameTime: ['mastodon'],
       pinterestHasBoard: true,
       gaps: [
         { provider: 'blogger', reason: null },
@@ -52,6 +54,16 @@ describe('usePersonaCoverageQuery', () => {
         { provider: 'tumblr', reason: null },
       ],
     });
+  });
+
+  it('asks for the posts around the time of the post', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}, false, 503));
+    const { result } = renderHook(() => usePersonaCoverageQuery('p1', '2026-12-28T18:00:00.000Z'));
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/persona/coverage?personaId=p1&at=2026-12-28T18%3A00%3A00.000Z',
+      expect.objectContaining({ signal: expect.anything() }),
+    );
   });
 
   it('reports an http failure with its status', async () => {

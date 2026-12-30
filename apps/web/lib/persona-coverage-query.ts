@@ -7,6 +7,7 @@ interface PersonaCoverageResult {
   success: true;
   boundProviders: SocialProvider[];
   recentProviders: SocialProvider[];
+  providersAtSameTime: SocialProvider[];
   pinterestHasBoard: boolean;
   gaps: CoverageGap[];
 }
@@ -35,14 +36,15 @@ function narrowCoverage(body: unknown): PersonaCoverageResult | null {
     success: true,
     boundProviders: narrowProviders(record.boundProviders),
     recentProviders: narrowProviders(record.recentProviders),
+    providersAtSameTime: narrowProviders(record.providersAtSameTime),
     pinterestHasBoard: record.pinterestHasBoard === true,
     gaps,
   };
 }
 
-async function fetchPersonaCoverage(personaId: string): Promise<PersonaCoverageFetchResult> {
+async function fetchPersonaCoverage(personaId: string, postAt: string | null): Promise<PersonaCoverageFetchResult> {
   try {
-    const params = new URLSearchParams({ personaId });
+    const params = new URLSearchParams({ personaId, ...(postAt === null ? {} : { at: postAt }) });
     const response = await fetch(`/api/persona/coverage?${params.toString()}`, {
       signal: AbortSignal.timeout(15_000),
     });
@@ -61,17 +63,18 @@ async function fetchPersonaCoverage(personaId: string): Promise<PersonaCoverageF
 
 export function usePersonaCoverageQuery(
   personaId: string | null,
+  postAt: string | null = null,
 ): { data: PersonaCoverageFetchResult | undefined } {
-  const [entry, setEntry] = useState<{ personaId: string; result: PersonaCoverageFetchResult } | null>(null);
+  const [entry, setEntry] = useState<{ personaId: string; postAt: string | null; result: PersonaCoverageFetchResult } | null>(null);
   useEffect(() => {
     if (personaId === null || personaId === '') return;
     let cancelled = false;
-    void fetchPersonaCoverage(personaId).then((result) => {
-      if (!cancelled) setEntry({ personaId, result });
+    void fetchPersonaCoverage(personaId, postAt).then((result) => {
+      if (!cancelled) setEntry({ personaId, postAt, result });
     });
     return () => {
       cancelled = true;
     };
-  }, [personaId]);
-  return { data: entry !== null && entry.personaId === personaId ? entry.result : undefined };
+  }, [personaId, postAt]);
+  return { data: entry !== null && entry.personaId === personaId && entry.postAt === postAt ? entry.result : undefined };
 }

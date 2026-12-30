@@ -157,6 +157,7 @@ const pinterestDef: ProviderDef<true> = {
       providerAccountId: record.providerAccountId,
       accountName: record.accountName,
       profilePictureUrl: asOptionalString(record.accountMetadata.profilePictureUrl),
+      ...(record.pinterestBoard ? { defaultBoard: record.pinterestBoard } : {}),
       connectedAt: createdAtTimestamp(record),
       lastUsed: lastUsedTimestamp(record),
     };
