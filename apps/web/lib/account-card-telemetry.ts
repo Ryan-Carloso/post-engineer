@@ -37,6 +37,7 @@ export function reportAccountCardDisplay(input: AccountCardDisplayInput): void {
   const viewport = input.viewport
     ?? (typeof window === 'undefined' ? null : { width: window.innerWidth, height: window.innerHeight });
   const report = buildAccountCardDisplayReport({ ...input, viewport });
+  if (report.reasons.length === 0) return;
   const key = signature(report);
   if (sent.has(key)) return;
   sent.add(key);

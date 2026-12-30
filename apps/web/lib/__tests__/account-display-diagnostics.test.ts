@@ -66,12 +66,15 @@ describe('buildAccountCardDisplayReport', () => {
   });
 
   it('flags the YouTube, Instagram and Bluesky empty-name fallbacks', () => {
-    expect(buildAccountCardDisplayReport(input({
+    const combined = buildAccountCardDisplayReport(input({
       shownLabel: ACCOUNT_NAME_FALLBACKS.youtube,
       secondaryLabel: null,
       thumbnailUrl: null,
       labelEl: { clientWidth: 80, scrollWidth: 140 },
-    })).reasons).toEqual(expect.arrayContaining(['name_fallback', 'secondary_missing', 'thumbnail_missing', 'label_truncated']));
+    }));
+    expect(combined.reasons).toEqual(expect.arrayContaining(['name_fallback', 'thumbnail_missing', 'label_truncated']));
+    expect(combined.reasons).not.toContain('secondary_missing');
+    expect(combined.secondary_missing).toBe(true);
 
     const instagram = buildAccountCardDisplayReport(input({
       provider: 'instagram',
@@ -136,8 +139,9 @@ describe('buildAccountCardDisplayReport', () => {
     expect(report.reasons).toEqual(expect.arrayContaining([
       'thumbnail_failed',
       'thumbnail_url_expired',
-      'secondary_missing',
     ]));
+    expect(report.reasons).not.toContain('secondary_missing');
+    expect(report.secondary_missing).toBe(true);
     expect(JSON.stringify(report)).not.toContain('secret-token');
   });
 
@@ -180,6 +184,16 @@ describe('buildAccountCardDisplayReport', () => {
     expect(report.reasons).toContain('label_is_provider_id');
   });
 
+  it('reports no reasons for a normal card with no secondary label', () => {
+    const report = buildAccountCardDisplayReport(input({
+      secondaryLabel: null,
+      secondaryEl: null,
+      labelEl: { clientWidth: 200, scrollWidth: 40 },
+    }));
+    expect(report.secondary_missing).toBe(true);
+    expect(report.reasons).toEqual([]);
+  });
+
   it('does not call a short label truncated', () => {
     const report = buildAccountCardDisplayReport(input({
       shownLabel: 'Ch1',
@@ -210,6 +224,7 @@ describe('reportAccountCardDisplay', () => {
   it('sends again when the clip state changes', () => {
     reportAccountCardDisplay(input({
       shownLabel: 'resize-channel',
+      thumbnailFailed: true,
       labelEl: { clientWidth: 200, scrollWidth: 40 },
     }));
     reportAccountCardDisplay(input({
@@ -217,6 +232,33 @@ describe('reportAccountCardDisplay', () => {
       labelEl: { clientWidth: 40, scrollWidth: 200 },
     }));
     expect(trackClientEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends no event for a card whose only problem is a missing secondary label', () => {
+    reportAccountCardDisplay(input({
+      shownLabel: 'healthy-channel',
+      secondaryLabel: null,
+      secondaryEl: null,
+      labelEl: { clientWidth: 200, scrollWidth: 40 },
+    }));
+    expect(trackClientEvent).not.toHaveBeenCalled();
+  });
+
+  it('still sends the event with the secondary_missing field when a real problem exists', () => {
+    reportAccountCardDisplay(input({
+      shownLabel: 'clipped-channel',
+      secondaryLabel: null,
+      secondaryEl: null,
+    }));
+    expect(trackClientEvent).toHaveBeenCalledTimes(1);
+    expect(trackClientEvent).toHaveBeenCalledWith(
+      ACCOUNT_CARD_DISPLAY_EVENT,
+      expect.objectContaining({
+        shown_label: 'clipped-channel',
+        secondary_missing: true,
+        reasons: ['label_truncated'],
+      }),
+    );
   });
 
   it('skips compact cards', () => {
