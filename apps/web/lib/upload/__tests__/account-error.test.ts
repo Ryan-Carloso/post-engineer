@@ -123,6 +123,45 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new ValidationError('FILE_TOO_LARGE')).errorCode).toBe('content_rejected');
   });
 
+  it('carries the local rejection reason as detail so terminal events are diagnosable', () => {
+    expect(accountFailure('', 'Image exceeds the Bluesky 1 MB limit', 'content_rejected')).toEqual({
+      accountId: '',
+      success: false,
+      error: 'Image exceeds the Bluesky 1 MB limit',
+      errorCode: 'content_rejected',
+      detail: 'Image exceeds the Bluesky 1 MB limit',
+    });
+    expect(classifyUploadAccountError(new ValidationError('No video file was sent'))).toEqual({
+      error: 'No video file was sent',
+      errorCode: 'content_rejected',
+      detail: 'No video file was sent',
+    });
+    expect(classifyUploadAccountError('Caption is required', 'publish_rejected')).toEqual({
+      error: 'Caption is required',
+      errorCode: 'content_rejected',
+      detail: 'Caption is required',
+    });
+  });
+
+  it('never promotes a generic error message or a non-content string to detail', () => {
+    expect(accountFailure('a1', new Error('remote body token=SECRET123'), 'content_rejected')).toEqual({
+      accountId: 'a1',
+      success: false,
+      error: 'remote body token=SECRET123',
+      errorCode: 'content_rejected',
+    });
+    expect(accountFailure('', '   ', 'content_rejected')).toEqual({
+      accountId: '',
+      success: false,
+      error: '   ',
+      errorCode: 'content_rejected',
+    });
+    expect(classifyUploadAccountError('account disconnected')).toEqual({
+      error: 'account disconnected',
+      errorCode: 'transient',
+    });
+  });
+
   it('maps typed Dev.to errors to account codes', () => {
     expect(classifyUploadAccountError(new DevtoError('invalid_credentials', 'rejected', 401)).errorCode).toBe('token_expired');
     expect(classifyUploadAccountError(new DevtoError('content_rejected', 'rejected', 422)).errorCode).toBe('content_rejected');

@@ -34,7 +34,8 @@ export function notePublishRejection(
   now: Date,
 ): void {
   const meta = publishFailureMeta(publishResult.cause);
-  const detail = meta.detail === null ? null : scrubErrorText(meta.detail, 500);
+  const rawDetail = publishResult.detail ?? meta.detail;
+  const detail = rawDetail === null ? null : scrubErrorText(rawDetail, 500);
   const retryAfterSeconds = publishResult.retryAfterSeconds ?? meta.retryAfterSeconds;
   const remoteTerminal = meta.remoteTerminal;
   for (const outcome of started) {

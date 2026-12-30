@@ -74,26 +74,36 @@ export interface ClassifiedUploadAccountError {
   remoteTerminal?: boolean;
 }
 
+function localRejectionDetail(error: unknown, message: string, errorCode: UploadAccountErrorCode): string | undefined {
+  if (errorCode !== 'content_rejected') return undefined;
+  if (typeof error !== 'string' && !(error instanceof ValidationError)) return undefined;
+  return message.trim() === '' ? undefined : message;
+}
+
+function finalErrorCode(
+  code: UploadAccountErrorCode | undefined,
+  classified: UploadAccountErrorCode,
+): UploadAccountErrorCode {
+  if (code !== undefined && code !== 'publish_rejected') return code;
+  if (code === 'publish_rejected' && !SPECIFIC_UPGRADE.has(classified)) return 'publish_rejected';
+  return classified;
+}
+
 export function classifyUploadAccountError(
   error: unknown,
   code?: UploadAccountErrorCode,
 ): ClassifiedUploadAccountError {
   const message = messageOf(error);
-  const detail = detailOf(error);
+  const errorCode = finalErrorCode(code, codeForError(error, message));
+  const detail = detailOf(error) ?? localRejectionDetail(error, message, errorCode);
   const retryAfterSeconds = retryAfterOf(error);
-  const withDetail = {
+  return {
+    error: message,
+    errorCode,
     ...(detail === undefined ? {} : { detail }),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(remoteTerminalOf(error) ? { remoteTerminal: true } : {}),
   };
-  if (code !== undefined && code !== 'publish_rejected') {
-    return { error: message, errorCode: code, ...withDetail };
-  }
-  const classified = codeForError(error, message);
-  if (code === 'publish_rejected' && !SPECIFIC_UPGRADE.has(classified)) {
-    return { error: message, errorCode: 'publish_rejected', ...withDetail };
-  }
-  return { error: message, errorCode: classified, ...withDetail };
 }
 
 export function accountFailure(
@@ -134,7 +144,7 @@ export function providerAccountFailure(
   const detail =
     error instanceof providerError && typeof error.detail === 'string' && error.detail !== ''
       ? error.detail
-      : undefined;
+      : classified.detail;
   const retryAfterSeconds =
     error instanceof providerError && typeof error.retryAfterSeconds === 'number'
       ? error.retryAfterSeconds

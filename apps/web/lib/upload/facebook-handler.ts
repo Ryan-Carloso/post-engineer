@@ -21,6 +21,7 @@ interface FacebookAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
 }
 
 export interface FacebookUploadResponse {

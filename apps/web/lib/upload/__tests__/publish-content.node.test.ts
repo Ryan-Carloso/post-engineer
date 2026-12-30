@@ -125,6 +125,7 @@ describe('publishContent', () => {
       status: 400,
       errorCode: 'content_rejected',
       error: 'Video title is required',
+      detail: 'Video title is required',
       cause,
     });
     expect(releaseGrantedClaims).toHaveBeenCalledTimes(1);
