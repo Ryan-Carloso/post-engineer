@@ -325,6 +325,14 @@ def test_muse_artifacts_are_uploaded():
     assert "muse-shadow" not in upload["with"]["path"]
 
 
+def test_upload_is_gated_on_the_muse_scrub_when_muse_ran():
+    assert step("Scrub Muse secrets from review output").get("id") == "muse-scrub"
+    upload = next(s for s in steps() if s.get("name") == "Upload review artifacts")
+    assert "steps.scrub.outcome == 'success'" in upload["if"]
+    assert "steps.muse-scrub.outcome == 'success'" in upload["if"]
+    assert "steps.check.outputs.has_muse_key != 'true'" in upload["if"]
+
+
 def test_comment_names_muse_as_the_reviewer(tmp_path: Path):
     (tmp_path / "review-meta.env").write_text(
         "REVIEW_MODEL=muse-ember-1.1\nREVIEW_FREE=false\nREVIEW_SOURCE=muse\n"

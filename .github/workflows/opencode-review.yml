@@ -529,6 +529,7 @@ jobs:
           EOF
 
       - name: Scrub Muse secrets from review output
+        id: muse-scrub
         if: always() && steps.check.outputs.has_muse_key == 'true' && steps.scrub.outcome == 'success'
         env:
           MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
@@ -564,7 +565,7 @@ jobs:
           EOF
 
       - name: Upload review artifacts
-        if: always() && steps.scrub.outcome == 'success'
+        if: always() && steps.scrub.outcome == 'success' && (steps.check.outputs.has_muse_key != 'true' || steps.muse-scrub.outcome == 'success')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: opencode-review-${{ github.event.pull_request.number }}-${{ github.run_id }}
