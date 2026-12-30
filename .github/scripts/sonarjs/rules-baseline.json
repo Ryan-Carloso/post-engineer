@@ -266,8 +266,7 @@
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/lib/video-scripts/verify-sources.ts": {
-    "sonarjs/concise-regex": 1,
-    "sonarjs/super-linear-regex": 1
+    "sonarjs/concise-regex": 1
   },
   "apps/web/lib/videos/scheduled-upload-slots.ts": {
     "sonarjs/no-invariant-returns": 1
