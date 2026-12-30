@@ -295,6 +295,24 @@ describe('fetchProviderCounters (networks read over HTTP)', () => {
       .resolves.toEqual({ views: 70, likes: 4, comments: 1, saves: null });
   });
 
+  it('looks for an older Dev.to article on the next page', async () => {
+    stored({ access_token: 'key' });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(Array.from({ length: 100 }, (_, index) => ({ id: index + 1000 }))))
+      .mockResolvedValueOnce(Response.json([{ id: 2, page_views_count: 70 }]));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchProviderCounters('user-1', { provider: 'devto', accountId: 'a', externalId: '2' }, CTX))
+      .resolves.toMatchObject({ views: 70 });
+    expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+  });
+
+  it('reports a rejected Dev.to key', async () => {
+    stored({ access_token: 'key' });
+    answer({ error: 'unauthorized' }, 401);
+    await expect(fetchProviderCounters('user-1', { provider: 'devto', accountId: 'a', externalId: '2' }, CTX))
+      .rejects.toMatchObject({ code: 'invalid_credentials' });
+  });
+
   it('reports a Dev.to article that is no longer listed as gone', async () => {
     stored({ access_token: 'key' });
     answer([{ id: 1, page_views_count: 5 }]);
