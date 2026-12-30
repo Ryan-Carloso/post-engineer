@@ -398,6 +398,11 @@ export class LiveService {
     if (found.session.status === 'ended') {
       return { ok: true, value: { success: true, session: sessionView(found) } };
     }
+    await store.updateSession(id, caller.userId, {
+      pairing_code_hash: null,
+      pairing_expires_at: null,
+      pairing_used_at: null,
+    });
     let allEnded = true;
     for (const destination of found.destinations) {
       if (destination.status !== 'ready') continue;
@@ -408,9 +413,6 @@ export class LiveService {
       await store.updateSession(id, caller.userId, {
         status: 'ended',
         ended_at: this.now().toISOString(),
-        pairing_code_hash: null,
-        pairing_expires_at: null,
-        pairing_used_at: null,
       });
     }
     const reloaded = await store.getSession(caller.userId, id);
