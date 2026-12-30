@@ -20,8 +20,7 @@ import { PostFields } from './post-fields';
 import { ComposerSidebar } from './composer-sidebar';
 import { useMediaPreviewLifecycle } from './use-media-previews';
 import { ResultPanel } from './result-panel';
-import { usePinterestBoardDialog, usePinterestBoardsQuery } from '@/lib/pinterest-boards';
-import { PinterestBoardDialog } from '../../accounts/pinterest-board-dialog';
+import { pinterestBoardOpener, usePinterestBoardsQuery } from '@/lib/pinterest-boards';
 import { usePersonaSuggestion } from './use-persona-suggestion';
 import {
   personaDraftPatch,
@@ -66,14 +65,6 @@ type SubmitStatus =
   | { kind: 'done'; result: PublishResult };
 
 const subscribe = (): (() => void) => () => undefined;
-
-function boardDialogOpener(
-  open: (request: { accountId: string; onlyIfMissing: boolean }) => void,
-  accountId: string | null,
-): (() => void) | null {
-  if (accountId === null) return null;
-  return () => open({ accountId, onlyIfMissing: false });
-}
 
 export function PostComposer() {
   const { t } = useI18n();
@@ -129,7 +120,6 @@ export function PostComposer() {
   const emptyReason = resolveEmptyReason(accounts.length, boundAccounts, draft.mediaKind);
 
   const pinterestAccountId = (draft.accounts.pinterest ?? [])[0] ?? null;
-  const openBoardDialog = usePinterestBoardDialog((state) => state.open);
   const boardsQuery = usePinterestBoardsQuery(pinterestAccountId);
   const boards = boardsQuery.data ?? [];
   const defaultBoardId = defaultBoardOf(accountsQuery.data?.accounts, pinterestAccountId);
@@ -474,7 +464,7 @@ export function PostComposer() {
               disabled={busy}
               onChange={changeDraft}
               onBoardChange={(pinterestBoardId) => changeDraft({ pinterestBoardId })}
-              onCreateBoard={boardDialogOpener(openBoardDialog, pinterestAccountId)}
+              onCreateBoard={pinterestBoardOpener(pinterestAccountId)}
             />
           </div>
 
@@ -505,7 +495,6 @@ export function PostComposer() {
           />
         </form>
       )}
-      <PinterestBoardDialog />
     </div>
   );
 }

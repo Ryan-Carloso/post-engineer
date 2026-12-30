@@ -64,6 +64,11 @@ export const usePinterestBoardDialog = create<BoardDialogState>()((set) => ({
   close: () => set({ request: null }),
 }));
 
+export function pinterestBoardOpener(accountId: string | null): (() => void) | null {
+  if (accountId === null) return null;
+  return () => usePinterestBoardDialog.getState().open({ accountId, onlyIfMissing: false });
+}
+
 async function saveDefaultBoard(input: { accountId: string; boardId: string }): Promise<BoardOption> {
   const response = await fetch('/api/pinterest/boards', {
     method: 'PUT',

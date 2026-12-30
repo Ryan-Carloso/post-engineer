@@ -35,6 +35,7 @@ vi.mock('@/lib/pinterest-boards', () => ({
   usePinterestBoardsQuery: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   usePinterestBoardDialog: (selector: (state: { open: () => void; close: () => void; request: null }) => unknown) =>
     selector({ open: vi.fn(), close: vi.fn(), request: null }),
+  pinterestBoardOpener: () => null,
   useCreateBoardMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useSaveDefaultBoardMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
