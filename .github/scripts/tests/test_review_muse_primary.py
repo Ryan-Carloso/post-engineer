@@ -5,7 +5,11 @@ review goes through the same grounding pipeline as the OpenCode one and is
 the review that gets posted; OpenCode (Iceman chunked, then the free race)
 runs only when Muse fails — no MUSE_AUTH_JSON secret, a script error, or
 a grounding failure (a NOT REVIEWED output never counts as success). The
-Muse auth is the owner's subscription auth.json, never META_API_KEY.
+Muse auth is the owner's subscription auth.json, never META_API_KEY:
+it is the Muse CLI's own login file, restored only for the Muse CLI and
+parsed only by Muse-path steps (restore, token masking, Muse output
+scrubbing) — shared steps and the OpenCode configuration never touch it,
+and OpenCode registers no Muse/meta provider.
 The workflow's own blocks are extracted and executed where that is safe.
 """
 
@@ -240,11 +244,13 @@ def test_install_and_restore_steps_are_gated_on_the_muse_output():
     assert "MUSE_NO_AUTO_UPDATE=1" in install
 
 
-def test_scrub_step_runs_on_muse_success_and_redacts_muse_tokens(tmp_path: Path):
-    scrub = step("Scrub secrets from review output")
-    assert "steps.muse-review.outcome == 'success'" in scrub["if"]
+def test_muse_scrub_step_redacts_muse_tokens(tmp_path: Path):
+    scrub = step("Scrub Muse secrets from review output")
+    assert "steps.check.outputs.has_muse_key == 'true'" in scrub["if"]
     posted = tmp_path / "muse-review.md"
     posted.write_text("leak dca:test-token and LLM|test here")
+    promoted = tmp_path / "review.md"
+    promoted.write_text("promoted dca:test-token copy")
     heredoc = scrub["run"].split("<<'EOF'\n", 1)[1].split("\nEOF", 1)[0]
     result = subprocess.run(
         ["python3", "-c", heredoc],
@@ -255,6 +261,61 @@ def test_scrub_step_runs_on_muse_success_and_redacts_muse_tokens(tmp_path: Path)
     )
     assert result.returncode == 0, result.stderr
     assert posted.read_text() == "leak ***REDACTED*** and ***REDACTED*** here"
+    assert promoted.read_text() == "promoted ***REDACTED*** copy"
+
+
+def test_shared_mask_and_scrub_steps_never_touch_the_muse_auth():
+    for name in ("Mask provider secrets", "Scrub secrets from review output"):
+        shared = step(name)
+        assert "MUSE_AUTH_JSON" not in (shared.get("env") or {}), name
+        assert "MUSE_AUTH_JSON" not in shared["run"], name
+
+
+def test_muse_auth_is_confined_to_muse_cli_path_steps():
+    holders = {s.get("name") for s in steps() if "MUSE_AUTH_JSON" in (s.get("env") or {})}
+    assert holders == {
+        "Check for review API keys",
+        "Restore Muse subscription auth",
+        "Mask Muse auth tokens",
+        "Scrub Muse secrets from review output",
+    }
+    parsers = {
+        s.get("name")
+        for s in steps()
+        if 'environ["MUSE_AUTH_JSON"]' in (s.get("run") or "")
+        or 'environ.get("MUSE_AUTH_JSON"' in (s.get("run") or "")
+    }
+    assert parsers == {
+        "Restore Muse subscription auth",
+        "Mask Muse auth tokens",
+        "Scrub Muse secrets from review output",
+    }
+
+
+def test_muse_mask_step_registers_the_auth_tokens(tmp_path: Path):
+    mask = step("Mask Muse auth tokens")
+    assert "steps.check.outputs.has_muse_key == 'true'" in mask["if"]
+    heredoc = mask["run"].split("<<'EOF'\n", 1)[1].split("\nEOF", 1)[0]
+    result = subprocess.run(
+        ["python3", "-c", heredoc],
+        env=clean_env(MUSE_AUTH_JSON=FAKE_AUTH),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "::add-mask::dca:test-token" in result.stdout.splitlines()
+    assert "::add-mask::LLM|test" in result.stdout.splitlines()
+
+
+def test_opencode_configuration_never_registers_a_muse_provider():
+    configure = step("Configure review providers")
+    assert "muse" not in configure["run"].lower()
+    assert "REVIEW_MUSE_MODEL" not in configure["run"]
+    assert "MUSE_AUTH_JSON" not in configure["run"]
+    assert "MUSE_AUTH_JSON" not in (configure.get("env") or {})
+    fallback = step("Run OpenCode review (fallback)")
+    assert "MUSE_AUTH_JSON" not in (fallback.get("env") or {})
+    assert "muse exec" not in fallback["run"]
 
 
 def test_muse_artifacts_are_uploaded():

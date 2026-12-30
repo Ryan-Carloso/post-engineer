@@ -78,31 +78,17 @@ jobs:
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_groq_key == 'true' || steps.check.outputs.has_muse_key == 'true'
+        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_groq_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
         run: |
           set -euo pipefail
           if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "::add-mask::${OPENCODE_GO_API_KEY}"
-          fi
-          if [ -n "${MUSE_AUTH_JSON:-}" ]; then
-            python3 - <<'PYEOF'
-          import json, os
-          try:
-              meta = json.loads(os.environ["MUSE_AUTH_JSON"]).get("providers", {}).get("meta", {})
-          except Exception:
-              meta = {}
-          for field in ("access_token", "api_key"):
-              value = meta.get(field)
-              if value:
-                  print(f"::add-mask::{value}")
-          PYEOF
           fi
           if [ -n "${GROQ_API_KEY:-}" ]; then
             echo "::add-mask::${GROQ_API_KEY}"
@@ -148,6 +134,24 @@ jobs:
           dest.write_text(json.dumps(doc))
           dest.chmod(0o600)
           print("restored Muse subscription auth.json; contents not printed")
+          EOF
+
+      - name: Mask Muse auth tokens
+        if: steps.check.outputs.has_muse_key == 'true'
+        env:
+          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import json, os
+          try:
+              meta = json.loads(os.environ.get("MUSE_AUTH_JSON", "")).get("providers", {}).get("meta", {})
+          except Exception:
+              meta = {}
+          for field in ("access_token", "api_key"):
+              value = meta.get(field)
+              if value:
+                  print(f"::add-mask::{value}")
           EOF
 
       - name: Collect PR diff
@@ -483,7 +487,6 @@ jobs:
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
         run: |
           set -euo pipefail
           python3 - <<'EOF'
@@ -523,15 +526,30 @@ jobs:
                   print(f"scrubbed secret occurrence from {path}")
               else:
                   print(f"no secret material found in {path}")
-          muse_secrets = []
-          raw_auth = os.environ.get("MUSE_AUTH_JSON", "")
-          if raw_auth:
-              try:
-                  muse_meta = json.loads(raw_auth).get("providers", {}).get("meta", {})
-              except Exception:
-                  muse_meta = {}
-              muse_secrets = [v for v in (muse_meta.get("access_token"), muse_meta.get("api_key")) if v]
-          for path in sorted(glob.glob("muse-*")):
+          EOF
+
+      - name: Scrub Muse secrets from review output
+        if: always() && steps.check.outputs.has_muse_key == 'true' && steps.scrub.outcome == 'success'
+        env:
+          MUSE_AUTH_JSON: ${{ secrets.MUSE_AUTH_JSON }}
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import glob
+          import json
+          import os
+          try:
+              meta = json.loads(os.environ.get("MUSE_AUTH_JSON", "")).get("providers", {}).get("meta", {})
+          except Exception:
+              meta = {}
+          muse_secrets = [v for v in (meta.get("access_token"), meta.get("api_key")) if v]
+          files = sorted(glob.glob("muse-*")) + [
+              "review.md",
+              "review-raw.md",
+              "review.verified.md",
+              "review-stderr.txt",
+          ]
+          for path in files:
               if not os.path.isfile(path):
                   continue
               text = open(path, encoding="utf-8").read()
