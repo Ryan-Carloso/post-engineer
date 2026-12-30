@@ -80,7 +80,7 @@ begin
   from public.mcp_oauth_refresh_tokens
   where jti = p_old_jti and user_id = p_user_id and client_id = p_client_id
   for update;
-  if not found or v_token.expires_at <= now() then
+  if not found then
     return false;
   end if;
   if v_token.consumed_at is not null then
@@ -91,12 +91,14 @@ begin
     end if;
     return false;
   end if;
+  if v_token.expires_at <= now() then
+    return false;
+  end if;
   update public.mcp_oauth_refresh_tokens
   set consumed_at = now(), family_id = coalesce(family_id, jti)
   where jti = p_old_jti;
   insert into public.mcp_oauth_refresh_tokens (jti, user_id, client_id, resource, scope, expires_at, family_id)
-  values (p_new_jti, p_user_id, p_client_id, p_resource, p_scope, p_expires_at, coalesce(v_token.family_id, v_token.jti))
-  on conflict (jti) do nothing;
+  values (p_new_jti, p_user_id, p_client_id, p_resource, p_scope, p_expires_at, coalesce(v_token.family_id, v_token.jti));
   return true;
 end;
 $$;
