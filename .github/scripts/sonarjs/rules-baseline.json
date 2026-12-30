@@ -177,9 +177,6 @@
   "apps/web/lib/experiments/prompt-comparison.ts": {
     "sonarjs/no-nested-conditional": 1
   },
-  "apps/web/lib/facebook.ts": {
-    "sonarjs/no-nested-template-literals": 1
-  },
   "apps/web/lib/fanvue.ts": {
     "sonarjs/no-nested-template-literals": 1
   },
