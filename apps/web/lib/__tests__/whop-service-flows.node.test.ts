@@ -114,7 +114,7 @@ describe('whop connect flow', () => {
         },
       }),
     );
-    const row = await service.completeConnect('code-1', 'state-1');
+    const row = await service.completeConnect('owner-1', 'code-1', 'state-1');
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/accounts/me'))).toBe(true);
     expect(row).toMatchObject({ business_id: 'biz_1', business_name: 'CheckTheFilings', picked_variant_id: 'plan_1', reconnect_count: 1 });
     expect(upserted[0].encrypted_tokens).not.toContain('refresh-2');
@@ -122,7 +122,28 @@ describe('whop connect flow', () => {
 
   it('rejects expired or unknown connect state', async () => {
     const service = new WhopService(fakeStore({ consumeOAuthState: async () => null }));
-    await expect(service.completeConnect('code', 'state')).rejects.toThrow('invalid or expired');
+    await expect(service.completeConnect('owner-1', 'code', 'state')).rejects.toThrow('invalid or expired');
+  });
+
+  it('refuses another user\'s connect state before exchanging the code', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const upsertConnection = vi.fn();
+    const consumeOAuthState = vi.fn(async (_hash: string, ownerId: string) =>
+      ownerId === 'owner-1'
+        ? {
+          owner_id: 'owner-1',
+          persona_id: 'persona-1',
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        }
+        : null,
+    );
+    const service = new WhopService(fakeStore({ consumeOAuthState, upsertConnection }));
+    await expect(service.completeConnect('owner-2', 'code', 'state')).rejects.toThrow('invalid or expired');
+    expect(consumeOAuthState).toHaveBeenCalledWith(expect.any(String), 'owner-2');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(upsertConnection).not.toHaveBeenCalled();
   });
 
   function connectService() {
@@ -152,7 +173,7 @@ describe('whop connect flow', () => {
       ),
     );
     const error: unknown = await connectService()
-      .completeConnect('code-1', 'state-1')
+      .completeConnect('owner-1', 'code-1', 'state-1')
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'token_exchange', businessId: 'biz_1' });
     expect((error as Error).message).toContain('company mismatch');
@@ -170,7 +191,7 @@ describe('whop connect flow', () => {
       }),
     );
     const error: unknown = await connectService()
-      .completeConnect('code-1', 'state-1')
+      .completeConnect('owner-1', 'code-1', 'state-1')
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'account_fetch', businessId: 'biz_1' });
     expect((error as Error).message).toContain('GET /accounts/me');

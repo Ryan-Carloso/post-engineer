@@ -149,11 +149,12 @@ export class WhopStore {
     if (error) throw error;
   }
 
-  async consumeOAuthState(stateHash: string) {
+  async consumeOAuthState(stateHash: string, ownerId: string) {
     const { data, error } = await this.supabase
       .from('whop_oauth_states')
       .delete()
       .eq('state_hash', stateHash)
+      .eq('owner_id', ownerId)
       .select('*')
       .maybeSingle();
     if (error) throw error;
