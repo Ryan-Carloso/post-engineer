@@ -52,12 +52,42 @@ describe('onRequestError', () => {
       unknown,
       Record<string, unknown>,
     ];
-    expect(captured).toBe(error);
+    expect(captured).toMatchObject({ name: 'Error', message: 'SSR render boom' });
     expect(props).toMatchObject({
       path: '/api/schedule',
       method: 'POST',
       routerKind: 'App Router',
     });
+  });
+
+  it('keeps the query string and secret values out of the report', async () => {
+    const captureException = vi.fn();
+    (getPostHogServer as ReturnType<typeof vi.fn>).mockReturnValue({ captureException });
+    const cause = new Error('client_secret=cause-value-3');
+    const error = new Error('exchange failed: access_token=message-value-2', { cause });
+    error.name = 'OAuthError';
+
+    await onRequestError(
+      error,
+      { path: '/api/auth/callback?code=query-value-1&state=abc', method: 'GET' },
+      { routerKind: 'App Router' },
+    );
+
+    const [captured, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(props.path).toBe('/api/auth/callback');
+    expect(captured.name).toBe('OAuthError');
+    expect(captured.message).toBe('exchange failed: access_token=[redacted]');
+    expect(captured.stack).toContain('instrumentation.test.ts');
+    expect((captured.cause as Error).message).toBe('client_secret=[redacted]');
+    const sent = [
+      JSON.stringify(props),
+      captured.message,
+      captured.stack,
+      (captured.cause as Error).message,
+      (captured.cause as Error).stack,
+    ].join('\n');
+    expect(sent).not.toMatch(/query-value-1|message-value-2|cause-value-3/);
+    expect(error.message).toContain('message-value-2');
   });
 
   it('does nothing (never throws) when PostHog is not configured', async () => {
