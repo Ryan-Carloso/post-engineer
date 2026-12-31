@@ -1,4 +1,10 @@
+import { createHash } from 'node:crypto';
+
 export const WEB_SHARD_TOTAL = 4;
+
+export function planDigest(bins) {
+  return createHash('sha256').update(JSON.stringify(bins)).digest('hex');
+}
 
 export function readTimings(timings) {
   if (typeof timings !== 'object' || timings === null) return {};
