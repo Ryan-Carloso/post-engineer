@@ -42,6 +42,6 @@
   "apps/web/lib/tool-config.ts": 29,
   "apps/web/lib/upload/handlers.ts": 17,
   "apps/web/lib/upload/linkedin-handler.ts": 21,
-  "apps/web/lib/upload/pinterest-handler.ts": 21,
+  "apps/web/lib/upload/pinterest-handler.ts": 18,
   "apps/web/lib/upload/telegram-handler.ts": 21
 }
