@@ -34,8 +34,6 @@ begin
 end;
 $$;
 
--- Real Supabase enables RLS on storage.objects; the CI stub starts with it
--- disabled, so turn it on here or the policies would not be enforced.
 alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated, service_role;
 grant select, insert, update, delete on storage.objects to authenticated, service_role;
