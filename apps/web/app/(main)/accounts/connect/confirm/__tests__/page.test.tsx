@@ -203,9 +203,9 @@ describe('ConnectConfirmPage (#1453)', () => {
   });
 
   it('disables both buttons while saving and ignores a second submit', async () => {
-    let resolvePost: ((value: Response) => void) | null = null;
+    const postDeferred: { resolve: ((value: Response) => void) | null } = { resolve: null };
     const postPromise = new Promise<Response>((resolve) => {
-      resolvePost = resolve;
+      postDeferred.resolve = resolve;
     });
     fetchMock
       .mockResolvedValueOnce(
@@ -222,8 +222,8 @@ describe('ConnectConfirmPage (#1453)', () => {
     fireEvent.click(savingButton);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    if (resolvePost === null) throw new Error('expected a pending POST');
-    resolvePost(jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }));
+    if (postDeferred.resolve === null) throw new Error('expected a pending POST');
+    postDeferred.resolve(jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }));
     await waitFor(() => {
       expect(screen.getByText('accounts.connectConfirmConnected')).toBeInTheDocument();
     });
