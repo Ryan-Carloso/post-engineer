@@ -100,6 +100,7 @@ describe('syncAlert', () => {
     return { request, calls };
   }
   const writes = (calls) => calls.filter((call) => call.method !== 'GET');
+  const botAuthor = { login: 'github-actions[bot]' };
 
   it('opens one issue when CI fails on main and none is open', async () => {
     const { request, calls } = fakeGitHub({ ciRuns: [run({ conclusion: 'failure' })], codeqlRuns: [run({ name: 'CodeQL Advanced' })] });
@@ -115,7 +116,7 @@ describe('syncAlert', () => {
   });
 
   it('rewrites the existing issue body instead of opening a second issue', async () => {
-    const issues = [{ number: 5, body: `${ALERT_MARKER}\nold` }];
+    const issues = [{ number: 5, body: `${ALERT_MARKER}\nold`, user: botAuthor }];
     const { request, calls } = fakeGitHub({ ciRuns: [run()], codeqlRuns: [run({ name: 'CodeQL Advanced', conclusion: 'failure' })], issues });
     const result = await syncAlert(request);
 
@@ -125,15 +126,41 @@ describe('syncAlert', () => {
   });
 
   it('ignores pull requests that quote the marker when looking for the alert issue', async () => {
-    const issues = [{ number: 6, pull_request: {}, body: ALERT_MARKER }];
+    const issues = [{ number: 6, pull_request: {}, body: ALERT_MARKER, user: { login: 'someone-else' } }];
     const { request, calls } = fakeGitHub({ ciRuns: [run({ conclusion: 'failure' })], codeqlRuns: [run()], issues });
 
     assert.equal((await syncAlert(request)).action, 'open');
     assert.equal(writes(calls)[0].endpoint, 'issues');
   });
 
+  it('opens a new issue instead of reusing an issue with the marker written by someone else', async () => {
+    const issues = [{ number: 9, body: ALERT_MARKER, user: { login: 'someone-else' } }];
+    const { request, calls } = fakeGitHub({ ciRuns: [run({ conclusion: 'failure' })], codeqlRuns: [run()], issues });
+
+    const result = await syncAlert(request);
+
+    assert.equal(result.action, 'open');
+    assert.equal(result.issue, 77);
+    assert.deepEqual(writes(calls).map((call) => [call.method, call.endpoint]), [['POST', 'issues']]);
+  });
+
+  it('finds the bot alert issue behind other issues that quote the marker', async () => {
+    const issues = [
+      { number: 9, body: ALERT_MARKER },
+      { number: 8, body: ALERT_MARKER, user: { login: 'someone-else' } },
+      { number: 5, body: ALERT_MARKER, user: botAuthor },
+    ];
+    const { request, calls } = fakeGitHub({ ciRuns: [run({ conclusion: 'failure' })], codeqlRuns: [run()], issues });
+
+    const result = await syncAlert(request);
+
+    assert.equal(result.action, 'update');
+    assert.equal(result.issue, 5);
+    assert.deepEqual(writes(calls).map((call) => [call.method, call.endpoint]), [['PATCH', 'issues/5']]);
+  });
+
   it('comments and closes the issue once both workflows are green again', async () => {
-    const issues = [{ number: 5, body: ALERT_MARKER }];
+    const issues = [{ number: 5, body: ALERT_MARKER, user: botAuthor }];
     const { request, calls } = fakeGitHub({ ciRuns: [run()], codeqlRuns: [run({ name: 'CodeQL Advanced' })], issues });
     const result = await syncAlert(request);
 
@@ -146,7 +173,7 @@ describe('syncAlert', () => {
   });
 
   it('keeps the issue open when the newest CI run was cancelled and CodeQL is green but CI has no conclusive run', async () => {
-    const issues = [{ number: 5, body: ALERT_MARKER }];
+    const issues = [{ number: 5, body: ALERT_MARKER, user: botAuthor }];
     const { request, calls } = fakeGitHub({ ciRuns: [run({ conclusion: 'cancelled' })], codeqlRuns: [run()], issues });
 
     assert.equal((await syncAlert(request)).action, 'none');
