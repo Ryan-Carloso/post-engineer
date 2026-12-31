@@ -70,7 +70,10 @@ describe('supabase/migrations/149_post-thumbnail-tags.sql', () => {
     expect(table.rls).toBe(true);
     expect(table.columns.map((column) => column.name)).toEqual(['scheduled_post_id', 'user_id', 'tags', 'source', 'updated_at']);
     expect(table.columns.every((column) => column.notNull)).toBe(true);
-    expect(Object.keys(table.policies)).toEqual(['post_thumbnail_tags_select_own']);
+    expect(Object.keys(table.policies)).toEqual([
+      'post_thumbnail_tags_select_own',
+      'post_thumbnail_tags_require_active_session',
+    ]);
     expect(readme).toContain('| 149 | `migrations/149_post-thumbnail-tags.sql` |');
     expect(ci).toContain('-f scripts/db/check-post-thumbnail-tags.sql');
   });
