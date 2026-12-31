@@ -22,6 +22,13 @@ vi.mock('@/lib/account-profile-telemetry', () => ({
 }));
 vi.mock('@/lib/oauth-connect', () => ({ resolveOAuthCallbackAuth: vi.fn() }));
 vi.mock('@/lib/social-accounts', () => ({ upsertSocialAccount: vi.fn() }));
+vi.mock('@/lib/oauth/pending-confirmation', () => ({
+  createPendingConfirmationState: vi.fn(() => ({ state: 'pending-state', nonce: 'pending-nonce' })),
+  storePendingConfirmation: vi.fn(async () => undefined),
+  pendingConfirmationRedirect: vi.fn(
+    () => new Response(null, { status: 307, headers: { location: '/accounts/connect/confirm?state=pending-state' } }),
+  ),
+}));
 vi.mock('@/lib/kick', () => ({
   buildKickAuthUrl: vi.fn(() => ({
     authUrl: 'https://id.kick.com/oauth/authorize?x=1',
@@ -48,6 +55,7 @@ import { buildKickAuthUrl, exchangeKickCode, fetchKickProfile } from '@/lib/kick
 import { createOAuthState, setKickCodeVerifierCookie, setOAuthNonceCookie } from '@/lib/oauth-utils';
 import { reportProfileFetchFailed, reportProfileFetched } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
+import { pendingConfirmationRedirect, storePendingConfirmation } from '@/lib/oauth/pending-confirmation';
 
 const START = 'https://app.example/api/kick-auth/start';
 const CALLBACK = 'https://app.example/api/kick-auth/callback';
@@ -199,6 +207,41 @@ describe('GET /api/kick-auth/callback', () => {
       expect.objectContaining({ message: expect.stringContaining('KICK_PKCE_VERIFIER_MISSING') }),
       'user-1',
     );
+  });
+
+  it('defers to owner confirmation and saves nothing when the link was started by an API key (#1453)', async () => {
+    vi.mocked(resolveOAuthCallbackAuth).mockResolvedValue({
+      ok: true,
+      userId: 'user-1',
+      redirectUri: 'https://app.example/cb',
+      viaMcp: true,
+      codeVerifier: 'verifier-1',
+    } as never);
+    const res = await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toContain('/accounts/connect/confirm?state=pending-state');
+    expect(storePendingConfirmation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        userId: 'user-1',
+        provider: 'kick',
+        state: 'pending-state',
+        accounts: [
+          expect.objectContaining({
+            providerAccountId: '12345',
+            accountName: 'Streamer',
+            tokens: expect.objectContaining({ access_token: 'kick-access', refresh_token: 'kick-refresh' }),
+          }),
+        ],
+      }),
+    );
+    expect(pendingConfirmationRedirect).toHaveBeenCalledWith(
+      'https://app.example/api/kick-auth/callback?code=c&state=s',
+      'kick',
+      'pending-state',
+      's',
+    );
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
   });
 
   it('returns the error popup when Kick denies authorization', async () => {

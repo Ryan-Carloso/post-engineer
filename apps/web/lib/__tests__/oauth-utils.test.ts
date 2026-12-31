@@ -147,6 +147,18 @@ describe('user-bound OAuth nonce cookie (#1453)', () => {
     expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);
   });
 
+  it('refuses a cookie whose binding segment is too short to be a sealed binding', () => {
+    const [userId, nonce] = boundCookieValue('user-a', 'nonce-1').split('.');
+    const request = callbackRequest(`${userId}.${nonce}.x`);
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);
+  });
+
+  it('refuses instead of throwing when the encryption key is gone at verify time', () => {
+    const request = callbackRequest(boundCookieValue('user-a', 'nonce-1'));
+    delete process.env.TOKEN_ENCRYPTION_KEY;
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);
+  });
+
   it('refuses a legacy plain-nonce cookie with no user binding', () => {
     const request = callbackRequest('nonce-1');
     expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);

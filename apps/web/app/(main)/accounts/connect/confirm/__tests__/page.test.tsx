@@ -88,4 +88,178 @@ describe('ConnectConfirmPage (#1453)', () => {
 
     expect(await screen.findByText('accounts.connectConfirmExpired')).toBeInTheDocument();
   });
+
+  it('uses the plain title when no provider param is present', async () => {
+    h.searchParams = 'state=pending-1';
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+    );
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+    expect(screen.getByText('accounts.connectConfirmTitlePlain')).toBeInTheDocument();
+  });
+
+  it('shows the expired state without fetching when the state param is missing', async () => {
+    h.searchParams = 'provider=Instagram';
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('accounts.connectConfirmExpired')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the failure state when loading fails, answers an error, or returns no accounts', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+    const first = render(<ConnectConfirmPage />);
+    expect(await screen.findByText('accounts.connectConfirmFailed')).toBeInTheDocument();
+    first.unmount();
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(500, { success: false }));
+    const second = render(<ConnectConfirmPage />);
+    expect(await screen.findByText('accounts.connectConfirmFailed')).toBeInTheDocument();
+    second.unmount();
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, accounts: [] }));
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('accounts.connectConfirmFailed')).toBeInTheDocument();
+  });
+
+  it('falls back to the provider account id when the account has no name', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-9', accountName: null }] }),
+    );
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('ig-9')).toBeInTheDocument();
+  });
+
+  it('discards the account on cancel and shows the cancelled state', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, { success: true, cancelled: true }));
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'accounts.connectConfirmCancel' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('accounts.connectConfirmCancelled')).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/account/connect/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: 'pending-1', action: 'cancel' }),
+    });
+  });
+
+  it('shows the failure state when saving throws', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+      )
+      .mockRejectedValueOnce(new Error('network down'));
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'accounts.connectConfirmSubmit' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('accounts.connectConfirmFailed')).toBeInTheDocument();
+    });
+  });
+
+  it('closes the window from the done state', async () => {
+    const closeSpy = vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+      );
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'accounts.connectConfirmSubmit' }));
+    expect(await screen.findByText('accounts.connectConfirmConnected')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'accounts.connectConfirmClose' }));
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('shows the failure state when saving fails', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+      )
+      .mockResolvedValueOnce(jsonResponse(410, { success: false, code: 'OAUTH_CONFIRMATION_EXPIRED' }));
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'accounts.connectConfirmSubmit' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('accounts.connectConfirmExpired')).toBeInTheDocument();
+    });
+  });
+
+  it('disables both buttons while saving and ignores a second submit', async () => {
+    let resolvePost: ((value: Response) => void) | null = null;
+    const postPromise = new Promise<Response>((resolve) => {
+      resolvePost = resolve;
+    });
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+      )
+      .mockReturnValueOnce(postPromise);
+    render(<ConnectConfirmPage />);
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'accounts.connectConfirmSubmit' }));
+
+    const savingButton = await screen.findByRole('button', { name: 'accounts.connectConfirmSaving' });
+    expect(savingButton).toBeDisabled();
+    fireEvent.click(savingButton);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    if (resolvePost === null) throw new Error('expected a pending POST');
+    resolvePost(jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }));
+    await waitFor(() => {
+      expect(screen.getByText('accounts.connectConfirmConnected')).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('still completes the confirmation when notifying the opener or storing the result fails', async () => {
+    Object.defineProperty(window, 'opener', {
+      configurable: true,
+      value: {
+        postMessage: () => {
+          throw new Error('opener severed');
+        },
+      },
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage full');
+    });
+    try {
+      fetchMock
+        .mockResolvedValueOnce(
+          jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] }),
+        );
+      render(<ConnectConfirmPage />);
+      expect(await screen.findByText('alice')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'accounts.connectConfirmSubmit' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('accounts.connectConfirmConnected')).toBeInTheDocument();
+      });
+    } finally {
+      Object.defineProperty(window, 'opener', { configurable: true, value: null });
+    }
+  }, 15_000);
 });

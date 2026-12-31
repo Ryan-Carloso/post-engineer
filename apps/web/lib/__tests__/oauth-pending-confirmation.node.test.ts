@@ -2,11 +2,14 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   claimPendingConfirmation,
   createPendingConfirmationState,
+  pendingConfirmationRedirect,
   readPendingConfirmation,
   restorePendingConfirmation,
   storePendingConfirmation,
   type PendingConfirmationAccount,
 } from '@/lib/oauth/pending-confirmation';
+import { encryptJson } from '@/lib/token-crypto';
+import { hashOAuthState } from '@/lib/oauth-connect';
 
 const VALID_KEY = Buffer.alloc(32, 7).toString('base64');
 const originalKey = process.env.TOKEN_ENCRYPTION_KEY;
@@ -135,5 +138,140 @@ describe('oauth pending confirmation (#1453)', () => {
     });
     expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
     expect(await claimPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+  });
+
+  const BLOB_ACCOUNT = {
+    providerAccountId: 'ig-1',
+    accountName: 'alice',
+    accountMetadata: { username: 'alice' },
+    tokens: { access_token: 'secret-token', token_type: 'bearer' },
+    tokenExpiresAt: '2026-06-01T00:00:00.000Z',
+  };
+
+  function seedBlob(fake: ReturnType<typeof makeFake>, state: string, plaintext: Record<string, unknown>): void {
+    const hash = hashOAuthState(state);
+    fake.rows.set(hash, {
+      state_hash: hash,
+      user_id: 'user-1',
+      provider: 'instagram',
+      nonce: 'oauth-pending-confirmation',
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+      encrypted_context: encryptJson(plaintext),
+    });
+  }
+
+  it('surfaces store, read, claim and restore failures instead of swallowing them', async () => {
+    const { state } = createPendingConfirmationState();
+    const insertFails = {
+      from: () => ({ insert: async () => ({ error: { code: '23505', message: 'duplicate key' } }) }),
+    };
+    await expect(
+      storePendingConfirmation(insertFails as never, { userId: 'user-1', provider: 'instagram', state, accounts: [ACCOUNT] }),
+    ).rejects.toThrow('code=23505');
+
+    const insertFailsNoCode = {
+      from: () => ({ insert: async () => ({ error: { message: 'plain failure' } }) }),
+    };
+    await expect(
+      storePendingConfirmation(insertFailsNoCode as never, { userId: 'user-1', provider: 'instagram', state, accounts: [ACCOUNT] }),
+    ).rejects.toThrow('code=unknown');
+
+    const readChain: Record<string, unknown> = {};
+    readChain.select = () => readChain;
+    readChain.eq = () => readChain;
+    readChain.gt = () => readChain;
+    readChain.maybeSingle = async () => ({ data: null, error: { message: 'read boom' } });
+    await expect(readPendingConfirmation({ from: () => readChain } as never, state, 'user-1')).rejects.toThrow('read boom');
+
+    const claimChain: Record<string, unknown> = {};
+    claimChain.eq = () => claimChain;
+    claimChain.gt = () => claimChain;
+    claimChain.select = async () => ({ data: null, error: { message: 'claim boom' } });
+    await expect(
+      claimPendingConfirmation({ from: () => ({ delete: () => claimChain }) } as never, state, 'user-1'),
+    ).rejects.toThrow('claim boom');
+
+    const restoreFails = {
+      from: () => ({ insert: async () => ({ error: { message: 'restore boom' } }) }),
+    };
+    await expect(restorePendingConfirmation(restoreFails as never, {} as never)).rejects.toThrow('restore boom');
+  });
+
+  it('reads a null expiry back as null', async () => {
+    const fake = makeFake();
+    const { state } = createPendingConfirmationState();
+    await storePendingConfirmation(fake as never, {
+      userId: 'user-1',
+      provider: 'instagram',
+      state,
+      accounts: [{ ...ACCOUNT, tokenExpiresAt: null }],
+    });
+    const read = await readPendingConfirmation(fake as never, state, 'user-1');
+    expect(read?.accounts[0].tokenExpiresAt).toBeNull();
+  });
+
+  it('rejects corrupted, foreign-kind, provider-mismatched and malformed blobs', async () => {
+    const fake = makeFake();
+    const { state } = createPendingConfirmationState();
+    await storePendingConfirmation(fake as never, { userId: 'user-1', provider: 'instagram', state, accounts: [ACCOUNT] });
+    const hash = hashOAuthState(state);
+    const row = fake.rows.get(hash);
+    if (row === undefined) throw new Error('expected stored row');
+    row.encrypted_context = 'not-a-ciphertext';
+    expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+
+    seedBlob(fake, state, { kind: 'something-else', provider: 'instagram', accounts: [BLOB_ACCOUNT] });
+    expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+
+    seedBlob(fake, state, { kind: 'oauth-pending-confirmation', provider: 'threads', accounts: [BLOB_ACCOUNT] });
+    expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+
+    seedBlob(fake, state, { kind: 'oauth-pending-confirmation', provider: 'instagram', accounts: [] });
+    expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+
+    seedBlob(fake, state, {
+      kind: 'oauth-pending-confirmation',
+      provider: 'instagram',
+      accounts: [{ ...BLOB_ACCOUNT, tokens: { token_type: 'bearer' } }],
+    });
+    expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+
+    seedBlob(fake, state, {
+      kind: 'oauth-pending-confirmation',
+      provider: 'instagram',
+      accounts: [{ ...BLOB_ACCOUNT, tokenExpiresAt: 'not-a-date' }],
+    });
+    expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+
+    seedBlob(fake, state, { kind: 'oauth-pending-confirmation', provider: 'instagram', accounts: [BLOB_ACCOUNT] });
+    const seeded = fake.rows.get(hash);
+    if (seeded === undefined) throw new Error('expected seeded row');
+    seeded.encrypted_context = 42;
+    expect(await readPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+  });
+
+  it('claim consumes the row even when the blob no longer parses', async () => {
+    const fake = makeFake();
+    const { state } = createPendingConfirmationState();
+    await storePendingConfirmation(fake as never, { userId: 'user-1', provider: 'instagram', state, accounts: [ACCOUNT] });
+    const row = fake.rows.get(hashOAuthState(state));
+    if (row === undefined) throw new Error('expected stored row');
+    row.encrypted_context = 'corrupt';
+    expect(await claimPendingConfirmation(fake as never, state, 'user-1')).toBeNull();
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it('redirects to the confirm page with provider display name and hashed flow', () => {
+    const withFlow = pendingConfirmationRedirect('https://app.example/api/instagram-auth/callback?code=c&state=s', 'instagram', 'pending-1', 'orig-state');
+    const flowUrl = new URL(withFlow.headers.get('location') ?? '');
+    expect(flowUrl.pathname).toBe('/accounts/connect/confirm');
+    expect(flowUrl.searchParams.get('state')).toBe('pending-1');
+    expect(flowUrl.searchParams.get('provider')).toBe('Instagram');
+    expect(flowUrl.searchParams.get('flow')).toBe(hashOAuthState('orig-state'));
+
+    const noFlow = pendingConfirmationRedirect('https://app.example/cb', 'myspace', 'pending-2', null);
+    const plainUrl = new URL(noFlow.headers.get('location') ?? '');
+    expect(plainUrl.searchParams.get('provider')).toBe('myspace');
+    expect(plainUrl.searchParams.has('flow')).toBe(false);
   });
 });

@@ -9,6 +9,13 @@ vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), 
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetched: vi.fn(), reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/oauth-connect', () => ({ resolveOAuthCallbackAuth: vi.fn() }));
 vi.mock('@/lib/social-accounts', () => ({ upsertSocialAccount: vi.fn() }));
+vi.mock('@/lib/oauth/pending-confirmation', () => ({
+  createPendingConfirmationState: vi.fn(() => ({ state: 'pending-state', nonce: 'pending-nonce' })),
+  storePendingConfirmation: vi.fn(async () => undefined),
+  pendingConfirmationRedirect: vi.fn(
+    () => new Response(null, { status: 307, headers: { location: '/accounts/connect/confirm?state=pending-state' } }),
+  ),
+}));
 vi.mock('@/lib/fanvue', () => ({
   buildFanvueAuthUrl: vi.fn(() => ({ authUrl: 'https://auth.fanvue.com/oauth2/auth?x=1', codeVerifier: 'verifier-1' })),
   exchangeFanvueCode: vi.fn(),
@@ -32,6 +39,7 @@ import { buildFanvueAuthUrl, exchangeFanvueCode, fetchFanvueProfile } from '@/li
 import { createOAuthState, resolveOAuthRedirectUri, setOAuthNonceCookie, setFanvueCodeVerifierCookie } from '@/lib/oauth-utils';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
+import { pendingConfirmationRedirect, storePendingConfirmation } from '@/lib/oauth/pending-confirmation';
 import { markApiErrorReported } from '@/lib/api-error-reporting';
 
 const START = 'https://app.example/api/fanvue-auth/start';
@@ -156,6 +164,41 @@ describe('GET /api/fanvue-auth/callback', () => {
         tokens: expect.objectContaining({ access_token: 'at-1', refresh_token: 'rt-1' }),
       }),
     );
+  });
+
+  it('defers to owner confirmation and saves nothing when the link was started by an API key (#1453)', async () => {
+    vi.mocked(resolveOAuthCallbackAuth).mockResolvedValue({
+      ok: true,
+      userId: 'user-1',
+      redirectUri: 'https://app.example/cb',
+      viaMcp: true,
+      codeVerifier: 'verifier-1',
+    } as never);
+    const res = await callbackGET(callbackRequest('?code=c&state=s'));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toContain('/accounts/connect/confirm?state=pending-state');
+    expect(storePendingConfirmation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        userId: 'user-1',
+        provider: 'fanvue',
+        state: 'pending-state',
+        accounts: [
+          expect.objectContaining({
+            providerAccountId: 'user-9',
+            accountName: 'Maker',
+            tokens: expect.objectContaining({ access_token: 'at-1', refresh_token: 'rt-1' }),
+          }),
+        ],
+      }),
+    );
+    expect(pendingConfirmationRedirect).toHaveBeenCalledWith(
+      'https://app.example/api/fanvue-auth/callback?code=c&state=s',
+      'fanvue',
+      'pending-state',
+      's',
+    );
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
   });
 
   it('returns the error popup when Fanvue reports an error', async () => {

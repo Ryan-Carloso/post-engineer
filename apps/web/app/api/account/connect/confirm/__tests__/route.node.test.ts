@@ -40,7 +40,9 @@ import {
   claimPendingConfirmation,
   restorePendingConfirmation,
 } from '@/lib/oauth/pending-confirmation';
-import { upsertSocialAccount } from '@/lib/social-accounts';
+import { upsertSocialAccount, touchSocialAccount } from '@/lib/social-accounts';
+import { applyRateLimit } from '@/lib/rate-limit';
+import { resetYouTubeRetentionWindows } from '@/lib/metrics/reset-retention';
 
 const PENDING = {
   provider: 'instagram',
@@ -107,6 +109,33 @@ describe('GET /api/account/connect/confirm (#1453)', () => {
     expect(JSON.stringify(body)).not.toContain('secret-token');
   });
 
+  it('answers 429 without reading the pending row when rate limited', async () => {
+    vi.mocked(applyRateLimit).mockResolvedValueOnce(
+      NextResponse.json({ success: false, error: 'Too many requests.' }, { status: 429 }),
+    );
+    const response = await GET(getRequest());
+    expect(response.status).toBe(429);
+    expect(readPendingConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 naming the state field when the state param is missing', async () => {
+    signedIn();
+    const response = await GET(new NextRequest('http://localhost/api/account/connect/confirm'));
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.field).toBe('state');
+    expect(readPendingConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 when the pending read fails', async () => {
+    signedIn();
+    vi.mocked(readPendingConfirmation).mockRejectedValueOnce(new Error('db down'));
+    const response = await GET(getRequest());
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.code).toBe('INTERNAL_ERROR');
+  });
+
   it('answers 410 when the pending confirmation is gone or not yours', async () => {
     signedIn();
     vi.mocked(readPendingConfirmation).mockResolvedValue(null);
@@ -163,6 +192,58 @@ describe('POST /api/account/connect/confirm (#1453)', () => {
     expect(body).toMatchObject({ success: true, cancelled: true });
     expect(upsertSocialAccount).not.toHaveBeenCalled();
     expect(restorePendingConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 naming the body field on malformed JSON and saves nothing', async () => {
+    signedIn();
+    const response = await POST(
+      new NextRequest('http://localhost/api/account/connect/confirm', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: 'not json{',
+      }),
+    );
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.field).toBe('body');
+    expect(claimPendingConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 when the pending claim fails', async () => {
+    signedIn();
+    vi.mocked(claimPendingConfirmation).mockRejectedValueOnce(new Error('db down'));
+    const response = await POST(postRequest({ state: 'pending-1', action: 'confirm' }));
+    expect(response.status).toBe(500);
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 even when restoring the pending row also fails', async () => {
+    signedIn();
+    vi.mocked(claimPendingConfirmation).mockResolvedValue({ row: { state_hash: 'h' }, ...PENDING } as never);
+    vi.mocked(upsertSocialAccount).mockRejectedValueOnce(new Error('db down'));
+    vi.mocked(restorePendingConfirmation).mockRejectedValueOnce(new Error('restore down'));
+    const response = await POST(postRequest({ state: 'pending-1', action: 'confirm' }));
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.code).toBe('INTERNAL_ERROR');
+  });
+
+  it('resets YouTube retention windows after saving a YouTube account', async () => {
+    signedIn();
+    vi.mocked(claimPendingConfirmation).mockResolvedValue({ row: { state_hash: 'h' }, ...PENDING, provider: 'youtube' } as never);
+    const response = await POST(postRequest({ state: 'pending-1', action: 'confirm' }));
+    expect(response.status).toBe(200);
+    expect(resetYouTubeRetentionWindows).toHaveBeenCalledWith('user-1', 'ig-1');
+  });
+
+  it('still succeeds when the post-save touch fails', async () => {
+    signedIn();
+    vi.mocked(claimPendingConfirmation).mockResolvedValue({ row: { state_hash: 'h' }, ...PENDING } as never);
+    vi.mocked(touchSocialAccount).mockRejectedValueOnce(new Error('touch down'));
+    const response = await POST(postRequest({ state: 'pending-1', action: 'confirm' }));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] });
   });
 
   it('answers 410 on confirm when the pending confirmation is gone', async () => {
