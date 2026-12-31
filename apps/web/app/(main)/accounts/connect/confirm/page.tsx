@@ -175,7 +175,7 @@ function ConnectConfirmation(): ReactNode {
   );
 }
 
-export default function ConnectConfirmPage(): ReactNode {
+function ConnectConfirmWithTitle(): ReactNode {
   const { t } = useI18n();
   const searchParams = useSearchParams();
   const provider = searchParams.get('provider');
@@ -184,10 +184,19 @@ export default function ConnectConfirmPage(): ReactNode {
       ? t('accounts.connectConfirmTitle', { provider })
       : t('accounts.connectConfirmTitlePlain');
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 p-6">
+    <>
       <h1 className="text-xl font-bold">{title}</h1>
+      <ConnectConfirmation />
+    </>
+  );
+}
+
+export default function ConnectConfirmPage(): ReactNode {
+  const { t } = useI18n();
+  return (
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 p-6">
       <Suspense fallback={<p role="status" className="text-muted-text">{t('accounts.connectConfirmLoading')}</p>}>
-        <ConnectConfirmation />
+        <ConnectConfirmWithTitle />
       </Suspense>
     </main>
   );
