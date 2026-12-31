@@ -8,6 +8,7 @@ const MAX_PULL_REQUEST_PAGES = 50;
 const COMMIT_DATE_CONCURRENCY = 8;
 const REQUEST_TIMEOUT_MS = 30_000;
 const ERROR_BODY_LIMIT = 500;
+const WRITE_AUTHOR_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 export function isAssetBranch(name) {
   return name === 'ui-diff-assets';
 }
@@ -46,7 +47,7 @@ export function planCleanup(input) {
   const skipped = [];
   const branchesQueuedForDeletion = new Set();
 
-  function queueBranchDeletion(name, reason, pullRequestNumber) {
+  function queueBranchDeletion(name, reason, pullRequestNumber, headSha) {
     if (branchesQueuedForDeletion.has(name)) {
       return;
     }
@@ -54,6 +55,9 @@ export function planCleanup(input) {
     const entry = { name, reason };
     if (pullRequestNumber !== undefined) {
       entry.pullRequestNumber = pullRequestNumber;
+    }
+    if (headSha !== undefined) {
+      entry.headSha = headSha;
     }
     deleteBranches.push(entry);
   }
@@ -86,6 +90,30 @@ export function planCleanup(input) {
     return null;
   }
 
+  function closedBranchDeletion(branch, branchPullRequests) {
+    if (typeof branch.headSha !== 'string') {
+      return { keptReason: 'branch head commit is unavailable' };
+    }
+    const matching = branchPullRequests.filter((pull) => pull.headSha === branch.headSha);
+    if (matching.length === 0) {
+      return { keptReason: 'branch has newer commits than every closed pull request' };
+    }
+    const qualifies = (pull) => typeof pull.mergedAt === 'string'
+      || WRITE_AUTHOR_ASSOCIATIONS.has(pull.authorAssociation);
+    const qualifying = matching.find(
+      (pull) => qualifies(pull) && isStale(pull.closedAt ?? pull.updatedAt, cutoff),
+    );
+    if (qualifying !== undefined) {
+      return { pullRequestNumber: qualifying.number };
+    }
+    if (matching.some(qualifies)) {
+      return { keptReason: 'matching closed pull request is younger than 10 days' };
+    }
+    return {
+      keptReason: 'matching closed pull request was not merged and was not opened by someone with write access',
+    };
+  }
+
   for (const pull of openPullRequests) {
     if (!isStale(pull.updatedAt, cutoff)) {
       continue;
@@ -113,7 +141,12 @@ export function planCleanup(input) {
     entry.comment = buildComment(entry);
     closePullRequests.push(entry);
     if (entry.deleteBranch) {
-      queueBranchDeletion(pull.headRef, `head branch of stale pull request #${pull.number}`, pull.number);
+      queueBranchDeletion(
+        pull.headRef,
+        `head branch of stale pull request #${pull.number}`,
+        pull.number,
+        branchesByName.get(pull.headRef)?.headSha ?? pull.headSha,
+      );
     }
   }
 
@@ -154,14 +187,29 @@ export function planCleanup(input) {
       continue;
     }
     if (allClosed) {
-      queueBranchDeletion(branch.name, 'every pull request for this branch is closed or merged');
+      const verdict = closedBranchDeletion(branch, branchPullRequests);
+      if (verdict.keptReason !== undefined) {
+        skipped.push({ kind: 'branch', name: branch.name, reason: verdict.keptReason });
+      } else {
+        queueBranchDeletion(
+          branch.name,
+          `head matches closed or merged pull request #${verdict.pullRequestNumber} older than 10 days`,
+          undefined,
+          branch.headSha,
+        );
+      }
       continue;
     }
     if (!hasPullRequest) {
       if (lastCommitDate === undefined) {
         skipped.push({ kind: 'branch', name: branch.name, reason: 'last commit date is unavailable' });
       } else if (noPullRequestStale && baseChild === undefined) {
-        queueBranchDeletion(branch.name, 'no pull request and last commit is older than 10 days');
+        queueBranchDeletion(
+          branch.name,
+          'no pull request and last commit is older than 10 days',
+          undefined,
+          branch.headSha,
+        );
       } else if (noPullRequestStale && baseChild !== undefined) {
         skipped.push({
           kind: 'branch',
@@ -186,6 +234,7 @@ export async function executePlan(plan, api, options = {}) {
   const deleted = [];
   const errors = [];
   const blockedBranchDeletions = new Set();
+  const headAt = (entry) => (typeof entry.headSha === 'string' ? ` at ${entry.headSha}` : '');
 
   for (const entry of plan.skipped) {
     const target = entry.kind === 'pull-request' ? `pull request #${entry.number}` : `branch ${entry.name}`;
@@ -226,17 +275,17 @@ export async function executePlan(plan, api, options = {}) {
       continue;
     }
     if (dryRun) {
-      log(`dry-run: would delete branch ${entry.name}: ${entry.reason}`);
+      log(`dry-run: would delete branch ${entry.name}${headAt(entry)}: ${entry.reason}`);
       continue;
     }
     try {
       await api.deleteBranch(entry.name);
       deleted.push(entry.name);
-      log(`deleted branch ${entry.name}: ${entry.reason}`);
+      log(`deleted branch ${entry.name}${headAt(entry)}: ${entry.reason}`);
     } catch (error) {
       if (isNotFound(error)) {
         deleted.push(entry.name);
-        log(`branch ${entry.name} is already gone: ${entry.reason}`);
+        log(`branch ${entry.name} is already gone${headAt(entry)}: ${entry.reason}`);
       } else {
         errors.push({ action: 'delete-branch', target: entry.name, message: error.message });
         log(`error deleting branch ${entry.name}: ${error.message}`);
@@ -323,7 +372,11 @@ async function main() {
   const defaultBranch = repo.default_branch;
   const rawBranches = await fetchAllPages(request, 'branches', MAX_BRANCH_PAGES, 'branches');
   const rawPullRequests = await fetchAllPages(request, 'pulls?state=all', MAX_PULL_REQUEST_PAGES, 'pull requests');
-  const branches = rawBranches.map((branch) => ({ name: branch.name, protected: branch.protected === true }));
+  const branches = rawBranches.map((branch) => ({
+    name: branch.name,
+    protected: branch.protected === true,
+    headSha: branch.commit?.sha,
+  }));
   const pullRequests = rawPullRequests.map((pull) => ({
     number: pull.number,
     state: pull.state,
@@ -332,6 +385,9 @@ async function main() {
     headSha: pull.head.sha,
     headRepo: pull.head.repo?.full_name ?? null,
     baseRef: pull.base.ref,
+    mergedAt: pull.merged_at ?? null,
+    closedAt: pull.closed_at ?? null,
+    authorAssociation: pull.author_association ?? null,
   }));
 
   const headsWithPullRequest = new Set(
