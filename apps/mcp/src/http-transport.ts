@@ -124,7 +124,10 @@ function localTokenMatches(presented: string | undefined, expected: string): boo
 }
 
 function unauthorizedLocalToken(req: IncomingMessage, options: HttpTransportOptions, auth: HttpAuthConfig | null): boolean {
-  return auth === null && !localTokenMatches(presentedBearerToken(req), options.localToken ?? '');
+  if (auth !== null) return false;
+  const expected = options.localToken;
+  if (expected === undefined) return true;
+  return !localTokenMatches(presentedBearerToken(req), expected);
 }
 
 function checkLocalTokenStartup(options: HttpTransportOptions, auth: HttpAuthConfig | null): void {
