@@ -98,7 +98,7 @@ export async function exchangeLinkedInCodeForToken(code: string, redirectUriOver
   );
 }
 
-export async function refreshLinkedInAccessToken(refreshToken: string): Promise<LinkedinToken> {
+async function refreshLinkedInAccessToken(refreshToken: string): Promise<LinkedinToken> {
   return postLinkedInToken(
     { grant_type: 'refresh_token', refresh_token: refreshToken },
     'LINKEDIN_TOKEN_REFRESH_FAILED',
