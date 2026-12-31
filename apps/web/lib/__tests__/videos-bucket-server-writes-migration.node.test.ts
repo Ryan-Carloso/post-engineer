@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 
 const sql = readFileSync(
-  join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '188_videos-bucket-server-writes-only.sql'),
+  join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '189_videos-bucket-server-writes-only.sql'),
   'utf8',
 );
 
-describe('supabase/migrations/188_videos-bucket-server-writes-only.sql', () => {
+describe('supabase/migrations/189_videos-bucket-server-writes-only.sql', () => {
   it('drops both signed-in write policies from 014 and adds none back', () => {
     expect(sql).toContain('drop policy if exists "videos_insert_own" on storage.objects');
     expect(sql).toContain('drop policy if exists "videos_update_own" on storage.objects');
