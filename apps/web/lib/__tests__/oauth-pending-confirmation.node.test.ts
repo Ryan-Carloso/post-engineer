@@ -54,7 +54,7 @@ function makeFake() {
       gt: (column: string, value: string) => deleteChain([...filters, (r) => String(r[column]) > value]),
       select: async (columns: string) => {
         const removed: Row[] = [];
-        for (const row of [...rows.values()]) {
+        for (const row of rows.values()) {
           if (matches(row, filters)) {
             rows.delete(row.state_hash);
             removed.push(row);
