@@ -96,6 +96,15 @@ describe('AccountCard', () => {
       expect(screen.getByTestId('youtube-reconnect-button').className).toContain('hover:text-destructive-foreground');
     });
 
+    it('shows a green status dot with the connected label on a healthy card', () => {
+      render(<AccountCard {...baseProps} />);
+      const dot = screen.getByRole('img', { name: 'accounts.connectedAccount' });
+      expect(dot.className).toContain('size-2');
+      expect(dot.className).toContain('shrink-0');
+      expect(dot.className).toContain('rounded-full');
+      expect(dot.className).toContain('bg-emerald-500');
+    });
+
     it('keeps the trash button and no reconnect action on a healthy card', () => {
       render(<AccountCard {...baseProps} showDisconnect onDisconnect={() => {}} />);
       expect(screen.getByTestId('youtube-disconnect-button')).toBeTruthy();
