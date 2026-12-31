@@ -1,4 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('node:dns/promises', () => ({ lookup: vi.fn() }));
+vi.mock('@/lib/ssrf/pinned-request', () => ({ requestPinned: vi.fn() }));
+
+import { lookup } from 'node:dns/promises';
+import { requestPinned } from '@/lib/ssrf/pinned-request';
 import {
   HASHNODE_CONFIRM_IMAGE_UPLOAD_MUTATION,
   HASHNODE_CREATE_IMAGE_UPLOAD_URL_MUTATION,
@@ -26,6 +32,18 @@ import { HASHNODE_CONTENT_MAX_CHARS, HASHNODE_IMAGE_MAX_BYTES, HASHNODE_TITLE_MA
 import { assertHashnodeContent, assertHashnodeTitle, buildHashnodeMarkdown } from '@/lib/hashnode-markdown';
 import { HashnodeError, TimeoutError } from '@/lib/errors';
 import { resolvePublishLinks } from '@/lib/publish-links';
+
+const PUBLIC_ADDRESS = '93.184.216.34';
+
+function resolveUploadHostTo(...addresses: string[]): void {
+  vi.mocked(lookup).mockResolvedValue(addresses.map((address) => ({ address, family: 4 })) as never);
+}
+
+beforeEach(() => {
+  vi.mocked(requestPinned).mockReset();
+  vi.mocked(lookup).mockReset();
+  resolveUploadHostTo(PUBLIC_ADDRESS);
+});
 
 const PAT = 'hn_pat_supersecret_token_123';
 const PUBLICATION_ID = '6612a1b2c3d4e5f60718293a';
@@ -1223,6 +1241,65 @@ describe('Hashnode cover image upload', () => {
     );
     expect(error.code).toBe('redirect_blocked');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  function presigned(url: string): Response {
+    return jsonResponse({ data: { createImageUploadURL: { presignedPut: { url, cdnUrl: 'https://cdn.hashnode.com/preview.png', key: 'uploads/key.png' } } } });
+  }
+
+  it.each([
+    ['a private address', '10.0.0.8'],
+    ['the loopback address', '127.0.0.1'],
+    ['the cloud metadata address', '169.254.169.254'],
+  ])('refuses an upload host that resolves to %s', async (_name, address) => {
+    resolveUploadHostTo(PUBLIC_ADDRESS, address);
+    const fetchMock = fetchMockReturning(presigned('https://s3.example/put?sig=1'));
+    const error = await hashnodeFailure(
+      uploadHashnodeCoverImage({ pat: PAT, bytes: PNG_BYTES, contentType: 'image/png', fetchImpl: fetchMock as never }),
+    );
+    expect(error.code).toBe('redirect_blocked');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries later when the upload host does not resolve', async () => {
+    vi.mocked(lookup).mockRejectedValue(new Error('ENOTFOUND'));
+    const fetchMock = fetchMockReturning(presigned('https://s3.example/put?sig=1'));
+    const error = await hashnodeFailure(
+      uploadHashnodeCoverImage({ pat: PAT, bytes: PNG_BYTES, contentType: 'image/png', fetchImpl: fetchMock as never }),
+    );
+    expect(error.code).toBe('transient');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['https://s3.example:8443/put?sig=1', 'https://user:pass@s3.example/put?sig=1'])(
+    'refuses the upload address %s',
+    async (url) => {
+      const fetchMock = fetchMockReturning(presigned(url));
+      const error = await hashnodeFailure(
+        uploadHashnodeCoverImage({ pat: PAT, bytes: PNG_BYTES, contentType: 'image/png', fetchImpl: fetchMock as never }),
+      );
+      expect(error.code).toBe('redirect_blocked');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('sends the image to the address that was checked, without the token', async () => {
+    const responses = uploadFlowPayloads();
+    const graphql = fetchMockReturning(responses[0]!, responses[2]!);
+    vi.stubGlobal('fetch', graphql);
+    vi.mocked(requestPinned).mockResolvedValue(new Response(null, { status: 200 }));
+    try {
+      const uploaded = await uploadHashnodeCoverImage({ pat: PAT, bytes: PNG_BYTES, contentType: 'image/png' });
+      expect(uploaded.key).toBe('uploads/key.png');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(requestPinned).toHaveBeenCalledTimes(1);
+    const [url, addresses, request] = vi.mocked(requestPinned).mock.calls[0]!;
+    expect(url).toBe('https://s3.example/put?sig=1');
+    expect(addresses).toEqual([PUBLIC_ADDRESS]);
+    expect(request).toMatchObject({ method: 'PUT', headers: { 'Content-Type': 'image/png' } });
+    expect(JSON.stringify(request.headers)).not.toContain(PAT);
   });
 
   it('maps PUT 429 with Retry-After and PUT 5xx', async () => {
