@@ -8,8 +8,11 @@ const RECENT = '2026-12-05T00:00:00.000Z';
 const CUTOFF = '2026-11-27T00:00:00.000Z';
 const REPO = 'Ryan-Carloso/post-engineer';
 
-function branch(name, isProtected = false) {
-  return { name, protected: isProtected };
+function branch(name, isProtected = false, headSha) {
+  if (headSha === undefined) {
+    return { name, protected: isProtected };
+  }
+  return { name, protected: isProtected, headSha };
 }
 
 function pr(overrides = {}) {
@@ -127,9 +130,10 @@ describe('planCleanup stale open pull requests', () => {
 });
 
 describe('planCleanup branch deletion', () => {
-  it('deletes a branch whose PRs are all closed or merged, even when recent', () => {
+  it('deletes a branch whose stale merged pull request head matches the branch head', () => {
     const result = plan({
-      pullRequests: [pr({ state: 'closed', updatedAt: RECENT })],
+      branches: [branch('main'), branch('feat/thing', false, 'abc123')],
+      pullRequests: [pr({ state: 'closed', mergedAt: STALE, closedAt: STALE })],
     });
     assert.deepEqual(deletedNames(result), ['feat/thing']);
     assert.match(result.deleteBranches[0].reason, /closed or merged/);
@@ -192,16 +196,16 @@ describe('planCleanup branch deletion', () => {
 
   it('deletes a pr-assets branch whose PRs are all closed like any other branch', () => {
     const result = plan({
-      branches: [branch('main'), branch('pr-assets-482')],
-      pullRequests: [pr({ state: 'closed', headRef: 'pr-assets-482' })],
+      branches: [branch('main'), branch('pr-assets-482', false, 'abc123')],
+      pullRequests: [pr({ state: 'closed', headRef: 'pr-assets-482', mergedAt: STALE, closedAt: STALE })],
     });
     assert.deepEqual(deletedNames(result), ['pr-assets-482']);
   });
 
   it('deletes a docs branch with a closed PR like any other branch', () => {
     const result = plan({
-      branches: [branch('main'), branch('docs/plain-notes')],
-      pullRequests: [pr({ state: 'closed', headRef: 'docs/plain-notes' })],
+      branches: [branch('main'), branch('docs/plain-notes', false, 'abc123')],
+      pullRequests: [pr({ state: 'closed', headRef: 'docs/plain-notes', mergedAt: STALE, closedAt: STALE })],
     });
     assert.deepEqual(deletedNames(result), ['docs/plain-notes']);
   });
@@ -224,6 +228,82 @@ describe('planCleanup branch deletion', () => {
       lastCommitDates: { 'feat/thing': RECENT },
     });
     assert.deepEqual(result.deleteBranches, []);
+  });
+});
+
+describe('planCleanup closed pull request branches (#1455)', () => {
+  function branchesWithHead(headSha) {
+    return [branch('main'), branch('feat/thing', false, headSha)];
+  }
+
+  it('keeps a branch with newer commits than the closed pull request head', () => {
+    const result = plan({
+      branches: branchesWithHead('newer999'),
+      pullRequests: [pr({ state: 'closed', mergedAt: STALE, closedAt: STALE, authorAssociation: 'MEMBER' })],
+    });
+    assert.deepEqual(result.deleteBranches, []);
+    assert.ok(result.skipped.some((entry) => entry.name === 'feat/thing' && /newer commits/.test(entry.reason)));
+  });
+
+  it('keeps a branch whose pull request closed within ten days, even when merged', () => {
+    for (const closedAt of [RECENT, CUTOFF]) {
+      const result = plan({
+        branches: branchesWithHead('abc123'),
+        pullRequests: [pr({ state: 'closed', mergedAt: closedAt, closedAt, authorAssociation: 'MEMBER' })],
+      });
+      assert.deepEqual(result.deleteBranches, [], closedAt);
+    }
+  });
+
+  it('keeps a closed unmerged branch opened by someone without write access', () => {
+    for (const authorAssociation of ['CONTRIBUTOR', 'NONE', undefined]) {
+      const overrides = authorAssociation === undefined ? {} : { authorAssociation };
+      const result = plan({
+        branches: branchesWithHead('abc123'),
+        pullRequests: [pr({ state: 'closed', closedAt: STALE, ...overrides })],
+      });
+      assert.deepEqual(result.deleteBranches, [], String(authorAssociation));
+    }
+  });
+
+  it('keeps a closed pull request branch when the branch head commit is unavailable', () => {
+    const result = plan({
+      branches: [branch('main'), branch('feat/thing')],
+      pullRequests: [pr({ state: 'closed', mergedAt: STALE, closedAt: STALE, authorAssociation: 'MEMBER' })],
+    });
+    assert.deepEqual(result.deleteBranches, []);
+  });
+
+  it('deletes an old merged branch at the merged head even when opened without write access', () => {
+    const result = plan({
+      branches: branchesWithHead('abc123'),
+      pullRequests: [pr({ state: 'closed', mergedAt: STALE, closedAt: STALE, authorAssociation: 'CONTRIBUTOR' })],
+    });
+    assert.deepEqual(deletedNames(result), ['feat/thing']);
+    assert.match(result.deleteBranches[0].reason, /closed or merged/);
+    assert.equal(result.deleteBranches[0].headSha, 'abc123');
+  });
+
+  it('deletes an old closed unmerged branch opened by someone with write access', () => {
+    for (const authorAssociation of ['OWNER', 'MEMBER', 'COLLABORATOR']) {
+      const result = plan({
+        branches: branchesWithHead('abc123'),
+        pullRequests: [pr({ state: 'closed', closedAt: STALE, authorAssociation })],
+      });
+      assert.deepEqual(deletedNames(result), ['feat/thing'], authorAssociation);
+      assert.equal(result.deleteBranches[0].headSha, 'abc123');
+    }
+  });
+
+  it('deletes a reused branch whose head matches a later stale merged pull request', () => {
+    const result = plan({
+      branches: branchesWithHead('abc123'),
+      pullRequests: [
+        pr({ number: 1, state: 'closed', headSha: 'old111', mergedAt: STALE, closedAt: STALE }),
+        pr({ number: 2, state: 'closed', mergedAt: STALE, closedAt: STALE }),
+      ],
+    });
+    assert.deepEqual(deletedNames(result), ['feat/thing']);
   });
 });
 
@@ -262,6 +342,20 @@ describe('executePlan', () => {
     assert.deepEqual(result.errors, []);
     assert.ok(logs.some((line) => /dry-run/.test(line) && /#1/.test(line)));
     assert.ok(logs.some((line) => /dry-run/.test(line) && /feat\/thing/.test(line)));
+  });
+
+  it('logs the deleted branch head commit', async () => {
+    const planned = plan({
+      branches: [branch('main'), branch('feat/thing', false, 'abc123')],
+      pullRequests: [pr({ state: 'closed', mergedAt: STALE, closedAt: STALE, authorAssociation: 'MEMBER' })],
+    });
+    const dryLogs = [];
+    await executePlan(planned, fakeApi(), { dryRun: true, log: (line) => dryLogs.push(line) });
+    assert.ok(dryLogs.some((line) => /dry-run.*delete branch feat\/thing at abc123/.test(line)));
+    const logs = [];
+    const result = await executePlan(planned, fakeApi(), { log: (line) => logs.push(line) });
+    assert.deepEqual(result.deleted, ['feat/thing']);
+    assert.ok(logs.some((line) => /deleted branch feat\/thing at abc123/.test(line)));
   });
 
   it('comments before closing and deletes the branch after closing', async () => {
@@ -308,10 +402,10 @@ describe('executePlan', () => {
   it('collects other delete errors and keeps going', async () => {
     const api = fakeApi({ deleteStatus: 500, deleteName: 'feat/thing' });
     const planned = plan({
-      branches: [branch('main'), branch('feat/thing'), branch('feat/other')],
+      branches: [branch('main'), branch('feat/thing', false, 'abc123'), branch('feat/other', false, 'abc123')],
       pullRequests: [
-        pr({ number: 1, state: 'closed' }),
-        pr({ number: 2, state: 'closed', headRef: 'feat/other' }),
+        pr({ number: 1, state: 'closed', mergedAt: STALE, closedAt: STALE }),
+        pr({ number: 2, state: 'closed', headRef: 'feat/other', mergedAt: STALE, closedAt: STALE }),
       ],
     });
     const result = await executePlan(planned, api, { log: () => {} });
