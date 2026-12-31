@@ -123,6 +123,36 @@ describe('readLiveCounts', () => {
     );
   });
 
+  it('warns instead of throwing when the media-gone backoff write fails', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new TumblrError('api_error', 'gone', 404));
+    vi.mocked(deps.deferRefresh).mockRejectedValueOnce(new Error('backoff down'));
+    const live = await readLiveCounts(deps, 'user-1', [post('a', 'tumblr', 't:blog')]);
+    expect(live[0]).toMatchObject({ postId: 'a', views: null });
+    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] media-gone backoff write failed', {
+      postId: 'a',
+      provider: 'tumblr',
+      account_id: 't:blog',
+      externalId: 'aext',
+      status: 404,
+      error: 'backoff down',
+    });
+  });
+
+  it('warns with the target identity when resolving the target fails', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.resolveTarget).mockRejectedValueOnce(new BloggerError('transient', 'down', 500));
+    await readLiveCounts(deps, 'user-1', [post('a', 'blogger', 'blog-1')]);
+    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] live count not read', {
+      postId: 'a',
+      provider: 'blogger',
+      account_id: 'blog-1',
+      externalId: 'aext',
+      status: 500,
+      error: 'down',
+    });
+  });
+
   it('warns with the account, external id and status when a live count read fails', async () => {
     const deps = makeDeps();
     vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new BloggerError(

@@ -133,6 +133,52 @@ export async function runWithinBudget<T>(
   return started;
 }
 
+function failureIdentity(target: LiveTarget, resolved: MetricsTarget | null, status: number | undefined) {
+  return {
+    postId: target.postId,
+    provider: target.provider,
+    account_id: resolved === null ? target.accountId : resolved.accountId,
+    externalId: resolved === null ? target.externalId : resolved.externalId,
+    status,
+  };
+}
+
+async function reportRefreshFailure(
+  deps: LiveCountsDeps,
+  userId: string,
+  target: LiveTarget,
+  resolved: MetricsTarget | null,
+  error: unknown,
+): Promise<void> {
+  const { status } = snapshotFailureDetails(error);
+  const identity = failureIdentity(target, resolved, status);
+  const kind = classifySnapshotFailure(error);
+  if (kind === 'insights_unavailable') {
+    deps.logger.info('[metrics-live] live count skipped: insights not available for this post/account', identity);
+    return;
+  }
+  if (kind === 'media_gone') {
+    deps.logger.info('[metrics-live] live count skipped: post no longer exists on the provider', identity);
+    try {
+      await deps.deferRefresh(
+        userId,
+        { ...target, accountId: identity.account_id, externalId: identity.externalId },
+        new Date(deps.now().getTime() + MEDIA_GONE_REFRESH_DEFER_MS),
+      );
+    } catch (deferError) {
+      deps.logger.warn('[metrics-live] media-gone backoff write failed', {
+        ...identity,
+        error: deferError instanceof Error ? deferError.message : String(deferError),
+      });
+    }
+    return;
+  }
+  deps.logger.warn('[metrics-live] live count not read', {
+    ...identity,
+    error: error instanceof Error ? error.message : String(error),
+  });
+}
+
 async function refreshOne(deps: LiveCountsDeps, userId: string, target: LiveTarget): Promise<void> {
   let resolved: MetricsTarget | null = null;
   try {
@@ -141,43 +187,7 @@ async function refreshOne(deps: LiveCountsDeps, userId: string, target: LiveTarg
     const counters = await deps.fetchCounters(userId, resolved);
     await deps.save(userId, { ...target, accountId: resolved.accountId }, counters, deps.now());
   } catch (error) {
-    const accountId = resolved === null ? target.accountId : resolved.accountId;
-    const externalId = resolved === null ? target.externalId : resolved.externalId;
-    const { status } = snapshotFailureDetails(error);
-    const kind = classifySnapshotFailure(error);
-    if (kind === 'insights_unavailable') {
-      deps.logger.info('[metrics-live] live count skipped: insights not available for this post/account', {
-        postId: target.postId,
-        provider: target.provider,
-        account_id: accountId,
-        externalId,
-        status,
-      });
-      return;
-    }
-    if (kind === 'media_gone') {
-      deps.logger.info('[metrics-live] live count skipped: post no longer exists on the provider', {
-        postId: target.postId,
-        provider: target.provider,
-        account_id: accountId,
-        externalId,
-        status,
-      });
-      await deps.deferRefresh(
-        userId,
-        { ...target, accountId, externalId },
-        new Date(deps.now().getTime() + MEDIA_GONE_REFRESH_DEFER_MS),
-      );
-      return;
-    }
-    deps.logger.warn('[metrics-live] live count not read', {
-      postId: target.postId,
-      provider: target.provider,
-      account_id: accountId,
-      externalId,
-      status,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await reportRefreshFailure(deps, userId, target, resolved, error);
   }
 }
 
