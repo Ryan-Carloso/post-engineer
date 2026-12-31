@@ -44,7 +44,7 @@ security definer
 set search_path = public
 as $$
   with counted as materialized (
-    select pl.key, pl.claimed_at
+    select pl.claimed_at
     from public.publish_ledger pl
     where pl.user_id = p_user_id
       and pl.status in ('published', 'in_progress')
@@ -61,7 +61,12 @@ as $$
         and replace(replace(c.key, '_account_ids', ''), 'threespeak', '3speak') = any (s.providers)
     )) as accounts,
     (
-      select count(*) from counted where starts_with(counted.key, 'publish:slot:' || sp.id::text || ':')
+      select count(*)
+      from public.publish_ledger pl
+      where pl.user_id = p_user_id
+        and pl.status in ('published', 'in_progress')
+        and pl.claimed_at >= sp.created_at
+        and starts_with(pl.key, 'publish:slot:' || sp.id::text || ':')
     ) as claimed
     from public.scheduled_posts sp
     join public.schedules s on s.id = sp.schedule_id
@@ -82,13 +87,15 @@ volatile
 security definer
 set search_path = public
 as $$
-  select public.monthly_posts_used(p_user_id, now(), null, (
-    select min(pl.claimed_at)
+  with first_claim as (
+    select min(pl.claimed_at) as claimed_at
     from public.publish_ledger pl
     where pl.user_id = p_user_id
       and pl.status = 'in_progress'
       and starts_with(pl.key, 'publish:' || p_scope_key || ':')
-  ));
+  )
+  select public.monthly_posts_used(p_user_id, coalesce(claimed_at, now()), null, claimed_at)
+  from first_claim;
 $$;
 
 create or replace function public.claim_publish_ledger(
