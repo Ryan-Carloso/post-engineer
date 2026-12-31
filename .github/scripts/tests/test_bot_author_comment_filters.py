@@ -7,7 +7,9 @@ one of those steps posts with ``GH_TOKEN: ${{ github.token }}``, i.e. as
 marker-only lookup would rewrite or delete a comment written by someone
 else who quoted the marker (#1443). If a step ever stops posting with
 ``github.token``, this test fails on purpose so the filter is updated to
-the new poster's login in the same change.
+the new poster's login in the same change. The storybook assertion
+normalizes backslash-escaped quotes first, because that workflow embeds
+its jq program in a double-quoted shell string.
 """
 
 from pathlib import Path
@@ -18,7 +20,6 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 BOT_LOGIN_EXPR = '.user.login == "github-actions[bot]"'
 
-# (workflow file, marker text its comment lookup searches for)
 LOOKUPS = [
     ("api-naming.yml", "<!-- api-naming-lint -->"),
     ("ci.yml", "<!-- ui-coverage-gates -->"),
@@ -49,8 +50,6 @@ def test_comment_lookups_require_the_bot_author():
         lookups = _lookup_steps(workflow, marker)
         assert lookups, f"{workflow}: no --jq comment lookup found for {marker}"
         for step in lookups:
-            # storybook.yml embeds the jq program in a double-quoted shell
-            # string, so its quotes stay backslash-escaped after YAML parsing.
             normalized_run = step["run"].replace('\\"', '"')
             assert BOT_LOGIN_EXPR in normalized_run, (
                 f"{workflow}: comment lookup for {marker} does not require "
