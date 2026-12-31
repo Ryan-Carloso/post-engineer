@@ -3,6 +3,7 @@ import { logger } from '@/lib/logger';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { apiErrorResponse } from '@/lib/api-error';
+import { clearOAuthFlowCookies } from '@/lib/oauth-utils';
 
 async function postHandler() {
   const logId = logger.generateLogId();
@@ -36,10 +37,12 @@ async function postHandler() {
       endpoint: '/api/logout',
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Logout successful. Your session has been ended.',
     });
+    clearOAuthFlowCookies(response);
+    return response;
   } catch (error) {
     return apiErrorResponse(500, 'An unexpected error occurred.', {
       route: 'POST /api/logout',

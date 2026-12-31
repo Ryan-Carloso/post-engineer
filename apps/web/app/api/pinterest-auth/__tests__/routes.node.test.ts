@@ -9,6 +9,13 @@ vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), 
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetched: vi.fn(), reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/oauth-connect', () => ({ resolveOAuthCallbackAuth: vi.fn() }));
 vi.mock('@/lib/social-accounts', () => ({ upsertSocialAccount: vi.fn() }));
+vi.mock('@/lib/oauth/pending-confirmation', () => ({
+  createPendingConfirmationState: vi.fn(() => ({ state: 'pending-state', nonce: 'pending-nonce' })),
+  storePendingConfirmation: vi.fn(async () => undefined),
+  pendingConfirmationRedirect: vi.fn(
+    () => new Response(null, { status: 307, headers: { location: '/accounts/connect/confirm?state=pending-state' } }),
+  ),
+}));
 vi.mock('@/lib/pinterest', () => ({
   buildPinterestAuthorizationUrl: vi.fn(() => 'https://www.pinterest.com/oauth/?x=1'),
   exchangePinterestCodeForToken: vi.fn(),
@@ -31,6 +38,7 @@ import { buildPinterestAuthorizationUrl, exchangePinterestCodeForToken, fetchPin
 import { createOAuthState, resolveOAuthRedirectUri, setOAuthNonceCookie } from '@/lib/oauth-utils';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
+import { pendingConfirmationRedirect, storePendingConfirmation } from '@/lib/oauth/pending-confirmation';
 import { markApiErrorReported } from '@/lib/api-error-reporting';
 
 const START = 'https://app.example/api/pinterest-auth/start';
@@ -149,6 +157,40 @@ describe('GET /api/pinterest-auth/callback', () => {
         tokens: expect.objectContaining({ access_token: 'at-1', refresh_token: 'rt-1' }),
       }),
     );
+  });
+
+  it('defers to owner confirmation and saves nothing when the link was started by an API key (#1453)', async () => {
+    vi.mocked(resolveOAuthCallbackAuth).mockResolvedValue({
+      ok: true,
+      userId: 'user-1',
+      redirectUri: 'https://app.example/cb',
+      viaMcp: true,
+    } as never);
+    const res = await callbackGET(callbackRequest('?code=c&state=s'));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toContain('/accounts/connect/confirm?state=pending-state');
+    expect(storePendingConfirmation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        userId: 'user-1',
+        provider: 'pinterest',
+        state: 'pending-state',
+        accounts: [
+          expect.objectContaining({
+            providerAccountId: 'user-9',
+            accountName: 'maker',
+            tokens: expect.objectContaining({ access_token: 'at-1', refresh_token: 'rt-1' }),
+          }),
+        ],
+      }),
+    );
+    expect(pendingConfirmationRedirect).toHaveBeenCalledWith(
+      'https://app.example/api/pinterest-auth/callback?code=c&state=s',
+      'pinterest',
+      'pending-state',
+      's',
+    );
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
   });
 
   it('returns the error popup when Pinterest reports an error', async () => {

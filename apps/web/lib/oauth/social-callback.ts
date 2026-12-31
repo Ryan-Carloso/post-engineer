@@ -8,7 +8,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 type CallbackProvider = Parameters<typeof resolveOAuthCallbackAuth>[4];
 
 export type SocialCallback =
-  | { ok: true; code: string; userId: string; redirectUri?: string; codeVerifier?: string }
+  | { ok: true; code: string; userId: string; viaMcp: boolean; redirectUri?: string; codeVerifier?: string }
   | { ok: false; error: string };
 
 export async function readSocialCallback(
@@ -29,5 +29,5 @@ export async function readSocialCallback(
     provider
   );
   if (!auth.ok) return { ok: false, error: auth.error };
-  return { ok: true, code, userId: auth.userId, redirectUri: auth.redirectUri, codeVerifier: auth.codeVerifier };
+  return { ok: true, code, userId: auth.userId, viaMcp: auth.viaMcp, redirectUri: auth.redirectUri, codeVerifier: auth.codeVerifier };
 }

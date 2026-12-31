@@ -16,6 +16,7 @@ vi.mock('@/lib/oauth-utils', () => ({
   setOAuthNonceCookie: vi.fn(),
   decodeOAuthState: vi.fn(() => ({ provider: 'linkedin', nonce: 'nonce-1' })),
   verifyOAuthNonce: vi.fn(() => true),
+  clearOAuthFlowCookies: vi.fn(),
   oauthPopupResponse: vi.fn((type: string, data: Record<string, unknown>) =>
     NextResponse.json({ popup: type, ...data })),
 }));
@@ -265,8 +266,9 @@ describe('GET /api/linkedin-auth/callback', () => {
 
   const CONNECT_URL_CALLBACK = 'http://localhost/api/linkedin-auth/callback?code=code-1&state=state-xyz';
 
-  it('MCP flow: the signed-in owner consumes the state and persists with the session client', async () => {
-    const sessionClient = mockSupabase({ user: { id: 'api-key-owner' } });
+  it('MCP flow: the signed-in owner consumes the state and defers to owner confirmation (#1453)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    mockSupabase({ user: { id: 'api-key-owner' } });
     vi.mocked(verifyOAuthNonce).mockReturnValue(false);
     const { store, hash } = connectUrlState('api-key-owner');
     vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null });
@@ -275,17 +277,14 @@ describe('GET /api/linkedin-auth/callback', () => {
     vi.mocked(upsertSocialAccount).mockResolvedValue({ id: 'row-1' } as never);
 
     const res = await callbackGET(new Request(CONNECT_URL_CALLBACK) as never);
-    const body = (await res.json()) as { popup: string };
 
-    expect(body.popup).toBe('linkedin-oauth-success');
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location') ?? '').toContain('/accounts/connect/confirm?state=');
     expect(store.rows.has(hash)).toBe(false);
-    expect(vi.mocked(upsertSocialAccount).mock.calls[0][0]).toBe(sessionClient);
-    expect(vi.mocked(upsertSocialAccount).mock.calls[0][1]).toMatchObject({
-      userId: 'api-key-owner',
-      provider: 'linkedin',
-      providerAccountId: 'member-123',
-    });
-    expect(store.tables).toEqual(['oauth_states']);
+    expect(store.rows.size).toBe(1);
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(store.tables).toEqual(['oauth_states', 'oauth_states']);
+    vi.unstubAllEnvs();
   });
 
   it('MCP flow: another signed-in user cannot complete the owner connect URL', async () => {

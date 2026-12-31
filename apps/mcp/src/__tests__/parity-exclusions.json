@@ -11,6 +11,9 @@
     "DELETE /api/prompts/[slug]": {
       "kind": "web-only"
     },
+    "GET /api/account/connect/confirm": {
+      "kind": "web-session-only"
+    },
     "GET /api/api-keys": {
       "kind": "bearer-rejected"
     },
@@ -205,6 +208,9 @@
     },
     "PUT /api/prompts/[slug]/personas": {
       "kind": "web-only"
+    },
+    "POST /api/account/connect/confirm": {
+      "kind": "web-session-only"
     },
     "POST /api/account/delete": {
       "kind": "web-session-only"

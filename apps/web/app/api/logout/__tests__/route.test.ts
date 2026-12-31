@@ -57,6 +57,25 @@ describe('POST /api/logout — auth required', () => {
     expect(client.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 
+  it('clears the OAuth flow cookies on sign-out so a started connection cannot finish under the next user (#1453)', async () => {
+    const client = {
+      auth: {
+        signOut: vi.fn(async () => ({ error: null })),
+        getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } }, error: null })),
+      },
+    };
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+
+    const response = await POST();
+
+    expect(response.status).toBe(200);
+    const setCookie = response.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain('oauth_state_nonce');
+    expect(setCookie).toContain('fanvue_code_verifier');
+    expect(setCookie).toContain('kick_code_verifier');
+    expect(setCookie).toContain('Max-Age=0');
+  });
+
   it('returns a generic 500 when sign-out fails (no internal details leaked)', async () => {
     const client = {
       auth: {

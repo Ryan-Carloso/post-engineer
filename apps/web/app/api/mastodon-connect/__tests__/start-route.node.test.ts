@@ -213,6 +213,7 @@ describe('POST /api/mastodon-connect/start', () => {
       instance: 'mastodon.example',
       client_id: 'cid-1',
       client_secret: 'client-secret-1',
+      startedVia: 'web',
     });
     expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });

@@ -148,7 +148,7 @@ describe('GET /api/blogger-connect/start', () => {
       auth_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s',
     });
     expect(h.buildBloggerAuthorizationUrl).toHaveBeenCalledWith(expect.any(String), 'https://app.example/api/blogger-connect/callback');
-    expect(setOAuthNonceCookie).toHaveBeenCalledWith(expect.anything(), expect.any(String));
+    expect(setOAuthNonceCookie).toHaveBeenCalledWith(expect.anything(), expect.any(String), 'user-1');
     vi.unstubAllEnvs();
   });
 

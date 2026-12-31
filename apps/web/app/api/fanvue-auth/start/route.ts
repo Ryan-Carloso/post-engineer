@@ -7,12 +7,12 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'fanvue' } as const;
 
 async function getHandler(request: NextRequest) {
-  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri, userId) => {
     const { buildFanvueAuthUrl } = await import('@/lib/fanvue');
     const { state, nonce } = createOAuthState({ provider: 'fanvue', redirectUri });
     const { authUrl, codeVerifier } = buildFanvueAuthUrl(state, redirectUri);
     const json = authorizationUrlResponse(authUrl);
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     setFanvueCodeVerifierCookie(json, codeVerifier);
     return json;
   });

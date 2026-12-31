@@ -28,6 +28,7 @@ vi.mock('@/lib/oauth-utils', () => ({
   decodeOAuthState: vi.fn(),
   verifyOAuthNonce: vi.fn(),
   oauthPopupResponse: vi.fn(() => new Response('popup')),
+  clearOAuthFlowCookies: vi.fn(),
 }));
 const exchangeCodeForLongLivedToken = vi.fn();
 const getProfile = vi.fn();
@@ -259,6 +260,31 @@ describe('/api/instagram-auth/callback', () => {
     );
   });
 
+  it('defers a key-started link to the owner confirmation page and saves nothing yet (#1453)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    sessionMock(true);
+    connectUrlState('user-1');
+    vi.mocked(verifyOAuthNonce).mockReturnValue(false);
+    exchangeCodeForLongLivedToken.mockResolvedValue({
+      accessToken: 'at',
+      expiresIn: 1000,
+      tokenType: 'Bearer',
+    });
+    getProfile.mockResolvedValue({
+      userdId: 'ig-1',
+      username: 'user',
+      name: 'Name',
+      profilePictureUrl: 'https://p.jpg',
+      followersCount: 5,
+      mediaCount: 2,
+    });
+    const res = await GET(makeRequest('?code=c&state=s'));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location') ?? '').toContain('/accounts/connect/confirm?state=');
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
   it('persists the token expiry as now plus expiresIn seconds', async () => {
     const now = 1_700_000_000_000;
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
@@ -314,8 +340,9 @@ describe('/api/instagram-auth/callback', () => {
     );
   });
 
-  it('MCP flow: the signed-in owner consumes the state and persists with the session client', async () => {
-    const sessionClient = sessionAs('api-key-owner');
+  it('MCP flow: the signed-in owner consumes the state and defers to owner confirmation (#1453)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    sessionAs('api-key-owner');
     vi.mocked(verifyOAuthNonce).mockReturnValue(false);
     const { store, hash } = connectUrlState('api-key-owner');
     exchangeCodeForLongLivedToken.mockResolvedValue({
@@ -333,17 +360,13 @@ describe('/api/instagram-auth/callback', () => {
     });
     vi.mocked(upsertSocialAccount).mockResolvedValue({} as never);
     const res = await GET(makeRequest('?code=c&state=s'));
-    expect(await res.text()).toBe('popup');
-    expect(oauthPopupResponse).toHaveBeenCalledWith(
-      'instagram-oauth-success',
-      expect.objectContaining({ account: expect.objectContaining({ igUserId: 'ig-1' }) }),
-    );
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location') ?? '').toContain('/accounts/connect/confirm?state=');
     expect(store.rows.has(hash)).toBe(false);
-    expect(upsertSocialAccount).toHaveBeenCalledWith(
-      sessionClient,
-      expect.objectContaining({ userId: 'api-key-owner', provider: 'instagram' }),
-    );
-    expect(store.tables).toEqual(['oauth_states']);
+    expect(store.rows.size).toBe(1);
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(store.tables).toEqual(['oauth_states', 'oauth_states']);
+    vi.unstubAllEnvs();
   });
 
   it('MCP flow: another signed-in user cannot complete the owner connect URL', async () => {

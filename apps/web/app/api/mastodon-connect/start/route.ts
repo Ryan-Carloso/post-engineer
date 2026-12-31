@@ -160,6 +160,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         instance: app.instance,
         client_id: app.clientId,
         client_secret: app.clientSecret,
+        startedVia: auth.isApiKey === true || auth.isOAuth === true ? 'link' : 'web',
       },
     });
     const authUrl = buildMastodonAuthorizeUrl(app.instance, app.clientId, redirectUri, state);

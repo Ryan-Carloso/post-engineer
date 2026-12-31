@@ -7,7 +7,10 @@ vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() })
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({ __mock: 'service' })) }));
 vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetched: vi.fn(), reportProfileFetchFailed: vi.fn() }));
-vi.mock('@/lib/oauth-connect', () => ({ resolveOAuthCallbackAuth: vi.fn() }));
+vi.mock('@/lib/oauth-connect', () => ({
+  resolveOAuthCallbackAuth: vi.fn(),
+  hashOAuthState: vi.fn((state: string) => `hash:${state}`),
+}));
 vi.mock('@/lib/social-accounts', () => ({ upsertSocialAccount: vi.fn() }));
 vi.mock('@/lib/facebook', () => ({
   buildFacebookAuthorizationUrl: vi.fn(() => 'https://www.facebook.com/v23.0/dialog/oauth?x=1'),
@@ -19,12 +22,14 @@ vi.mock('@/lib/oauth-utils', () => ({
   oauthRedirectEnvName: vi.fn(() => 'REDIRECT_URI'),
   resolveOAuthRedirectUri: vi.fn(() => 'https://app.example/cb'),
   setOAuthNonceCookie: vi.fn(),
+  clearOAuthFlowCookies: vi.fn(),
   oauthPopupResponse: vi.fn((type: string, data: unknown) => Response.json({ type, data })),
 }));
 
 import { GET as startGET } from '@/app/api/facebook-auth/start/route';
 import { GET as callbackGET } from '@/app/api/facebook-auth/callback/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { resolveOAuthCallbackAuth } from '@/lib/oauth-connect';
 import { upsertSocialAccount } from '@/lib/social-accounts';
 import { buildFacebookAuthorizationUrl, exchangeFacebookCodeForToken, fetchFacebookPages } from '@/lib/facebook';
@@ -71,7 +76,7 @@ describe('GET /api/facebook-auth/start', () => {
     expect(resolveOAuthRedirectUri).toHaveBeenCalledWith(expect.anything(), 'FACEBOOK_REDIRECT_URI_LOCAL', 'FACEBOOK_REDIRECT_URI');
     expect(createOAuthState).toHaveBeenCalledWith({ provider: 'facebook', redirectUri: 'https://app.example/cb' });
     expect(buildFacebookAuthorizationUrl).toHaveBeenCalledWith('s', 'https://app.example/cb');
-    expect(setOAuthNonceCookie).toHaveBeenCalledWith(expect.anything(), 'n');
+    expect(setOAuthNonceCookie).toHaveBeenCalledWith(expect.anything(), 'n', 'user-1');
   });
 
   it('returns the rate limiter response before any other work', async () => {
@@ -154,6 +159,23 @@ describe('GET /api/facebook-auth/callback', () => {
     const serialized = JSON.stringify(body);
     expect(serialized).not.toContain('user-long-tok');
     expect(serialized).not.toContain('ptok-');
+  });
+
+  it('defers a key-started link to the owner confirmation page and saves no Page yet (#1453)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: () => ({ insert: vi.fn(async () => ({ error: null })) }),
+    } as never);
+    vi.mocked(resolveOAuthCallbackAuth).mockResolvedValue({ ok: true, userId: 'user-1', viaMcp: true, redirectUri: 'https://app.example/cb' });
+    vi.mocked(exchangeFacebookCodeForToken).mockResolvedValue({ accessToken: 'user-long-tok', expiresInSeconds: 5184000 });
+    vi.mocked(fetchFacebookPages).mockResolvedValue(PAGES);
+
+    const response = await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location') ?? '').toContain('/accounts/connect/confirm?state=');
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 
   it('stores a null expiry and no expiry_date when the user token never expires', async () => {

@@ -12,6 +12,7 @@ vi.mock('@/lib/oauth/session-user', () => ({
 }));
 vi.mock('@/lib/oauth-connect', () => ({
   consumeOAuthState: vi.fn(),
+  hashOAuthState: vi.fn((state: string) => `hash:${state}`),
 }));
 vi.mock('@/lib/account-profile-telemetry', () => ({
   reportProfileFetched: vi.fn(),
@@ -67,6 +68,7 @@ const STORED: StoredOAuthState = {
     instance: 'mastodon.example',
     client_id: 'cid-1',
     client_secret: CLIENT_SECRET,
+    startedVia: 'web',
   },
 };
 
@@ -181,14 +183,32 @@ describe('GET /api/mastodon-connect/callback — success', () => {
     expect(rawResponse).not.toContain('access-token-1');
   });
 
+  it('defers to the owner confirmation page and saves nothing when the link was started by a key or app (#1453)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: () => ({ insert: vi.fn(async () => ({ error: null })) }),
+    } as never);
+    vi.mocked(consumeOAuthState).mockResolvedValueOnce({
+      ...STORED,
+      context: { instance: 'mastodon.example', client_id: 'cid-1', client_secret: CLIENT_SECRET, startedVia: 'link' },
+    });
+    const response = await GET(callbackRequest('state=state-1&code=code-1'));
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location') ?? '').toContain('/accounts/connect/confirm?state=');
+    expect(exchangeMastodonCode).toHaveBeenCalled();
+    expect(verifyMastodonCredentials).toHaveBeenCalled();
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
   it('keeps accounts with the same Mastodon account id on different instances distinct', async () => {
     const storedA: StoredOAuthState = {
       ...STORED,
-      context: { instance: 'a.example', client_id: 'cid-a', client_secret: 'sec-a' },
+      context: { instance: 'a.example', client_id: 'cid-a', client_secret: 'sec-a', startedVia: 'web' },
     };
     const storedB: StoredOAuthState = {
       ...STORED,
-      context: { instance: 'b.example', client_id: 'cid-b', client_secret: 'sec-b' },
+      context: { instance: 'b.example', client_id: 'cid-b', client_secret: 'sec-b', startedVia: 'web' },
     };
     vi.mocked(consumeOAuthState).mockImplementation(async (_supabase, state) => {
       if (state === 'state-a') return storedA;
