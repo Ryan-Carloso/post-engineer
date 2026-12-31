@@ -266,6 +266,7 @@ jobs:
     if: ${{ !cancelled() && github.repository == 'Ryan-Carloso/post-engineer' && github.ref == 'refs/heads/main' && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && needs.build.result == 'success' && (needs.publish.result == 'success' || (needs.publish.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.republish_registry)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: mcp-release
     permissions:
       contents: read
       id-token: write
