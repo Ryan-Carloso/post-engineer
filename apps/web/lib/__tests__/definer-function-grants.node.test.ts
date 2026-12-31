@@ -14,6 +14,8 @@ const DEFINER_TRIGGER_FUNCTIONS = new Set([
   'user_prompts_record_version',
 ]);
 
+const POLICY_HELPER_FUNCTIONS = new Set(['has_active_auth_session']);
+
 const SCHEDULER_LEASE_FUNCTIONS = new Set([
   'try_acquire_scheduler_lease',
   'get_scheduler_last_success',
@@ -150,6 +152,7 @@ describe('definer-function-grants', () => {
         'find_user_captions_due',
         'find_user_post_metrics_due',
         'get_metrics_coverage',
+        'has_active_auth_session',
         'hit_rate_limit',
         'list_owner_alert_suppressed',
         'mark_publish_unknown',
@@ -181,7 +184,9 @@ describe('definer-function-grants', () => {
   it('revokes every non-trigger definer function from anon and authenticated', () => {
     const chain = chainText();
     const { definers, finalCreateIndex, recreated } = finalSchema();
-    const restricted = new Set([...definers, ...SCHEDULER_LEASE_FUNCTIONS]);
+    const restricted = new Set(
+      [...definers, ...SCHEDULER_LEASE_FUNCTIONS].filter((name) => !POLICY_HELPER_FUNCTIONS.has(name)),
+    );
     for (const name of restricted) {
       const scope = recreated.has(name) ? chain.slice(finalCreateIndex.get(name) ?? 0) : chain;
       expect(hasRevoke(scope, name, 'anon'), `${name} must revoke EXECUTE from anon`).toBe(true);
@@ -194,6 +199,28 @@ describe('definer-function-grants', () => {
         `${name} must grant EXECUTE to service_role`,
       ).toBe(true);
     }
+  });
+
+  it('keeps the session policy helper callable by authenticated only, with an empty search_path', () => {
+    const chain = chainText();
+    for (const name of POLICY_HELPER_FUNCTIONS) {
+      expect(hasRevoke(chain, name, 'anon'), `${name} must revoke EXECUTE from anon`).toBe(true);
+      expect(
+        new RegExp(`revoke\\s+execute\\s+on\\s+function\\s+public\\.${name}\\b[^;]*from\\s+public\\b`, 'i').test(chain),
+        `${name} must revoke EXECUTE from PUBLIC`,
+      ).toBe(true);
+      expect(
+        new RegExp(`grant\\s+execute\\s+on\\s+function\\s+public\\.${name}\\b[^;]*to\\s+authenticated\\b`, 'i').test(
+          chain,
+        ),
+        `${name} must grant EXECUTE to authenticated so row policies can call it`,
+      ).toBe(true);
+    }
+    const helperSql = readFileSync(join(MIGRATIONS_DIR, '183_signed-out-session-rls.sql'), 'utf8');
+    const definition = helperSql.match(
+      /create\s+(?:or\s+replace\s+)?function\s+public\.has_active_auth_session[\s\S]*?as\s+\$\$/i,
+    );
+    expect(definition?.[0]).toContain("set search_path = ''");
   });
 
   it('pins search_path on the slot-delete guard so a definer body cannot be hijacked', () => {

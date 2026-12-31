@@ -71,6 +71,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "personas_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -287,6 +292,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "schedules_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -429,6 +439,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "experiments_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -805,6 +820,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "post_metrics_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -1090,6 +1110,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "post_captions_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -1232,6 +1257,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = id)",
                     "withCheck": null
+                },
+                "user_profiles_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -1349,6 +1379,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "video_scripts_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -1434,6 +1469,11 @@
                     "cmd": "r",
                     "qual": "(user_id = auth.uid())",
                     "withCheck": null
+                },
+                "video_uploads_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -1583,6 +1623,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "attention_mutes_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -1935,6 +1980,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "scheduled_posts_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -2049,6 +2099,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "social_accounts_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -2625,6 +2680,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "post_metrics_daily_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -2761,6 +2821,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "post_metrics_latest_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -2808,6 +2873,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "post_thumbnail_tags_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -3016,6 +3086,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "post_comment_notices_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -3209,6 +3284,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "experiment_assignments_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -3290,6 +3370,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "persona_bible_versions_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -3379,6 +3464,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "post_metrics_snapshots_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -3468,6 +3558,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "persona_bible_proposals_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -3577,6 +3672,11 @@
                     "cmd": "*",
                     "qual": "(EXISTS ( SELECT 1\n   FROM personas p\n  WHERE ((p.id = persona_default_accounts.persona_id) AND (p.user_id = auth.uid()))))",
                     "withCheck": "(EXISTS ( SELECT 1\n   FROM personas p\n  WHERE ((p.id = persona_default_accounts.persona_id) AND (p.user_id = auth.uid()))))"
+                },
+                "persona_default_accounts_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
@@ -3645,6 +3745,11 @@
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
                     "withCheck": null
+                },
+                "slot_attention_dismissals_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
                 }
             },
             "constraints": {
