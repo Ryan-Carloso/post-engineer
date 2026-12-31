@@ -96,7 +96,7 @@ export async function claimAsapLedger(
       );
     }
   } catch (error) {
-    await releaseAsapLedger(ledger, error);
+    await claims.release();
     throw error;
   }
   return ledger;

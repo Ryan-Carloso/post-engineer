@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SocialProvider } from '@/lib/providers/registry';
 import {
   parseLedgerClaim,
+  recordPublishAttempt,
   publishLedgerClaimLeaseSeconds,
   publishLedgerKey,
   type PublishLedgerClaim,
@@ -14,7 +15,11 @@ export interface DirectPublishAccount {
 }
 
 export type DirectPublishClaims =
-  | { outcome: 'claimed'; claimOf: (account: DirectPublishAccount) => PublishLedgerClaim }
+  | {
+    outcome: 'claimed';
+    claimOf: (account: DirectPublishAccount) => PublishLedgerClaim;
+    release: () => Promise<void>;
+  }
   | { outcome: 'monthly_limit_reached'; limit: number; published: number };
 
 interface DirectClaimAnswer {
@@ -55,11 +60,26 @@ export async function claimDirectPublish(
   if (answer?.outcome !== 'claimed' || !Array.isArray(results) || results.length !== requested.length) {
     throw new Error('claim_direct_publish returned a malformed answer');
   }
-  const claims = new Map(
-    requested.map((item, index) => [item.key, parseLedgerClaim(results[index], item.token, item.account_id)]),
-  );
+  const release = async (): Promise<void> => {
+    const held = requested.filter((_, index) => (results[index] as DirectClaimAnswer | null)?.outcome === 'claimed');
+    await Promise.all(held.map((item) => recordPublishAttempt(supabase, {
+      scopeKey,
+      provider: item.provider,
+      accountId: item.account_id,
+      claimToken: item.token,
+      accountResult: { accountId: item.account_id, success: false, error: 'claim phase failed', errorCode: 'transient' },
+    })));
+  };
+  const claims = new Map<string, PublishLedgerClaim>();
+  try {
+    requested.forEach((item, index) => claims.set(item.key, parseLedgerClaim(results[index], item.token, item.account_id)));
+  } catch (parseError) {
+    await release();
+    throw parseError;
+  }
   return {
     outcome: 'claimed',
+    release,
     claimOf: ({ provider, accountId }) => {
       const claim = claims.get(publishLedgerKey(scopeKey, provider, accountId));
       if (claim === undefined) throw new Error('claim_direct_publish returned no claim for an account');
