@@ -85,6 +85,7 @@ describe('persona name length — edit', () => {
       aiLabel: 'true',
     }));
     expect(accepted.ok).toBe(true);
+    if (accepted.ok) expect(accepted.value.name).toBe(nameOfLength(PERSONA_NAME_MAX_LENGTH));
 
     expect(await parsePatchBody(patchRequest({
       name: `  ${nameOfLength(PERSONA_NAME_MAX_LENGTH + 1)}  `,

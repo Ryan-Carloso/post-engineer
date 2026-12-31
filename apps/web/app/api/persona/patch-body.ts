@@ -26,7 +26,7 @@ export async function parsePatchBody(request: Request): Promise<ParsePatchResult
   if (typeof rawName === 'string' && rawName.trim().length > PERSONA_NAME_MAX_LENGTH) {
     return { ok: false, error: PERSONA_NAME_MAX_LENGTH_MESSAGE, field: 'name' };
   }
-  const name = typeof rawName === 'string' && rawName.trim().length > 0 ? rawName : null;
+  const name = typeof rawName === 'string' && rawName.trim().length > 0 ? rawName.trim() : null;
 
   const photo = readPhotoUploadField(formData);
   if (!photo.ok) return { ok: false, error: photo.error };
