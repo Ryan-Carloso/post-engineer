@@ -237,6 +237,9 @@ export default function AccountCard({
     secondary = <p ref={secondaryRef} data-ui-diff-mask="" className="mt-1 truncate text-xs text-muted-text">{secondaryLabel}</p>;
   }
 
+  const dotClass = error ? 'bg-destructive-solid' : 'bg-emerald-500';
+  const dotLabel = error ? t('accounts.tokenInvalid') : t('accounts.connectedAccount');
+
   const body = (
     <div className="flex items-center gap-3">
       {thumbnail && !thumbnailFailed ? (
@@ -262,7 +265,7 @@ export default function AccountCard({
       )}
       <div className="min-w-0 flex-1 leading-tight">
         <div className="flex items-center gap-2">
-          <span role="img" className={cn('size-2 shrink-0 rounded-full', error ? 'bg-destructive-solid' : 'bg-emerald-500')} aria-label={error ? t('accounts.tokenInvalid') : t('accounts.connectedAccount')} />
+          <span role="img" className={cn('size-2 shrink-0 rounded-full', dotClass)} aria-label={dotLabel} />
           <AccountLabel label={shownLabel} fullName={fullName} labelRef={labelRef} />
         </div>
         {secondary}
