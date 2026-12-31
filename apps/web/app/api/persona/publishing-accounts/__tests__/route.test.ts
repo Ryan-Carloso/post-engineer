@@ -23,6 +23,7 @@ vi.mock('@/lib/logger', () => ({
 
 import { PUT } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { setPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
@@ -44,6 +45,18 @@ beforeEach(() => {
 });
 
 describe('PUT /api/persona/publishing-accounts', () => {
+  it('writes with the service client and the id of the signed-in user', async () => {
+    const service = { name: 'service' };
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(service as never);
+    const accounts = { youtube: ['acc-1'] };
+
+    expect((await PUT(putRequest({ accounts }))).status).toBe(200);
+
+    expect(vi.mocked(setPersonaDefaultAccounts)).toHaveBeenCalledWith({
+      supabase: service, userId: 'user-1', personaId: PERSONA_ID, accounts,
+    });
+  });
+
   it('answers 400 VALIDATION_FAILED when accounts is missing', async () => {
     const response = await PUT(putRequest({}));
     expect(response.status).toBe(400);

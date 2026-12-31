@@ -1570,16 +1570,6 @@
                 }
             ],
             "policies": {
-                "attention_mutes_delete_own": {
-                    "cmd": "d",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": null
-                },
-                "attention_mutes_insert_own": {
-                    "cmd": "a",
-                    "qual": null,
-                    "withCheck": "(auth.uid() = user_id)"
-                },
                 "attention_mutes_select_own": {
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
@@ -3608,10 +3598,10 @@
                 }
             ],
             "policies": {
-                "persona_default_accounts_owner_all": {
-                    "cmd": "*",
+                "persona_default_accounts_select_own": {
+                    "cmd": "r",
                     "qual": "(EXISTS ( SELECT 1\n   FROM personas p\n  WHERE ((p.id = persona_default_accounts.persona_id) AND (p.user_id = auth.uid()))))",
-                    "withCheck": "(EXISTS ( SELECT 1\n   FROM personas p\n  WHERE ((p.id = persona_default_accounts.persona_id) AND (p.user_id = auth.uid()))))"
+                    "withCheck": null
                 }
             },
             "constraints": {
@@ -3666,16 +3656,6 @@
                 }
             ],
             "policies": {
-                "slot_attention_dismissals_delete_own": {
-                    "cmd": "d",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": null
-                },
-                "slot_attention_dismissals_insert_own": {
-                    "cmd": "a",
-                    "qual": null,
-                    "withCheck": "(auth.uid() = user_id)"
-                },
                 "slot_attention_dismissals_select_own": {
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",

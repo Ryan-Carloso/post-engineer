@@ -7,8 +7,8 @@ vi.mock('@/lib/request-auth', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(() => 'log-id'), warn: vi.fn(() => 'log-id'), info: vi.fn(() => 'log-id') },
 }));
-vi.mock('@/lib/supabase/server', () => ({
-  createSupabaseServerClient: vi.fn(),
+vi.mock('@/lib/supabase/service', () => ({
+  createSupabaseServiceClient: vi.fn(),
 }));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
@@ -19,7 +19,7 @@ import { POST } from '../route';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { requireWebSession } from '@/lib/request-auth';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -37,6 +37,7 @@ interface MockState {
   upsertError: { message: string } | null;
   upsertCalls: Array<{ rows: unknown; options: Record<string, unknown> }>;
   ownershipQueries: number;
+  ownerFilters: Array<[string, unknown]>;
 }
 
 function mockClient(state: MockState) {
@@ -48,7 +49,10 @@ function mockClient(state: MockState) {
         Object.assign(chain, {
           select: vi.fn(() => chain),
           in: vi.fn(() => chain),
-          eq: vi.fn(() => chain),
+          eq: vi.fn((column: string, value: unknown) => {
+            state.ownerFilters.push([column, value]);
+            return chain;
+          }),
           then: (resolve: (value: unknown) => void) => {
             resolve({
               data: state.slotError === null ? state.ownedIds.map((id) => ({ id })) : null,
@@ -95,8 +99,8 @@ describe('POST /api/schedule/attention/dismiss-batch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(applyRateLimit).mockResolvedValue(null);
-    state = { ownedIds: [SLOT_ID, SLOT_ID_2], slotError: null, upsertError: null, upsertCalls: [], ownershipQueries: 0 };
-    vi.mocked(createSupabaseServerClient).mockResolvedValue(mockClient(state) as never);
+    state = { ownedIds: [SLOT_ID, SLOT_ID_2], slotError: null, upsertError: null, upsertCalls: [], ownershipQueries: 0, ownerFilters: [] };
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(mockClient(state) as never);
     mockSession({});
   });
 
@@ -107,6 +111,7 @@ describe('POST /api/schedule/attention/dismiss-batch', () => {
     expect(applyRateLimit).toHaveBeenCalledWith(expect.anything(), RATE_LIMITS.attentionDismissBatch, USER_ID);
     expect(RATE_LIMITS.attentionDismissBatch.name).toBe('attention-dismiss-batch');
     expect(state.ownershipQueries).toBe(1);
+    expect(state.ownerFilters).toEqual([['user_id', USER_ID]]);
     expect(state.upsertCalls).toEqual([
       {
         rows: [
