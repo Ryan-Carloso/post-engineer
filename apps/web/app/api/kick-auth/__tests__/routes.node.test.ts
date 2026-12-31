@@ -78,7 +78,7 @@ describe('GET /api/kick-auth/start', () => {
     expect(buildKickAuthUrl).toHaveBeenCalledWith('s', 'https://app.example/cb');
     expect(createOAuthState).toHaveBeenCalledWith({ provider: 'kick', redirectUri: 'https://app.example/cb' });
     expect(setKickCodeVerifierCookie).toHaveBeenCalledWith(expect.anything(), 'verifier-1');
-    expect(setOAuthNonceCookie).toHaveBeenCalledWith(expect.anything(), 'n');
+    expect(setOAuthNonceCookie).toHaveBeenCalledWith(expect.anything(), 'n', 'user-1');
   });
 
   it('returns 401 without a session', async () => {

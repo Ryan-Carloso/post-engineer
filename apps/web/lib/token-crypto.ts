@@ -101,6 +101,14 @@ export function decryptTokens(encrypted: string): EncryptedTokenPayload {
   }
 }
 
+export function signOAuthNonceBinding(userId: string, nonce: string): string {
+  const derived = crypto
+    .createHmac('sha256', getEncryptionKey())
+    .update('oauth-nonce-cookie:v1')
+    .digest();
+  return crypto.createHmac('sha256', derived).update(`${userId}.${nonce}`).digest('base64url');
+}
+
 export function encryptJson(payload: Record<string, unknown>): string {
   return encryptPlaintext(JSON.stringify(payload));
 }

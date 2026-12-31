@@ -377,6 +377,8 @@ describe('MCP Tool Handlers', () => {
     expect(text).toMatch(/authorize/i);
     expect(text).toMatch(/signed in to Post Engineer/i);
     expect(text).toContain('accounts (action: list)');
+    expect(text).not.toContain('connected automatically');
+    expect(text).toMatch(/confirm/i);
   });
 
   it('handleConnectAccount returns the OAuth authorization URL for fanvue', async () => {

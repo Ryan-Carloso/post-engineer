@@ -7,11 +7,11 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'tumblr' } as const;
 
 async function getHandler(request: NextRequest) {
-  return startSocialOAuth(request, RATE_LIMITS.tumblrOAuthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.tumblrOAuthStart, APP, async (redirectUri, userId) => {
     const { buildTumblrAuthorizationUrl } = await import('@/lib/tumblr');
     const { state, nonce } = createOAuthState({ provider: 'tumblr', redirectUri });
     const json = authorizationUrlResponse(buildTumblrAuthorizationUrl(state, redirectUri));
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     return json;
   });
 }

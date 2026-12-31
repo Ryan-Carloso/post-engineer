@@ -7,6 +7,38 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import {
+  createPendingConfirmationState,
+  pendingConfirmationRedirect,
+  storePendingConfirmation,
+  type PendingConfirmationAccount,
+} from '@/lib/oauth/pending-confirmation';
+
+async function saveLinkedInAccounts(input: {
+  requestUrl: string;
+  state: string | null;
+  userId: string;
+  viaMcp: boolean;
+  accounts: PendingConfirmationAccount[];
+  successAccount: Record<string, unknown>;
+}): Promise<Response> {
+  if (input.viaMcp) {
+    const pending = createPendingConfirmationState();
+    await storePendingConfirmation(createSupabaseServiceClient(), {
+      userId: input.userId,
+      provider: 'linkedin',
+      state: pending.state,
+      accounts: input.accounts,
+    });
+    return pendingConfirmationRedirect(input.requestUrl, 'linkedin', pending.state, input.state);
+  }
+  const supabase = await createSupabaseServerClient();
+  const { upsertSocialAccount } = await import('@/lib/social-accounts');
+  for (const account of input.accounts) {
+    await upsertSocialAccount(supabase, { userId: input.userId, provider: 'linkedin', ...account });
+  }
+  return oauthPopupResponse('linkedin-oauth-success', { account: input.successAccount });
+}
 
 async function getHandler(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -87,33 +119,28 @@ async function getHandler(request: NextRequest) {
   const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
 
   try {
-    const supabase = await createSupabaseServerClient();
-    const { upsertSocialAccount } = await import('@/lib/social-accounts');
-
-    await upsertSocialAccount(supabase, {
-      userId,
-      provider: 'linkedin',
-      providerAccountId: memberId,
-      accountName: memberName,
-      accountMetadata: {
-        kind: 'member',
-        name: memberName,
-        picture: memberPicture,
-        profileSyncedAt: new Date().toISOString(),
+    const accounts: PendingConfirmationAccount[] = [
+      {
+        providerAccountId: memberId,
+        accountName: memberName,
+        accountMetadata: {
+          kind: 'member',
+          name: memberName,
+          picture: memberPicture,
+          profileSyncedAt: new Date().toISOString(),
+        },
+        tokens: {
+          access_token: accessToken,
+          token_type: 'bearer',
+          expiry_date: tokenExpiresAt.getTime(),
+          member_urn: `urn:li:person:${memberId}`,
+        },
+        tokenExpiresAt,
       },
-      tokens: {
-        access_token: accessToken,
-        token_type: 'bearer',
-        expiry_date: tokenExpiresAt.getTime(),
-        member_urn: `urn:li:person:${memberId}`,
-      },
-      tokenExpiresAt,
-    });
+    ];
 
     for (const organization of organizations) {
-      await upsertSocialAccount(supabase, {
-        userId,
-        provider: 'linkedin',
+      accounts.push({
         providerAccountId: organization.id,
         accountName: organization.name,
         accountMetadata: { kind: 'organization', name: organization.name },
@@ -126,6 +153,22 @@ async function getHandler(request: NextRequest) {
         tokenExpiresAt,
       });
     }
+
+    return await saveLinkedInAccounts({
+      requestUrl: request.url,
+      state,
+      userId,
+      viaMcp: callbackAuth.viaMcp,
+      accounts,
+      successAccount: {
+        memberId,
+        memberName,
+        organizations,
+        provider: 'linkedin',
+        connectedAt: Date.now(),
+        lastUsed: Date.now(),
+      },
+    });
   } catch (dbErr) {
     const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
     logger.error('[linkedin-auth/callback] account save failed', dbErr);
@@ -134,17 +177,6 @@ async function getHandler(request: NextRequest) {
       error: `Failed to save account to database: ${msg}`,
     });
   }
-
-  return oauthPopupResponse('linkedin-oauth-success', {
-    account: {
-      memberId,
-      memberName,
-      organizations,
-      provider: 'linkedin',
-      connectedAt: Date.now(),
-      lastUsed: Date.now(),
-    },
-  });
 }
 
 export const GET = withApiErrorReporting('GET /api/linkedin-auth/callback', getHandler);

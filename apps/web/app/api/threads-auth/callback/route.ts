@@ -6,6 +6,12 @@ import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { isMetaAppReviewPending, metaAppReviewPendingMessage } from '@/lib/account-break';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import {
+  createPendingConfirmationState,
+  pendingConfirmationRedirect,
+  storePendingConfirmation,
+} from '@/lib/oauth/pending-confirmation';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'threads', 'Threads authorization was not completed.');
@@ -27,9 +33,7 @@ async function getHandler(request: NextRequest) {
     const supabase = await createSupabaseServerClient();
     const { upsertSocialAccount } = await import('@/lib/social-accounts');
 
-    await upsertSocialAccount(supabase, {
-      userId: callbackAuth.userId,
-      provider: 'threads',
+    const account = {
       providerAccountId: profile.id,
       accountName: profile.username,
       accountMetadata: {
@@ -42,7 +46,25 @@ async function getHandler(request: NextRequest) {
         expiry_date: tokenExpiresAt.getTime(),
       },
       tokenExpiresAt,
-    });
+    };
+
+    if (callbackAuth.viaMcp) {
+      const pending = createPendingConfirmationState();
+      await storePendingConfirmation(createSupabaseServiceClient(), {
+        userId: callbackAuth.userId,
+        provider: 'threads',
+        state: pending.state,
+        accounts: [account],
+      });
+      return pendingConfirmationRedirect(
+        request.url,
+        'threads',
+        pending.state,
+        new URL(request.url).searchParams.get('state'),
+      );
+    }
+
+    await upsertSocialAccount(supabase, { userId: callbackAuth.userId, provider: 'threads', ...account });
 
     return oauthPopupResponse('threads-oauth-success', {
       account: {

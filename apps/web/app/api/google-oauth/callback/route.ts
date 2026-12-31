@@ -24,6 +24,11 @@ import {
   youtubeScopeNotGrantedError,
 } from '@/lib/youtube-connect-scope';
 import { AccountNotFoundError } from '@/lib/errors';
+import {
+  createPendingConfirmationState,
+  pendingConfirmationRedirect,
+  storePendingConfirmation,
+} from '@/lib/oauth/pending-confirmation';
 
 interface GoogleTokens {
   access_token?: string | null;
@@ -160,9 +165,7 @@ async function getHandler(request: NextRequest) {
 
     const supabase = await createSupabaseServerClient();
 
-    await upsertSocialAccount(supabase, {
-      userId,
-      provider: 'youtube',
+    const account = {
       providerAccountId: channelId,
       accountName: channelName,
       accountMetadata: {
@@ -173,7 +176,20 @@ async function getHandler(request: NextRequest) {
       },
       tokens: resolvedTokens.socialToken,
       tokenExpiresAt: resolvedTokens.tokenExpiresAt,
-    });
+    };
+
+    if (callbackAuth.viaMcp) {
+      const pending = createPendingConfirmationState();
+      await storePendingConfirmation(createSupabaseServiceClient(), {
+        userId,
+        provider: 'youtube',
+        state: pending.state,
+        accounts: [account],
+      });
+      return pendingConfirmationRedirect(request.url, 'youtube', pending.state, state);
+    }
+
+    await upsertSocialAccount(supabase, { userId, provider: 'youtube', ...account });
 
     await touchSocialAccount(supabase, userId, 'youtube', channelId);
 

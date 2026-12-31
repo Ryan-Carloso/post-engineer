@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import type { OAuthProvider } from '@/lib/providers/registry';
 import { isOAuthProvider } from '@/lib/providers/registry';
 import { secretsMatch } from '@/lib/secrets';
+import { signOAuthNonceBinding } from '@/lib/token-crypto';
 
 const OAUTH_NONCE_COOKIE = 'oauth_state_nonce';
 
@@ -33,10 +34,10 @@ export function createOAuthState(
   return { state, nonce };
 }
 
-export function setOAuthNonceCookie(response: NextResponse, nonce: string): void {
+export function setOAuthNonceCookie(response: NextResponse, nonce: string, userId: string): void {
   response.cookies.set({
     name: OAUTH_NONCE_COOKIE,
-    value: nonce,
+    value: `${userId}.${nonce}.${signOAuthNonceBinding(userId, nonce)}`,
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -111,14 +112,37 @@ export function clearOAuthNonceCookie(response: NextResponse): void {
 
 export function verifyOAuthNonce(
   request: NextRequest,
-  statePayload: OAuthStatePayload | null
+  statePayload: OAuthStatePayload | null,
+  sessionUserId: string | null
 ): boolean {
-  const cookieNonce = request.cookies.get(OAUTH_NONCE_COOKIE)?.value;
+  const cookieValue = request.cookies.get(OAUTH_NONCE_COOKIE)?.value;
   const stateNonce = statePayload?.nonce;
 
-  if (!cookieNonce || !stateNonce) return false;
+  if (!cookieValue || !stateNonce || sessionUserId === null || sessionUserId === '') return false;
 
-  return secretsMatch(cookieNonce, stateNonce);
+  const parts = cookieValue.split('.');
+  if (parts.length !== 3) return false;
+  const [boundUserId, boundNonce, signature] = parts;
+  if (boundUserId === undefined || boundNonce === undefined || signature === undefined) return false;
+
+  let expectedSignature: string;
+  try {
+    expectedSignature = signOAuthNonceBinding(boundUserId, boundNonce);
+  } catch {
+    return false;
+  }
+
+  return (
+    secretsMatch(boundUserId, sessionUserId) &&
+    secretsMatch(boundNonce, stateNonce) &&
+    secretsMatch(signature, expectedSignature)
+  );
+}
+
+export function clearOAuthFlowCookies(response: NextResponse): void {
+  clearOAuthNonceCookie(response);
+  clearFanvueCodeVerifierCookie(response);
+  clearKickCodeVerifierCookie(response);
 }
 
 export function decodeOAuthState(state: string | null): OAuthStatePayload | null {
@@ -229,16 +253,7 @@ export function oauthPopupResponse(
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
 
-  response.cookies.set({
-    name: OAUTH_NONCE_COOKIE,
-    value: '',
-    httpOnly: true,
-    path: '/',
-    maxAge: 0,
-  });
-
-  clearFanvueCodeVerifierCookie(response);
-  clearKickCodeVerifierCookie(response);
+  clearOAuthFlowCookies(response);
 
   return response;
 }

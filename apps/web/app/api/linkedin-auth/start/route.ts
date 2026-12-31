@@ -7,11 +7,11 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'linkedin' } as const;
 
 async function getHandler(request: NextRequest = new NextRequest('https://post-engineer.com/api/linkedin-auth/start')) {
-  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri, userId) => {
     const { buildLinkedInAuthorizationUrl } = await import('@/lib/linkedin');
     const { state, nonce } = createOAuthState({ provider: 'linkedin', redirectUri });
     const json = authorizationUrlResponse(buildLinkedInAuthorizationUrl(state, redirectUri));
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     return json;
   });
 }

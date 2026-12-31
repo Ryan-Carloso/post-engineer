@@ -7,11 +7,11 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'facebook' } as const;
 
 async function getHandler(request: NextRequest) {
-  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri, userId) => {
     const { buildFacebookAuthorizationUrl } = await import('@/lib/facebook');
     const { state, nonce } = createOAuthState({ provider: 'facebook', redirectUri });
     const json = authorizationUrlResponse(buildFacebookAuthorizationUrl(state, redirectUri));
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     return json;
   });
 }

@@ -290,7 +290,7 @@ export async function resolveOAuthCallbackAuth(
     return { ok: false, error: 'Invalid OAuth state.', status: 400 };
   }
 
-  if (verifyOAuthNonce(request, payload)) {
+  if (verifyOAuthNonce(request, payload, sessionUserId)) {
     if (payload.provider !== expectedProvider) {
       logger.warn('[oauth-connect] web flow provider mismatch', {
         provider: payload.provider,

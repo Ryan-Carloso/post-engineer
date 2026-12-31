@@ -5,6 +5,12 @@ import { readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import {
+  createPendingConfirmationState,
+  pendingConfirmationRedirect,
+  storePendingConfirmation,
+} from '@/lib/oauth/pending-confirmation';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'kick', 'Kick authorization was not completed.');
@@ -39,9 +45,7 @@ async function getHandler(request: NextRequest) {
     const supabase = await createSupabaseServerClient();
     const { upsertSocialAccount } = await import('@/lib/social-accounts');
 
-    await upsertSocialAccount(supabase, {
-      userId: callbackAuth.userId,
-      provider: 'kick',
+    const account = {
       providerAccountId: profile.userId,
       accountName: profile.name,
       accountMetadata: {
@@ -56,7 +60,25 @@ async function getHandler(request: NextRequest) {
         expiry_date: tokenExpiresAt.getTime(),
       },
       tokenExpiresAt,
-    });
+    };
+
+    if (callbackAuth.viaMcp) {
+      const pending = createPendingConfirmationState();
+      await storePendingConfirmation(createSupabaseServiceClient(), {
+        userId: callbackAuth.userId,
+        provider: 'kick',
+        state: pending.state,
+        accounts: [account],
+      });
+      return pendingConfirmationRedirect(
+        request.url,
+        'kick',
+        pending.state,
+        new URL(request.url).searchParams.get('state'),
+      );
+    }
+
+    await upsertSocialAccount(supabase, { userId: callbackAuth.userId, provider: 'kick', ...account });
 
     return oauthPopupResponse('kick-oauth-success', {
       account: {

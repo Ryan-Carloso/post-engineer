@@ -8,11 +8,11 @@ import { createGoogleOAuth2Client, generateGoogleAuthUrl } from '@/lib/youtube';
 const APP = { provider: 'youtube' } as const;
 
 async function getHandler(request: NextRequest = new NextRequest('https://post-engineer.com/api/google-oauth/start')) {
-  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri, userId) => {
     const oauth2Client = await createGoogleOAuth2Client(redirectUri);
     const { state, nonce } = createOAuthState({ provider: 'youtube', redirectUri });
     const json = authorizationUrlResponse(generateGoogleAuthUrl(oauth2Client, state));
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     return json;
   });
 }

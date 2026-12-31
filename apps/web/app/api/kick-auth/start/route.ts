@@ -7,12 +7,12 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'kick' } as const;
 
 async function getHandler(request: NextRequest) {
-  return startSocialOAuth(request, RATE_LIMITS.kickOAuthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.kickOAuthStart, APP, async (redirectUri, userId) => {
     const { buildKickAuthUrl } = await import('@/lib/kick');
     const { state, nonce } = createOAuthState({ provider: 'kick', redirectUri });
     const { authUrl, codeVerifier } = buildKickAuthUrl(state, redirectUri);
     const json = authorizationUrlResponse(authUrl);
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     setKickCodeVerifierCookie(json, codeVerifier);
     return json;
   });
