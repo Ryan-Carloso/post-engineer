@@ -56,7 +56,6 @@ def load(path: Path) -> dict:
 
 
 def triggers(doc: dict) -> set:
-    # PyYAML parses the `on:` key as boolean True.
     return set(doc[True].keys())
 
 
