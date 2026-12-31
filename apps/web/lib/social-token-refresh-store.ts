@@ -54,16 +54,15 @@ function toCandidate(row: CandidateRow): TokenRefreshCandidate | null {
 export function createTokenRefreshStore(supabase: SupabaseClient<Database>): TokenRefreshStore {
   return {
     async listExpiring(providers, after, before, limit, onlyId) {
-      const beforeQuery = supabase
+      const baseQuery = supabase
         .from('social_accounts')
         .select(CANDIDATE_COLUMNS)
-        .in('provider', [...providers])
-        .lt('token_expires_at', before.toISOString());
+        .in('provider', [...providers]);
       const expiring = after === null
-        ? beforeQuery
-        : beforeQuery.gt('token_expires_at', after.toISOString());
+        ? baseQuery.or(`token_expires_at.is.null,token_expires_at.lt.${before.toISOString()}`)
+        : baseQuery.lt('token_expires_at', before.toISOString()).gt('token_expires_at', after.toISOString());
       const { data, error } = await (onlyId === undefined ? expiring : expiring.eq('id', onlyId))
-        .order('token_expires_at', { ascending: true })
+        .order('token_expires_at', { ascending: true, nullsFirst: true })
         .order('id', { ascending: true })
         .limit(limit);
       if (error) {

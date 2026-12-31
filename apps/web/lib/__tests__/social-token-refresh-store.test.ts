@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe('createTokenRefreshStore.listExpiring', () => {
-  it('reads only the given providers expiring inside the window, expired included', async () => {
+  it('reads only the given providers expiring inside the window, expired and null-expiry included', async () => {
     const { chain, calls } = builder({ data: [row], error: null });
     const { supabase, from } = client(chain);
 
@@ -65,9 +65,10 @@ describe('createTokenRefreshStore.listExpiring', () => {
 
     expect(from).toHaveBeenCalledWith('social_accounts');
     expect(calls.in).toEqual([['provider', ['instagram', 'threads']]]);
-    expect(calls.lt).toEqual([['token_expires_at', before.toISOString()]]);
+    expect(calls.or).toEqual([[`token_expires_at.is.null,token_expires_at.lt.${before.toISOString()}`]]);
+    expect(calls.lt).toBeUndefined();
     expect(calls.order).toEqual([
-      ['token_expires_at', { ascending: true }],
+      ['token_expires_at', { ascending: true, nullsFirst: true }],
       ['id', { ascending: true }],
     ]);
     expect(calls.limit).toEqual([[51]]);
@@ -83,6 +84,18 @@ describe('createTokenRefreshStore.listExpiring', () => {
     ]);
   });
 
+
+  it('keeps the bounded range when an after bound is given, null-expiry excluded', async () => {
+    const { chain, calls } = builder({ data: [row], error: null });
+    const { supabase } = client(chain);
+    const after = new Date('2026-11-01T12:00:00Z');
+
+    await createTokenRefreshStore(supabase).listExpiring(['instagram'], after, before, 51);
+
+    expect(calls.lt).toEqual([['token_expires_at', before.toISOString()]]);
+    expect(calls.gt).toEqual([['token_expires_at', after.toISOString()]]);
+    expect(calls.or).toBeUndefined();
+  });
 
   it('skips and logs a row whose token cannot be decrypted, keeping the others', async () => {
     const broken = { ...row, id: 'row-0', provider_account_id: 'ig-0', encrypted_tokens: 'garbage' };
