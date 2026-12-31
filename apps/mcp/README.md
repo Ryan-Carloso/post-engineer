@@ -67,11 +67,26 @@ A tool call can make several requests (a name lookup, then the action), so each 
 The web API records one `mcp_tool_called` per call, from the first request,
 and records a later request only when it fails, as `mcp_tool_request_failed`
 with its `call_request` ordinal.
-No script content, media or credentials are sent. The server itself never
-contacts any analytics service.
+No script content, media or credentials are sent.
 
 To measure which tools agents use, the requests also carry the calling tool, its
 action and the call id; the web API records them as `mcp_tool_called` properties.
+
+The server also sends PostHog MCP analytics events (`$mcp_tool_call`,
+`$mcp_tools_list`, `$mcp_initialize`) through the official `@posthog/mcp` SDK.
+Analytics is on by default and records only the tool name, duration, error
+state and MCP client name/version. Tool arguments, tool responses, agent
+intent and error message text are never sent: payload capture and the SDK's
+schema injection (`context`, `llm_model`, `conversation_id`) are disabled, and
+a `beforeSend` hook strips those properties from every event as a second line
+of defence. The embedded project token is PostHog's public, capture-only
+project token — the same class of key the website ships to browsers
+(`NEXT_PUBLIC_POSTHOG_KEY`); it can write events and cannot read data.
+
+Self-hosters: set `POSTHOG_PROJECT_TOKEN` (and `POSTHOG_HOST` if your project
+is not on the EU cloud) to send these events to your own PostHog project
+instead, or set `POST_ENGINEER_MCP_ANALYTICS=0` (or `DO_NOT_TRACK=1`) to turn
+MCP analytics off entirely.
 
 ## Use
 

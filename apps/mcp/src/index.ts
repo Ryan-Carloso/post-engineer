@@ -22,6 +22,7 @@ import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 import { registerOfficialSkillResources } from './official-skills.js';
 import { registerSkillTools } from './tools-skills.js';
 import { executeSkillsCommand, parseSkillsCommand } from './skills-cli.js';
+import { instrumentMcpAnalytics, shutdownMcpAnalytics } from './posthog-analytics.js';
 import type { McpTransportKind } from './prompt-decision.js';
 
 const { default: pkg } = await import('../package.json', { with: { type: 'json' } });
@@ -56,6 +57,7 @@ export function createPostEngineerMcpServer(
   registerScriptTools(server, apiClient, remote);
   registerContentTools(server, apiClient, remote);
   registerExperimentTools(server, apiClient);
+  instrumentMcpAnalytics(server);
 
   return server;
 }
@@ -93,6 +95,12 @@ export async function main(): Promise<void> {
   }
   const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: requireApiKey() }));
   const transport = new StdioServerTransport();
+  const shutdown = (): void => {
+    void shutdownMcpAnalytics().finally(() => process.exit(0));
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+  process.stdin.once('end', shutdown);
   await server.connect(transport);
 }
 
