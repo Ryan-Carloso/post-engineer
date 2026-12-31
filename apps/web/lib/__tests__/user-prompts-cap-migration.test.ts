@@ -29,9 +29,14 @@ describe('supabase/migrations/183_user-prompts-per-user-cap.sql', () => {
     expect(sql.indexOf('pg_advisory_xact_lock')).toBeLessThan(sql.indexOf('v_total >='));
   });
 
-  it('checks the total at insert and the public cap when a prompt becomes public', () => {
-    expect(sql).toContain('before insert or update of visibility, owner_id on public.user_prompts');
+  it('checks the total at insert, on owner transfer and on unverifying, and the public cap when a prompt becomes public', () => {
+    expect(sql).toContain(
+      'before insert or update of visibility, owner_id, verified on public.user_prompts',
+    );
+    expect(sql).toContain("old.owner_id is distinct from new.owner_id");
+    expect(sql).toContain('(old.verified and not new.verified)');
     expect(sql).toContain("old.visibility is distinct from 'public'");
+    expect(sql).toContain('old.verified is distinct from new.verified');
     expect(sql).toContain("visibility = 'public'");
   });
 

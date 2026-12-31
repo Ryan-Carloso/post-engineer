@@ -14,7 +14,9 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended('user_prompts:' || new.owner_id::text, 0));
 
-  if tg_op = 'INSERT' then
+  if tg_op = 'INSERT'
+     or old.owner_id is distinct from new.owner_id
+     or (old.verified and not new.verified) then
     select count(*)::integer
       into v_total
       from public.user_prompts
@@ -30,7 +32,8 @@ begin
   if new.visibility = 'public'
      and (tg_op = 'INSERT'
           or old.visibility is distinct from 'public'
-          or old.owner_id is distinct from new.owner_id) then
+          or old.owner_id is distinct from new.owner_id
+          or old.verified is distinct from new.verified) then
     select count(*)::integer
       into v_public
       from public.user_prompts
@@ -50,7 +53,7 @@ $$;
 
 drop trigger if exists user_prompts_enforce_limit on public.user_prompts;
 create trigger user_prompts_enforce_limit
-  before insert or update of visibility, owner_id on public.user_prompts
+  before insert or update of visibility, owner_id, verified on public.user_prompts
   for each row execute function public.user_prompts_enforce_limit();
 
 create index if not exists user_prompts_public_verified_created_idx

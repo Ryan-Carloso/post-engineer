@@ -153,6 +153,21 @@ select pg_temp.expect_state(
 select pg_temp.expect_value(
   $$select count(*)::text from pg_indexes where indexname = 'user_prompts_public_verified_created_idx'$$,
   '1', 'the verified-first public index exists (183)');
+select pg_temp.expect_state(
+  $$update public.user_prompts
+      set owner_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+    where id = 'cccccccc-cccc-cccc-cccc-cccccccccc01'$$,
+  'PLM01', 'transferring a prompt to an owner at the 200 total cap is refused (183)');
+insert into public.user_prompts (owner_id, slug, title, body, verified)
+values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'cap-verified', 'Verified', 'Body', true);
+select pg_temp.expect_state(
+  $$update public.user_prompts set verified = false
+    where owner_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd' and slug = 'cap-verified'$$,
+  'PLM01', 'unverifying a prompt at the 200 total cap is refused (183)');
+select pg_temp.expect_state(
+  $$update public.user_prompts set verified = false
+    where owner_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff' and slug = 'official-extra'$$,
+  'PLM02', 'unverifying a public prompt at the 50 public cap is refused (183)');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);

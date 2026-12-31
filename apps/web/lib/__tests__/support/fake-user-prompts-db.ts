@@ -104,7 +104,7 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
     before: UserPromptRow | null,
   ): string | null {
     if (candidate.verified) return null;
-    if (before === null) {
+    if (before === null || before.owner_id !== candidate.owner_id || (before.verified && !candidate.verified)) {
       const total = rows.filter(
         (row) => row.owner_id === candidate.owner_id && !row.verified && row.id !== ignoreId,
       ).length;
@@ -112,7 +112,10 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
     }
     const becomesPublic =
       candidate.visibility === 'public' &&
-      (before === null || before.visibility !== 'public' || before.owner_id !== candidate.owner_id);
+      (before === null ||
+        before.visibility !== 'public' ||
+        before.owner_id !== candidate.owner_id ||
+        before.verified !== candidate.verified);
     if (becomesPublic) {
       const publics = rows.filter(
         (row) =>
