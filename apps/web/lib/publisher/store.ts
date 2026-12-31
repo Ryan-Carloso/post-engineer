@@ -158,8 +158,7 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
     },
 
     async inspectVideoUpload(path) {
-      const storage = createVideoUploadStorage(supabase);
-      return storage.inspectRanged ? storage.inspectRanged(path) : storage.inspect(path);
+      return createVideoUploadStorage(supabase).inspect(path);
     },
 
     async headStorageObject(bucket, path) {

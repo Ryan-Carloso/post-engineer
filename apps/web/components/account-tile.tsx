@@ -66,7 +66,7 @@ export function AccountTile({ type, label, error, notice, removeLabel, onRemove,
           size="sm"
           title={t('accounts.tokenInvalid')}
           data-testid={`${type}-reconnect-button`}
-          className="shrink-0 bg-destructive-soft text-destructive hover:bg-destructive hover:text-destructive-foreground"
+          className="shrink-0 bg-destructive-soft text-destructive hover:bg-destructive-solid hover:text-destructive-foreground"
           onClick={onReconnect}
         >
           {t('accounts.reconnect')}

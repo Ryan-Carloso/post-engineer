@@ -11,6 +11,7 @@ import { personas as personasEn } from './locales/en/personas';
 import { landing as landingEn } from './locales/en/home';
 import { pricing as pricingEn } from './locales/en/home';
 import { apiKeys as apiKeysEn } from './locales/en/api-keys';
+import { connectedApps as connectedAppsEn } from './locales/en/connected-apps';
 import { accountI18nEn } from './locales/en/account';
 import { accountsI18nEn } from './locales/en/accounts';
 import { legalI18nEn } from './locales/en/legal';
@@ -56,6 +57,7 @@ import { personas as personasPt } from './locales/pt/personas';
 import { landing as landingPt } from './locales/pt/home';
 import { pricing as pricingPt } from './locales/pt/home';
 import { apiKeys as apiKeysPt } from './locales/pt/api-keys';
+import { connectedApps as connectedAppsPt } from './locales/pt/connected-apps';
 import { accountI18nPt } from './locales/pt/account';
 import { accountsI18nPt } from './locales/pt/accounts';
 import { legalI18nPt } from './locales/pt/legal';
@@ -100,6 +102,7 @@ export const ptDictionary = {
   oauth: oauthPt,
   resetPassword: resetPasswordPt,
   apiKeys: apiKeysPt,
+  connectedApps: connectedAppsPt,
   persona: { ...personaPt, ...publishingAccountsStringsPt.persona },
   personas: { ...personasPt, ...personaLayoutHintStringsPt.personas, ...personaBoundAccountsStringsPt.personas },
   pricing: pricingPt,
@@ -131,6 +134,7 @@ export const enDictionary = {
   oauth: oauthEn,
   resetPassword: resetPasswordEn,
   apiKeys: apiKeysEn,
+  connectedApps: connectedAppsEn,
   persona: { ...personaEn, ...publishingAccountsStringsEn.persona },
   personas: { ...personasEn, ...personaLayoutHintStringsEn.personas, ...personaBoundAccountsStringsEn.personas },
   pricing: pricingEn,

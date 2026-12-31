@@ -7,6 +7,19 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { trackApiEvent } from '@/lib/analytics';
+
+function linkedinRefreshFields(
+  refreshToken: string | null,
+  refreshTokenExpiresIn: number | null,
+): Record<string, string | number> {
+  const fields: Record<string, string | number> = {};
+  if (typeof refreshToken === 'string') fields.refresh_token = refreshToken;
+  if (typeof refreshTokenExpiresIn === 'number') {
+    fields.refresh_token_expiry_date = Date.now() + refreshTokenExpiresIn * 1000;
+  }
+  return fields;
+}
 
 async function getHandler(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -42,11 +55,20 @@ async function getHandler(request: NextRequest) {
 
   let accessToken: string;
   let expiresIn: number;
+  let refreshToken: string | null;
+  let refreshTokenExpiresIn: number | null;
   try {
     const { exchangeLinkedInCodeForToken } = await import('@/lib/linkedin');
     const token = await exchangeLinkedInCodeForToken(code, callbackAuth.redirectUri);
     accessToken = token.access_token;
     expiresIn = token.expires_in;
+    refreshToken = token.refresh_token;
+    refreshTokenExpiresIn = token.refresh_token_expires_in;
+    trackApiEvent('linkedin_token_response_shape', {
+      user_id: userId,
+      has_refresh_credential: refreshToken !== null,
+      has_refresh_expiry: refreshTokenExpiresIn !== null,
+    });
   } catch (tokenErr) {
     const msg = tokenErr instanceof Error ? tokenErr.message : String(tokenErr);
     logger.error('[linkedin-auth/callback] token exchange failed', tokenErr);
@@ -85,6 +107,7 @@ async function getHandler(request: NextRequest) {
   }
 
   const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
+  const refreshFields = linkedinRefreshFields(refreshToken, refreshTokenExpiresIn);
 
   try {
     const supabase = await createSupabaseServerClient();
@@ -103,6 +126,7 @@ async function getHandler(request: NextRequest) {
       },
       tokens: {
         access_token: accessToken,
+        ...refreshFields,
         token_type: 'bearer',
         expiry_date: tokenExpiresAt.getTime(),
         member_urn: `urn:li:person:${memberId}`,
@@ -119,6 +143,7 @@ async function getHandler(request: NextRequest) {
         accountMetadata: { kind: 'organization', name: organization.name },
         tokens: {
           access_token: accessToken,
+          ...refreshFields,
           token_type: 'bearer',
           expiry_date: tokenExpiresAt.getTime(),
           member_urn: `urn:li:person:${memberId}`,

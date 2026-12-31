@@ -35,6 +35,11 @@ describe('Badge', () => {
     expect(screen.getByText('Gate')).toHaveClass('bg-code/80', 'text-code-foreground');
   });
 
+  it('fills the destructive variant with the solid red and its hover', () => {
+    render(<Badge variant="destructive">Apagar</Badge>);
+    expect(screen.getByText('Apagar')).toHaveClass('bg-destructive-solid', 'text-destructive-foreground', 'hover:bg-destructive-hover');
+  });
+
   it('keeps data attributes and merges a layout className', () => {
     render(
       <Badge variant="success" data-testid="status-badge" title="Hint" className="mt-1.5 shrink-0 gap-1">

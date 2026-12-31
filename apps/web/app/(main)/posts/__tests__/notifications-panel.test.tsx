@@ -90,6 +90,15 @@ describe('NotificationsBell badge', () => {
     expect(screen.getByTestId('notifications-badge')).toHaveTextContent('2');
   });
 
+  it('fills the badge with the solid destructive red, not the text red', () => {
+    render(<Bell slots={[slot()]} notices={[]} />);
+    const badge = screen.getByTestId('notifications-badge');
+    expect(badge).toHaveClass('bg-destructive-solid');
+    expect(badge).toHaveClass('text-destructive-foreground');
+    expect(badge.className).not.toContain('bg-destructive ');
+    expect(badge.className).not.toContain('text-white');
+  });
+
   it('adds unseen comment notices to the badge count', () => {
     render(<Bell slots={[slot()]} notices={[notice('a'), notice('b')]} />);
     expect(screen.getByTestId('notifications-badge')).toHaveTextContent('3');

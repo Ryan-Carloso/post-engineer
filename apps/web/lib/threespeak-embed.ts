@@ -64,6 +64,19 @@ function threespeakEmbedBaseUrl(): string {
   return stripTrailingSlashes(configured);
 }
 
+const THREESPEAK_DOMAIN = '3speak.tv';
+
+export function trustedThreespeakUploadUrl(value: string, base?: string): string {
+  const url = URL.canParse(value, base) ? new URL(value, base) : null;
+  const configured = new URL(threespeakEmbedBaseUrl());
+  const knownHost = url !== null
+    && (url.host === configured.host || url.host === THREESPEAK_DOMAIN || url.host.endsWith(`.${THREESPEAK_DOMAIN}`));
+  if (url === null || !knownHost || url.protocol !== 'https:' || url.username !== '' || url.password !== '') {
+    throw new ThreespeakError('upload_failed', '3Speak returned an upload address outside its service.', { status: 502 });
+  }
+  return url.toString();
+}
+
 async function responseDetail(response: Response, step: string): Promise<string> {
   let body = '';
   try {

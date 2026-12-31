@@ -172,6 +172,7 @@ describe('DeletePersonaModal', () => {
     await waitFor(() => expect(deletePersona).toHaveBeenCalled());
     const button = screen.getByRole('button', { name: 'personas.deleteConfirm' });
     expect(button).toBeDisabled();
+    expect(button).toHaveClass('bg-destructive-solid', 'text-destructive-foreground', 'hover:bg-destructive-hover');
   });
 
   it('resets the typed name when the modal is closed and reopened', async () => {

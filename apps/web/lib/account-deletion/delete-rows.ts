@@ -15,7 +15,7 @@ const ALARM_CONCURRENCY = 10;
 const LATE_UPLOAD_WINDOW_MS = 20 * 60 * 1000;
 const LATE_UPLOAD_HOLD_MS = 75 * 60 * 1000;
 
-const KEY_TABLES = ['user_api_keys', 'mcp_oauth_refresh_tokens'] as const;
+const KEY_TABLES = ['user_api_keys', 'mcp_oauth_refresh_tokens', 'mcp_oauth_used_codes'] as const;
 
 const USER_TABLES = [
   'schedules',

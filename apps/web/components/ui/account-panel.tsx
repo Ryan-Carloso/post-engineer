@@ -4,9 +4,9 @@ import ThemeSwitcher from '@/components/theme-switcher';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { ModalShell } from '@/components/ui/modal-shell';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogOut, MonitorSmartphone } from 'lucide-react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSessionQuery } from '@/lib/api';
 import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
@@ -27,6 +27,11 @@ function resetBrowserIdentity(): void {
     const detail = error instanceof Error ? error.name : 'unknown error';
     console.warn(`[posthog] failed to reset the browser identity (${detail})`);
   }
+}
+
+function leaveTab(queryClient: QueryClient, destination: string): void {
+  queryClient.clear();
+  window.location.assign(destination);
 }
 
 interface UserDisplay {
@@ -84,7 +89,7 @@ export function AvatarCircle({
 }
 
 export function SignOutButton() {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useI18n();
 
   const handleSignOut = async () => {
@@ -92,7 +97,7 @@ export function SignOutButton() {
     const supabase = createSupabaseClient();
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error === null || error === undefined) resetBrowserIdentity();
-    router.push('/login');
+    leaveTab(queryClient, '/login');
   };
 
   return (
@@ -110,7 +115,7 @@ export function SignOutButton() {
 }
 
 function SignOutAllButton() {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -134,7 +139,7 @@ function SignOutAllButton() {
       }
       resetBrowserIdentity();
       setConfirming(false);
-      router.push('/login');
+      leaveTab(queryClient, '/login');
     } catch {
       setFailed(true);
     } finally {

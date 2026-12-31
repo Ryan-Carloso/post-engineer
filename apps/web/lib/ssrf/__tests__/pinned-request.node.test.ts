@@ -450,3 +450,65 @@ describe('requestPinned blob body read failure', () => {
     }
   });
 });
+
+describe('requestPinned statuses and unread bodies', () => {
+  async function withServer(
+    handler: (request: IncomingMessage, response: ServerResponse) => void,
+    run: (url: string) => Promise<void>,
+  ): Promise<void> {
+    const server = http.createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('no port');
+    try {
+      await run(`http://upload.invalid:${address.port}/media`);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }
+
+  it.each([600, 999])('rejects a response with status %i', async (status) => {
+    await withServer(
+      (_request, response) => response.writeHead(status).end('body'),
+      async (url) => {
+        await expect(requestPinned(url, ['127.0.0.1'], { timeoutMs: 2_000 })).rejects.toThrow(
+          `response had an unsupported status ${status}`,
+        );
+      },
+    );
+  });
+
+  it('answers a 205 with a body as an empty response', async () => {
+    await withServer(
+      (request) => {
+        request.socket.end('HTTP/1.1 205 Reset Content\r\nContent-Length: 4\r\n\r\nbody');
+      },
+      async (url) => {
+        const response = await requestPinned(url, ['127.0.0.1'], { timeoutMs: 2_000 });
+        expect(response.status).toBe(205);
+        expect(await response.text()).toBe('');
+      },
+    );
+  });
+
+  it('closes the connection of a redirect instead of reading its body', async () => {
+    let markClosed: () => void = () => undefined;
+    const closed = new Promise<void>((resolve) => {
+      markClosed = resolve;
+    });
+    await withServer(
+      (_request, response) => {
+        response.on('close', () => markClosed());
+        response.writeHead(302, { location: 'https://next.invalid/' });
+        response.write('the body never ends');
+      },
+      async (url) => {
+        const response = await requestPinned(url, ['127.0.0.1'], { timeoutMs: 2_000 });
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe('https://next.invalid/');
+        await closed;
+      },
+    );
+  });
+});
