@@ -7,6 +7,7 @@ import { usePersonaListQuery } from '@/lib/api';
 import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import { usePersonaStore } from '@/lib/store';
 import { personaFormSchema } from '@/lib/persona-schema';
+import { PERSONA_NAME_MAX_LENGTH } from '@/lib/contracts/persona-limits';
 import { useI18n } from '@/lib/i18n/provider';
 import { PersonaErrorDialog } from './persona-error-dialog';
 import { PersonaPhotoPicker } from './persona-photo-picker';
@@ -127,7 +128,12 @@ export const PersonaNameField = () => {
         {...register('name')}
       />
       {errors.name || (result && !result.success && result.code === 'PERSONA_NAME_REQUIRED') ? (
-        <InlineFieldError className="mt-1" message={t('persona.errName')} />
+        <InlineFieldError
+          className="mt-1"
+          message={errors.name?.type === 'too_big'
+            ? t('persona.errNameTooLong', { max: PERSONA_NAME_MAX_LENGTH })
+            : t('persona.errName')}
+        />
       ) : null}
     </div>
   );

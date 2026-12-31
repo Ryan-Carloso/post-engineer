@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
 import { PHOTO_UPLOAD_ID } from '@/test/persona-photo-upload-mock';
 import { PERSONA_PHOTO_FORM_RETIRED_MESSAGE } from '@/lib/persona-photo-field';
+import { PERSONA_NAME_MAX_LENGTH, PERSONA_NAME_MAX_LENGTH_MESSAGE } from '@/lib/contracts/persona-limits';
 import { putR2Object } from '@/lib/storage/r2-objects';
 
 vi.mock('next/server', async (importOriginal) => {
@@ -307,6 +308,27 @@ describe('POST /api/persona', () => {
     expect(uploaded).toEqual([]);
     expect(inserted[0]).toMatchObject({ user_id: USER_ID, name: 'Ana', photo_path: null });
     expect(Object.keys(inserted[0] ?? {}).sort()).toEqual(['ai_label', 'id', 'identity_card', 'name', 'photo_path', 'user_id']);
+  });
+
+  it('creates a persona with a 100-character name', async () => {
+    const { inserted } = mockSupabase();
+    const name = 'a'.repeat(PERSONA_NAME_MAX_LENGTH);
+    const res = await POST(formRequest({ name }));
+    expect(res.status).toBe(200);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ name });
+  });
+
+  it('returns 400 for a persona name longer than 100 characters', async () => {
+    const { inserted } = mockSupabase();
+    const res = await POST(formRequest({ name: 'a'.repeat(PERSONA_NAME_MAX_LENGTH + 1) }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: PERSONA_NAME_MAX_LENGTH_MESSAGE,
+      field: 'name',
+      code: 'VALIDATION_FAILED',
+    });
+    expect(inserted).toEqual([]);
   });
 
   it('creates a persona with an uploaded photo: uploads to Storage and inserts the path', async () => {
@@ -708,6 +730,29 @@ describe('PATCH /api/persona', () => {
     expect(body.success).toBe(true);
     expect(updated[0]).toMatchObject({ name: 'Novo Nome' });
     expect(updated[0]).not.toHaveProperty('avatar_url');
+  });
+
+  it('accepts a 100-character name update', async () => {
+    const { updated } = mockSupabaseForPatch();
+    const name = 'a'.repeat(PERSONA_NAME_MAX_LENGTH);
+    const res = await PATCH(patchRequest('11111111-1111-4111-8111-111111111111', { name }));
+    expect(res.status).toBe(200);
+    expect(updated[0]).toMatchObject({ name });
+  });
+
+  it('returns 400 for a name update longer than 100 characters', async () => {
+    const { updated } = mockSupabaseForPatch();
+    const res = await PATCH(patchRequest(
+      '11111111-1111-4111-8111-111111111111',
+      { name: 'a'.repeat(PERSONA_NAME_MAX_LENGTH + 1) },
+    ));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: PERSONA_NAME_MAX_LENGTH_MESSAGE,
+      field: 'name',
+      code: 'VALIDATION_FAILED',
+    });
+    expect(updated).toEqual([]);
   });
 
   it('nova foto substitui a antiga: sobe arquivo novo e remove o antigo', async () => {

@@ -317,6 +317,27 @@ describe('Channels page — new persona', () => {
     expect(queueGithubStarPrompt).not.toHaveBeenCalled();
   });
 
+  it('refuses a name longer than 100 characters and accepts a 100-character name', async () => {
+    renderPage();
+    await card('Ana');
+    await screen.findByText('Canal Ana');
+    fireEvent.click(screen.getByRole('button', { name: 'Nova persona' }));
+    const form = await screen.findByTestId('new-persona');
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'a'.repeat(101) } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Criar persona' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('O nome da persona deve ter no máximo 100 caracteres.');
+    expect(created).toHaveLength(0);
+
+    const nameAtLimit = 'a'.repeat(100);
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: nameAtLimit } });
+    fireEvent.click(within(form).getByRole('button', {
+      name: `Usar @livre.bsky.social do Bluesky em ${nameAtLimit}`,
+    }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Criar persona' }));
+    expect(await card(nameAtLimit)).toBeInTheDocument();
+    expect(created[0].get('name')).toBe(nameAtLimit);
+  });
+
   it('opens the form by itself for the first persona and queues the star prompt', async () => {
     server.personas = [];
     renderPage();
