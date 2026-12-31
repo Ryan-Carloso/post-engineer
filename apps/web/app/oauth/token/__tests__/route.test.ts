@@ -10,6 +10,24 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
+const refreshVerify = vi.hoisted(() => ({ failNext: false }));
+
+vi.mock('@/lib/oauth/tokens', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/oauth/tokens')>();
+  return {
+    ...actual,
+    verifyRefreshToken: async (
+      ...args: Parameters<typeof actual.verifyRefreshToken>
+    ): ReturnType<typeof actual.verifyRefreshToken> => {
+      if (refreshVerify.failNext) {
+        refreshVerify.failNext = false;
+        throw new Error('refresh token verification failed');
+      }
+      return actual.verifyRefreshToken(...args);
+    },
+  };
+});
+
 vi.mock('@/lib/logger', () => ({
   logger: {
     info: vi.fn(),
@@ -88,6 +106,7 @@ afterAll(() => {
 beforeEach(() => {
   refreshStore.clear();
   usedCodes.clear();
+  refreshVerify.failNext = false;
   installServiceClientMock();
 });
 
@@ -361,6 +380,31 @@ describe('POST /oauth/token', () => {
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('code redemption'),
       expect.anything(),
+    );
+  });
+
+  it('answers server_error and keeps the code usable when the new refresh token cannot be verified', async () => {
+    const code = await freshCode();
+    const exchange = (): Promise<Response> =>
+      POST(
+        form({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: 'https://chatgpt.com/connector/callback',
+          client_id: 'mcp_client_abc',
+          code_verifier: VERIFIER,
+        }),
+      );
+    refreshVerify.failNext = true;
+    const failed = await exchange();
+    expect(failed.status).toBe(500);
+    const failedBody = (await failed.json()) as Record<string, unknown>;
+    expect(failedBody.error).toBe('server_error');
+    expect(failedBody).not.toHaveProperty('refresh_token');
+    const retried = await exchange();
+    expect(retried.status).toBe(200);
+    expect(typeof ((await retried.json()) as Record<string, unknown>).refresh_token).toBe(
+      'string',
     );
   });
 

@@ -144,7 +144,10 @@ async function exchangeAuthorizationCode(
       scope: claims.scope,
       resource: claims.resource,
     });
-    refreshClaims = await verifyRefreshToken(keys, refreshToken);
+    refreshClaims = await verifyRefreshToken(keys, refreshToken).catch(() => null);
+    if (!refreshClaims) {
+      return NextResponse.json({ error: 'server_error' }, { status: 500 });
+    }
   }
 
   let accepted: boolean;
