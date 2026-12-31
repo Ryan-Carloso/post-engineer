@@ -87,22 +87,26 @@ describe('GET /auth/callback', () => {
     expect(mockCreateServerClient).not.toHaveBeenCalled();
   });
 
-  it.each(['localhost', '127.0.0.1', '[::1]'])('passes code through to a %s dev callback URL', async (hostname: string): Promise<void> => {
+  it.each(['localhost', '127.0.0.1', '[::1]'])('does NOT pass code through to a %s callback URL in next (#1460)', async (hostname: string): Promise<void> => {
+    const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null });
+    mockCreateServerClient.mockReturnValue({ auth: { exchangeCodeForSession } });
     const localUrl: string = `http://${hostname}:3434/auth/callback`;
     const requestUrl = `${localUrl}?code=abc123&next=${encodeURIComponent(localUrl)}`;
     const res = await GET(makeRequest(requestUrl));
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toBe(`${localUrl}?code=abc123`);
-    expect(mockCreateServerClient).not.toHaveBeenCalled();
+    expect(res.headers.get('location')).toBe('/');
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('abc123');
   });
 
-  it('passes code through correctly even when relay URL already has query parameters', async () => {
+  it('does NOT pass code through to a local callback URL that already has query parameters (#1460)', async () => {
+    const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null });
+    mockCreateServerClient.mockReturnValue({ auth: { exchangeCodeForSession } });
     const localUrl = 'http://localhost:3434/auth/callback?param=1';
     const requestUrl = `http://localhost:3434/auth/callback?code=abc123&next=${encodeURIComponent(localUrl)}`;
     const res = await GET(makeRequest(requestUrl));
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toBe('http://localhost:3434/auth/callback?param=1&code=abc123');
-    expect(mockCreateServerClient).not.toHaveBeenCalled();
+    expect(res.headers.get('location')).toBe('/');
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('abc123');
   });
 
   it('does NOT pass code through for local dev URLs lacking /auth/callback', async () => {
@@ -173,7 +177,7 @@ describe('GET /auth/callback', () => {
   });
 });
 
-describe('GET /auth/callback — hosted relay targets', () => {
+describe('GET /auth/callback — absolute next targets are never relayed', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
@@ -237,6 +241,20 @@ describe('GET /auth/callback — hosted relay targets', () => {
 
     const res = await GET(makeRequest(requestUrl));
     expect(res.headers.get('location')).toBe('/');
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('abc');
+  });
+
+  it('does NOT relay the code to a localhost next address on the production host (#1460)', async () => {
+    const target = 'http://localhost:3434/auth/callback';
+    const requestUrl = `https://post-engineer.com/auth/callback?code=abc&next=${encodeURIComponent(target)}`;
+    const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null });
+    mockCreateServerClient.mockReturnValue({ auth: { exchangeCodeForSession } });
+
+    const res = await GET(makeRequest(requestUrl));
+    const location = res.headers.get('location') ?? '';
+    expect(location).not.toContain('localhost');
+    expect(location).not.toContain('code=abc');
+    expect(location).toBe('/');
     expect(exchangeCodeForSession).toHaveBeenCalledWith('abc');
   });
 
@@ -332,12 +350,14 @@ describe('GET /auth/callback — next redirect validation (open redirect)', () =
     expect(location).not.toContain('javascript:');
   });
 
-  it('still relays the code to a validated localhost code-relay target', async () => {
+  it('does NOT relay the code to a localhost target in next (#1460)', async () => {
+    const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null });
+    mockCreateServerClient.mockReturnValue({ auth: { exchangeCodeForSession } });
     const localUrl = 'http://localhost:3434/auth/callback';
     const res = await GET(
       makeRequest(`${localUrl}?code=abc123&next=${encodeURIComponent(localUrl)}`),
     );
-    expect(res.headers.get('location')).toBe(`${localUrl}?code=abc123`);
-    expect(mockCreateServerClient).not.toHaveBeenCalled();
+    expect(res.headers.get('location')).toBe('/');
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('abc123');
   });
 });

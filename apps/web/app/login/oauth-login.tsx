@@ -30,18 +30,14 @@ export const OAuthLogin = () => {
 
   const debugRedirectTo =
     origin !== null && hostname !== null && shouldShowOAuthDebug(hostname)
-      ? resolveLoginRedirectUrl(hostname, origin, next)
+      ? resolveLoginRedirectUrl(origin, next)
       : null;
 
   const handleOAuthLogin = async (provider: OAuthProvider) => {
     if (pendingProvider !== null) return;
     setOauthFailed(false);
     setPendingProvider(provider);
-    const redirectTo = resolveLoginRedirectUrl(
-      window.location.hostname,
-      window.location.origin,
-      next,
-    );
+    const redirectTo = resolveLoginRedirectUrl(window.location.origin, next);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo },
