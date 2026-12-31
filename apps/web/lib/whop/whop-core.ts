@@ -97,8 +97,13 @@ export function classifyBillingReason(billingReason: string | null): WhopLedgerK
   return 'uncredited';
 }
 
-export function refundLedgerAmount(status: string, amount: string): string {
-  return status === 'succeeded' ? negateDecimalString(amount) : '0.00';
+export function whopAccountName(account: Record<string, unknown>): string | null {
+  if (typeof account.title === 'string') return account.title;
+  return typeof account.name === 'string' ? account.name : null;
+}
+
+export function refundLedgerAmount(status: string, amount: string | null): string {
+  return status === 'succeeded' && amount !== null ? negateDecimalString(amount) : '0.00';
 }
 
 const DISPUTE_RETURNED = new Set(['won', 'warning_closed']);
