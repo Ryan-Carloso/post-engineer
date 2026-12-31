@@ -109,8 +109,13 @@ describe('refreshLinkedInTokenFromPayload', () => {
 
   it('exchanges the stored refresh credential for a new access token', async () => {
     mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at-2', expires_in: 5184000, refresh_token: 'rt-2', refresh_token_expires_in: 30000000 }), { status: 200 }));
+    const before = Date.now();
     const refreshed = await refreshLinkedInTokenFromPayload({ access_token: 'at-1', refresh_token: 'rt-1' });
-    expect(refreshed).toEqual({ accessToken: 'at-2', refreshToken: 'rt-2', expiresInSeconds: 5184000 });
+    expect(refreshed.accessToken).toBe('at-2');
+    expect(refreshed.refreshToken).toBe('rt-2');
+    expect(refreshed.expiresInSeconds).toBe(5184000);
+    expect(refreshed.refreshTokenExpiresAt).toBeGreaterThanOrEqual(before + 30000000 * 1000);
+    expect(refreshed.refreshTokenExpiresAt).toBeLessThanOrEqual(Date.now() + 30000000 * 1000);
     const [url, init] = mockFetch.mock.calls[0];
     expect(String(url)).toContain('/oauth/v2/accessToken');
     const body = new URLSearchParams(String((init as RequestInit).body));

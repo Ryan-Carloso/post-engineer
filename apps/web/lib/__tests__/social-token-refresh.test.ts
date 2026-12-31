@@ -47,7 +47,7 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const youtube = vi.fn(async () => ({ accessToken: 'new-yt-token', expiresInSeconds: 3600 }));
   const instagram = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number | null }> => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
   const threads = vi.fn(async () => ({ accessToken: 'new-th-token', expiresInSeconds: 5_184_000 }));
-  const linkedin = vi.fn(async () => ({ accessToken: 'new-li-token', expiresInSeconds: 5_184_000 }));
+  const linkedin = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; refreshTokenExpiresAt?: number; expiresInSeconds: number }> => ({ accessToken: 'new-li-token', expiresInSeconds: 5_184_000 }));
   const blogger = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> => ({ accessToken: 'new-bg-token', expiresInSeconds: 3600 }));
   const facebook = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number | null }> => ({ accessToken: 'new-fb-page-token', refreshToken: 'new-fb-user-token', expiresInSeconds: 5_184_000 }));
   const pinterest = vi.fn(async () => ({ accessToken: 'new-pin-token', refreshToken: 'new-pin-refresh', expiresInSeconds: 2_592_000 }));
@@ -159,6 +159,35 @@ describe('refreshExpiringSocialTokens', () => {
       expiresAt,
     );
     expect(rearm).toHaveBeenCalledWith('row-bg', expiresAt, 'blogger');
+    expect(report).toEqual({ refreshed: 1, failed: 0, unauthorized: 0, skipped: 0, truncated: false });
+  });
+
+  it('stores the rotated LinkedIn refresh credential with its new expiry', async () => {
+    const li = candidate({
+      id: 'row-li',
+      provider: 'linkedin',
+      providerAccountId: 'li-1',
+      tokens: { access_token: 'old-li', refresh_token: 'li-refresh', refresh_token_expiry_date: NOW.getTime() + 86_400_000, member_urn: 'urn:li:person:li-1' },
+    });
+    const { deps, linkedin, saveRefreshed, rearm } = makeDeps([li]);
+    const refreshExpiresAt = NOW.getTime() + 30_000_000 * 1000;
+    linkedin.mockResolvedValueOnce({ accessToken: 'new-li', refreshToken: 'li-refresh-2', refreshTokenExpiresAt: refreshExpiresAt, expiresInSeconds: 5_184_000 });
+
+    const report = await refreshExpiringSocialTokens(deps);
+
+    const expiresAt = new Date(NOW.getTime() + 5_184_000 * 1000);
+    expect(saveRefreshed).toHaveBeenCalledWith(
+      li,
+      {
+        access_token: 'new-li',
+        refresh_token: 'li-refresh-2',
+        refresh_token_expiry_date: refreshExpiresAt,
+        member_urn: 'urn:li:person:li-1',
+        expiry_date: expiresAt.getTime(),
+      },
+      expiresAt,
+    );
+    expect(rearm).toHaveBeenCalledWith('row-li', expiresAt, 'linkedin');
     expect(report).toEqual({ refreshed: 1, failed: 0, unauthorized: 0, skipped: 0, truncated: false });
   });
 

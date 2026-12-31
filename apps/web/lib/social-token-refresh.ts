@@ -55,6 +55,7 @@ export interface TokenRefreshCandidate {
 interface RefreshedToken {
   accessToken: string;
   refreshToken?: string;
+  refreshTokenExpiresAt?: number;
   expiresInSeconds: number | null;
 }
 
@@ -122,6 +123,12 @@ function validateRefreshed(provider: TokenRefreshProvider, refreshed: RefreshedT
     (typeof refreshed.refreshToken !== 'string' || refreshed.refreshToken === '')
   ) {
     throw new Error(`${provider} token refresh returned an invalid refresh_token`);
+  }
+  if (
+    refreshed.refreshTokenExpiresAt !== undefined &&
+    (!Number.isFinite(refreshed.refreshTokenExpiresAt) || refreshed.refreshTokenExpiresAt <= 0)
+  ) {
+    throw new Error(`${provider} token refresh returned an invalid refresh_token_expiry_date`);
   }
   return refreshed;
 }
@@ -191,6 +198,9 @@ async function refreshCandidateOnce(
       ...candidate.tokens,
       access_token: refreshed.accessToken,
       ...(refreshed.refreshToken !== undefined ? { refresh_token: refreshed.refreshToken } : {}),
+      ...(refreshed.refreshTokenExpiresAt !== undefined
+        ? { refresh_token_expiry_date: refreshed.refreshTokenExpiresAt }
+        : {}),
     };
     if (expiresAt === null) {
       delete nextTokens.expiry_date;

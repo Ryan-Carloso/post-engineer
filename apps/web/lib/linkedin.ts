@@ -108,7 +108,7 @@ async function refreshLinkedInAccessToken(refreshToken: string): Promise<Linkedi
 
 export async function refreshLinkedInTokenFromPayload(
   tokens: { access_token?: unknown; refresh_token?: unknown },
-): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> {
+): Promise<{ accessToken: string; refreshToken?: string; refreshTokenExpiresAt?: number; expiresInSeconds: number }> {
   const refreshToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
   if (refreshToken === '') {
     throw new LinkedinError(
@@ -120,6 +120,9 @@ export async function refreshLinkedInTokenFromPayload(
   return {
     accessToken: refreshed.access_token,
     ...(refreshed.refresh_token !== null ? { refreshToken: refreshed.refresh_token } : {}),
+    ...(refreshed.refresh_token_expires_in !== null
+      ? { refreshTokenExpiresAt: Date.now() + refreshed.refresh_token_expires_in * 1000 }
+      : {}),
     expiresInSeconds: refreshed.expires_in,
   };
 }
