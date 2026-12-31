@@ -7,13 +7,14 @@ import { classifyAccountBreak, storedBreakReason, type AccountBreakClass } from 
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, profileSyncPending, recordProfileSyncFailure } from '@/lib/account-profile-sync';
+import { syncAccountProfile, credentialFailureHeld, forcedSyncHeld, isCredentialSyncFailure, profileSyncPending, recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { TimeoutError } from '@/lib/errors';
 import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
 import { claimProfileSync, finishProfileSync, profileSyncIsRunning } from '@/lib/profile-sync-guard';
 import { parseDisconnectAccountQuery, parseListAccountsQuery } from '@/lib/contracts/accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { takeYouTubeUserCall } from '@/lib/youtube-user-limits';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller, RATE_LIMITS } from '@/lib/rate-limit';
 
 function parkedRcQuotaAccountIds(rows: unknown[]): Set<string> {
@@ -99,6 +100,18 @@ async function resolveRecordsForRead(
   return { records: refreshed, failedRecords, refreshFailedIds };
 }
 
+async function youtubeRefreshOverLimit(userId: string, record: SocialAccountRecord): Promise<boolean> {
+  const now = new Date();
+  if (record.provider !== 'youtube' || forcedSyncHeld(record, now)) return false;
+  const daily = await takeYouTubeUserCall('read', userId, now);
+  if (daily.allowed) return false;
+  logger.warn('[ACCOUNT] Daily YouTube limit of the user reached, keeping the stored profile', {
+    record_id: record.id,
+    user_id: userId,
+  });
+  return true;
+}
+
 function syncRecordsForRefresh(
   supabase: Parameters<typeof listSocialAccounts>[0],
   userId: string,
@@ -110,6 +123,10 @@ function syncRecordsForRefresh(
   const syncs = Promise.all(records.map(async (record) => {
     const syncAbort = new AbortController();
     try {
+      if (await youtubeRefreshOverLimit(userId, record)) {
+        refreshFailedIds.add(record.id);
+        return record;
+      }
       return await withTimeout(
         syncAccountProfile(supabase, userId, record, { force: true, signal: syncAbort.signal }),
         { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: syncAbort },

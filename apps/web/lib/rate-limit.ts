@@ -1,8 +1,9 @@
 import 'server-only';
 
-import { NextResponse } from 'next/server';
+import type { NextResponse } from 'next/server';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { clientBucket } from '@/lib/rate-limit-ip';
+import { rateLimitedResponse } from '@/lib/rate-limit-response';
 import { sharedRateLimitHit, type RateLimitDecision } from '@/lib/rate-limit-shared';
 
 export interface RateLimitProfile {
@@ -217,21 +218,10 @@ export async function applyRateLimit(
     : hit(key, profile, now);
 
   if (!result.allowed) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: profile.message ?? 'Too many requests. Please wait before trying again.',
-        errorType: 'RATE_LIMITED',
-        retryAfterSeconds: result.retryAfterSeconds,
-      },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(result.retryAfterSeconds),
-          'X-RateLimit-Limit': String(profile.limit),
-          'X-RateLimit-Remaining': String(result.remaining),
-        },
-      }
+    return rateLimitedResponse(
+      result,
+      profile.limit,
+      profile.message ?? 'Too many requests. Please wait before trying again.',
     );
   }
 

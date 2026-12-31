@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LiveService, type LiveCaller } from '@/lib/live-service';
+import { LiveService, type LiveCaller, type LiveServiceDeps } from '@/lib/live-service';
 import type {
   LiveDestinationRow,
   LiveSessionRow,
@@ -168,10 +168,13 @@ function providerFetch(failFacebook = false) {
   });
 }
 
-function makeService(store: FakeStore, fetchFn = providerFetch()) {
+const directYouTubeCall: LiveServiceDeps['callYouTube'] = (_request, run) => run();
+
+function makeService(store: FakeStore, fetchFn = providerFetch(), callYouTube = directYouTubeCall) {
   return new LiveService({
     store,
     accessToken: async () => 'provider-token',
+    callYouTube,
     fetchFn: fetchFn as never,
     now: () => NOW,
     encryptConnection: (connection: LiveConnection) => `enc:${JSON.stringify(connection)}`,
@@ -605,6 +608,59 @@ describe('LiveService get, mint and exchange failures', () => {
   });
 });
 
+describe('LiveService YouTube limits', () => {
+  function heldService(store: FakeStore, heldCall: 'liveCreate' | 'liveEnd') {
+    const fetchFn = providerFetch();
+    const callYouTube = vi.fn(async (request: { call: string }, run: () => Promise<unknown>) => {
+      if (request.call === heldCall) throw new Error('YouTube is on hold. Try again after 10:04 UTC.');
+      return run();
+    });
+    return { service: makeService(store, fetchFn, callYouTube as never), fetchFn, callYouTube };
+  }
+
+  function youtubeCalls(fetchFn: ReturnType<typeof providerFetch>): number {
+    return fetchFn.mock.calls.filter(([url]) => new URL(url).hostname === 'youtube.googleapis.com').length;
+  }
+
+  it('creates the other destinations and says why YouTube was not called', async () => {
+    const store = new FakeStore();
+    const { service, fetchFn, callYouTube } = heldService(store, 'liveCreate');
+    const outcome = await service.create(caller, { title: 'Live', destinations: allDestinations });
+    if (!outcome.ok) throw new Error('create failed');
+    expect(youtubeCalls(fetchFn)).toBe(0);
+    expect(callYouTube).toHaveBeenCalledExactlyOnceWith(
+      { call: 'liveCreate', userId: USER, target: 'channel-1' },
+      expect.any(Function),
+      NOW,
+    );
+    expect(outcome.value.session.destinations).toEqual([
+      expect.objectContaining({ provider: 'youtube', status: 'failed', error: 'YouTube is on hold. Try again after 10:04 UTC.' }),
+      expect.objectContaining({ provider: 'facebook', status: 'ready' }),
+    ]);
+  });
+
+  it('keeps the live open and says why YouTube was not asked to end it', async () => {
+    const store = new FakeStore();
+    const { service, fetchFn, callYouTube } = heldService(store, 'liveEnd');
+    const created = await service.create(caller, { title: 'Live', destinations: allDestinations });
+    if (!created.ok) throw new Error('create failed');
+    const callsBefore = youtubeCalls(fetchFn);
+    const ended = await service.end(caller, created.value.session.id);
+    if (!ended.ok) throw new Error('end failed');
+    expect(youtubeCalls(fetchFn)).toBe(callsBefore);
+    expect(callYouTube).toHaveBeenLastCalledWith(
+      { call: 'liveEnd', userId: USER, target: 'broadcast-1' },
+      expect.any(Function),
+      NOW,
+    );
+    expect(ended.value.session.status).not.toBe('ended');
+    expect(ended.value.session.destinations).toEqual([
+      expect.objectContaining({ provider: 'youtube', status: 'ready', error: 'YouTube is on hold. Try again after 10:04 UTC.' }),
+      expect.objectContaining({ provider: 'facebook', status: 'ended' }),
+    ]);
+  });
+});
+
 describe('LiveService.end failures', () => {
   it('answers 404 for an unknown session', async () => {
     const service = makeService(new FakeStore());
@@ -709,6 +765,7 @@ describe('LiveService default wiring', () => {
       const service = new LiveService({
         store,
         accessToken: async () => 'provider-token',
+        callYouTube: directYouTubeCall,
         fetchFn: providerFetch() as never,
       });
       const outcome = await service.create(caller, {
@@ -982,6 +1039,7 @@ describe('LiveService thrown-create provider cleanup', () => {
     const service = new LiveService({
       store,
       accessToken: async () => 'provider-token',
+      callYouTube: directYouTubeCall,
       fetchFn: fetchFn as never,
       now: () => NOW,
       encryptConnection: () => {

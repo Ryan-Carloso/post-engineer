@@ -11,8 +11,87 @@ import { getYouTubeVideoInfo } from '@/lib/youtube';
 import { AnalyticsAuthError, analyticsDate, queryRetentionCurve, videoSnippet } from '@/lib/youtube-analytics';
 import { isProvisional, parseRetentionCurveQuery } from '@/lib/metrics/metrics-query';
 import { findRetentionDrop, videoDurationSeconds } from '@/lib/metrics/retention-drop';
+import {
+  retentionKey,
+  storeCurve,
+  storedCurve,
+  storedVideoFacts,
+  storeVideoFacts,
+  type RetentionVideoFacts,
+  type StoredRetentionCurve,
+} from '@/lib/metrics/retention-cache';
+import { rateLimitedResponse } from '@/lib/rate-limit-response';
+import type { RateLimitDecision } from '@/lib/rate-limit-shared';
+import { YOUTUBE_USER_DAILY_LIMITS, takeYouTubeUserCall } from '@/lib/youtube-user-limits';
 
 const ROUTE = 'GET /api/metrics/retention-curve';
+
+function curveResponse(curve: StoredRetentionCurve, now: Date): NextResponse {
+  return NextResponse.json({
+    success: true,
+    points: curve.points,
+    drop: findRetentionDrop(curve.points, curve.durationSeconds),
+    startDate: curve.startDate,
+    endDate: curve.endDate,
+    provisional: isProvisional(curve.endDate, now.toISOString()),
+  });
+}
+
+function dailyLimitResponse(daily: RateLimitDecision): NextResponse {
+  const limit = YOUTUBE_USER_DAILY_LIMITS.read;
+  return rateLimitedResponse(
+    daily,
+    limit,
+    `You reached the daily limit of ${limit} YouTube readings. It starts again at midnight Pacific time.`,
+  );
+}
+
+async function loadVideoFacts(
+  client: Awaited<ReturnType<typeof getAuthenticatedClient>>,
+  accountId: string,
+  videoId: string,
+): Promise<RetentionVideoFacts | null> {
+  const videoInfo = await getYouTubeVideoInfo(client, videoId);
+  const snippet = videoSnippet(videoInfo);
+  if (snippet.channelId !== accountId) {
+    logger.warn('[api/metrics/retention-curve] video is not on the account channel', { account_id: accountId });
+    return null;
+  }
+  const publishedAt = typeof snippet.publishedAt === 'string' ? new Date(snippet.publishedAt) : null;
+  if (publishedAt === null || Number.isNaN(publishedAt.getTime())) return null;
+  return { publishedAt, durationSeconds: videoDurationSeconds(videoInfo) };
+}
+
+async function loadCurve(userId: string, account: string, video: string): Promise<NextResponse> {
+  const now = new Date();
+  const key = retentionKey(userId, account, video);
+  const curve = storedCurve(key, now);
+  if (curve !== null) return curveResponse(curve, now);
+
+  const daily = await takeYouTubeUserCall('read', userId, now);
+  if (!daily.allowed) return dailyLimitResponse(daily);
+  const client = await getAuthenticatedClient(userId, account);
+  const facts = storedVideoFacts(key, now);
+  const loaded = facts ?? (await loadVideoFacts(client, account, video));
+  if (loaded === null) return apiErrorResponse(404, 'Video not found.', { route: ROUTE });
+  if (facts === null) storeVideoFacts(key, loaded, now);
+  const range = { videoId: video, startDate: analyticsDate(loaded.publishedAt), endDate: analyticsDate(now) };
+  const result = await queryRetentionCurve(client, range);
+  if (result.kind === 'scope_missing') {
+    return apiErrorResponse(403, 'Reconnect YouTube to enable retention stats.', {
+      route: ROUTE,
+      code: 'YOUTUBE_ANALYTICS_SCOPE_MISSING',
+    });
+  }
+  const fresh = {
+    points: result.points,
+    durationSeconds: loaded.durationSeconds,
+    startDate: range.startDate,
+    endDate: range.endDate,
+  };
+  storeCurve(key, fresh, now);
+  return curveResponse(fresh, now);
+}
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -47,34 +126,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const client = await getAuthenticatedClient(auth.userId, parsed.account);
-    const videoInfo = await getYouTubeVideoInfo(client, parsed.video);
-    const snippet = videoSnippet(videoInfo);
-    if (snippet.channelId !== parsed.account) {
-      logger.warn('[api/metrics/retention-curve] video is not on the account channel', { account_id: parsed.account });
-      return apiErrorResponse(404, 'Video not found.', { route: ROUTE });
-    }
-    const publishedAt = typeof snippet.publishedAt === 'string' ? new Date(snippet.publishedAt) : null;
-    if (publishedAt === null || Number.isNaN(publishedAt.getTime())) {
-      return apiErrorResponse(404, 'Video not found.', { route: ROUTE });
-    }
-    const now = new Date();
-    const range = { videoId: parsed.video, startDate: analyticsDate(publishedAt), endDate: analyticsDate(now) };
-    const result = await queryRetentionCurve(client, range);
-    if (result.kind === 'scope_missing') {
-      return apiErrorResponse(403, 'Reconnect YouTube to enable retention stats.', {
-        route: ROUTE,
-        code: 'YOUTUBE_ANALYTICS_SCOPE_MISSING',
-      });
-    }
-    return NextResponse.json({
-      success: true,
-      points: result.points,
-      drop: findRetentionDrop(result.points, videoDurationSeconds(videoInfo)),
-      startDate: range.startDate,
-      endDate: range.endDate,
-      provisional: isProvisional(range.endDate, now.toISOString()),
-    });
+    return await loadCurve(auth.userId, parsed.account, parsed.video);
   } catch (caught) {
     if (caught instanceof AuthError) {
       return apiErrorResponse(403, 'Reconnect YouTube to enable retention stats.', {

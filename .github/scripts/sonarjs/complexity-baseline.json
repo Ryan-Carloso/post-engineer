@@ -11,7 +11,6 @@
   "apps/web/app/api/media/publish-existing/route.ts": 28,
   "apps/web/app/api/media/publish-existing/schema.ts": 18,
   "apps/web/app/api/media/publish-existing/validate-accounts.ts": 33,
-  "apps/web/app/api/metrics/retention-curve/route.ts": 17,
   "apps/web/app/api/metrics/route.ts": 22,
   "apps/web/app/api/persona/__tests__/route.node.test.ts": 21,
   "apps/web/app/api/persona/route.ts": 19,
