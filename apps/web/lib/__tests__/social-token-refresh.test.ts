@@ -47,6 +47,7 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const youtube = vi.fn(async () => ({ accessToken: 'new-yt-token', expiresInSeconds: 3600 }));
   const instagram = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number | null }> => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
   const threads = vi.fn(async () => ({ accessToken: 'new-th-token', expiresInSeconds: 5_184_000 }));
+  const linkedin = vi.fn(async () => ({ accessToken: 'new-li-token', expiresInSeconds: 5_184_000 }));
   const blogger = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> => ({ accessToken: 'new-bg-token', expiresInSeconds: 3600 }));
   const facebook = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number | null }> => ({ accessToken: 'new-fb-page-token', refreshToken: 'new-fb-user-token', expiresInSeconds: 5_184_000 }));
   const pinterest = vi.fn(async () => ({ accessToken: 'new-pin-token', refreshToken: 'new-pin-refresh', expiresInSeconds: 2_592_000 }));
@@ -62,7 +63,7 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const logger = { info: vi.fn(), error: vi.fn() };
   const deps: TokenRefreshDeps = {
     store: { listExpiring, saveRefreshed },
-    refreshers: { youtube, instagram, threads, facebook, pinterest, fanvue, tumblr, blogger },
+    refreshers: { youtube, instagram, linkedin, threads, facebook, pinterest, fanvue, tumblr, blogger },
     isUnauthorized: isUnauthorizedError,
     reportBroken,
     rearm,
@@ -70,7 +71,7 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
     logger,
     now: () => NOW,
   };
-  return { deps, listExpiring, saveRefreshed, youtube, instagram, threads, facebook, pinterest, fanvue, tumblr, blogger, reportBroken, rearm, track, logger };
+  return { deps, listExpiring, saveRefreshed, youtube, instagram, linkedin, threads, facebook, pinterest, fanvue, tumblr, blogger, reportBroken, rearm, track, logger };
 }
 
 describe('refreshExpiringSocialTokens', () => {
@@ -80,6 +81,7 @@ describe('refreshExpiringSocialTokens', () => {
     const windows: Array<[string, number]> = [
       ['youtube', BLOGGER_TOKEN_REFRESH_WINDOW_MS],
       ['instagram', TOKEN_REFRESH_WINDOW_MS],
+      ['linkedin', TOKEN_REFRESH_WINDOW_MS],
       ['threads', TOKEN_REFRESH_WINDOW_MS],
       ['facebook', TOKEN_REFRESH_WINDOW_MS],
       ['pinterest', TOKEN_REFRESH_WINDOW_MS],
@@ -96,7 +98,7 @@ describe('refreshExpiringSocialTokens', () => {
         TOKEN_REFRESH_BATCH_LIMIT + 1,
       );
     });
-    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['youtube', 'instagram', 'threads', 'facebook', 'pinterest', 'fanvue', 'tumblr', 'blogger']);
+    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['youtube', 'instagram', 'linkedin', 'threads', 'facebook', 'pinterest', 'fanvue', 'tumblr', 'blogger']);
   });
 
   it('returns the shorter refresh window only for Blogger and Tumblr', () => {

@@ -44,15 +44,28 @@ export function buildLinkedInAuthorizationUrl(state: string, redirectUriOverride
 export interface LinkedinToken {
   access_token: string;
   expires_in: number;
+  refresh_token: string | null;
+  refresh_token_expires_in: number | null;
 }
 
-export async function exchangeLinkedInCodeForToken(code: string, redirectUriOverride?: string): Promise<LinkedinToken> {
+function readRefreshToken(payload: Record<string, unknown>): string | null {
+  return typeof payload.refresh_token === 'string' && payload.refresh_token !== '' ? payload.refresh_token : null;
+}
+
+function readRefreshTokenExpiresIn(payload: Record<string, unknown>): number | null {
+  const value = payload.refresh_token_expires_in;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+async function postLinkedInToken(
+  params: Record<string, string>,
+  failureCode: string,
+  failureStatus: (status: number) => number,
+): Promise<LinkedinToken> {
   const body = new URLSearchParams({
-    grant_type: 'authorization_code',
-    code,
+    ...params,
     client_id: requireEnv('LINKEDIN_CLIENT_ID'),
     client_secret: requireEnv('LINKEDIN_CLIENT_SECRET'),
-    redirect_uri: redirectUriOverride ?? requireEnv('LINKEDIN_REDIRECT_URI'),
   });
   const response = await fetch(`${LINKEDIN_AUTH}/accessToken`, {
     method: 'POST',
@@ -61,18 +74,53 @@ export async function exchangeLinkedInCodeForToken(code: string, redirectUriOver
     signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok || typeof payload.access_token !== 'string') {
-    const description =
-      typeof payload.error_description === 'string'
-        ? payload.error_description
-        : typeof payload.error === 'string'
-          ? payload.error
-          : `status ${response.status}`;
-    throw new LinkedinError(`LINKEDIN_TOKEN_FAILED: ${description}`, 401);
+  if (!response.ok || typeof payload.access_token !== 'string' || payload.access_token === '') {
+    throw new LinkedinError(`${failureCode}: status ${response.status}`, failureStatus(response.status));
   }
+  const expiresIn = payload.expires_in;
   return {
     access_token: payload.access_token,
-    expires_in: typeof payload.expires_in === 'number' ? payload.expires_in : 5_184_000,
+    expires_in: typeof expiresIn === 'number' && Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 5_184_000,
+    refresh_token: readRefreshToken(payload),
+    refresh_token_expires_in: readRefreshTokenExpiresIn(payload),
+  };
+}
+
+export async function exchangeLinkedInCodeForToken(code: string, redirectUriOverride?: string): Promise<LinkedinToken> {
+  return postLinkedInToken(
+    {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUriOverride ?? requireEnv('LINKEDIN_REDIRECT_URI'),
+    },
+    'LINKEDIN_TOKEN_FAILED',
+    () => 401,
+  );
+}
+
+export async function refreshLinkedInAccessToken(refreshToken: string): Promise<LinkedinToken> {
+  return postLinkedInToken(
+    { grant_type: 'refresh_token', refresh_token: refreshToken },
+    'LINKEDIN_TOKEN_REFRESH_FAILED',
+    (status) => (status === 400 || status === 401 ? 401 : 502),
+  );
+}
+
+export async function refreshLinkedInTokenFromPayload(
+  tokens: { access_token?: unknown; refresh_token?: unknown },
+): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> {
+  const refreshToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
+  if (refreshToken === '') {
+    throw new LinkedinError(
+      'LINKEDIN_REFRESH_TOKEN_MISSING: no refresh credential is stored. Reconnect the account.',
+      401,
+    );
+  }
+  const refreshed = await refreshLinkedInAccessToken(refreshToken);
+  return {
+    accessToken: refreshed.access_token,
+    ...(refreshed.refresh_token !== null ? { refreshToken: refreshed.refresh_token } : {}),
+    expiresInSeconds: refreshed.expires_in,
   };
 }
 

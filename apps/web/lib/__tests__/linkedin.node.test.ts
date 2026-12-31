@@ -15,6 +15,7 @@ import {
   buildLinkedInAuthorizationUrl,
   LINKEDIN_SCOPES,
   exchangeLinkedInCodeForToken,
+  refreshLinkedInTokenFromPayload,
   fetchLinkedInMemberProfile,
   fetchLinkedInAdminOrganizations,
   initializeLinkedInVideoUpload,
@@ -79,9 +80,75 @@ describe('exchangeLinkedInCodeForToken', () => {
     expect((init as RequestInit).method).toBe('POST');
   });
 
+  it('returns the refresh credential and its expiry when LinkedIn issues one', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at-1', expires_in: 5184000, refresh_token: 'rt-1', refresh_token_expires_in: 31536000 }), { status: 200 }));
+    const token = await exchangeLinkedInCodeForToken('code-1');
+    expect(token.refresh_token).toBe('rt-1');
+    expect(token.refresh_token_expires_in).toBe(31536000);
+  });
+
+  it('returns null refresh fields when LinkedIn issues none', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at-1', expires_in: 5184000 }), { status: 200 }));
+    const token = await exchangeLinkedInCodeForToken('code-1');
+    expect(token.refresh_token).toBeNull();
+    expect(token.refresh_token_expires_in).toBeNull();
+  });
+
   it('a LinkedIn 400 error becomes LinkedinError with the API message', async () => {
     mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'invalid_grant', error_description: 'code expired' }), { status: 400 }));
     await expect(exchangeLinkedInCodeForToken('bad')).rejects.toMatchObject({ name: 'LinkedInError' });
+  });
+});
+
+describe('refreshLinkedInTokenFromPayload', () => {
+  beforeEach(() => {
+    process.env.LINKEDIN_CLIENT_ID = ENV.LINKEDIN_CLIENT_ID;
+    process.env.LINKEDIN_CLIENT_SECRET = ENV.LINKEDIN_CLIENT_SECRET;
+    mockFetch.mockReset();
+  });
+
+  it('exchanges the stored refresh credential for a new access token', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at-2', expires_in: 5184000, refresh_token: 'rt-2', refresh_token_expires_in: 30000000 }), { status: 200 }));
+    const refreshed = await refreshLinkedInTokenFromPayload({ access_token: 'at-1', refresh_token: 'rt-1' });
+    expect(refreshed).toEqual({ accessToken: 'at-2', refreshToken: 'rt-2', expiresInSeconds: 5184000 });
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(String(url)).toContain('/oauth/v2/accessToken');
+    const body = new URLSearchParams(String((init as RequestInit).body));
+    expect(body.get('grant_type')).toBe('refresh_token');
+    expect(body.get('refresh_token')).toBe('rt-1');
+  });
+
+  it('omits the refresh credential when LinkedIn does not rotate it', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at-2', expires_in: 5184000 }), { status: 200 }));
+    const refreshed = await refreshLinkedInTokenFromPayload({ access_token: 'at-1', refresh_token: 'rt-1' });
+    expect(refreshed).toEqual({ accessToken: 'at-2', expiresInSeconds: 5184000 });
+  });
+
+  it('fails unauthorized with a named code when no refresh credential is stored', async () => {
+    await expect(refreshLinkedInTokenFromPayload({ access_token: 'at-1' })).rejects.toMatchObject({
+      name: 'LinkedInError',
+      statusCode: 401,
+      message: expect.stringContaining('LINKEDIN_REFRESH_TOKEN_MISSING'),
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('maps a dead refresh grant to unauthorized', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 }));
+    await expect(refreshLinkedInTokenFromPayload({ refresh_token: 'rt-dead' })).rejects.toMatchObject({
+      name: 'LinkedInError',
+      statusCode: 401,
+      message: expect.stringContaining('LINKEDIN_TOKEN_REFRESH_FAILED'),
+    });
+  });
+
+  it('maps a LinkedIn 500 to a transient failure', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'server_error' }), { status: 500 }));
+    await expect(refreshLinkedInTokenFromPayload({ refresh_token: 'rt-1' })).rejects.toMatchObject({
+      name: 'LinkedInError',
+      statusCode: 502,
+      message: expect.stringContaining('LINKEDIN_TOKEN_REFRESH_FAILED'),
+    });
   });
 });
 

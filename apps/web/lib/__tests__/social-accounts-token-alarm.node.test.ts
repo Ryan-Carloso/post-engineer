@@ -85,10 +85,10 @@ describe('token refresh alarm on connect and disconnect', () => {
   });
 
   it('arms nothing for a provider whose token is not refreshed', async () => {
-    h.serviceFrom.mockReturnValueOnce(upsertChain('linkedin'));
+    h.serviceFrom.mockReturnValueOnce(upsertChain('ghost'));
     await upsertSocialAccount({} as never, {
       userId: 'u1',
-      provider: 'linkedin',
+      provider: 'ghost',
       providerAccountId: 'acc-1',
       tokens: { access_token: 'tok' },
     });
@@ -100,7 +100,7 @@ describe('token refresh alarm on connect and disconnect', () => {
     h.serviceFrom.mockImplementation(() => ownedChain());
     await deleteSocialAccount(supabase, 'u1', 'threads', 'acc-1');
     expect(h.cancelTokenAlarm).toHaveBeenCalledWith('row-1');
-    await deleteSocialAccount(supabase, 'u1', 'linkedin', 'acc-1');
+    await deleteSocialAccount(supabase, 'u1', 'ghost', 'acc-1');
     expect(h.cancelTokenAlarm).toHaveBeenCalledTimes(1);
   });
 });
