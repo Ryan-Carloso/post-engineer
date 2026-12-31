@@ -7,11 +7,11 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'pinterest' } as const;
 
 async function getHandler(request: NextRequest) {
-  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri, userId) => {
     const { buildPinterestAuthorizationUrl } = await import('@/lib/pinterest');
     const { state, nonce } = createOAuthState({ provider: 'pinterest', redirectUri });
     const json = authorizationUrlResponse(buildPinterestAuthorizationUrl(state, redirectUri));
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     return json;
   });
 }

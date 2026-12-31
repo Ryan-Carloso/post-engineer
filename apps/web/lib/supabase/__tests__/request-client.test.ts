@@ -29,7 +29,7 @@ function fakeRequest(): NextRequest {
 }
 
 function fakeResponse(): NextResponse {
-  return { cookies: { set: vi.fn() } } as unknown as NextResponse;
+  return { cookies: { set: vi.fn() }, headers: new Headers() } as unknown as NextResponse;
 }
 
 describe('supabase/request-client', () => {
@@ -74,6 +74,20 @@ describe('supabase/request-client', () => {
 
     options.cookies.remove('sb-session', { path: '/' });
     expect(response.cookies.set).toHaveBeenCalledWith({ name: 'sb-session', value: '', path: '/' });
+  });
+
+  it.each(['set', 'remove'] as const)('marks the response uncacheable once it carries a session cookie (%s)', async (change) => {
+    const { createSupabaseRequestClient } = await import('@/lib/supabase/request-client');
+    const response = fakeResponse();
+    createSupabaseRequestClient(fakeRequest(), response);
+    const { cookies } = (mockCreateServerClient.mock.calls[0] as [string, string, RequestClientOptions])[2];
+
+    cookies.get('sb-session');
+    expect(response.headers.has('cache-control')).toBe(false);
+
+    if (change === 'set') cookies.set('sb-session', 'next-value', { path: '/' });
+    else cookies.remove('sb-session', { path: '/' });
+    expect(response.headers.get('cache-control')).toBe('private, no-cache, no-store, must-revalidate');
   });
 
   it('bounds a hung auth call at 15s through the wired fetch', async () => {

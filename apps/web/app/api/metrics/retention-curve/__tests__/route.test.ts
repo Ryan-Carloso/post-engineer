@@ -15,7 +15,14 @@ vi.mock('@/lib/youtube-analytics', async (importOriginal) => {
   return { ...actual, queryRetentionCurve: vi.fn() };
 });
 
+vi.mock('@/lib/youtube-user-limits', () => ({
+  YOUTUBE_USER_DAILY_LIMITS: { read: 200 },
+  takeYouTubeUserCall: vi.fn(),
+}));
+
 import { GET } from '../route';
+import { __clearRetentionCacheForTests } from '@/lib/metrics/retention-cache';
+import { takeYouTubeUserCall } from '@/lib/youtube-user-limits';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit } from '@/lib/rate-limit';
@@ -51,6 +58,8 @@ function get(query: string): Promise<Response> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  __clearRetentionCacheForTests();
+  vi.mocked(takeYouTubeUserCall).mockResolvedValue({ allowed: true, remaining: 1, retryAfterSeconds: 0 });
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: 'user-1', accessToken: 't' }, error: null } as never);
   vi.mocked(getAuthenticatedClient).mockResolvedValue('client' as never);
   vi.mocked(getYouTubeVideoInfo).mockResolvedValue(OWN_VIDEO);
@@ -76,6 +85,76 @@ describe('GET /api/metrics/retention-curve', () => {
     expect(RetentionCurveResponseSchema.safeParse(body).success).toBe(true);
   });
 
+  it('answers a second request for the same video without calling YouTube', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    const first: unknown = await (await get('?account=UC-own&video=vid_1')).json();
+    const second: unknown = await (await get('?account=UC-own&video=vid_1')).json();
+    expect(second).toEqual(first);
+    expect(getAuthenticatedClient).toHaveBeenCalledTimes(1);
+    expect(getYouTubeVideoInfo).toHaveBeenCalledTimes(1);
+    expect(queryRetentionCurve).toHaveBeenCalledTimes(1);
+    expect(takeYouTubeUserCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the video for some hours and the curve for one', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    vi.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z'), toFake: ['Date'] });
+    try {
+      await get('?account=UC-own&video=vid_1');
+      vi.setSystemTime(new Date('2026-12-31T11:00:01Z'));
+      await get('?account=UC-own&video=vid_1');
+      expect(getYouTubeVideoInfo).toHaveBeenCalledTimes(1);
+      expect(queryRetentionCurve).toHaveBeenCalledTimes(2);
+      vi.setSystemTime(new Date('2026-12-31T16:00:01Z'));
+      await get('?account=UC-own&video=vid_1');
+      expect(getYouTubeVideoInfo).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('serves a stored curve for its whole hour, also after the stored video expired', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    vi.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z'), toFake: ['Date'] });
+    try {
+      await get('?account=UC-own&video=vid_1');
+      vi.setSystemTime(new Date('2026-12-31T15:30:00Z'));
+      const stored: unknown = await (await get('?account=UC-own&video=vid_1')).json();
+      vi.setSystemTime(new Date('2026-12-31T16:15:00Z'));
+      vi.mocked(takeYouTubeUserCall).mockResolvedValue({ allowed: false, remaining: 0, retryAfterSeconds: 60 });
+      const again = await get('?account=UC-own&video=vid_1');
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual(stored);
+      expect(queryRetentionCurve).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never gives a stored curve to another user', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    await get('?account=UC-own&video=vid_1');
+    vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: 'user-2', accessToken: 't' }, error: null } as never);
+    await get('?account=UC-own&video=vid_1');
+    expect(getAuthenticatedClient).toHaveBeenLastCalledWith('user-2', 'UC-own');
+    expect(queryRetentionCurve).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a clear 429 above the daily limit and calls nothing', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    vi.mocked(takeYouTubeUserCall).mockResolvedValue({ allowed: false, remaining: 0, retryAfterSeconds: 3600 });
+    const response = await get('?account=UC-own&video=vid_1');
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('3600');
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'You reached the daily limit of 200 YouTube readings. It starts again at midnight Pacific time.',
+      errorType: 'RATE_LIMITED',
+      retryAfterSeconds: 3600,
+    });
+    expect(getAuthenticatedClient).not.toHaveBeenCalled();
+  });
+
   it('reports no drop for a single-point curve', async () => {
     mockLookup({ data: [{ post_id: 'p1' }], error: null });
     await expect((await get('?account=UC-own&video=vid_1')).json()).resolves.toMatchObject({ drop: null });
@@ -95,6 +174,7 @@ describe('GET /api/metrics/retention-curve', () => {
   it('keeps atSeconds null when the video duration is missing or malformed', async () => {
     mockLookup({ data: [{ post_id: 'p1' }], error: null });
     for (const video of [OWN_VIDEO, { ...OWN_VIDEO, contentDetails: { duration: 'P0D' } }, { ...OWN_VIDEO, contentDetails: 'PT50S' }]) {
+      __clearRetentionCacheForTests();
       vi.mocked(getYouTubeVideoInfo).mockResolvedValueOnce(video);
       vi.mocked(queryRetentionCurve).mockResolvedValueOnce({ kind: 'ok', points: LEAKY_POINTS });
       const body: unknown = await (await get('?account=UC-own&video=vid_1')).json();
@@ -157,7 +237,7 @@ describe('GET /api/metrics/retention-curve', () => {
     await expect(response.json()).resolves.toMatchObject({ code: 'YOUTUBE_ANALYTICS_UNAVAILABLE' });
 
     vi.mocked(getYouTubeVideoInfo).mockRejectedValueOnce(new Error('Video not found'));
-    expect((await get('?account=UC-own&video=vid_1')).status).toBe(404);
+    expect((await get('?account=UC-own&video=vid_deleted')).status).toBe(404);
   });
 
   it('returns the auth error untouched', async () => {

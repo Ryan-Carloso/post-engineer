@@ -10,9 +10,9 @@ function read(...segments: string[]): string {
   return readFileSync(join(repoRoot, ...segments), 'utf8');
 }
 
-const sql = read('supabase', 'migrations', '183_user-prompts-per-user-cap.sql');
+const sql = read('supabase', 'migrations', '188_user-prompts-per-user-cap.sql');
 
-describe('supabase/migrations/183_user-prompts-per-user-cap.sql', () => {
+describe('supabase/migrations/188_user-prompts-per-user-cap.sql', () => {
   it('caps prompts per owner at the contract numbers, with one code per cap', () => {
     expect(sql).toContain(`v_total >= ${USER_PROMPT_LIMITS.maxPerUser}`);
     expect(sql).toContain(`v_public >= ${USER_PROMPT_LIMITS.maxPublicPerUser}`);
@@ -51,8 +51,8 @@ describe('supabase/migrations/183_user-prompts-per-user-cap.sql', () => {
   });
 
   it('is listed in the migration README and exercised by the CI behaviour checks', () => {
-    expect(read('supabase', 'README.md')).toContain('`migrations/183_user-prompts-per-user-cap.sql`');
-    expect(read('scripts', 'db', 'check-user-prompts.sql')).toContain('the 201st prompt of one owner is refused (183)');
+    expect(read('supabase', 'README.md')).toContain('`migrations/188_user-prompts-per-user-cap.sql`');
+    expect(read('scripts', 'db', 'check-user-prompts.sql')).toContain('the 201st prompt of one owner is refused (188)');
     expect(read('.github', 'workflows', 'ci.yml')).toContain('scripts/db/check-user-prompts-cap-race.sh');
   });
 });

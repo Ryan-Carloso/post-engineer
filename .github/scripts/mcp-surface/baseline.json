@@ -1,7 +1,7 @@
 {
   "purpose": "Bytes each tool costs in tools/list. Only ever goes down: raising an entry is a deliberate change reviewed with the reason in the pull request.",
   "toolCount": 25,
-  "totalBytes": 62860,
+  "totalBytes": 62876,
   "tools": {
     "accounts": 1332,
     "accounts_write": 2023,
@@ -18,7 +18,7 @@
     "persona_personality": 1245,
     "persona_personality_write": 1808,
     "personas": 1099,
-    "personas_write": 3538,
+    "personas_write": 3554,
     "posts": 2020,
     "publish_video": 11026,
     "schedules": 1352,

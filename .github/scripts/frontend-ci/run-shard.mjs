@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { assignShards, WEB_SHARD_TOTAL } from './shard-tests.mjs';
+import { assignShards, planDigest, WEB_SHARD_TOTAL } from './shard-tests.mjs';
 import {
   listAllTestFiles,
   parseNameStatus,
@@ -35,7 +35,7 @@ export function planShard({
   if (!Number.isInteger(shard) || shard < 1 || shard > bins.length) {
     throw new Error(`shard ${shard} is outside 1..${total}`);
   }
-  return { mode: selection.mode, files: bins[shard - 1] };
+  return { mode: selection.mode, files: bins[shard - 1], bins, planDigest: planDigest(bins) };
 }
 
 export function parseVitestList(stdout, appRoot) {
@@ -75,6 +75,7 @@ function main() {
   const shard = Number(requireArg('--shard'));
   const total = Number(requireArg('--total'));
   const timingsPath = arg('--timings');
+  const markerOut = arg('--marker-out');
 
   let timings = {};
   if (timingsPath !== null && existsSync(timingsPath)) {
@@ -142,6 +143,19 @@ function main() {
       shard,
       total,
     });
+    if (markerOut !== null) {
+      const marker = {
+        shard,
+        mode: plan.mode,
+        selected: plan.files.length,
+        files: plan.files,
+        plan: plan.bins,
+        planDigest: plan.planDigest,
+      };
+      const markerPath = path.resolve(markerOut);
+      mkdirSync(path.dirname(markerPath), { recursive: true });
+      writeFileSync(markerPath, `${JSON.stringify(marker)}\n`, 'utf8');
+    }
     process.stderr.write(
       `frontend-ci: mode=${plan.mode} shard=${shard}/${total} files=${plan.files.length}\n`,
     );

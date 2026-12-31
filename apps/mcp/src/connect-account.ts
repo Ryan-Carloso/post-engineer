@@ -11,7 +11,7 @@ function connectGuidance(provider: string): string {
   if (provider === 'blogger') {
     return `After you authorize Google, pick the blog to connect in the popup that opens — Post Engineer never guesses a blog from your Google account. Once the blog is saved, verify with accounts (action: list).`;
   }
-  return `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`;
+  return `Once you authorize, review the account on the Post Engineer confirmation page and confirm it there — nothing is saved until you confirm. Verify with accounts (action: list).`;
 }
 
 export const ConnectAccountShape = {

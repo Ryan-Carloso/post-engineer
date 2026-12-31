@@ -183,6 +183,28 @@ describe('app/(main)/persona/page — create', () => {
     expect(createPersona).not.toHaveBeenCalled();
   });
 
+  it('refuses a name longer than 100 characters and creates nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    act(() => seedBoundAccount());
+    await user.type(screen.getByLabelText('persona.name'), 'a'.repeat(101));
+    await user.click(screen.getByRole('button', { name: 'persona.submit' }));
+    await waitFor(() => expect(screen.getAllByText('persona.errNameTooLong').length).toBeGreaterThan(0));
+    expect(createPersona).not.toHaveBeenCalled();
+  });
+
+  it('accepts a 100-character name and creates the persona', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    act(() => seedBoundAccount());
+    const name = 'a'.repeat(100);
+    await user.type(screen.getByLabelText('persona.name'), name);
+    await user.click(screen.getByRole('button', { name: 'persona.submit' }));
+    await waitFor(() => expect(createPersona).toHaveBeenCalledTimes(1));
+    const formData = vi.mocked(createPersona).mock.calls[0]?.[0] as FormData;
+    expect(formData.get('name')).toBe(name);
+  });
+
   it('a valid submit creates the persona with the name and the binding, then opens its kit', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -277,6 +299,31 @@ describe('app/(main)/persona/page — edit', () => {
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ personaId: 'p-1' });
     expect(createPersona).not.toHaveBeenCalled();
     await waitFor(() => expect(navigation.back).toHaveBeenCalledTimes(1));
+  });
+
+  it('refuses an edit name longer than 100 characters and saves a 100-character edit', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ success: true });
+    vi.mocked(useUpdatePersonaMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
+    seedBoundAccount();
+    usePersonaStore.getState().setLoadedPublishingAccounts({ ...emptyPersonaDefaultAccounts(), youtube: ['yt-1'] });
+    usePersonaStore.getState().setPublishingAccountsLoaded(true);
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(usePersonaStore.getState().name).toBe('Ana'));
+    const input = screen.getByLabelText('persona.name');
+    await user.clear(input);
+    await user.type(input, 'a'.repeat(101));
+    await user.click(screen.getByRole('button', { name: 'personas.save' }));
+    await waitFor(() => expect(screen.getAllByText('persona.errNameTooLong').length).toBeGreaterThan(0));
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    const nameAtLimit = 'a'.repeat(100);
+    await user.clear(input);
+    await user.type(input, nameAtLimit);
+    await user.click(screen.getByRole('button', { name: 'personas.save' }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    const formData = mutateAsync.mock.calls[0]?.[0] as { formData: FormData };
+    expect(formData.formData.get('name')).toBe(nameAtLimit);
   });
 
   it('runs onSaved instead of going back when the kit saves an edit', async () => {

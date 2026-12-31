@@ -1,5 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { changedPaths, classifyChangedPaths } from './detect.mjs';
 import { isUiFile } from '../ui-gates/ui-files.mjs';
 
@@ -148,15 +152,62 @@ describe('changedPaths', () => {
     const calls = [];
     const runGit = (args) => {
       calls.push(args);
-      return 'apps/web/app/old.tsx\n\nREADME.md\n';
+      return 'apps/web/app/old.tsx\0\0README.md\0';
     };
 
     assert.deepEqual(changedPaths('base', 'head', runGit), ['apps/web/app/old.tsx', 'README.md']);
-    assert.deepEqual(calls, [['diff', '--name-only', '--no-renames', 'base...head']]);
+    assert.deepEqual(calls, [['diff', '--name-only', '--no-renames', '-z', 'base...head']]);
     assert.ok(!calls[0].some((arg) => arg.startsWith('--diff-filter')));
   });
 
   it('returns no paths for an empty diff', () => {
     assert.deepEqual(changedPaths('base', 'head', () => ''), []);
+  });
+
+  it('does not split paths containing newlines', () => {
+    const runGit = () => 'apps/web/lib/odd\nname.ts\0README.md\0';
+    assert.deepEqual(changedPaths('base', 'head', runGit), ['apps/web/lib/odd\nname.ts', 'README.md']);
+  });
+
+  it('uses unquoted NUL-separated git output for accented migration, web and Worker paths', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ci-changes-'));
+    try {
+      const git = (args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
+      git(['init', '-q']);
+      git(['config', 'user.email', 'test@example.com']);
+      git(['config', 'user.name', 'Test']);
+      git(['config', 'commit.gpgsign', 'false']);
+      git(['config', 'core.quotePath', 'true']);
+
+      const migration = 'supabase/migrations/001_café.sql';
+      const web = 'apps/web/lib/naïve.ts';
+      const worker = 'apps/wakeup/src/ação.ts';
+      for (const file of [migration, web, worker]) {
+        mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        writeFileSync(path.join(dir, file), 'base\n');
+      }
+      git(['add', '.']);
+      git(['commit', '-q', '-m', 'base']);
+      const base = git(['rev-parse', 'HEAD']).trim();
+
+      for (const file of [migration, web, worker]) {
+        writeFileSync(path.join(dir, file), 'changed\n');
+      }
+      git(['add', '.']);
+      git(['commit', '-q', '-m', 'head']);
+      const head = git(['rev-parse', 'HEAD']).trim();
+
+      assert.equal(
+        git(['-c', 'core.quotePath=true', 'diff', '--name-only', '--no-renames', `${base}...${head}`]).includes('"'),
+        true,
+        'git quotes non-ASCII paths under the default quotePath setting',
+      );
+
+      const paths = changedPaths(base, head, (args) => git(args));
+      assert.deepEqual([...paths].sort(), [worker, web, migration].sort());
+      assert.deepEqual(classifyChangedPaths(paths), { cypress: true, migrations: true, wakeup: true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,4 +1,4 @@
-import type { NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
@@ -16,6 +16,11 @@ import {
   type MastodonErrorCode,
 } from '@/lib/mastodon';
 import { consumeOAuthState, type StoredOAuthState } from '@/lib/oauth-connect';
+import {
+  createPendingConfirmationState,
+  pendingConfirmationRedirect,
+  storePendingConfirmation,
+} from '@/lib/oauth/pending-confirmation';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { oauthPopupResponse } from '@/lib/oauth-utils';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -28,6 +33,7 @@ interface StoredMastodonContext {
   instance: string;
   clientId: string;
   clientSecret: string;
+  startedVia?: string;
 }
 
 function connectErrorCode(error: MastodonError): ErrorCode {
@@ -84,10 +90,77 @@ function readContext(context: Record<string, unknown> | undefined): StoredMastod
   const clientSecret = context.client_secret;
   if (typeof instance !== 'string' || typeof clientId !== 'string' || typeof clientSecret !== 'string') return null;
   if (instance === '' || clientId === '' || clientSecret === '') return null;
-  return { instance, clientId, clientSecret };
+  const startedVia = context.startedVia;
+  return {
+    instance,
+    clientId,
+    clientSecret,
+    ...(startedVia === 'web' || startedVia === 'link' ? { startedVia } : {}),
+  };
 }
 
-async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauthPopupResponse>> {
+interface MastodonSaveInput {
+  supabase: ReturnType<typeof createSupabaseServiceClient>;
+  userId: string;
+  startedViaWeb: boolean;
+  requestUrl: string;
+  state: string | null;
+  providerAccountId: string;
+  accountName: string;
+  account: {
+    providerAccountId: string;
+    accountName: string;
+    accountMetadata: Record<string, unknown>;
+    tokens: { access_token: string; token_type: string };
+    tokenExpiresAt: null;
+  };
+  profile: { acct: string; displayName: string; avatar: string | null };
+  instanceHost: string;
+}
+
+async function saveMastodonAccount(input: MastodonSaveInput): Promise<ReturnType<typeof oauthPopupResponse> | NextResponse> {
+  if (!input.startedViaWeb) {
+    reportProfileFetched('mastodon', 'connect', {
+      accountName: input.accountName,
+      pictureUrl: input.profile.avatar,
+    });
+    const pending = createPendingConfirmationState();
+    await storePendingConfirmation(input.supabase, {
+      userId: input.userId,
+      provider: 'mastodon',
+      state: pending.state,
+      accounts: [input.account],
+    });
+    return pendingConfirmationRedirect(input.requestUrl, 'mastodon', pending.state, input.state);
+  }
+  const record = await upsertSocialAccount(input.supabase, {
+    userId: input.userId,
+    provider: 'mastodon',
+    ...input.account,
+  });
+  reportProfileFetched('mastodon', 'connect', {
+    accountName: input.accountName,
+    pictureUrl: input.profile.avatar,
+  });
+  const now = Date.now();
+  return oauthPopupResponse('mastodon-oauth-success', {
+    account: {
+      provider: 'mastodon',
+      recordId: record.id,
+      providerAccountId: input.providerAccountId,
+      accountName: input.accountName,
+      instance: input.instanceHost,
+      acct: input.profile.acct,
+      displayName: input.profile.displayName,
+      avatar: input.profile.avatar,
+      profilePictureUrl: input.profile.avatar ?? undefined,
+      connectedAt: now,
+      lastUsed: now,
+    },
+  });
+}
+
+async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauthPopupResponse> | NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.mastodonCallback);
   if (limited) return limited;
 
@@ -150,9 +223,7 @@ async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauth
     const instance = await fetchMastodonInstance(host);
     const providerAccountId = mastodonAccountProviderId(host, profile.id);
     const accountName = mastodonHandle(profile.acct, host);
-    const record = await upsertSocialAccount(supabase, {
-      userId,
-      provider: 'mastodon',
+    const account = {
       providerAccountId,
       accountName,
       accountMetadata: {
@@ -164,26 +235,19 @@ async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauth
         token_type: token.tokenType,
       },
       tokenExpiresAt: null,
-    });
-    reportProfileFetched('mastodon', 'connect', {
+    };
+
+    return await saveMastodonAccount({
+      supabase,
+      userId,
+      startedViaWeb: context.startedVia === 'web',
+      requestUrl: request.url,
+      state,
+      providerAccountId,
       accountName,
-      pictureUrl: profile.avatar,
-    });
-    const now = Date.now();
-    return oauthPopupResponse('mastodon-oauth-success', {
-      account: {
-        provider: 'mastodon',
-        recordId: record.id,
-        providerAccountId,
-        accountName,
-        instance: instance.host,
-        acct: profile.acct,
-        displayName: profile.displayName,
-        avatar: profile.avatar,
-        profilePictureUrl: profile.avatar ?? undefined,
-        connectedAt: now,
-        lastUsed: now,
-      },
+      account,
+      profile,
+      instanceHost: instance.host,
     });
   } catch (error) {
     if (shouldReportConnectFailure(error)) {

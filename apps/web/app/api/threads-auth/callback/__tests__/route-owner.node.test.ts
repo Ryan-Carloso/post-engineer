@@ -16,6 +16,7 @@ vi.mock('@/lib/threads', () => ({
 vi.mock('@/lib/oauth-utils', () => ({
   decodeOAuthState: vi.fn(() => ({ provider: 'threads', nonce: 'n', redirectUri: 'https://app.example/cb' })),
   verifyOAuthNonce: vi.fn(() => false),
+  clearOAuthFlowCookies: vi.fn(),
   oauthPopupResponse: vi.fn((type: string, data: unknown) => Response.json({ type, data })),
 }));
 
@@ -61,19 +62,18 @@ beforeEach(() => {
 });
 
 describe('GET /api/threads-auth/callback — connect-url owner binding', () => {
-  it('the signed-in owner consumes the state and persists with the session client', async () => {
-    const sessionClient = sessionAs('owner-user');
+  it('the signed-in owner consumes the state and defers to owner confirmation (#1453)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    sessionAs('owner-user');
     const { store, hash } = connectUrlState('owner-user');
-    const body = await (await callbackGET(new NextRequest(CALLBACK))).json();
-    expect(body.type).toBe('threads-oauth-success');
+    const response = await callbackGET(new NextRequest(CALLBACK));
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location') ?? '').toContain('/accounts/connect/confirm?state=');
     expect(store.rows.has(hash)).toBe(false);
-    expect(vi.mocked(upsertSocialAccount).mock.calls[0][0]).toBe(sessionClient);
-    expect(vi.mocked(upsertSocialAccount).mock.calls[0][1]).toMatchObject({
-      userId: 'owner-user',
-      provider: 'threads',
-      providerAccountId: '42',
-    });
-    expect(store.tables).toEqual(['oauth_states']);
+    expect(store.rows.size).toBe(1);
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(store.tables).toEqual(['oauth_states', 'oauth_states']);
+    vi.unstubAllEnvs();
   });
 
   it('another signed-in user cannot complete the owner connect URL', async () => {

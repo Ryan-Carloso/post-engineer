@@ -48,7 +48,7 @@ export async function startSocialOAuth(
   request: NextRequest,
   profile: RateLimitProfile,
   app: SocialOAuthApp,
-  authorize: (redirectUri: string) => Promise<NextResponse>,
+  authorize: (redirectUri: string, userId: string) => Promise<NextResponse>,
 ): Promise<NextResponse> {
   const limited = await applyRateLimit(request, profile);
   if (limited) return limited;
@@ -79,7 +79,7 @@ export async function startSocialOAuth(
       const missingRedirect = oauthRedirectEnvName(request, localEnvName, productionEnvName);
       return notConfiguredResponse(request, app.provider, userId, [missingRedirect]);
     }
-    return await authorize(redirectUri);
+    return await authorize(redirectUri, userId);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error generating authorization URL';
     logger.logOAuthError(logId, new Error(errorMessage));

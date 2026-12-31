@@ -7,11 +7,11 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'blogger' } as const;
 
 async function getHandler(request: NextRequest) {
-  return startSocialOAuth(request, RATE_LIMITS.bloggerOAuthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.bloggerOAuthStart, APP, async (redirectUri, userId) => {
     const { buildBloggerAuthorizationUrl } = await import('@/lib/blogger');
     const { state, nonce } = createOAuthState({ provider: 'blogger', redirectUri });
     const json = authorizationUrlResponse(buildBloggerAuthorizationUrl(state, redirectUri));
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     return json;
   });
 }

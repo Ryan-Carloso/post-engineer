@@ -325,6 +325,7 @@ describe('persona check violations name the constraint that failed', () => {
     ['personas_visual_identity_check', 'A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.'],
     ['personas_bible_object_check', 'bible: must be an object'],
     ['personas_cta_type_check', 'A persona value is not allowed.'],
+    ['personas_name_length_check', 'Persona name must be at most 100 characters.'],
   ])('POST 23514 on %s returns 400 with that constraint\'s message', async (constraint, message) => {
     mockSupabase({ failWrite: true, constraint });
     const res = await POST(createRequest(JSON.stringify(FIXTURE_CARD)));

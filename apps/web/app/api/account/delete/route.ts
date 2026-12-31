@@ -33,7 +33,7 @@ function deletionResponse(result: AccountDeletionResult): NextResponse {
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
-  const { auth, error: authError } = await requireWebSession(request);
+  const { auth, error: authError } = await requireWebSession(request, { confirmSession: true });
   if (authError || !auth) return authError;
   if (!isSameOriginJsonRequest(request)) {
     const code = ERROR_CODES.ORIGIN_NOT_ALLOWED;

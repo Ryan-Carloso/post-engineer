@@ -15,6 +15,8 @@ const makeStore = makeOAuthStateStore;
 
 const REDIRECT = 'https://post-engineer.com/api/instagram-auth/callback';
 
+process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+
 describe('oauth-connect', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -280,10 +282,19 @@ describe('buildOAuthConnectUrl — facebook', () => {
 });
 
 describe('resolveOAuthCallbackAuth', () => {
-  async function webRequest(state: string, nonce: string | null) {
-    const { NextRequest } = await import('next/server');
+  async function webRequest(state: string, nonce: string | null, boundUserId = 'session-user') {
+    const { NextRequest, NextResponse } = await import('next/server');
+    if (!nonce) {
+      return new NextRequest('https://post-engineer.com/api/instagram-auth/callback');
+    }
+    const { setOAuthNonceCookie } = await import('@/lib/oauth-utils');
+    const mint = NextResponse.json({ ok: true });
+    setOAuthNonceCookie(mint, nonce, boundUserId);
+    const boundValue = decodeURIComponent(
+      /oauth_state_nonce=([^;]*)/.exec(mint.headers.get('set-cookie') ?? '')?.[1] ?? '',
+    );
     return new NextRequest('https://post-engineer.com/api/instagram-auth/callback', {
-      headers: nonce ? { cookie: `oauth_state_nonce=${nonce}` } : {},
+      headers: { cookie: `oauth_state_nonce=${boundValue}` },
     });
   }
 
@@ -315,6 +326,23 @@ describe('resolveOAuthCallbackAuth', () => {
     const request = await webRequest(state, nonce);
     const result = await resolveOAuthCallbackAuth(request, state, 'session-user', () => makeStore() as never, 'instagram');
     expect(result).toEqual({ ok: true, userId: 'session-user', viaMcp: false, redirectUri: REDIRECT });
+  });
+
+  it('web flow: cookie bound to the starter refuses a different session user after a change of user (#1453)', async () => {
+    const { resolveOAuthCallbackAuth } = await import('@/lib/oauth-connect');
+    const { createOAuthState, setOAuthNonceCookie } = await import('@/lib/oauth-utils');
+    const { NextResponse, NextRequest } = await import('next/server');
+    const { state, nonce } = createOAuthState({ provider: 'instagram', redirectUri: REDIRECT });
+    const mint = NextResponse.json({ ok: true });
+    setOAuthNonceCookie(mint, nonce, 'starter-user');
+    const setCookie = mint.headers.get('set-cookie') ?? '';
+    const boundValue = decodeURIComponent(/oauth_state_nonce=([^;]*)/.exec(setCookie)?.[1] ?? '');
+    const request = new NextRequest('https://post-engineer.com/api/instagram-auth/callback', {
+      headers: { cookie: `oauth_state_nonce=${boundValue}` },
+    });
+    const result = await resolveOAuthCallbackAuth(request, state, 'next-user', () => makeStore() as never, 'instagram');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.status).toBe(403);
   });
 
   it('web flow: valid cookie without session returns 401', async () => {
@@ -647,9 +675,16 @@ describe('oauth-connect logging', () => {
     const { logger } = await import('@/lib/logger');
     const { NextRequest } = await import('next/server');
     const { state, nonce } = createOAuthState({ provider: 'instagram', redirectUri: REDIRECT });
+    const { setOAuthNonceCookie } = await import('@/lib/oauth-utils');
+    const { NextResponse } = await import('next/server');
+    const mint = NextResponse.json({ ok: true });
+    setOAuthNonceCookie(mint, nonce, 'session-user');
+    const boundValue = decodeURIComponent(
+      /oauth_state_nonce=([^;]*)/.exec(mint.headers.get('set-cookie') ?? '')?.[1] ?? '',
+    );
     const request = new NextRequest(
       'https://post-engineer.com/api/instagram-auth/callback',
-      { headers: { cookie: `oauth_state_nonce=${nonce}` } }
+      { headers: { cookie: `oauth_state_nonce=${boundValue}` } }
     );
     const result = await resolveOAuthCallbackAuth(
       request,
@@ -795,8 +830,15 @@ describe('oauth-connect — fanvue PKCE', () => {
     const { NextRequest } = await import('next/server');
     const { resolveOAuthCallbackAuth } = await import('@/lib/oauth-connect');
     const { state, nonce } = createOAuthState({ provider: 'fanvue', redirectUri: FANVUE_REDIRECT });
+    const { setOAuthNonceCookie } = await import('@/lib/oauth-utils');
+    const { NextResponse } = await import('next/server');
+    const mint = NextResponse.json({ ok: true });
+    setOAuthNonceCookie(mint, nonce, 'user-1');
+    const boundValue = decodeURIComponent(
+      /oauth_state_nonce=([^;]*)/.exec(mint.headers.get('set-cookie') ?? '')?.[1] ?? '',
+    );
     const request = new NextRequest(FANVUE_REDIRECT, {
-      headers: { cookie: `oauth_state_nonce=${nonce}; fanvue_code_verifier=verifier-cookie-1` },
+      headers: { cookie: `oauth_state_nonce=${boundValue}; fanvue_code_verifier=verifier-cookie-1` },
     });
     const resolved = await resolveOAuthCallbackAuth(request, state, 'user-1', () => {
       throw new Error('web flow must not touch the store');

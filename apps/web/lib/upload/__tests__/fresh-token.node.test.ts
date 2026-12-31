@@ -15,10 +15,14 @@ import { expiresWithinRefreshWindow, getFreshSocialAccountTokens } from '@/lib/u
 const DAY = 24 * 60 * 60 * 1000;
 const supabase = {} as never;
 
-function stored(token: string, expiresInMs: number | null) {
+function stored(token: string, expiresInMs: number | null, extra: { refreshToken?: string; needsReconnect?: boolean } = {}) {
   return {
-    tokens: { access_token: token },
-    account: { id: 'row-1', tokenExpiresAt: expiresInMs === null ? null : new Date(Date.now() + expiresInMs).toISOString() },
+    tokens: { access_token: token, ...(extra.refreshToken === undefined ? {} : { refresh_token: extra.refreshToken }) },
+    account: {
+      id: 'row-1',
+      tokenExpiresAt: expiresInMs === null ? null : new Date(Date.now() + expiresInMs).toISOString(),
+      needsReconnect: extra.needsReconnect === true,
+    },
   };
 }
 
@@ -69,6 +73,33 @@ describe('getFreshSocialAccountTokens', () => {
     const refreshed = await getFreshSocialAccountTokens(supabase, 'u1', 'tumblr', 'blog-1');
     expect(h.refreshTokenIfNeeded).toHaveBeenCalledWith('row-1');
     expect(refreshed.tokens.access_token).toBe('new-tu');
+  });
+
+  it('attempts a refresh for a null-expiry account with no refresh credential, so renewal-not-armed surfaces', async () => {
+    h.getSocialAccountTokens.mockResolvedValue(stored('legacy-page-token', null));
+    h.refreshTokenIfNeeded.mockResolvedValue('unauthorized');
+    const result = await getFreshSocialAccountTokens(supabase, 'u1', 'facebook', 'page-1');
+    expect(h.refreshTokenIfNeeded).toHaveBeenCalledWith('row-1');
+    expect(result.tokens.access_token).toBe('legacy-page-token');
+  });
+
+  it('does not refresh an armed never-expires Facebook account on use', async () => {
+    h.getSocialAccountTokens.mockResolvedValue(stored('page-token', null, { refreshToken: 'user-token' }));
+    const result = await getFreshSocialAccountTokens(supabase, 'u1', 'facebook', 'page-1');
+    expect(h.refreshTokenIfNeeded).not.toHaveBeenCalled();
+    expect(result.tokens.access_token).toBe('page-token');
+  });
+
+  it('does not re-attempt a refresh once the account is marked needs-reconnect', async () => {
+    h.getSocialAccountTokens.mockResolvedValue(stored('legacy-page-token', null, { needsReconnect: true }));
+    const result = await getFreshSocialAccountTokens(supabase, 'u1', 'facebook', 'page-1');
+    expect(h.refreshTokenIfNeeded).not.toHaveBeenCalled();
+    expect(result.tokens.access_token).toBe('legacy-page-token');
+
+    h.getSocialAccountTokens.mockResolvedValue(stored('old', 2 * DAY, { needsReconnect: true }));
+    const expiring = await getFreshSocialAccountTokens(supabase, 'u1', 'instagram', 'ig-1');
+    expect(h.refreshTokenIfNeeded).not.toHaveBeenCalled();
+    expect(expiring.tokens.access_token).toBe('old');
   });
 
   it('publishes with the current token when the refresh fails or was not needed', async () => {

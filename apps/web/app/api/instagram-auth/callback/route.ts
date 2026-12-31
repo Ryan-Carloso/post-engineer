@@ -13,6 +13,12 @@ import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { INSTAGRAM_USERNAME_FALLBACK } from '@/lib/providers/registry';
 import { isMetaAppReviewPending, metaAppReviewPendingMessage } from '@/lib/account-break';
+import {
+  createPendingConfirmationState,
+  pendingConfirmationRedirect,
+  storePendingConfirmation,
+  type PendingConfirmationAccount,
+} from '@/lib/oauth/pending-confirmation';
 
 async function connectFailurePopup(
   err: Error,
@@ -34,6 +40,46 @@ async function connectFailurePopup(
   }
   logger.error(`[instagram-callback] ${stage}`, err, { logId, stateRef });
   return oauthPopupResponse('instagram-oauth-error', { error: `${label}: ${err.message}` });
+}
+
+async function saveInstagramAccount(input: {
+  requestUrl: string;
+  state: string | null;
+  userId: string;
+  viaMcp: boolean;
+  logId: string;
+  stateRef: string;
+  account: PendingConfirmationAccount;
+  successAccount: Record<string, unknown>;
+}): Promise<Response> {
+  if (input.viaMcp) {
+    const pending = createPendingConfirmationState();
+    await storePendingConfirmation(createSupabaseServiceClient(), {
+      userId: input.userId,
+      provider: 'instagram',
+      state: pending.state,
+      accounts: [input.account],
+    });
+    return pendingConfirmationRedirect(input.requestUrl, 'instagram', pending.state, input.state);
+  }
+  const supabase = await createSupabaseServerClient();
+  await upsertSocialAccount(supabase, { userId: input.userId, provider: 'instagram', ...input.account });
+  await touchSocialAccount(supabase, input.userId, 'instagram', input.account.providerAccountId);
+  logger.info('[instagram-callback] account persisted', {
+    logId: input.logId,
+    stateRef: input.stateRef,
+    viaMcp: input.viaMcp,
+    user_id: input.userId,
+    igUserId: input.account.providerAccountId,
+    username: input.account.accountName,
+  });
+  logger.info('[instagram-callback] success', {
+    logId: input.logId,
+    stateRef: input.stateRef,
+    igUserId: input.account.providerAccountId,
+    username: input.account.accountName,
+  });
+  return oauthPopupResponse('instagram-oauth-success', { account: input.successAccount });
 }
 
 async function getHandler(request: NextRequest) {
@@ -172,11 +218,7 @@ async function getHandler(request: NextRequest) {
   const tokenExpiresAt = new Date(Date.now() + token.expiresIn * 1000);
 
   try {
-    const supabase = await createSupabaseServerClient();
-
-    await upsertSocialAccount(supabase, {
-      userId,
-      provider: 'instagram',
+    const account: PendingConfirmationAccount = {
       providerAccountId: profile.userdId,
       accountName: profile.username,
       accountMetadata: {
@@ -193,16 +235,27 @@ async function getHandler(request: NextRequest) {
         expiry_date: tokenExpiresAt.getTime(),
       },
       tokenExpiresAt,
-    });
+    };
 
-    await touchSocialAccount(supabase, userId, 'instagram', profile.userdId);
-    logger.info('[instagram-callback] account persisted', {
+    return await saveInstagramAccount({
+      requestUrl: request.url,
+      state,
+      userId,
+      viaMcp: callbackAuth.viaMcp,
       logId,
       stateRef,
-      viaMcp: callbackAuth.viaMcp,
-      user_id: userId,
-      igUserId: profile.userdId,
-      username: profile.username,
+      account,
+      successAccount: {
+        igUserId: profile.userdId,
+        username: profile.username,
+        name: profile.name,
+        profilePictureUrl: profile.profilePictureUrl,
+        followersCount: profile.followersCount,
+        mediaCount: profile.mediaCount,
+        provider: 'instagram',
+        connectedAt: Date.now(),
+        lastUsed: Date.now(),
+      },
     });
   } catch (dbErr) {
     const err = dbErr instanceof Error ? dbErr : new Error(String(dbErr));
@@ -219,26 +272,6 @@ async function getHandler(request: NextRequest) {
       error: `Failed to save account to database: ${msg}`,
     });
   }
-
-  logger.info('[instagram-callback] success', {
-    logId,
-    stateRef,
-    igUserId: profile.userdId,
-    username: profile.username,
-  });
-  return oauthPopupResponse('instagram-oauth-success', {
-    account: {
-      igUserId: profile.userdId,
-      username: profile.username,
-      name: profile.name,
-      profilePictureUrl: profile.profilePictureUrl,
-      followersCount: profile.followersCount,
-      mediaCount: profile.mediaCount,
-      provider: 'instagram',
-      connectedAt: Date.now(),
-      lastUsed: Date.now(),
-    },
-  });
 }
 
 export const GET = withApiErrorReporting('GET /api/instagram-auth/callback', getHandler);

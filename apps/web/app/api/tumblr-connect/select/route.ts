@@ -201,7 +201,7 @@ async function postHandler(request: NextRequest) {
   const limited = await applyRateLimit(request, RATE_LIMITS.tumblrSelect);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireSupabaseSession(request, { confirmSession: true });
   if (authError || !auth) return authError;
 
   const input = await parsedSelection(request);

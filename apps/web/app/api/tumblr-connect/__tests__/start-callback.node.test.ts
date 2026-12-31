@@ -101,6 +101,7 @@ beforeEach(() => {
   vi.stubEnv('TUMBLR_CLIENT_SECRET', 'tumblr-client-secret');
   vi.stubEnv('TUMBLR_REDIRECT_URI', REDIRECT);
   vi.stubEnv('TUMBLR_REDIRECT_URI_LOCAL', LOCAL_REDIRECT);
+  vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   h.applyRateLimit.mockResolvedValue(null);
   h.sessionUserId.mockResolvedValue(USER_ID);
   h.createTumblrPendingState.mockReturnValue({ state: 'pending-state-1', nonce: 'pending-nonce-1' });
@@ -159,7 +160,9 @@ describe('GET /api/tumblr-connect/start', () => {
     expect(state).toBeTruthy();
     const decoded = decodeOAuthState(state);
     expect(decoded).toMatchObject({ provider: 'tumblr', redirectUri: LOCAL_REDIRECT });
-    expect((res as NextResponse).cookies.get('oauth_state_nonce')?.value).toBe(decoded?.nonce);
+    const cookieValue = (res as NextResponse).cookies.get('oauth_state_nonce')?.value ?? '';
+    expect(cookieValue.split('.')).toHaveLength(3);
+    expect(cookieValue.startsWith(`${USER_ID}.${decoded?.nonce}.`)).toBe(true);
   });
 });
 

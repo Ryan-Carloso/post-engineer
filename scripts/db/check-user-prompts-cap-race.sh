@@ -36,12 +36,12 @@ set -e
 wait "$first_pid"
 
 if [ "$second_status" -eq 0 ]; then
-  echo "second concurrent insert unexpectedly succeeded past the per-user cap (183)" >&2
+  echo "second concurrent insert unexpectedly succeeded past the per-user cap (188)" >&2
   cat "$workdir/second.out" >&2
   exit 1
 fi
 if ! grep -q "PLM01" "$workdir/second.err"; then
-  echo "second concurrent insert failed, but not with the cap error PLM01 (183):" >&2
+  echo "second concurrent insert failed, but not with the cap error PLM01 (188):" >&2
   cat "$workdir/second.err" >&2
   exit 1
 fi
@@ -49,7 +49,7 @@ fi
 count="$(psql "$db_url" -At -v ON_ERROR_STOP=1 -c "
   select count(*) from public.user_prompts where owner_id = '$owner_id'")"
 if [ "$count" != "200" ]; then
-  echo "expected exactly 200 prompts after the race, got ${count} (183)" >&2
+  echo "expected exactly 200 prompts after the race, got ${count} (188)" >&2
   exit 1
 fi
 echo "concurrent inserts cannot pass the per-user cap: the second session waited for the lock and was refused with PLM01 at exactly 200 rows"

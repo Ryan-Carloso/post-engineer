@@ -140,7 +140,7 @@ async function putHandler(request: Request): Promise<NextResponse> {
 
   try {
     const defaults = await setPersonaDefaultAccounts({
-      supabase: ctx.supabase,
+      supabase: createSupabaseServiceClient(),
       userId: ctx.auth.userId,
       personaId: ctx.personaId,
       accounts,

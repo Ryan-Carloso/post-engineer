@@ -247,6 +247,7 @@ describe('every provider handler hands the invocation deadline to its network ca
 
   it('3Speak', async () => {
     vi.stubEnv('THREESPEAK_EMBED_API_KEY', 'sk_test-key');
+    vi.stubEnv('THREESPEAK_EMBED_API_URL', 'https://embed.test');
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
       const method = String((init as RequestInit | undefined)?.method ?? 'GET');

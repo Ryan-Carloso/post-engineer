@@ -132,6 +132,60 @@ describe('theme tokens', () => {
     expect(contrast(text, card)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(border, card)).toBeGreaterThanOrEqual(3);
   });
+
+  it('defines the solid destructive fill in both themes and maps it in @theme', () => {
+    expect(light).toContain('--destructive-solid');
+    expect([...dark]).toContain('--destructive-solid');
+    expect(block('@theme inline')).toContain('--color-destructive-solid: var(--destructive-solid)');
+  });
+
+  it('keeps the dark destructive a true red, not a pastel salmon', () => {
+    const tokens = tokenValues(block('.dark'));
+    const destructive = tokens.get('--destructive');
+    expect(destructive).toBeDefined();
+    if (destructive === undefined) return;
+    const { r, g, b } = rgb(destructive);
+    expect(r).toBeGreaterThanOrEqual(240);
+    expect(g).toBeLessThan(100);
+    expect(b).toBeLessThan(100);
+    expect(r - g).toBeGreaterThan(150);
+  });
+
+  it.each([':root', '.dark'])('keeps white text readable on the solid destructive fill in %s', (selector) => {
+    const tokens = tokenValues(block(selector));
+    const solid = tokens.get('--destructive-solid');
+    const hover = tokens.get('--destructive-hover');
+    const foreground = tokens.get('--destructive-foreground');
+    expect(solid).toBeDefined();
+    expect(hover).toBeDefined();
+    expect(foreground).toBe('#ffffff');
+    if (solid === undefined || hover === undefined || foreground === undefined) return;
+    expect(contrast(foreground, solid)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(foreground, hover)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps dark destructive text readable on the card and the soft fill', () => {
+    const tokens = tokenValues(block('.dark'));
+    const destructive = tokens.get('--destructive');
+    const card = tokens.get('--card');
+    const soft = tokens.get('--destructive-soft');
+    expect(destructive).toBeDefined();
+    expect(card).toBeDefined();
+    expect(soft).toBeDefined();
+    if (destructive === undefined || card === undefined || soft === undefined) return;
+    expect(contrast(destructive, card)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(destructive, soft)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the dark error red distinct from the brand coral', () => {
+    const tokens = tokenValues(block('.dark'));
+    const destructive = tokens.get('--destructive');
+    const brand = tokens.get('--brand');
+    expect(destructive).toBeDefined();
+    expect(brand).toBeDefined();
+    if (destructive === undefined || brand === undefined) return;
+    expect(rgb(destructive).g).toBeLessThan(rgb(brand).g - 25);
+  });
 });
 
 function sourceFiles(dir: string): string[] {

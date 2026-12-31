@@ -6,6 +6,13 @@ import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { isMetaAppReviewPending, metaAppReviewPendingMessage } from '@/lib/account-break';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import {
+  createPendingConfirmationState,
+  pendingConfirmationRedirect,
+  storePendingConfirmation,
+  type PendingConfirmationAccount,
+} from '@/lib/oauth/pending-confirmation';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'facebook', 'Facebook authorization was not completed.');
@@ -29,14 +36,13 @@ async function getHandler(request: NextRequest) {
     const supabase = await createSupabaseServerClient();
     const { upsertSocialAccount } = await import('@/lib/social-accounts');
 
+    const accounts: PendingConfirmationAccount[] = [];
     for (const page of pages) {
       reportProfileFetched('facebook', 'connect', {
         accountName: page.name,
         pictureUrl: page.pictureUrl,
       });
-      await upsertSocialAccount(supabase, {
-        userId: callbackAuth.userId,
-        provider: 'facebook',
+      accounts.push({
         providerAccountId: page.id,
         accountName: page.name,
         accountMetadata: {
@@ -54,6 +60,26 @@ async function getHandler(request: NextRequest) {
         },
         tokenExpiresAt,
       });
+    }
+
+    if (callbackAuth.viaMcp) {
+      const pending = createPendingConfirmationState();
+      await storePendingConfirmation(createSupabaseServiceClient(), {
+        userId: callbackAuth.userId,
+        provider: 'facebook',
+        state: pending.state,
+        accounts,
+      });
+      return pendingConfirmationRedirect(
+        request.url,
+        'facebook',
+        pending.state,
+        new URL(request.url).searchParams.get('state'),
+      );
+    }
+
+    for (const account of accounts) {
+      await upsertSocialAccount(supabase, { userId: callbackAuth.userId, provider: 'facebook', ...account });
     }
 
     return oauthPopupResponse('facebook-oauth-success', {

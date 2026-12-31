@@ -11,7 +11,6 @@ import {
   uploadPinterestVideo,
   PINTEREST_TITLE_MAX_CHARS,
   PINTEREST_DESCRIPTION_MAX_CHARS,
-  PINTEREST_VIDEO_MAX_BYTES,
   type PinterestPublishResult,
   type PublishPinterestVideoInput,
 } from '@/lib/pinterest';
@@ -26,7 +25,8 @@ import {
   type PendingRemote,
   type PublishCall,
 } from '@/lib/upload/remote-work';
-import { MAX_IMAGE_UPLOAD_BYTES, sniffPublishMedia } from '@/lib/upload/publish-media-file';
+import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_MB } from '@/lib/contracts/videos';
+import { MAX_IMAGE_UPLOAD_BYTES, detectPublishMedia } from '@/lib/upload/publish-media-file';
 
 interface PinterestAccountResult {
   accountId: string;
@@ -65,6 +65,28 @@ function rejected(error: string): PinterestUploadResponse {
   return { success: false, results: [accountFailure('', error, 'content_rejected')] };
 }
 
+type PinterestMedia =
+  | { kind: 'video'; contentType: 'video/mp4' | 'video/quicktime'; file: File }
+  | { kind: 'image'; contentType: 'image/jpeg' | 'image/png'; buffer: Buffer };
+
+type PinterestMediaRead =
+  | { ok: true; media: PinterestMedia; extension: string }
+  | { ok: false; error: string };
+
+async function parsePinterestMedia(rawFile: File): Promise<PinterestMediaRead> {
+  const detected = await detectPublishMedia(rawFile);
+  if (detected === null) return { ok: false, error: 'File must be an MP4 or MOV video, or a JPEG or PNG image' };
+  if (detected.kind === 'video') {
+    if (rawFile.size > MAX_VIDEO_UPLOAD_BYTES) {
+      return { ok: false, error: `Video exceeds the ${MAX_VIDEO_UPLOAD_MB} MB limit` };
+    }
+    return { ok: true, media: { kind: 'video', contentType: detected.contentType, file: rawFile }, extension: detected.extension };
+  }
+  if (rawFile.size > MAX_IMAGE_UPLOAD_BYTES) return { ok: false, error: 'Image exceeds the 8 MB limit' };
+  const buffer = Buffer.from(await rawFile.arrayBuffer());
+  return { ok: true, media: { kind: 'image', contentType: detected.contentType, buffer }, extension: detected.extension };
+}
+
 interface PinterestUpload {
   ownerUserId: string;
   boardId: string;
@@ -73,7 +95,7 @@ interface PinterestUpload {
   aiLabel: boolean;
   coverImageUrl: string | undefined;
   filename: string;
-  media: NonNullable<ReturnType<typeof sniffPublishMedia>>;
+  media: PinterestMedia;
   call: PublishCall | undefined;
 }
 
@@ -82,12 +104,13 @@ async function publishAccount(upload: PinterestUpload, accountId: string): Promi
   try {
     const accessToken = await getValidPinterestAccessToken(supabase, upload.ownerUserId, accountId);
     const text = { title: upload.title, description: upload.description };
-    const published = upload.media.kind === 'image'
+    const media = upload.media;
+    const published = media.kind === 'image'
       ? await publishPinterestImage({
         accessToken,
         boardId: upload.boardId,
-        image: upload.media.buffer,
-        contentType: upload.media.contentType,
+        image: media.buffer,
+        contentType: media.contentType,
         aiLabel: upload.aiLabel,
         ...text,
         ...(upload.call === undefined ? {} : { signal: upload.call.signal }),
@@ -95,9 +118,9 @@ async function publishAccount(upload: PinterestUpload, accountId: string): Promi
       : await publishVideo({
         accessToken,
         boardId: upload.boardId,
-        video: upload.media.buffer,
+        video: media.file,
         filename: upload.filename,
-        contentType: upload.media.contentType,
+        contentType: media.contentType,
         aiLabel: upload.aiLabel,
         ...text,
         ...(upload.coverImageUrl === undefined ? {} : { coverImageUrl: upload.coverImageUrl }),
@@ -163,14 +186,10 @@ export async function handlePinterestUpload(
     return rejected(`Description exceeds the Pinterest ${PINTEREST_DESCRIPTION_MAX_CHARS}-character limit`);
   }
   if (!(rawFile instanceof File)) return rejected('A video or image file is required');
-  if (rawFile.size > PINTEREST_VIDEO_MAX_BYTES) return rejected('Video exceeds the Pinterest 2GB limit');
 
-  const media = sniffPublishMedia(Buffer.from(await rawFile.arrayBuffer()), rawFile.type);
-  if (media === null) return rejected('File must be an MP4 or MOV video, or a JPEG or PNG image');
-  if (media.kind === 'image' && media.buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
-    return rejected('Image exceeds the 8 MB limit');
-  }
-  const filename = `pinterest_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${media.extension}`;
+  const parsed = await parsePinterestMedia(rawFile);
+  if (!parsed.ok) return rejected(parsed.error);
+  const filename = `pinterest_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${parsed.extension}`;
   const coverImageUrl =
     typeof coverImageUrlRaw === 'string' && coverImageUrlRaw.trim() !== '' ? coverImageUrlRaw.trim() : undefined;
 
@@ -182,7 +201,7 @@ export async function handlePinterestUpload(
     aiLabel: aiLabelRaw === 'true',
     coverImageUrl,
     filename,
-    media,
+    media: parsed.media,
     call,
   };
   const results: PinterestAccountResult[] = [];

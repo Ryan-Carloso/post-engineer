@@ -11,6 +11,9 @@
     "DELETE /api/prompts/[slug]": {
       "kind": "web-only"
     },
+    "GET /api/account/connect/confirm": {
+      "kind": "web-session-only"
+    },
     "GET /api/api-keys": {
       "kind": "bearer-rejected"
     },
@@ -22,6 +25,9 @@
     },
     "GET /api/blogger-connect/start": {
       "kind": "oauth-redirect"
+    },
+    "GET /api/connected-apps": {
+      "kind": "web-session-only"
     },
     "GET /api/coverage": {
       "kind": "ops-public"
@@ -131,6 +137,9 @@
     "POST /api/bluesky-connect": {
       "kind": "web-session-only"
     },
+    "POST /api/connected-apps/disconnect": {
+      "kind": "web-session-only"
+    },
     "POST /api/devto-connect": {
       "kind": "web-session-only"
     },
@@ -199,6 +208,9 @@
     },
     "PUT /api/prompts/[slug]/personas": {
       "kind": "web-only"
+    },
+    "POST /api/account/connect/confirm": {
+      "kind": "web-session-only"
     },
     "POST /api/account/delete": {
       "kind": "web-session-only"
