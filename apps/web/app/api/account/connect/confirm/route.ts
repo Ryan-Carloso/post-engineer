@@ -88,6 +88,7 @@ async function parseConfirmBody(request: NextRequest): Promise<ConfirmBody | Nex
     return apiErrorResponse(400, errorMessage(ERROR_CODES.VALIDATION_FAILED), {
       route: ROUTE_POST,
       code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'body',
     });
   }
   const parsed = confirmBodySchema.safeParse(body);
