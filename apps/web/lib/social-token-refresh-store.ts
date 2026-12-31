@@ -65,23 +65,36 @@ function candidatesFromRows(
   return candidates;
 }
 
+function readNullExpiryPage(
+  supabase: SupabaseClient<Database>,
+  providers: readonly TokenRefreshProvider[],
+  range: { from: number; to: number },
+  onlyId: string | undefined,
+  skipUserIds: readonly string[],
+) {
+  const nullBase = supabase
+    .from('social_accounts')
+    .select(CANDIDATE_COLUMNS)
+    .in('provider', [...providers])
+    .is('token_expires_at', null);
+  const matching = onlyId === undefined ? nullBase.eq('needs_reconnect', false) : nullBase.eq('id', onlyId);
+  const shared = skipUserIds.length === 0
+    ? matching
+    : matching.not('user_id', 'in', `(${skipUserIds.join(',')})`);
+  return shared.order('id', { ascending: true }).range(range.from, range.to);
+}
+
 async function listNullExpiryCandidates(
   supabase: SupabaseClient<Database>,
   providers: readonly TokenRefreshProvider[],
   limit: number,
   onlyId: string | undefined,
+  skipUserIds: readonly string[],
 ): Promise<TokenRefreshCandidate[]> {
   const nullCandidates: TokenRefreshCandidate[] = [];
   let offset = 0;
   while (nullCandidates.length < limit) {
-    const nullBase = supabase
-      .from('social_accounts')
-      .select(CANDIDATE_COLUMNS)
-      .in('provider', [...providers])
-      .is('token_expires_at', null);
-    const page = await (onlyId === undefined ? nullBase : nullBase.eq('id', onlyId))
-      .order('id', { ascending: true })
-      .range(offset, offset + limit - 1);
+    const page = await readNullExpiryPage(supabase, providers, { from: offset, to: offset + limit - 1 }, onlyId, skipUserIds);
     if (page.error) {
       throw new Error(`Failed to list expiring social tokens: ${page.error.message}`);
     }
@@ -98,14 +111,18 @@ async function listNullExpiryCandidates(
 
 export function createTokenRefreshStore(supabase: SupabaseClient<Database>): TokenRefreshStore {
   return {
-    async listExpiring(providers, after, before, limit, onlyId) {
+    async listExpiring(providers, after, before, limit, onlyId, skipUserIds = []) {
       const expiringBase = supabase
         .from('social_accounts')
         .select(CANDIDATE_COLUMNS)
         .in('provider', [...providers])
         .lt('token_expires_at', before.toISOString());
       const expiring = after === null ? expiringBase : expiringBase.gt('token_expires_at', after.toISOString());
-      const { data, error } = await (onlyId === undefined ? expiring : expiring.eq('id', onlyId))
+      const matching = onlyId === undefined ? expiring.eq('needs_reconnect', false) : expiring.eq('id', onlyId);
+      const shared = skipUserIds.length === 0
+        ? matching
+        : matching.not('user_id', 'in', `(${skipUserIds.join(',')})`);
+      const { data, error } = await shared
         .order('token_expires_at', { ascending: true })
         .order('id', { ascending: true })
         .limit(limit);
@@ -114,7 +131,7 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
       }
       const expiringCandidates = candidatesFromRows(data ?? [], providers);
       if (after !== null) return expiringCandidates;
-      const nullCandidates = await listNullExpiryCandidates(supabase, providers, limit, onlyId);
+      const nullCandidates = await listNullExpiryCandidates(supabase, providers, limit, onlyId, skipUserIds);
       return [...nullCandidates, ...expiringCandidates].slice(0, limit);
     },
 
