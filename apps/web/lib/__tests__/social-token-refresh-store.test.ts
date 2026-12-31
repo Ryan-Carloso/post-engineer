@@ -161,6 +161,21 @@ describe('createTokenRefreshStore.saveRefreshed', () => {
     expect(calls.select).toEqual([['id']]);
   });
 
+  it('writes a null token_expires_at for a token that never expires', async () => {
+    const { chain, calls } = builder({ data: [{ id: 'row-1' }], error: null });
+    const { supabase } = client(chain);
+
+    const result = await createTokenRefreshStore(supabase).saveRefreshed(
+      candidate,
+      { access_token: 'new' },
+      null,
+    );
+
+    expect(result).toBe('saved');
+    const [update] = calls.update[0] as [Record<string, unknown>];
+    expect(update.token_expires_at).toBeNull();
+  });
+
   it('returns row_changed when the row was reconnected or deleted during the run', async () => {
     const { chain } = builder({ data: [], error: null });
     const { supabase } = client(chain);

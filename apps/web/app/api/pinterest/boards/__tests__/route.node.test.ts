@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 
-vi.mock('@/lib/rate-limit', () => ({ applyRateLimit: vi.fn(async () => null), RATE_LIMITS: { pinterestBoards: {} } }));
+vi.mock('@/lib/rate-limit', () => ({ applyRateLimit: vi.fn(async () => null), RATE_LIMITS: { pinterestBoards: {}, pinterestBoardCreate: {} } }));
 vi.mock('@/lib/api-error-reporting', () => ({
   withApiErrorReporting: (_route: string, handler: unknown) => handler,
   resolveReportingUserId: vi.fn(),
@@ -15,15 +15,15 @@ vi.mock('@/lib/pinterest-tokens', () => ({
   getValidPinterestAccessToken: vi.fn(async () => 'at-1'),
   getValidPinterestAccessTokenForBoards: vi.fn(async () => 'at-1'),
 }));
-vi.mock('@/lib/pinterest', () => ({ fetchPinterestBoards: vi.fn() }));
+vi.mock('@/lib/pinterest', () => ({ fetchPinterestBoards: vi.fn(), createPinterestBoard: vi.fn() }));
 
 vi.mock('@/lib/pinterest-default-board', () => ({ savePinterestDefaultBoard: vi.fn() }));
 
-import { GET, PUT } from '@/app/api/pinterest/boards/route';
+import { GET, POST, PUT } from '@/app/api/pinterest/boards/route';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { savePinterestDefaultBoard } from '@/lib/pinterest-default-board';
-import { getValidPinterestAccessTokenForBoards } from '@/lib/pinterest-tokens';
-import { fetchPinterestBoards } from '@/lib/pinterest';
+import { getValidPinterestAccessToken, getValidPinterestAccessTokenForBoards } from '@/lib/pinterest-tokens';
+import { createPinterestBoard, fetchPinterestBoards } from '@/lib/pinterest';
 import { AccountNotFoundError, PinterestError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { ListPinterestBoardsResponseSchema, SetPinterestDefaultBoardResponseSchema } from '@/lib/contracts/accounts';
@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getValidPinterestAccessTokenForBoards).mockResolvedValue('at-1');
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: 'user-1' }, error: null } as never);
+  vi.mocked(createPinterestBoard).mockResolvedValue({ id: 'b9', name: 'Nova Pasta', description: null });
   vi.mocked(fetchPinterestBoards).mockResolvedValue([
     { id: 'b1', name: 'Board One', description: null },
     { id: 'b2', name: 'Board Two', description: 'd' },
@@ -150,5 +151,48 @@ describe('PUT /api/pinterest/boards', () => {
     const authError = NextResponse.json({ success: false }, { status: 401 });
     vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: null, error: authError } as never);
     expect((await put({ accountId: 'user-9', boardId: 'b1' })).status).toBe(401);
+  });
+});
+
+describe('POST /api/pinterest/boards', () => {
+  const post = (body: unknown): ReturnType<typeof POST> => POST(new NextRequest(BOARDS, { method: 'POST', body: JSON.stringify(body) }));
+
+  it('creates the board and saves it as the account default', async () => {
+    const res = await post({ accountId: ' user-9 ', name: ' Nova Pasta ' });
+    expect(res.status).toBe(201);
+    const body: unknown = await res.json();
+    expect(SetPinterestDefaultBoardResponseSchema.parse(body)).toEqual({ success: true, board: { id: 'b9', name: 'Nova Pasta' } });
+    expect(createPinterestBoard).toHaveBeenCalledWith('at-1', 'Nova Pasta');
+    expect(savePinterestDefaultBoard).toHaveBeenCalledWith('user-1', 'user-9', { id: 'b9', name: 'Nova Pasta' });
+  });
+
+  it.each([[{ name: 'Nova' }, 'accountId'], [{ accountId: 'user-9', name: ' ' }, 'name'], [{ accountId: 'user-9', name: 'x'.repeat(101) }, 'name']])('rejects %j', async (body, field) => {
+    const res = await post(body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field });
+    expect(createPinterestBoard).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an account of someone else', async () => {
+    vi.mocked(getValidPinterestAccessToken).mockRejectedValueOnce(new AccountNotFoundError('nope'));
+    const res = await post({ accountId: 'user-9', name: 'Nova' });
+    expect(res.status).toBe(404);
+    expect(createPinterestBoard).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a Pinterest refusal as 502, never a dead end', async () => {
+    vi.mocked(createPinterestBoard).mockRejectedValueOnce(new PinterestError('PINTEREST_BOARD_CREATE_FAILED: not allowed', 403));
+    const res = await post({ accountId: 'user-9', name: 'Nova' });
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe('Failed to create the Pinterest board.');
+    expect(savePinterestDefaultBoard).not.toHaveBeenCalled();
+  });
+
+  it('requires a session', async () => {
+    const authError = NextResponse.json({ success: false }, { status: 401 });
+    vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: null, error: authError } as never);
+    expect((await post({ accountId: 'user-9', name: 'Nova' })).status).toBe(401);
+    expect(createPinterestBoard).not.toHaveBeenCalled();
   });
 });
