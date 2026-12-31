@@ -45,10 +45,10 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
     .slice(0, limit));
   const saveRefreshed = vi.fn(async () => save);
   const youtube = vi.fn(async () => ({ accessToken: 'new-yt-token', expiresInSeconds: 3600 }));
-  const instagram = vi.fn(async () => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
+  const instagram = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number | null }> => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
   const threads = vi.fn(async () => ({ accessToken: 'new-th-token', expiresInSeconds: 5_184_000 }));
   const blogger = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> => ({ accessToken: 'new-bg-token', expiresInSeconds: 3600 }));
-  const facebook = vi.fn(async () => ({ accessToken: 'new-fb-page-token', refreshToken: 'new-fb-user-token', expiresInSeconds: 5_184_000 }));
+  const facebook = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number | null }> => ({ accessToken: 'new-fb-page-token', refreshToken: 'new-fb-user-token', expiresInSeconds: 5_184_000 }));
   const pinterest = vi.fn(async () => ({ accessToken: 'new-pin-token', refreshToken: 'new-pin-refresh', expiresInSeconds: 2_592_000 }));
   const fanvue = vi.fn(async () => ({ accessToken: 'new-fv-token', refreshToken: 'new-fv-refresh', expiresInSeconds: 3600 }));
   const tumblr = vi.fn(async () => ({
@@ -158,6 +158,61 @@ describe('refreshExpiringSocialTokens', () => {
     );
     expect(rearm).toHaveBeenCalledWith('row-bg', expiresAt, 'blogger');
     expect(report).toEqual({ refreshed: 1, failed: 0, unauthorized: 0, skipped: 0, truncated: false });
+  });
+
+  it('saves a never-expiring Facebook token with null expiry, strips the stale expiry_date and rearms null', async () => {
+    const fb = candidate({
+      id: 'row-fb',
+      provider: 'facebook',
+      providerAccountId: '111',
+      tokens: {
+        access_token: 'old-page-token',
+        refresh_token: 'old-user-token',
+        token_type: 'bearer',
+        expiry_date: NOW.getTime() + 86_400_000,
+      },
+      tokenExpiresAt: new Date(NOW.getTime() + 86_400_000).toISOString(),
+    });
+    const { deps, facebook, saveRefreshed, rearm } = makeDeps([fb]);
+    facebook.mockResolvedValueOnce({
+      accessToken: 'new-page-token',
+      refreshToken: 'new-user-token',
+      expiresInSeconds: null,
+    });
+
+    const report = await refreshExpiringSocialTokens(deps);
+
+    expect(saveRefreshed).toHaveBeenCalledTimes(1);
+    const [, savedTokens, savedExpiresAt] = saveRefreshed.mock.calls[0] as unknown as [
+      TokenRefreshCandidate,
+      Record<string, unknown>,
+      Date | null,
+    ];
+    expect(savedTokens).toEqual({
+      access_token: 'new-page-token',
+      refresh_token: 'new-user-token',
+      token_type: 'bearer',
+    });
+    expect('expiry_date' in savedTokens).toBe(false);
+    expect(savedExpiresAt).toBeNull();
+    expect(rearm).toHaveBeenCalledWith('row-fb', null, 'facebook');
+    expect(report).toEqual({ refreshed: 1, failed: 0, unauthorized: 0, skipped: 0, truncated: false });
+  });
+
+  it('rejects a null expiry from a non-Facebook provider instead of storing it', async () => {
+    const { deps, instagram, saveRefreshed, rearm, logger } = makeDeps([candidate()]);
+    instagram.mockResolvedValueOnce({ accessToken: 'new-ig-token', expiresInSeconds: null });
+
+    const report = await refreshExpiringSocialTokens(deps);
+
+    expect(saveRefreshed).not.toHaveBeenCalled();
+    expect(rearm).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      '[token-refresh] refresh failed',
+      expect.objectContaining({ message: 'instagram token refresh returned an invalid expires_in' }),
+      expect.anything(),
+    );
+    expect(report.failed).toBe(1);
   });
 
   it('reports an invalidated Meta token (code 190) to the owner and keeps going with the next account', async () => {

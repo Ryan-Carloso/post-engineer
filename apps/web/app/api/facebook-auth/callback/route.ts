@@ -18,7 +18,8 @@ async function getHandler(request: NextRequest) {
     const { exchangeFacebookCodeForToken, fetchFacebookPages } = await import('@/lib/facebook');
     const userToken = await exchangeFacebookCodeForToken(code, callbackAuth.redirectUri);
     const pages = await fetchFacebookPages(userToken.accessToken);
-    const tokenExpiresAt = new Date(Date.now() + userToken.expiresInSeconds * 1000);
+    const tokenExpiresAt =
+      userToken.expiresInSeconds === null ? null : new Date(Date.now() + userToken.expiresInSeconds * 1000);
     if (pages.length === 0) {
       await reportProfileFetchFailed('facebook', 'connect', new Error('FACEBOOK_NO_PAGES: no Facebook Pages found'), callbackAuth.userId);
       return oauthPopupResponse('facebook-oauth-error', {
@@ -49,7 +50,7 @@ async function getHandler(request: NextRequest) {
           access_token: page.pageAccessToken,
           refresh_token: userToken.accessToken,
           token_type: 'bearer',
-          expiry_date: tokenExpiresAt.getTime(),
+          ...(tokenExpiresAt === null ? {} : { expiry_date: tokenExpiresAt.getTime() }),
         },
         tokenExpiresAt,
       });

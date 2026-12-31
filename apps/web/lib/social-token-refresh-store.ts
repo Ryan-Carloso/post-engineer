@@ -120,7 +120,7 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
         .from('social_accounts')
         .update({
           encrypted_tokens: encryptTokens(tokens),
-          token_expires_at: expiresAt.toISOString(),
+          token_expires_at: expiresAt === null ? null : expiresAt.toISOString(),
           updated_at: new Date().toISOString(),
         })
         .eq('id', candidate.id)
