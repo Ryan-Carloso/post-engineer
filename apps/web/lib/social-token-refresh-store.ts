@@ -97,7 +97,7 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
         if (page.error) {
           throw new Error(`Failed to list expiring social tokens: ${page.error.message}`);
         }
-        const rows = page.data ?? [];
+        const rows = page.data === null ? [] : page.data;
         for (const candidate of candidatesFromRows(rows, providers)) {
           if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) continue;
           nullCandidates.push(candidate);
