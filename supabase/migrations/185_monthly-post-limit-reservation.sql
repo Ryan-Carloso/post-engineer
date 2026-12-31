@@ -3,8 +3,6 @@ update public.publish_ledger set claimed_at = created_at where claimed_at is nul
 alter table public.publish_ledger alter column claimed_at set default now();
 alter table public.publish_ledger alter column claimed_at set not null;
 
-alter table public.scheduled_posts add column if not exists publish_claimed_at timestamptz;
-
 create index if not exists publish_ledger_user_claimed_idx
   on public.publish_ledger (user_id, claimed_at)
   where status in ('published', 'in_progress');
@@ -36,8 +34,7 @@ $$;
 create or replace function public.monthly_posts_used(
   p_user_id uuid,
   p_now timestamptz,
-  p_except_slot uuid default null,
-  p_before timestamptz default null
+  p_except_slot uuid default null
 )
 returns integer
 language sql
@@ -45,8 +42,8 @@ stable
 security definer
 set search_path = public
 as $$
-  with counted as materialized (
-    select pl.claimed_at
+  with counted as (
+    select 1
     from public.publish_ledger pl
     where pl.user_id = p_user_id
       and pl.status in ('published', 'in_progress')
@@ -68,7 +65,6 @@ as $$
       where pl.user_id = p_user_id
         and pl.status in ('published', 'in_progress')
         and pl.claimed_at >= sp.created_at
-        and (p_before is null or pl.claimed_at < p_before)
         and starts_with(pl.key, 'publish:slot:' || sp.id::text || ':')
     ) as claimed
     from public.scheduled_posts sp
@@ -76,30 +72,11 @@ as $$
     where sp.user_id = p_user_id
       and sp.status = 'publishing'
       and sp.id is distinct from p_except_slot
-      and (p_before is null or sp.publish_claimed_at is null or sp.publish_claimed_at < p_before)
   )
   select (
-    (select count(*) from counted where p_before is null or claimed_at < p_before)
+    (select count(*) from counted)
     + coalesce((select sum(greatest(accounts - claimed, 0)) from publishing), 0)
   )::integer;
-$$;
-
-create or replace function public.monthly_posts_before_claim(p_user_id uuid, p_scope_key text)
-returns integer
-language sql
-volatile
-security definer
-set search_path = public
-as $$
-  with first_claim as (
-    select min(pl.claimed_at) as claimed_at
-    from public.publish_ledger pl
-    where pl.user_id = p_user_id
-      and pl.status = 'in_progress'
-      and starts_with(pl.key, 'publish:' || p_scope_key || ':')
-  )
-  select public.monthly_posts_used(p_user_id, coalesce(claimed_at, now()), null, claimed_at)
-  from first_claim;
 $$;
 
 create or replace function public.claim_publish_ledger(
@@ -177,6 +154,48 @@ begin
 end;
 $$;
 
+create or replace function public.claim_direct_publish(
+  p_user_id uuid,
+  p_lease_seconds integer,
+  p_monthly_limit integer,
+  p_claims jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_used integer;
+  v_claim jsonb;
+  v_result jsonb;
+  v_results jsonb := '[]'::jsonb;
+  v_claimed boolean := false;
+begin
+  perform public.lock_monthly_posts(p_user_id);
+  v_used := public.monthly_posts_used(p_user_id, now());
+
+  begin
+    for v_claim in select c.value from jsonb_array_elements(p_claims) with ordinality c order by c.ordinality loop
+      v_result := public.claim_publish_ledger(
+        v_claim->>'key', v_claim->>'provider', v_claim->>'account_id',
+        p_user_id, p_lease_seconds, v_claim->>'token', null, false
+      );
+      v_claimed := v_claimed or v_result->>'outcome' = 'claimed';
+      v_results := v_results || jsonb_build_array(v_result);
+    end loop;
+    if v_claimed and v_used >= p_monthly_limit then
+      raise exception 'monthly post limit reached' using errcode = 'PML01';
+    end if;
+  exception
+    when sqlstate 'PML01' then
+      return jsonb_build_object('outcome', 'monthly_limit_reached', 'monthly_published_posts', v_used);
+  end;
+
+  return jsonb_build_object('outcome', 'claimed', 'claims', v_results);
+end;
+$$;
+
 create or replace function public.claim_publish_slot(
   p_slot_id uuid,
   p_version bigint,
@@ -245,7 +264,6 @@ begin
     update public.scheduled_posts
     set status = 'publishing',
         publish_not_before = p_now + p_lease,
-        publish_claimed_at = case when v_row.status = 'ready' then clock_timestamp() else publish_claimed_at end,
         dispatch_hops = case when v_row.status = 'ready' then 0 else v_row.dispatch_hops + 1 end
     where id = p_slot_id;
   end if;
@@ -352,8 +370,7 @@ begin
 
   update public.scheduled_posts
   set status = 'publishing',
-      publish_not_before = p_now + p_lease,
-      publish_claimed_at = case when v_resumed then publish_claimed_at else clock_timestamp() end
+      publish_not_before = p_now + p_lease
   where id = v_id;
 
   select to_jsonb(sp)
@@ -425,25 +442,25 @@ end $$;
 do $$
 begin
   revoke execute on function public.lock_monthly_posts(uuid) from public;
-  revoke execute on function public.monthly_posts_used(uuid, timestamptz, uuid, timestamptz) from public;
-  revoke execute on function public.monthly_posts_before_claim(uuid, text) from public;
+  revoke execute on function public.monthly_posts_used(uuid, timestamptz, uuid) from public;
+  revoke execute on function public.claim_direct_publish(uuid, integer, integer, jsonb) from public;
   revoke execute on function public.claim_publish_ledger(text, text, text, uuid, integer, text, text, boolean) from public;
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke execute on function public.lock_monthly_posts(uuid) from anon;
-    revoke execute on function public.monthly_posts_used(uuid, timestamptz, uuid, timestamptz) from anon;
-    revoke execute on function public.monthly_posts_before_claim(uuid, text) from anon;
+    revoke execute on function public.monthly_posts_used(uuid, timestamptz, uuid) from anon;
+    revoke execute on function public.claim_direct_publish(uuid, integer, integer, jsonb) from anon;
     revoke execute on function public.claim_publish_ledger(text, text, text, uuid, integer, text, text, boolean) from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     revoke execute on function public.lock_monthly_posts(uuid) from authenticated;
-    revoke execute on function public.monthly_posts_used(uuid, timestamptz, uuid, timestamptz) from authenticated;
-    revoke execute on function public.monthly_posts_before_claim(uuid, text) from authenticated;
+    revoke execute on function public.monthly_posts_used(uuid, timestamptz, uuid) from authenticated;
+    revoke execute on function public.claim_direct_publish(uuid, integer, integer, jsonb) from authenticated;
     revoke execute on function public.claim_publish_ledger(text, text, text, uuid, integer, text, text, boolean) from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.lock_monthly_posts(uuid) to service_role;
-    grant execute on function public.monthly_posts_used(uuid, timestamptz, uuid, timestamptz) to service_role;
-    grant execute on function public.monthly_posts_before_claim(uuid, text) to service_role;
+    grant execute on function public.monthly_posts_used(uuid, timestamptz, uuid) to service_role;
+    grant execute on function public.claim_direct_publish(uuid, integer, integer, jsonb) to service_role;
     grant execute on function public.claim_publish_ledger(text, text, text, uuid, integer, text, text, boolean) to service_role;
   end if;
 end $$;

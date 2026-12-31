@@ -143,7 +143,7 @@ interface FakeConfig {
   liveUploadSlotsError?: unknown;
   ledgerClaims?: Record<string, Record<string, unknown>>;
   ledgerClaimError?: unknown;
-  postsBeforeClaim?: number;
+  postsThisMonth?: number;
   socialErrorAt?: number;
   socialError?: unknown;
   accountLimitsErrorAt?: number;
@@ -200,12 +200,15 @@ function fakeSupabase(config: FakeConfig = {}) {
   const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
     rpcCalls.push({ fn, args });
-    if (fn === 'claim_publish_ledger') {
+    if (fn === 'claim_direct_publish') {
       if (config.ledgerClaimError !== undefined) return { data: null, error: config.ledgerClaimError };
-      const accountId = String(args.p_account_id);
-      return { data: config.ledgerClaims?.[accountId] ?? { outcome: 'claimed' }, error: null };
+      if ((config.postsThisMonth ?? 0) >= Number(args.p_monthly_limit)) {
+        return { data: { outcome: 'monthly_limit_reached', monthly_published_posts: config.postsThisMonth }, error: null };
+      }
+      const claims = (args.p_claims as Array<{ account_id: string }>)
+        .map(({ account_id }) => config.ledgerClaims?.[account_id] ?? { outcome: 'claimed' });
+      return { data: { outcome: 'claimed', claims }, error: null };
     }
-    if (fn === 'monthly_posts_before_claim') return { data: config.postsBeforeClaim ?? 0, error: null };
     return { data: true, error: null };
   });
   vi.mocked(putR2Object).mockImplementation(async (key: string) => {
@@ -1843,7 +1846,10 @@ describe('POST /api/media/publish-existing', () => {
       expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
       expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
       const scopeId = deterministicUuid('publish-existing/v1', `${USER_ID}:asap-key-1`);
-      expect(client.__rpcCalls[0]?.args.p_key).toBe(`publish:direct:existing:${scopeId}:youtube:UC1`);
+      expect(client.__rpcCalls[0]?.args.p_claims).toEqual([
+        expect.objectContaining({ key: `publish:direct:existing:${scopeId}:youtube:UC1` }),
+        expect.objectContaining({ key: `publish:direct:existing:${scopeId}:instagram:ig-1` }),
+      ]);
     });
 
     it('publishes only the accounts with no recorded success and records their outcome', async () => {
@@ -1967,22 +1973,30 @@ describe('POST /api/media/publish-existing', () => {
       expect(response.status).toBe(200);
       expect(vi.mocked(dispatchPublish)).toHaveBeenCalledTimes(2);
       const calls = (fn: string) => client.__rpcCalls.filter((call) => call.fn === fn);
-      expect(calls('claim_publish_ledger')).toHaveLength(2);
+      expect(calls('claim_direct_publish').map((call) => call.args)).toEqual([
+        expect.objectContaining({
+          p_user_id: USER_ID,
+          p_monthly_limit: 1000,
+          p_claims: [
+            expect.objectContaining({ account_id: 'UC1' }),
+            expect.objectContaining({ account_id: 'ig-1' }),
+          ],
+        }),
+      ]);
       expect(calls('record_publish_ledger').map((call) => call.args.p_status)).toEqual(['published', 'published']);
     });
 
-    it('answers 402, releases the claims and publishes nothing when earlier claims fill the limit', async () => {
-      const client = fakeSupabase({ socialRows: socialRows(), postsBeforeClaim: 1000 });
+    it('answers 402 and publishes nothing when the limit is full at the claim', async () => {
+      const client = fakeSupabase({ socialRows: socialRows(), postsThisMonth: 1000 });
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
       mockUploadStore({ uploadRow: uploadRow() });
 
       const response = await POST(jsonRequest(asapUploadBody()));
 
       expect(response.status).toBe(402);
-      expect((await response.json()).code).toBe('MONTHLY_POST_LIMIT_REACHED');
+      expect(await response.json()).toMatchObject({ code: 'MONTHLY_POST_LIMIT_REACHED', limit: 1000, published: 1000 });
       expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
-      const records = client.__rpcCalls.filter((call) => call.fn === 'record_publish_ledger');
-      expect(records.map((call) => call.args.p_status)).toEqual(['failed', 'failed']);
+      expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
     });
   });
 });

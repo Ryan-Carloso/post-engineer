@@ -63,12 +63,11 @@ export async function assertMonthlyPostLimit(
   route: string,
   limit: number | null,
   now: Date,
-  countPosts: () => Promise<number> = () => readMonthlyPublishedPosts(supabase, userId),
 ): Promise<NextResponse | null> {
   if (limit === null) return null;
   let published: number;
   try {
-    published = await countPosts();
+    published = await readMonthlyPublishedPosts(supabase, userId);
   } catch (error) {
     logger.error('[access] could not count the posts of this month; blocking the action', error, { user_id: userId });
     return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
@@ -78,25 +77,14 @@ export async function assertMonthlyPostLimit(
     });
   }
   if (published < limit) return null;
+  return monthlyPostLimitResponse(route, limit, published, now);
+}
+
+export function monthlyPostLimitResponse(route: string, limit: number, published: number, now: Date): NextResponse {
   return apiErrorResponse(402, formatErrorMessage(ERROR_CODES.MONTHLY_POST_LIMIT_REACHED, { limit }), {
     route,
     code: ERROR_CODES.MONTHLY_POST_LIMIT_REACHED,
     extra: { limit, published, resetsAt: nextUtcMonthStart(now).toISOString() },
-  });
-}
-
-export async function assertRoomBeforeClaim(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-  scopeKey: string,
-  route: string,
-): Promise<NextResponse | null> {
-  if (isSelfHosted()) return null;
-  return assertMonthlyPostLimit(supabase, userId, route, betaMonthlyPostLimit(), new Date(), async () => {
-    const { data, error } = await supabase.rpc('monthly_posts_before_claim', { p_user_id: userId, p_scope_key: scopeKey });
-    if (error) throw new Error(`post count before the claim failed: ${error.message}`);
-    if (typeof data !== 'number') throw new Error('post count before the claim returned no number');
-    return data;
   });
 }
 

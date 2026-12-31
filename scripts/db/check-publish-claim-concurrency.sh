@@ -85,3 +85,14 @@ if [ "${fired[0]}" != "claimed" ] || [ "${fired[1]}" != "monthly_limit_reached" 
   exit 1
 fi
 echo "two concurrent fires at the monthly limit let one post through"
+
+limit_slots
+direct_claim() {
+  echo "select public.claim_direct_publish('$user_id', 60, 1000, (select jsonb_agg(jsonb_build_object('key', 'publish:direct:$1:youtube:yt-' || i, 'provider', 'youtube', 'account_id', 'yt-' || i, 'token', 't')) from generate_series(1, 2) i))->>'outcome'"
+}
+readarray -t direct < <(race "$(direct_claim race-1)" "$(direct_claim race-2)")
+if [ "${direct[0]}" != "claimed" ] || [ "${direct[1]}" != "monthly_limit_reached" ]; then
+  echo "expected one direct publish inside the monthly limit: first=${direct[0]} second=${direct[1]}" >&2
+  exit 1
+fi
+echo "two concurrent direct publishes at the monthly limit let one post through"

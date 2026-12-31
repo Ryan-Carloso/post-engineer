@@ -111,7 +111,7 @@ function fakeSupabase(events: string[]) {
     return builder;
   };
   return {
-    rpc: vi.fn(async (fn: string) => ({ data: fn === 'claim_publish_ledger' ? { outcome: 'claimed' } : 0, error: null })),
+    rpc: vi.fn(async () => ({ data: { outcome: 'claimed', claims: [{ outcome: 'claimed' }] }, error: null })),
     from: vi.fn((table: string) => ({ insert: insert(table), select: query(table).select })),
   };
 }

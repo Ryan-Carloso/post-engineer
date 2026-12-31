@@ -1097,7 +1097,6 @@ export interface Database {
         prompt_ref: string | null;
         schedule_mode: 'native' | 'site';
         media_refs: string[];
-        publish_claimed_at: string | null;
         };
         Insert: {
         id?: string;
@@ -1136,7 +1135,6 @@ export interface Database {
         prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         media_refs?: string[];
-        publish_claimed_at?: string | null;
         };
         Update: {
         id?: string;
@@ -1175,7 +1173,6 @@ export interface Database {
         prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         media_refs?: string[];
-        publish_claimed_at?: string | null;
         };
         Relationships: [];
       };

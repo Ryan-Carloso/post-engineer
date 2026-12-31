@@ -128,6 +128,7 @@ describe('definer-function-grants', () => {
       [
         'acquire_social_token_refresh_lease',
         'claim_activity_hook',
+        'claim_direct_publish',
         'claim_next_publish_slot',
         'claim_next_video_script',
         'claim_owner_alert',
@@ -154,7 +155,6 @@ describe('definer-function-grants', () => {
         'list_owner_alert_suppressed',
         'mark_publish_unknown',
         'lock_monthly_posts',
-        'monthly_posts_before_claim',
         'monthly_posts_used',
         'monthly_published_posts',
         'next_caption_event',
