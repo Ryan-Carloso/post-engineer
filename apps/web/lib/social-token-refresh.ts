@@ -35,6 +35,19 @@ export function tokenRefreshWindowMs(provider: string | null | undefined): numbe
   return (DEFAULT_REFRESH_WINDOW_BY_PROVIDER as Record<string, number>)[provider] ?? TOKEN_REFRESH_WINDOW_MS;
 }
 
+export function isArmedNeverExpires(
+  provider: string,
+  tokenExpiresAt: string | null | undefined,
+  tokens: SocialTokenPayload,
+): boolean {
+  return (
+    provider === 'facebook' &&
+    tokenExpiresAt === null &&
+    typeof tokens.refresh_token === 'string' &&
+    tokens.refresh_token !== ''
+  );
+}
+
 export const TOKEN_REFRESH_BATCH_LIMIT = 50;
 const TOKEN_REFRESH_LEASE_MS = 60_000;
 const TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS = 16;
@@ -56,6 +69,7 @@ export interface TokenRefreshCandidate {
 interface RefreshedToken {
   accessToken: string;
   refreshToken?: string;
+  refreshTokenExpiresAt?: number;
   expiresInSeconds: number | null;
 }
 
@@ -125,6 +139,12 @@ function validateRefreshed(provider: TokenRefreshProvider, refreshed: RefreshedT
   ) {
     throw new Error(`${provider} token refresh returned an invalid refresh_token`);
   }
+  if (
+    refreshed.refreshTokenExpiresAt !== undefined &&
+    (!Number.isFinite(refreshed.refreshTokenExpiresAt) || refreshed.refreshTokenExpiresAt <= 0)
+  ) {
+    throw new Error(`${provider} token refresh returned an invalid refresh_token_expiry_date`);
+  }
   return refreshed;
 }
 
@@ -172,6 +192,9 @@ async function refreshCandidateOnce(
   deps: TokenRefreshDeps,
   candidate: TokenRefreshCandidate,
 ): Promise<RefreshOutcome> {
+  if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) {
+    return outcome('skipped');
+  }
   const accessToken = candidate.tokens.access_token;
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {
@@ -193,6 +216,9 @@ async function refreshCandidateOnce(
       ...candidate.tokens,
       access_token: refreshed.accessToken,
       ...(refreshed.refreshToken !== undefined ? { refresh_token: refreshed.refreshToken } : {}),
+      ...(refreshed.refreshTokenExpiresAt !== undefined
+        ? { refresh_token_expiry_date: refreshed.refreshTokenExpiresAt }
+        : {}),
     };
     if (expiresAt === null) {
       delete nextTokens.expiry_date;

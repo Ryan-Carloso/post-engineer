@@ -22,17 +22,18 @@ interface Calls {
   [method: string]: unknown[][];
 }
 
-function builder(result: { data: unknown; error: unknown }) {
+function builder(result: { data: unknown; error: unknown } | Array<{ data: unknown; error: unknown }>) {
   const calls: Calls = {};
+  const queue = Array.isArray(result) ? [...result] : [result, { data: [], error: null }];
   const chain: Record<string, unknown> = {};
-  for (const method of ['select', 'in', 'or', 'lt', 'gt', 'order', 'limit', 'update', 'eq', 'not']) {
+  for (const method of ['select', 'in', 'or', 'lt', 'gt', 'is', 'range', 'order', 'limit', 'update', 'eq', 'not']) {
     chain[method] = (...args: unknown[]) => {
       (calls[method] ??= []).push(args);
       return chain;
     };
   }
   chain.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
-    Promise.resolve(result).then(resolve, reject);
+    Promise.resolve(queue.length > 1 ? queue.shift() : queue[0]).then(resolve, reject);
   return { chain, calls };
 }
 
@@ -57,20 +58,26 @@ beforeEach(() => {
 });
 
 describe('createTokenRefreshStore.listExpiring', () => {
-  it('reads only the given providers expiring inside the window, expired included', async () => {
+  it('reads only the given providers expiring inside the window, expired and null-expiry included', async () => {
     const { chain, calls } = builder({ data: [row], error: null });
     const { supabase, from } = client(chain);
 
     const result = await createTokenRefreshStore(supabase).listExpiring(['instagram', 'threads'], null, before, 51);
 
     expect(from).toHaveBeenCalledWith('social_accounts');
-    expect(calls.in).toEqual([['provider', ['instagram', 'threads']]]);
+    expect(calls.in).toEqual([
+      ['provider', ['instagram', 'threads']],
+      ['provider', ['instagram', 'threads']],
+    ]);
     expect(calls.lt).toEqual([['token_expires_at', before.toISOString()]]);
+    expect(calls.is).toEqual([['token_expires_at', null]]);
     expect(calls.order).toEqual([
       ['token_expires_at', { ascending: true }],
       ['id', { ascending: true }],
+      ['id', { ascending: true }],
     ]);
     expect(calls.limit).toEqual([[51]]);
+    expect(calls.range).toEqual([[0, 50]]);
     expect(result).toEqual([
       {
         id: 'row-1',
@@ -89,8 +96,8 @@ describe('createTokenRefreshStore.listExpiring', () => {
 
     await createTokenRefreshStore(supabase).listExpiring(['instagram'], null, before, 51, undefined, ['u1', 'u2']);
 
-    expect(calls.eq).toEqual([['needs_reconnect', false]]);
-    expect(calls.not).toEqual([['user_id', 'in', '(u1,u2)']]);
+    expect(calls.eq).toEqual([['needs_reconnect', false], ['needs_reconnect', false]]);
+    expect(calls.not).toEqual([['user_id', 'in', '(u1,u2)'], ['user_id', 'in', '(u1,u2)']]);
   });
 
   it('still reads one asked account that needs a reconnect', async () => {
@@ -99,7 +106,55 @@ describe('createTokenRefreshStore.listExpiring', () => {
 
     await createTokenRefreshStore(supabase).listExpiring(['instagram'], null, before, 1, 'row-1');
 
-    expect(calls.eq).toEqual([['id', 'row-1']]);
+    expect(calls.eq).toEqual([['id', 'row-1'], ['id', 'row-1']]);
+  });
+
+  it('pages past armed never-expires rows so they never consume the batch limit', async () => {
+    const armed = (id: string) => ({
+      id,
+      user_id: 'u1',
+      provider: 'facebook',
+      provider_account_id: `page-${id}`,
+      encrypted_tokens: `encrypted.${JSON.stringify({ access_token: 'page', refresh_token: 'user' })}`,
+      token_expires_at: null,
+      updated_at: row.updated_at,
+    });
+    const legacy = {
+      id: 'row-legacy',
+      user_id: 'u1',
+      provider: 'facebook',
+      provider_account_id: 'page-legacy',
+      encrypted_tokens: `encrypted.${JSON.stringify({ access_token: 'legacy-page' })}`,
+      token_expires_at: null,
+      updated_at: row.updated_at,
+    };
+    const expiring = { ...row, id: 'row-expiring', token_expires_at: '2026-11-20T12:00:00Z' };
+    const { chain, calls } = builder([
+      { data: [expiring], error: null },
+      { data: [armed('row-a'), armed('row-b')], error: null },
+      { data: [legacy], error: null },
+    ]);
+    const { supabase } = client(chain);
+
+    const result = await createTokenRefreshStore(supabase).listExpiring(['facebook', 'instagram'], null, before, 2);
+
+    expect(result.map((candidate) => candidate.id)).toEqual(['row-legacy', 'row-expiring']);
+    expect(calls.range).toEqual([
+      [0, 1],
+      [2, 3],
+    ]);
+  });
+
+  it('keeps the bounded range when an after bound is given, null-expiry excluded', async () => {
+    const { chain, calls } = builder({ data: [row], error: null });
+    const { supabase } = client(chain);
+    const after = new Date('2026-11-01T12:00:00Z');
+
+    await createTokenRefreshStore(supabase).listExpiring(['instagram'], after, before, 51);
+
+    expect(calls.lt).toEqual([['token_expires_at', before.toISOString()]]);
+    expect(calls.gt).toEqual([['token_expires_at', after.toISOString()]]);
+    expect(calls.or).toBeUndefined();
   });
 
   it('skips and logs a row whose token cannot be decrypted, keeping the others', async () => {

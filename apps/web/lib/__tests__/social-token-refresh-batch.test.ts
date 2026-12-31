@@ -35,7 +35,7 @@ function run(rows: TokenRefreshCandidate[]) {
       saveRefreshed: vi.fn(async () => 'saved' as const),
     },
     refreshers: {
-      youtube: refresh, instagram: refresh, threads: refresh, facebook: refresh,
+      youtube: refresh, instagram: refresh, linkedin: refresh, threads: refresh, facebook: refresh,
       pinterest: refresh, fanvue: refresh, tumblr: refresh, blogger: refresh,
     },
     isUnauthorized: () => false,

@@ -15,7 +15,7 @@ vi.mock('@/lib/account-profile-telemetry', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promise.resolve()) }));
 
-import { syncAccountProfile, ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS } from '@/lib/account-profile-sync';
+import { profileNeedsSync, syncAccountProfile, ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS } from '@/lib/account-profile-sync';
 import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccountRecord } from '@/lib/social-accounts';
 
 const NOW = new Date(Date.now());
@@ -81,6 +81,34 @@ describe('syncAccountProfile with force', () => {
     );
     expect(sources.instagram.fetch).toHaveBeenCalledTimes(1);
     expect(ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS).toBeGreaterThan(10 * 60_000);
+  });
+
+  it.each([
+    ['synced', { profileSyncedAt: RECENT }],
+    ['failed', { profileSyncedAt: undefined, profileSyncFailedAt: RECENT, profileSyncFailedReason: 'rate_limited' }],
+  ])('makes no YouTube call when the profile %s a minute ago, even when forced', async (_name, metadata) => {
+    sources.youtube = { ...sources.instagram };
+    const youtube: SocialAccountRecord = { ...record(metadata), provider: 'youtube' };
+    const result = await syncAccountProfile(supabase, 'u1', youtube, { now: () => NOW, force: true });
+    expect(sources.youtube.fetch).not.toHaveBeenCalled();
+    expect(result).toBe(youtube);
+  });
+
+  it('makes no YouTube call for a picture that expired inside the five minutes', async () => {
+    const justExpired = Math.floor((NOW.getTime() - 30_000) / 1000).toString(16);
+    const picture = `https://scontent.cdninstagram.com/p.jpg?oe=${justExpired}`;
+    sources.youtube = { ...sources.instagram };
+    const youtube: SocialAccountRecord = { ...record({ profilePictureUrl: picture }), provider: 'youtube' };
+    expect(profileNeedsSync(youtube, 'profilePictureUrl', NOW)).toBe(true);
+    await syncAccountProfile(supabase, 'u1', youtube, { now: () => NOW, force: true });
+    expect(sources.youtube.fetch).not.toHaveBeenCalled();
+  });
+
+  it('fetches a YouTube profile again after five minutes when forced', async () => {
+    sources.youtube = { ...sources.instagram };
+    const youtube: SocialAccountRecord = { ...record({ profileSyncedAt: TEN_MINUTES_AGO }), provider: 'youtube' };
+    await syncAccountProfile(supabase, 'u1', youtube, { now: () => NOW, force: true });
+    expect(sources.youtube.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('still holds a credential failure when forced, so a dead token is not hammered', async () => {
