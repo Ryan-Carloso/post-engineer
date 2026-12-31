@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { routeErrorResponse } from '@/lib/api-error';
-import { readConnectFields } from '@/lib/connect-fields';
+import { parseConnectFields } from '@/lib/connect-fields';
 import { WordpressConnectBodySchema } from '@/lib/contracts/accounts';
 import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 import { WordpressError } from '@/lib/errors';
@@ -52,7 +52,7 @@ async function readCredentials(
   | { ok: true; siteUrl: string; username: string; applicationPassword: string }
   | { ok: false; error: string; field: string }
 > {
-  const read = await readConnectFields(request, ['siteUrl', 'username', 'applicationPassword']);
+  const read = await parseConnectFields(request, ['siteUrl', 'username', 'applicationPassword']);
   if (!read.ok) return { ok: false, error: read.error, field: read.field };
   const parsed = WordpressConnectBodySchema.safeParse(read.fields);
   if (!parsed.success) {

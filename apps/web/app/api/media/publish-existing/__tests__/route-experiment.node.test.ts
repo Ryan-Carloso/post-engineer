@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 
-vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
+vi.mock('@/lib/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/access')>()),
+  assertAccessActive: vi.fn(async () => null),
+}));
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
 vi.mock('@/lib/rate-limit', () => ({ applyRateLimit: vi.fn(async () => null), RATE_LIMITS: { publishExisting: {} } }));
 vi.mock('@/lib/logger', () => ({

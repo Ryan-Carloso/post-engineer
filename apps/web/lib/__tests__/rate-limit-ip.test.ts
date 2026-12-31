@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clientBucket } from '@/lib/rate-limit-ip';
+import { clientBucket } from '@/lib/contracts/rate-limit-ip';
 
 describe('clientBucket', () => {
   it('keeps IPv4 addresses unchanged', () => {

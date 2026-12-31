@@ -1,8 +1,17 @@
 import { z } from 'zod';
 
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
+import {
+  PUBLISH_BOARD_ID_MAX_LENGTH,
+  PUBLISH_CAPTION_MAX_LENGTH,
+  PUBLISH_DESCRIPTION_MAX_LENGTH,
+  PUBLISH_IDEMPOTENCY_KEY_MAX_LENGTH,
+  PUBLISH_PRIVACY_STATUS_MAX_LENGTH,
+  PUBLISH_TITLE_MAX_LENGTH,
+  publishAccountIdsLimitError,
+  publishTagsLimitError,
+} from '@/lib/contracts/publish-limits';
 import { IMAGE_PROVIDERS, isCommentProvider, providerSupportsMedia, isTextOnlyProvider, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
-import { CAPTION_MAX_CHARS, CAPTION_TOO_LONG_MESSAGE } from '@/lib/contracts/videos';
 import { ScheduleModeSchema, type ScheduleMode } from '@/lib/contracts/schedule';
 import { isPrivacyStatus } from '@/lib/types';
 import { PromptRefSchema } from '@/lib/contracts/prompt-ref';
@@ -56,33 +65,83 @@ const PublishingScheduleSchema = z
   })
   .strict();
 
+const PublishAccountsSchema = z
+  .record(z.string(), z.array(z.string()))
+  .superRefine((accounts, ctx) => {
+    for (const [provider, ids] of Object.entries(accounts)) {
+      const field = `publishing.accounts.${provider}`;
+      if (ids.some((id) => id.trim() === '')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [provider],
+          message: `${field} entries must not be blank.`,
+        });
+        continue;
+      }
+      const limitError = publishAccountIdsLimitError(field, ids);
+      if (limitError !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [provider],
+          message: limitError,
+        });
+      }
+    }
+  });
+
 const PublishingSchema = z
   .object({
     mode: z.enum(['scheduled', 'asap']),
     providers: z.array(z.string()).min(1).max(SOCIAL_PROVIDERS.length),
-    accounts: z.record(z.string(), z.array(z.string())).optional(),
+    accounts: PublishAccountsSchema.optional(),
     schedule: PublishingScheduleSchema.optional(),
-    pinterestBoardId: z.string().max(100).optional(),
+    pinterestBoardId: z.string().max(
+      PUBLISH_BOARD_ID_MAX_LENGTH,
+      `publishing.pinterestBoardId must be at most ${PUBLISH_BOARD_ID_MAX_LENGTH} characters.`,
+    ).optional(),
   })
   .strict();
 
 const BodySchema = z
   .object({
     media: MediaSchema,
-    title: z.string().max(100, 'title must be at most 100 characters.'),
-    description: z.string().max(5000, 'description must be at most 5000 characters.'),
+    title: z.string().max(
+      PUBLISH_TITLE_MAX_LENGTH,
+      `title must be at most ${PUBLISH_TITLE_MAX_LENGTH} characters.`,
+    ),
+    description: z.string().max(
+      PUBLISH_DESCRIPTION_MAX_LENGTH,
+      `description must be at most ${PUBLISH_DESCRIPTION_MAX_LENGTH} characters.`,
+    ),
     personaId: z.string({ error: () => 'personaId is required: publish under a persona.' }).regex(UUID_PATTERN, 'personaId must be a persona id.'),
     publishing: PublishingSchema,
-    tags: z.array(z.string()).optional(),
-    privacyStatus: z.string().optional(),
-    caption: z.string().max(CAPTION_MAX_CHARS, CAPTION_TOO_LONG_MESSAGE).optional(),
+    tags: z.array(z.string()).superRefine((tags, ctx) => {
+      const error = publishTagsLimitError('tags', tags);
+      if (error !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error,
+        });
+      }
+    }).optional(),
+    privacyStatus: z.string().max(
+      PUBLISH_PRIVACY_STATUS_MAX_LENGTH,
+      `privacyStatus must be at most ${PUBLISH_PRIVACY_STATUS_MAX_LENGTH} characters.`,
+    ).optional(),
+    caption: z.string().max(
+      PUBLISH_CAPTION_MAX_LENGTH,
+      `caption must be at most ${PUBLISH_CAPTION_MAX_LENGTH} characters.`,
+    ).optional(),
     firstComment: z.string().nullable().optional(),
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
     promptRef: PromptRefSchema.optional(),
     thumbnailUploadId: z.string().regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID.').optional(),
     scriptId: z.string().regex(UUID_PATTERN, 'scriptId must be a UUID.').optional(),
     experimentAssignmentId: z.string().regex(UUID_PATTERN, 'experimentAssignmentId must be a UUID.').optional(),
-    idempotencyKey: z.string().optional(),
+    idempotencyKey: z.string().max(
+      PUBLISH_IDEMPOTENCY_KEY_MAX_LENGTH,
+      `idempotencyKey must be at most ${PUBLISH_IDEMPOTENCY_KEY_MAX_LENGTH} characters.`,
+    ).optional(),
   })
   .strict();
 

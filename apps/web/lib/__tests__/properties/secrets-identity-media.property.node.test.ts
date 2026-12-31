@@ -11,7 +11,7 @@ import { detectMagicMimeType } from '@/lib/media/magic-bytes';
 import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
 import { mentionsAny, mentionsIdentity, mentionsSeeThrough, SEXUALISED_WORDS } from '@/lib/contracts/persona-identity-card-filter';
 import { shouldRetryQuery } from '@/lib/query-retry';
-import { clientBucket } from '@/lib/rate-limit-ip';
+import { clientBucket } from '@/lib/contracts/rate-limit-ip';
 import { isPublicIp } from '@/lib/ssrf/public-ip';
 import { redactCredentialFragments, scrubSecrets } from '@/lib/scrub';
 import { secretsMatch } from '@/lib/secrets';

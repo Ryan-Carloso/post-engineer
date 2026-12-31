@@ -7,7 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, readConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields } from '@/lib/connect-fields';
 import { fetchBlueskyPublicProfile } from '@/lib/bluesky-profile';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
@@ -34,7 +34,7 @@ async function readCredentials(request: Request): Promise<
   | { ok: true; handle: string; appPassword: string }
   | { ok: false; error: string; field: string }
 > {
-  const read = await readConnectFields(request, ['handle', 'appPassword']);
+  const read = await parseConnectFields(request, ['handle', 'appPassword']);
   if (!read.ok) return read;
   const { handle, appPassword } = read.fields;
   if (!isFilled(handle)) return { ok: false, error: 'Bluesky handle is required.', field: 'handle' };

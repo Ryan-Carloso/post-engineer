@@ -228,14 +228,20 @@ select pg_temp.expect_value(
         and not has_table_privilege('anon', 'public.persona_bible_versions', 'select'))::text$$,
   'true', 'authenticated may only select and anon gets nothing');
 
+insert into auth.sessions (id, user_id) values
+  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+
 set local role authenticated;
 set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+set local request.jwt.claim.session_id = 'bbbbbbbb-0000-0000-0000-0000000000b1';
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_versions$$,
   '0', 'another owner sees none of the versions');
 
 set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+set local request.jwt.claim.session_id = 'aaaaaaaa-0000-0000-0000-0000000000a1';
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,

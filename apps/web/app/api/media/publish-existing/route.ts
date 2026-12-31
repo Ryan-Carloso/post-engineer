@@ -10,7 +10,9 @@ import { logger } from '@/lib/logger';
 import { gateFailureExtra, resolvePublishGate } from '@/lib/persona-publish-gate';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { assertAccessActive } from '@/lib/access';
+import { assertAccessActive, monthlyPostLimitResponse } from '@/lib/access';
+import { betaMonthlyPostLimit } from '@/lib/beta-limits';
+import { isSelfHosted } from '@/lib/self-hosted';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { VideoUploadError, assertUploadFitsProviders, createSupabaseVideoUploadStore, type VideoUploadRow } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
@@ -181,6 +183,29 @@ async function postSourceFailure(
   return validatePublishScript(supabase, userId, requested.scriptId, requested.personaId, ROUTE);
 }
 
+async function claimDirectLedger(
+  input: PublishExistingContext['input'],
+  userId: string,
+  accountIds: PublishExistingContext['accountIds'],
+  scopeKey: string,
+  logId: string,
+  copyWarning: PublishExistingContext['copyWarning'],
+): Promise<AsapLedger | NextResponse> {
+  const limit = isSelfHosted() ? null : betaMonthlyPostLimit();
+  try {
+    const claimed = await claimAsapLedger(scopeKey, userId, input.publishing.providers, accountIds, limit);
+    if ('published' in claimed) return monthlyPostLimitResponse(ROUTE, claimed.limit, claimed.published, new Date());
+    if (!hasGrantedAccounts(claimed)) return asapReplayResponse(input, userId, logId, claimed, copyWarning);
+    return claimed;
+  } catch (error) {
+    logger.error('[publish-existing] publish ledger claim failed', error, { user_id: userId, logId });
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
+  }
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -251,17 +276,10 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const queued = queuesAsap(input);
   let ledger: AsapLedger | null = null;
-  if (input.publishing.mode === 'asap' && idem.clientSupplied && !queued) {
-    try {
-      ledger = await claimAsapLedger(asapScopeKey(idem.scheduleId), userId, input.publishing.providers, accountIds);
-    } catch (error) {
-      logger.error('[publish-existing] publish ledger claim failed', error, { user_id: userId, logId });
-      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger, copyWarning);
+  if (input.publishing.mode === 'asap' && !queued) {
+    const claimed = await claimDirectLedger(input, userId, accountIds, asapScopeKey(idem.scheduleId), logId, copyWarning);
+    if (claimed instanceof NextResponse) return claimed;
+    ledger = claimed;
   }
 
   const verified = await verifyMedia(supabase, auth, input, input.publishing.mode === 'asap' && !queued);

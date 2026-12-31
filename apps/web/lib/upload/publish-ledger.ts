@@ -79,11 +79,15 @@ export async function claimPublishAttempt(
     p_reclaim: input.reclaim === true,
   });
   if (error) throw new Error(`claim_publish_ledger failed: ${error.message}`);
+  return parseLedgerClaim(data, token, input.accountId);
+}
+
+export function parseLedgerClaim(data: unknown, token: string, accountId: string): PublishLedgerClaim {
   if (!isRecord(data)) throw new Error('claim_publish_ledger returned no result');
   const outcome = data.outcome;
   if (outcome === 'claimed') return { outcome, claimToken: token, result: null };
   if (outcome === 'published') {
-    return { outcome, claimToken: null, result: toAccountResult(data.result, input.accountId) };
+    return { outcome, claimToken: null, result: toAccountResult(data.result, accountId) };
   }
   if (outcome === 'unknown') return { outcome, claimToken: null, result: null };
   if (outcome === 'orphaned') return { outcome, claimToken: null, result: null };
@@ -291,6 +295,8 @@ export async function partitionPublishAccounts(
   userId: string,
   formData: FormData,
   intents: LedgerClaimIntents,
+  claimAccount: (input: ClaimPublishAttemptInput) => Promise<PublishLedgerClaim> = (input) =>
+    claimPublishAttempt(supabase, input),
 ): Promise<PublishLedgerPartition> {
   const field = PUBLISH_ACCOUNT_FIELDS[provider];
   const accountIds = getAccountIdsFromFormData(formData, field);
@@ -301,7 +307,7 @@ export async function partitionPublishAccounts(
   try {
     for (const accountId of accountIds) {
       const intent = intents[accountId];
-      const claim = await claimPublishAttempt(supabase, {
+      const claim = await claimAccount({
         scopeKey,
         provider,
         accountId,

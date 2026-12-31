@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -28,6 +29,7 @@ export interface HttpTransportOptions {
   port: number;
   allowRemote: boolean;
   trustProxyHeaders?: boolean;
+  localToken?: string;
 }
 
 export interface HttpTransportHandle {
@@ -96,7 +98,55 @@ export function parseHttpTransportOptions(
   }
   const trustProxyHeaders =
     argv.includes('--trust-proxy-headers') || env.MCP_HTTP_TRUST_PROXY_HEADERS === 'true';
-  return { host, port, allowRemote, trustProxyHeaders };
+  const localToken = env.MCP_HTTP_LOCAL_TOKEN?.trim() || undefined;
+  return {
+    host,
+    port,
+    allowRemote,
+    trustProxyHeaders,
+    ...(localToken !== undefined ? { localToken } : {}),
+  };
+}
+
+function presentedBearerToken(req: IncomingMessage): string | undefined {
+  const authorization = req.headers.authorization;
+  if (authorization === undefined) return undefined;
+  const parts = authorization.split(' ');
+  if (parts.length !== 2 || parts[0]?.toLowerCase() !== 'bearer') return undefined;
+  return parts[1] === '' ? undefined : parts[1];
+}
+
+function localTokenMatches(presented: string | undefined, expected: string): boolean {
+  if (presented === undefined) return false;
+  const presentedDigest = createHash('sha256').update(presented).digest();
+  const expectedDigest = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(presentedDigest, expectedDigest);
+}
+
+function unauthorizedLocalToken(req: IncomingMessage, options: HttpTransportOptions, auth: HttpAuthConfig | null): boolean {
+  if (auth !== null) return false;
+  const expected = options.localToken;
+  if (expected === undefined) return true;
+  return !localTokenMatches(presentedBearerToken(req), expected);
+}
+
+function checkLocalTokenStartup(options: HttpTransportOptions, auth: HttpAuthConfig | null): void {
+  if (auth === null && (options.localToken === undefined || options.localToken === '')) {
+    throw new Error(
+      'Refusing to start the MCP HTTP server without OAuth authentication or a local token: ' +
+        'any local process could otherwise act with this server\'s API key. Set MCP_HTTP_LOCAL_TOKEN ' +
+        'to a secret value and send it as Authorization: Bearer <token> on every /mcp request, ' +
+        'configure OAuth (MCP_OAUTH_ISSUER and MCP_RESOURCE), or use the stdio server.',
+    );
+  }
+  if (auth !== null && options.trustProxyHeaders !== true) {
+    console.error(
+      'Warning: MCP HTTP rate limiting keys on the socket address because --trust-proxy-headers ' +
+        '(MCP_HTTP_TRUST_PROXY_HEADERS=true) is not set. Behind a proxy every client shares the ' +
+        'proxy address bucket; pass --trust-proxy-headers only when a trusted proxy overwrites ' +
+        'X-Forwarded-For or X-Real-IP.',
+    );
+  }
 }
 
 function formatHostForUrl(host: string): string {
@@ -112,6 +162,14 @@ function hostHostname(host: string | undefined): string | undefined {
   const colon = host.indexOf(':');
   if (colon !== -1 && host.indexOf(':', colon + 1) !== -1) return host;
   return colon === -1 ? host : host.slice(0, colon);
+}
+
+function isHealthProbe(req: IncomingMessage, pathname: string): boolean {
+  return pathname === '/health' && req.method === 'GET';
+}
+
+function isProtectedResourceRequest(req: IncomingMessage, pathname: string): boolean {
+  return pathname === '/.well-known/oauth-protected-resource' && req.method === 'GET';
 }
 
 function isAllowedRequest(req: IncomingMessage, options: HttpTransportOptions): boolean {
@@ -186,6 +244,7 @@ export async function serveHttpTransport(
       );
     }
   }
+  checkLocalTokenStartup(options, auth);
   const authenticator = auth === null ? null : (deps.authenticator ?? createHttpAuthenticator(auth));
   const ipRateLimiter: HttpRateLimiter | null =
     auth === null ? null : (deps.ipRateLimiter ?? createPreAuthIpRateLimiter());
@@ -202,12 +261,12 @@ export async function serveHttpTransport(
         return;
       }
       const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
-      if (pathname === '/health' && req.method === 'GET') {
+      if (isHealthProbe(req, pathname)) {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
         return;
       }
-      if (pathname === '/.well-known/oauth-protected-resource' && req.method === 'GET') {
+      if (isProtectedResourceRequest(req, pathname)) {
         if (auth === null) {
           res.writeHead(404, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ error: 'Not found' }));
@@ -220,6 +279,14 @@ export async function serveHttpTransport(
       if (pathname !== '/mcp') {
         res.writeHead(404, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: 'Not found' }));
+        return;
+      }
+      if (unauthorizedLocalToken(req, options, auth)) {
+        res.writeHead(401, {
+          'content-type': 'application/json',
+          'www-authenticate': 'Bearer realm="post-engineer-mcp-local"',
+        });
+        res.end(JSON.stringify({ error: 'Unauthorized.' }));
         return;
       }
       if (auth !== null && ipRateLimiter !== null) {

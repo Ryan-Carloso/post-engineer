@@ -9,7 +9,7 @@ import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { readConnectFields } from '@/lib/connect-fields';
+import { parseConnectFields } from '@/lib/connect-fields';
 import { DevtoConnectBodySchema } from '@/lib/contracts/accounts';
 
 const ROUTE = 'POST /api/devto-connect';
@@ -23,7 +23,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return authError ?? routeErrorResponse(401, 'Authentication required.', ROUTE);
   }
 
-  const read = await readConnectFields(request, ['apiKey']);
+  const read = await parseConnectFields(request, ['apiKey']);
   if (!read.ok) {
     return routeErrorResponse(400, read.error, ROUTE, { field: read.field });
   }

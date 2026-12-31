@@ -53,14 +53,19 @@ select pg_temp.expect(
 );
 reset role;
 
+insert into auth.sessions (id, user_id)
+values ('aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
+select set_config('request.jwt.claim.session_id', 'aaaaaaaa-0000-0000-0000-0000000000a1', true);
 select pg_temp.expect(
   (select string_agg(title, ',' order by title) from public.scheduled_posts_by_persona),
   'ada,amy,unassigned',
   'a session reads only its own posts through the view'
 );
 select set_config('request.jwt.claim.sub', '', true);
+select set_config('request.jwt.claim.session_id', '', true);
 select pg_temp.expect(
   (select count(*)::text from public.scheduled_posts_by_persona), '0', 'a session without a user reads nothing'
 );

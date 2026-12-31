@@ -8,7 +8,7 @@ import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { GhostError } from '@/lib/errors';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { readConnectFields } from '@/lib/connect-fields';
+import { parseConnectFields } from '@/lib/connect-fields';
 import { GhostConnectBodySchema } from '@/lib/contracts/accounts';
 import {
   fetchGhostSite,
@@ -24,7 +24,7 @@ async function readCredentials(request: Request): Promise<
   | { ok: true; adminBase: string; key: GhostAdminKey; rawKey: string }
   | { ok: false; response: NextResponse }
 > {
-  const read = await readConnectFields(request, ['adminApiUrl', 'adminApiKey']);
+  const read = await parseConnectFields(request, ['adminApiUrl', 'adminApiKey']);
   if (!read.ok) {
     return {
       ok: false,

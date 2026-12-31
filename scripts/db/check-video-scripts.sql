@@ -85,8 +85,12 @@ select pg_temp.expect_state(
   $$update public.video_scripts set sources = (select jsonb_agg(jsonb_build_object('n', n)) from generate_series(1, 11) as n) where id = '11111111-1111-1111-1111-111111111101'$$,
   '23514', 'more than 10 sources are refused');
 
+insert into auth.sessions (id, user_id)
+values ('aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
+select set_config('request.jwt.claim.session_id', 'aaaaaaaa-0000-0000-0000-0000000000a1', true);
 select pg_temp.expect_value(
   $$select count(*)::text from public.video_scripts$$,
   '4', 'authenticated reads only its own scripts');

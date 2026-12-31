@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 
-vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
+vi.mock('@/lib/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/access')>()),
+  assertAccessActive: vi.fn(async () => null),
+}));
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
 vi.mock('@/lib/rate-limit', () => ({ applyRateLimit: vi.fn(async () => null), RATE_LIMITS: { publishExisting: {} } }));
 vi.mock('@/lib/logger', () => ({
@@ -108,6 +111,7 @@ function fakeSupabase(events: string[]) {
     return builder;
   };
   return {
+    rpc: vi.fn(async () => ({ data: { outcome: 'claimed', claims: [{ outcome: 'claimed' }] }, error: null })),
     from: vi.fn((table: string) => ({ insert: insert(table), select: query(table).select })),
   };
 }
@@ -209,7 +213,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
   it('passes the warning to the publish-now path', async () => {
     await post(body('asap'));
 
-    expect(publishExistingMediaAsap).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), null);
+    expect(publishExistingMediaAsap).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), expect.objectContaining({ partitions: expect.any(Map) }));
   });
 
   it('passes the warning to the queued publish path', async () => {

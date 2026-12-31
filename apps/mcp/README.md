@@ -41,6 +41,35 @@ to it directly with a `Content-Type` header equal to the declared
 `publish_video (action: complete_upload)` verifies the stored bytes, and
 `publish_video (action: publish_upload)` publishes by id (single-use).
 
+### Local HTTP without OAuth needs a token
+
+Without OAuth, the loopback HTTP server acts with the `POST_ENGINEER_API_KEY` from its own environment, so any local process that can reach the port — another OS user, a sandboxed app, a stray script — could use that key. The server refuses to start in this mode until a local token is set:
+
+```bash
+export MCP_HTTP_LOCAL_TOKEN="$(openssl rand -hex 32)"
+post-engineer-mcp --http-transport --http-port 3000
+```
+
+Every `/mcp` request must then carry the token as a bearer header; requests without it, or with a wrong one, get `401` before any tool runs (`GET /health` stays open for probes). Configure the header on the client side, for example in Claude Code's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "post-engineer": {
+      "type": "http",
+      "url": "http://127.0.0.1:3000/mcp",
+      "headers": { "Authorization": "Bearer <MCP_HTTP_LOCAL_TOKEN>" }
+    }
+  }
+}
+```
+
+The token is a transport credential only: it does not select personas and does not limit what the API key can do — every key still reaches all of its user's personas. It only proves the caller is a process the operator meant to talk to the loopback server. The stdio server is unchanged and needs no token: spawning it already requires access to the operator's environment. Generating the token above prints a random value once; store it in the same secret place as the API key and rotate it by restarting the server with a new one.
+
+### Behind a proxy: `--trust-proxy-headers`
+
+With OAuth on, requests are rate limited before authentication by client address (300 per minute per IPv4 address, or per IPv6 `/64`). By default that address is the socket peer, so behind a proxy every client shares the proxy's single bucket and one client can block the others. Pass `--trust-proxy-headers` (or set `MCP_HTTP_TRUST_PROXY_HEADERS=true`) to key the limit on the last `X-Forwarded-For` hop, falling back to `X-Real-IP`. Only enable it when a trusted proxy is the sole entry point and overwrites those headers: on a directly reachable listener they are client-controlled and would let callers mint fresh limit buckets. When OAuth is on and the flag is unset, the server warns about the shared bucket at startup.
+
 ### Hosted endpoint and ChatGPT
 
 The hosted remote endpoint is `https://post-engineer.com/mcp`

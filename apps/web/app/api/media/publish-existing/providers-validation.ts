@@ -1,4 +1,5 @@
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
+import { PUBLISH_BOARD_ID_MAX_LENGTH } from '@/lib/contracts/publish-limits';
 import { invalid, MAX_REPORTED_ISSUES, type Checked } from './validation-issues';
 
 export type Provider = SocialProvider;
@@ -44,7 +45,7 @@ export function validatePinterestBoard(
       issues: [invalid('Pinterest publishing needs a board: set publishing.pinterestBoardId.', 'publishing.pinterestBoardId')],
     };
   }
-  if (boardId.trim().length > 100) {
+  if (boardId.trim().length > PUBLISH_BOARD_ID_MAX_LENGTH) {
     return {
       ok: false,
       issues: [invalid('Pinterest board id is too long.', 'publishing.pinterestBoardId')],
