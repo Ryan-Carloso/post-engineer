@@ -170,6 +170,8 @@ describe('skills CLI edge cases', () => {
     expect(existsSync(join(dir, 'mine', 'SKILL.md'))).toBe(false);
     expect(report.skipped).toContain('mine');
     expect(report.exported).toEqual([]);
+    const formatted = await executeSkillsCommand({ action: 'export', dir, force: false, apiKey: 'pe_live_x', baseUrl: 'https://example.test' });
+    expect(formatted).toContain('skipped (no longer your own prompt, left unsaved): mine');
   });
 
   it('does not save a prompt whose detail reply carries a different slug', async () => {
