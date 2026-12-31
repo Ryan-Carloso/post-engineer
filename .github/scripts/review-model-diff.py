@@ -3,14 +3,20 @@ from __future__ import annotations
 import re, sys
 from pathlib import Path
 DIFF_START = re.compile(r"^diff --git ", re.M)
-TEST_PATH = re.compile(r"(__tests__|/tests?/|\.test\.|\.spec\.|\.cy\.ts|test_[^/]+\.py$)")
+TEST_PATH = re.compile(
+    r"(?:^|/)__tests__/|\.(?:test|spec)\.(?:ts|tsx|js|jsx|mjs|cjs)$"
+    r"|\.cy\.(?:ts|tsx|js|jsx)$|(?:^|/)test_[^/]+\.py$"
+)
 TEST_CALL = re.compile(r"^\+\s*(?:it|test|describe)(?:\.[a-z]+(?:\([^)]*\))?)*\(\s*")
 PY_TEST_NAME = re.compile(r"^\+\s*(?:async\s+)?def\s+(test_\w+)")
 HEADER = "# Test files changed (diff summarized; full test diff is covered by mechanical checks and CI):"
 
 def file_path(block: str) -> str:
-    match = re.search(r"^diff --git a/(.+?) b/", block, re.M)
-    return match.group(1) if match else ""
+    dest = re.search(r"^\+\+\+ b/(.+)$", block, re.M)
+    if dest:
+        return dest.group(1).rstrip("\r")
+    match = re.search(r"^diff --git a/.+? b/(.+)$", block, re.M)
+    return match.group(1).rstrip("\r") if match else ""
 
 def quoted_test_name(line: str) -> str | None:
     match = TEST_CALL.match(line)
