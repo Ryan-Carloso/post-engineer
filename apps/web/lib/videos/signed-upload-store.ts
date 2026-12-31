@@ -3,7 +3,7 @@ import 'server-only';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { syncMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { listLiveUploadIds } from '@/lib/videos/scheduled-upload-slots';
-import type { VideoUploadRow, VideoUploadStore } from '@/lib/videos/signed-upload';
+import { CLAIMED_UPLOAD_EXPIRY, type VideoUploadRow, type VideoUploadStore } from '@/lib/videos/signed-upload';
 
 interface QueryError {
   message: string;
@@ -41,7 +41,9 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
       };
       update: (values: Record<string, unknown>) => {
         eq: (column: string, value: string) => {
-          eq: (column: string, value: string) => UpdatedUploadQuery;
+          eq: (column: string, value: string) => UpdatedUploadQuery & {
+            eq: (column: string, value: string) => UpdatedUploadQuery;
+          };
           lte: (column: string, value: string) => {
             in: (column: string, values: readonly string[]) => UpdatedUploadQuery;
           };
@@ -61,27 +63,29 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
       if (error !== null) throw new Error(`Failed to load the video upload: ${error.message}`);
       return data;
     },
-    async updateUpload(id, expectedStatus, patch) {
-      const { data, error } = await table()
+    async updateUpload(id, expectedStatus, patch, expectedExpiresAt) {
+      const matching = table()
         .update({ ...patch })
         .eq('id', id)
-        .eq('status', expectedStatus)
-        .select('id');
+        .eq('status', expectedStatus);
+      const { data, error } = await (
+        expectedExpiresAt === undefined ? matching : matching.eq('expires_at', expectedExpiresAt)
+      ).select('id');
       if (error !== null) throw new Error(`Failed to update the video upload: ${error.message}`);
       const updated = data !== null && data.length > 0;
       if (updated && typeof patch.expires_at === 'string') await syncMediaExpiry('video_upload', id, patch.expires_at);
       return updated;
     },
-    async claimExpiredUpload(id, now, leaseUntil) {
+    async claimExpiredUpload(id, now, retryAt) {
       const { data, error } = await table()
-        .update({ status: 'pending', expires_at: leaseUntil })
+        .update({ status: 'pending', expires_at: CLAIMED_UPLOAD_EXPIRY })
         .eq('id', id)
         .lte('expires_at', now.toISOString())
         .in('status', EXPIRABLE_STATUSES)
         .select('id');
       if (error !== null) throw new Error(`Failed to claim the expired video upload: ${error.message}`);
       const claimed = data !== null && data.length > 0;
-      if (claimed) await syncMediaExpiry('video_upload', id, leaseUntil);
+      if (claimed) await syncMediaExpiry('video_upload', id, retryAt);
       return claimed;
     },
     async deleteUpload(id) {

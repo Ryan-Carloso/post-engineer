@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import {
+  CLAIMED_UPLOAD_EXPIRY,
   MAX_VIDEO_UPLOAD_BYTES,
   VideoUploadError,
   assertUploadFitsProviders,
@@ -41,16 +42,17 @@ function makeStore(
       const row = map.get(id);
       return row === undefined ? null : { ...row };
     },
-    async updateUpload(id, expectedStatus, patch) {
+    async updateUpload(id, expectedStatus, patch, expectedExpiresAt) {
       const row = map.get(id);
       if (row === undefined || row.status !== expectedStatus) return false;
+      if (expectedExpiresAt !== undefined && row.expires_at !== expectedExpiresAt) return false;
       map.set(id, { ...row, ...patch });
       return true;
     },
-    async claimExpiredUpload(id, now, leaseUntil) {
+    async claimExpiredUpload(id, now) {
       const row = map.get(id);
       if (row === undefined || row.status === 'consumed' || Date.parse(row.expires_at) > now.getTime()) return false;
-      map.set(id, { ...row, status: 'pending', expires_at: leaseUntil });
+      map.set(id, { ...row, status: 'pending', expires_at: CLAIMED_UPLOAD_EXPIRY });
       return true;
     },
     async deleteUpload(id) {
@@ -367,19 +369,40 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
     expect(extended).toBe(false);
   });
 
+  it('refuses to finish an upload the sweep already claimed', async () => {
+    const store = makeStore([
+      row({ id: 'late', status: 'pending', storage_path: 'u/late.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() }),
+    ]);
+    const verifying = makeStorage();
+    verifying.inspect = async () => {
+      await store.claimExpiredUpload('late', NOW, NOW.toISOString());
+      return facts(MP4);
+    };
+    const beforeExpiry = new Date(NOW.getTime() - HOUR);
+    await expect(completeVideoUpload(store, verifying, USER, 'late', beforeExpiry)).rejects.toMatchObject({ code: 'VIDEO_UPLOAD_CONFLICT' });
+
+    const refusedDuringRemoval = vi.fn();
+    const storage = makeStorage();
+    storage.remove = async () => {
+      await completeVideoUpload(store, makeStorage(), USER, 'late', NOW).catch(refusedDuringRemoval);
+      return { error: null };
+    };
+    expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(1);
+    expect(refusedDuringRemoval).toHaveBeenCalledWith(expect.objectContaining({ code: 'VIDEO_UPLOAD_EXPIRED' }));
+  });
+
   it('reports failure when another sweep claims a live upload before the hold lands', async () => {
     const store = makeStore([
       row({ id: 'raced', status: 'ready', storage_path: 'u/raced.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() }),
     ]);
-    const leaseUntil = new Date(NOW.getTime() + 10 * 60_000).toISOString();
     store.listLiveUploadIds = async () => {
-      await store.claimExpiredUpload('raced', NOW, leaseUntil);
+      await store.claimExpiredUpload('raced', NOW, NOW.toISOString());
       return new Set(['raced']);
     };
     const storage = makeStorage();
     expect(await expireVideoUpload(store, storage, 'raced', NOW)).toBe('failed');
     expect(storage.removed).toEqual([]);
-    expect(store.rows.get('raced')).toMatchObject({ status: 'pending', expires_at: leaseUntil });
+    expect(store.rows.get('raced')).toMatchObject({ status: 'pending', expires_at: CLAIMED_UPLOAD_EXPIRY });
   });
 
   it('removes nothing when the live-post lookup fails', async () => {

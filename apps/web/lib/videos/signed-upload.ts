@@ -70,6 +70,8 @@ export class VideoUploadError extends Error {
   }
 }
 
+export const CLAIMED_UPLOAD_EXPIRY = '1970-01-01T00:00:00.000Z';
+
 export interface VideoUploadStore {
   insertUpload(row: VideoUploadRow): Promise<VideoUploadRow>;
   getUpload(id: string): Promise<VideoUploadRow | null>;
@@ -77,8 +79,9 @@ export interface VideoUploadStore {
     id: string,
     expectedStatus: VideoUploadStatus,
     patch: Partial<VideoUploadRow>,
+    expectedExpiresAt?: string,
   ): Promise<boolean>;
-  claimExpiredUpload(id: string, now: Date, leaseUntil: string): Promise<boolean>;
+  claimExpiredUpload(id: string, now: Date, retryAt: string): Promise<boolean>;
   deleteUpload(id: string): Promise<void>;
   listExpired(
     now: Date,
@@ -241,7 +244,7 @@ async function holdLiveUpload(store: VideoUploadStore, id: string, now: Date): P
   return store.updateUpload(id, 'ready', { expires_at: uploadHoldUntil(now) });
 }
 
-const REMOVAL_LEASE_MS = 10 * 60 * 1000;
+const REMOVAL_RETRY_MS = 10 * 60 * 1000;
 
 export type UploadExpiryResult = 'removed' | 'kept' | 'failed';
 
@@ -256,8 +259,8 @@ async function expireListedUpload(
     return (await holdLiveUpload(store, row.id, now)) ? 'kept' : 'failed';
   }
   try {
-    const leaseUntil = new Date(now.getTime() + REMOVAL_LEASE_MS).toISOString();
-    if (!(await store.claimExpiredUpload(row.id, now, leaseUntil))) return 'kept';
+    const retryAt = new Date(now.getTime() + REMOVAL_RETRY_MS).toISOString();
+    if (!(await store.claimExpiredUpload(row.id, now, retryAt))) return 'kept';
     const { error } = await storage.remove([row.storage_path]);
     if (error !== null) return 'failed';
     await store.deleteUpload(row.id);
@@ -405,11 +408,12 @@ export async function completeVideoUpload(
     };
   }
   const { sizeBytes, detectedType } = await verifyStoredUpload(storage, row);
-  const updated = await store.updateUpload(row.id, 'pending', {
-    status: 'ready',
-    detected_content_type: detectedType,
-    size_bytes: sizeBytes,
-  });
+  const updated = await store.updateUpload(
+    row.id,
+    'pending',
+    { status: 'ready', detected_content_type: detectedType, size_bytes: sizeBytes },
+    row.expires_at,
+  );
   if (!updated) {
     throw new VideoUploadError('This video upload changed while it was being verified. Retry.', 409, 'VIDEO_UPLOAD_CONFLICT');
   }
