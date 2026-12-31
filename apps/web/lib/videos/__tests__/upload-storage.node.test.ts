@@ -43,14 +43,27 @@ function objectStore(bytes: Uint8Array<ArrayBuffer>) {
 
 const absent = (): Response => new Response(null, { status: 404 });
 
-function legacyClient(options: { download?: Blob; error?: { message: string; status?: number }; removeError?: { message: string } } = {}) {
+const LEGACY_URL = 'https://legacy.test/signed';
+
+function stubLegacyObject(respond: (sent: Sent) => Response): Sent[] {
+  const calls: Sent[] = [];
+  vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const sent = { method: request.method, url: request.url, range: request.headers.get('range') };
+    if (sent.url !== LEGACY_URL) return absent();
+    calls.push(sent);
+    return respond(sent);
+  });
+  return calls;
+}
+
+function legacyClient(options: { error?: { message: string; status?: number }; removeError?: { message: string } } = {}) {
   const bucket = {
-    download: vi.fn(async () =>
-      options.download === undefined
-        ? { data: null, error: options.error ?? { message: 'Object not found' } }
-        : { data: options.download, error: null },
+    createSignedUrl: vi.fn(async () =>
+      options.error === undefined
+        ? { data: { signedUrl: LEGACY_URL }, error: null }
+        : { data: null, error: options.error },
     ),
-    createSignedUrl: vi.fn(async () => ({ data: { signedUrl: 'https://legacy.test/signed' }, error: null })),
     remove: vi.fn(async () => ({ error: options.removeError ?? null })),
   };
   const from = vi.fn(() => bucket);
@@ -58,6 +71,8 @@ function legacyClient(options: { download?: Blob; error?: { message: string; sta
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   return { client, bucket, from };
 }
+
+const NOT_FOUND = { message: 'Object not found' };
 
 let scratch = '';
 
@@ -115,15 +130,16 @@ describe('inspect', () => {
   });
 
   it('falls back to the legacy Supabase bucket for an object R2 does not have', async () => {
-    stubR2(absent);
-    const { from } = legacyClient({ download: new Blob([MP4]) });
+    const calls = stubLegacyObject(objectStore(MP4));
+    const { from } = legacyClient();
     await expect(createVideoUploadStorage().inspect(KEY)).resolves.toMatchObject({ sizeBytes: MP4.length });
     expect(from).toHaveBeenCalledWith('videos');
+    expect(calls.map((call) => [call.method, call.range])).toEqual([['HEAD', null], ['GET', 'bytes=0-15']]);
   });
 
   it('returns null when neither store has the object', async () => {
     stubR2(absent);
-    legacyClient();
+    legacyClient({ error: NOT_FOUND });
     await expect(createVideoUploadStorage().inspect(KEY)).resolves.toBeNull();
   });
 
@@ -169,17 +185,46 @@ describe('open', () => {
   });
 
   it('serves a legacy object under the ceiling and refuses a larger one', async () => {
-    stubR2(absent);
-    legacyClient({ download: new Blob([MP4]) });
+    stubLegacyObject(objectStore(MP4));
+    legacyClient();
     const file = await createVideoUploadStorage().open(KEY, 1024);
     expect(file?.blob.size).toBe(MP4.length);
     await file?.release();
     await expect(createVideoUploadStorage().open(KEY, 1)).rejects.toMatchObject({ status: 413 });
   });
 
+  it.each([
+    ['announces its size', { 'content-length': '1000000' }],
+    ['does not announce its size', undefined],
+  ])('stops reading a large legacy object that %s', async (_label, headers) => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(100));
+      },
+    });
+    stubLegacyObject(() => new Response(body, { status: 200, headers }));
+    legacyClient();
+    await expect(createVideoUploadStorage().open(KEY, 1000)).rejects.toMatchObject({ status: 413 });
+    expect(pulled).toBeLessThan(20);
+  });
+
+  it('reports a 502 when the legacy download fails', async () => {
+    stubLegacyObject(() => new Response('busy', { status: 503 }));
+    legacyClient();
+    await expect(createVideoUploadStorage().open(KEY, 1024)).rejects.toMatchObject({ status: 502 });
+  });
+
+  it('returns null when the legacy object is gone by the time it is read', async () => {
+    stubLegacyObject(absent);
+    legacyClient();
+    await expect(createVideoUploadStorage().open(KEY, 1024)).resolves.toBeNull();
+  });
+
   it('returns null when the object is nowhere', async () => {
     stubR2(absent);
-    legacyClient();
+    legacyClient({ error: NOT_FOUND });
     await expect(createVideoUploadStorage().open(KEY, 1024)).resolves.toBeNull();
   });
 });

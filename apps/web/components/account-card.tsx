@@ -64,7 +64,7 @@ function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconn
         data-testid={`${type}-reconnect-button`}
         aria-label={reconnectLabel}
         title={reconnectLabel}
-        className="flex h-8 shrink-0 items-center rounded-lg border border-destructive/30 bg-destructive-soft px-2.5 text-xs font-semibold whitespace-nowrap text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+        className="flex h-8 shrink-0 items-center rounded-lg border border-destructive/30 bg-destructive-soft px-2.5 text-xs font-semibold whitespace-nowrap text-destructive transition-colors hover:bg-destructive-solid hover:text-destructive-foreground"
         onClick={onReconnect}
       >
         {reconnectLabel}
@@ -237,6 +237,9 @@ export default function AccountCard({
     secondary = <p ref={secondaryRef} data-ui-diff-mask="" className="mt-1 truncate text-xs text-muted-text">{secondaryLabel}</p>;
   }
 
+  const dotClass = error ? 'bg-destructive-solid' : 'bg-emerald-500';
+  const dotLabel = error ? t('accounts.tokenInvalid') : t('accounts.connectedAccount');
+
   const body = (
     <div className="flex items-center gap-3">
       {thumbnail && !thumbnailFailed ? (
@@ -262,7 +265,7 @@ export default function AccountCard({
       )}
       <div className="min-w-0 flex-1 leading-tight">
         <div className="flex items-center gap-2">
-          <span role="img" className={cn('size-2 shrink-0 rounded-full', error ? 'bg-destructive' : 'bg-emerald-500')} aria-label={error ? t('accounts.tokenInvalid') : t('accounts.connectedAccount')} />
+          <span role="img" className={cn('size-2 shrink-0 rounded-full', dotClass)} aria-label={dotLabel} />
           <AccountLabel label={shownLabel} fullName={fullName} labelRef={labelRef} />
         </div>
         {secondary}

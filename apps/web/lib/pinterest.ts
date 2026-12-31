@@ -3,7 +3,6 @@ import { abortError, sleepWithSignal } from '@/lib/async-signal';
 
 export const PINTEREST_TITLE_MAX_CHARS = 100;
 export const PINTEREST_DESCRIPTION_MAX_CHARS = 800;
-export const PINTEREST_VIDEO_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
 export const PINTEREST_SCOPES = [
   'boards:read',
@@ -242,7 +241,7 @@ export async function createPinterestBoard(accessToken: string, name: string): P
 export interface PublishPinterestVideoInput {
   accessToken: string;
   boardId: string;
-  video: Buffer;
+  video: Blob;
   filename: string;
   contentType: string;
   title?: string;
@@ -293,7 +292,7 @@ export async function uploadPinterestVideo(input: PublishPinterestVideoInput): P
 
   const form = new FormData();
   for (const [key, value] of Object.entries(parameters)) form.append(key, value);
-  form.append('file', new Blob([new Uint8Array(input.video)], { type: input.contentType }), input.filename);
+  form.append('file', new File([input.video], input.filename, { type: input.contentType }));
   const uploadController = new AbortController();
   const uploadDeadline = setTimeout(() => uploadController.abort(), PINTEREST_UPLOAD_TIMEOUT_MS);
   let uploaded: Response;

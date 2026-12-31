@@ -4,6 +4,7 @@ import { ValidationError } from '@/lib/errors';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
 import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
+import { CAPTION_MAX_CHARS, CAPTION_TOO_LONG_MESSAGE } from '@/lib/contracts/videos';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
 import { PUBLISH_HANDLERS } from '@/lib/upload/publish-handlers';
@@ -37,6 +38,14 @@ function optionalString(body: Record<string, unknown>, field: string): string | 
     throw new ValidationError(`${field} must be a string.`, field);
   }
   return value;
+}
+
+function optionalCaption(body: Record<string, unknown>): string | undefined {
+  const caption = optionalString(body, 'caption');
+  if (caption !== undefined && caption.length > CAPTION_MAX_CHARS) {
+    throw new ValidationError(CAPTION_TOO_LONG_MESSAGE, 'caption');
+  }
+  return caption;
 }
 
 export function parsePublishBody(body: unknown): PublishUploadedInput {
@@ -81,7 +90,7 @@ export function parsePublishBody(body: unknown): PublishUploadedInput {
     description: optionalString(body, 'description'),
     tags: tags as string[] | undefined,
     privacyStatus: optionalString(body, 'privacyStatus'),
-    caption: optionalString(body, 'caption'),
+    caption: optionalCaption(body),
     boardId: optionalString(body, 'boardId'),
     ...(firstComment.value === null ? {} : { firstComment: firstComment.value }),
   };

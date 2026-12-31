@@ -185,6 +185,7 @@ redefines `public.admit_beta_seat()` so every local profile is entitled
 | 179 | `migrations/179_attention-mutes.sql` | Alerts the owner chose to silence: `attention_mutes` keyed by (user, provider, account, failure code) with own-row RLS (select/insert/delete for the owner only). A mute keeps that failure out of the notifications bell and out of every publish email, for every post of the account, until the owner turns it back on; posts keep retrying and other failures still alert. Idempotent. |
 | 180 | `migrations/180_carousel-media-refs.sql` | Carousel posts: `scheduled_posts.media_refs` (ordered image media refs, primary first, max 10, backfilled from `media_ref`) with a check constraint keeping the first entry equal to `media_ref`; a sync trigger fills `media_refs` from `media_ref` (or the reverse) whenever a writer sets only one of them, so a stored row always carries the full list. A second trigger rejects a live upload slot whose `media_refs` overlap another live slot's, raising the same unique violation as the primary-ref index. `retry_failed_slot` reopens every upload in `media_refs` on retry and reports `media_expired` when one is gone. Idempotent. |
 | 181 | `migrations/181_pinterest-default-board.sql` | Default Pinterest board per account: `social_accounts.pinterest_board_id` and `pinterest_board_name`, readable by the owner and written only by the server. Columns instead of `account_metadata`, because a profile refresh or a reconnect rewrites that JSON. Idempotent. |
+| 182 | `migrations/182_mcp-oauth-grants.sql` | Lifecycle of connected apps: `mcp_oauth_used_codes` records each authorization code (service role only, rows older than a day are removed) and `redeem_mcp_authorization_code` accepts a code once and stores its first refresh token in the same transaction. `mcp_oauth_refresh_tokens.family_id` ties the tokens of one approval together; presenting a token or a code again more than a minute after its use ends that approval; for a token used before this migration the approval is unknown, so it ends every token of that app for that user. `disconnect_mcp_client` ends every token of one app for one user. Tokens from before the column keep working. Idempotent. |
 | 185 | `migrations/185_monthly-post-limit-reservation.sql` | Monthly post limit without gaps: `publish_ledger.claimed_at` (backfilled from `created_at`, set by each claim) decides the month a post counts in. Both claim functions take a lock per user and count posts that are already publishing, one place per account, through `monthly_posts_used`. `claim_direct_publish` checks the limit and claims every account of a direct publish in one step. Idempotent. |
 
 ## Schema snapshot
@@ -302,7 +303,13 @@ builds these paths, and the tests pin the shape per writer.
   committed `lib/schema-expectations.gen.ts` is stale.
 - Update the table above. It is the single migration list.
 
-## Pipeline secrets (repo settings → Secrets and variables → Actions)
+## Pipeline secrets (repo settings → Environments → Production)
+
+The deploy workflow's `migrate` job runs in the `Production` environment,
+whose deployment branch policy accepts only `main`. The secrets below are
+environment secrets of that environment, never repository secrets: a
+workflow on any other branch cannot read them, and the repository copies
+are deleted.
 
 | Secret                   | Used for                                              |
 | ------------------------ | ----------------------------------------------------- |

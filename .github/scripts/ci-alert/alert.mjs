@@ -4,6 +4,7 @@ import { requestJson } from '../ci-health/github-api.mjs';
 
 export const ALERT_MARKER = '<!-- main-ci-alert -->';
 export const ALERT_TITLE = 'Main branch CI or security scan failure';
+const BOT_AUTHOR_LOGIN = 'github-actions[bot]';
 const WATCHED_WORKFLOWS = ['ci.yml', 'codeql.yml'];
 
 const DECIDING_EVENTS = new Set(['push', 'schedule']);
@@ -42,7 +43,7 @@ export function renderAlertBody(failing) {
 async function findExistingIssue(request) {
   for (let page = 1; page <= ISSUE_PAGES; page += 1) {
     const issues = await request(`issues?state=open&per_page=100&page=${page}`);
-    const found = issues.find((issue) => issue.pull_request === undefined && typeof issue.body === 'string' && issue.body.includes(ALERT_MARKER));
+    const found = issues.find((issue) => issue.pull_request === undefined && issue.user?.login === BOT_AUTHOR_LOGIN && typeof issue.body === 'string' && issue.body.includes(ALERT_MARKER));
     if (found !== undefined) {
       return found;
     }

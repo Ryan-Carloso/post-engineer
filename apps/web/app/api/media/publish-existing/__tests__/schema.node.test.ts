@@ -52,6 +52,16 @@ describe('parsePublishExistingBody', () => {
     }
   });
 
+  it('accepts a caption of 5000 characters and refuses a longer one', () => {
+    const accepted = parsePublishExistingBody({ ...ASAP_BODY, caption: 'c'.repeat(5000) });
+    expect(accepted.ok).toBe(true);
+    const refused = parsePublishExistingBody({ ...ASAP_BODY, caption: 'c'.repeat(5001) });
+    expect(refused).toEqual({
+      ok: false,
+      issues: [expect.objectContaining({ field: 'caption', message: 'caption must be at most 5000 characters.' })],
+    });
+  });
+
   it('parses an upload scheduled body', () => {
     const parsed = parsePublishExistingBody(scheduledBody());
     expect(parsed.ok).toBe(true);

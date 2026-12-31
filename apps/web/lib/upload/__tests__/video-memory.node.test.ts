@@ -48,8 +48,9 @@ const ACCOUNT_FIELDS: Record<string, string> = {
   mastodon: 'mastodonAccountIds',
   telegram: 'telegramAccountIds',
   tumblr: 'tumblrAccountIds',
+  pinterest: 'pinterestAccountIds',
 };
-const VIDEO_PROVIDERS: SocialProvider[] = ['youtube', 'linkedin', 'bluesky', 'mastodon', 'telegram', 'tumblr'];
+const VIDEO_PROVIDERS: SocialProvider[] = ['youtube', 'linkedin', 'bluesky', 'mastodon', 'telegram', 'tumblr', 'pinterest'];
 
 let sent: Buffer[] = [];
 let wholeReads: number[] = [];
@@ -93,6 +94,12 @@ function otherNetworks(url: string): Response {
       },
     });
   }
+  if (url === 'https://api.pinterest.com/v5/media') {
+    return json({ media_id: 'm-1', upload_url: 'https://s3.example/upload', upload_parameters: { key: 'k-1', policy: 'pol' } });
+  }
+  if (url === 'https://s3.example/upload') return new Response(null, { status: 204 });
+  if (url.includes('/v5/media/')) return json({ media_id: 'm-1', status: 'succeeded' });
+  if (url === 'https://api.pinterest.com/v5/pins') return json({ id: 'pin-1' });
   if (url.includes('/api/v2/media')) return json({ id: 'm', url: 'https://social.example/m' });
   if (url.includes('/api/v1/statuses')) return json({ id: 's', url: 'https://social.example/s', uri: 'https://social.example/s' });
   throw new Error(`unexpected request ${url}`);
@@ -109,6 +116,7 @@ function form(provider: SocialProvider, file: File): FormData {
     title: 'My video', description: 'My description', caption: 'My caption', tags: 'one', privacyStatus: 'public', publishKey: 'slot-1',
   };
   for (const [key, value] of Object.entries(fields)) data.append(key, value);
+  if (provider === 'pinterest') data.append('boardId', 'board-1');
   data.append(provider === 'mastodon' ? 'file' : 'video', file);
   data.append(ACCOUNT_FIELDS[provider], provider === 'mastodon' ? 'social.example:1' : 'account-1');
   return data;
