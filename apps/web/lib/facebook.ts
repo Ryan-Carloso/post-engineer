@@ -281,34 +281,44 @@ async function publishFacebookPhotoAlbum(input: PublishFacebookMediaInput): Prom
 
 const FACEBOOK_AI_LABEL_GRAPH = `${FACEBOOK_GRAPH_ORIGIN}/v27.0`;
 
-async function resolveAiLabelTarget(
+type PagePostIdResolution =
+  | { kind: 'resolved'; postId: string }
+  | { kind: 'unresolvable' }
+  | { kind: 'failed'; error: unknown };
+
+async function resolvePagePostId(
   published: JsonRecord,
   mediaId: string,
   input: PublishFacebookMediaInput,
-): Promise<string | null> {
+  lookupFailureCode: string,
+): Promise<PagePostIdResolution> {
   const fromPublish = readOptionalString(published, 'post_id');
-  if (fromPublish !== null) return fromPublish;
-  const media = await facebookFetch(
-    'FACEBOOK_AI_LABEL_LOOKUP_FAILED',
-    graphUrl(encodeURIComponent(mediaId), { fields: 'post_id' }),
-    callInit(bearer(input.pageAccessToken), input.signal),
-  );
-  return readOptionalString(media, 'post_id');
+  if (fromPublish !== null) return { kind: 'resolved', postId: fromPublish };
+  try {
+    const media = await facebookFetch(
+      lookupFailureCode,
+      graphUrl(encodeURIComponent(mediaId), { fields: 'post_id' }),
+      callInit(bearer(input.pageAccessToken), input.signal),
+    );
+    const postId = readOptionalString(media, 'post_id');
+    return postId === null ? { kind: 'unresolvable' } : { kind: 'resolved', postId };
+  } catch (error) {
+    return { kind: 'failed', error };
+  }
 }
 
 async function applyAiLabel(
-  published: JsonRecord,
-  mediaId: string,
   input: PublishFacebookMediaInput,
+  resolution: PagePostIdResolution,
 ): Promise<boolean> {
   try {
-    const target = await resolveAiLabelTarget(published, mediaId, input);
-    if (target === null) {
+    if (resolution.kind === 'failed') throw resolution.error;
+    if (resolution.kind === 'unresolvable') {
       throw new FacebookError('FACEBOOK_AI_LABEL_FAILED: Meta returned no Page post id for this media', 502, undefined, undefined, { aiLabelUnsupported: true });
     }
     await facebookFetch(
       'FACEBOOK_AI_LABEL_FAILED',
-      `${FACEBOOK_AI_LABEL_GRAPH}/${encodeURIComponent(target)}`,
+      `${FACEBOOK_AI_LABEL_GRAPH}/${encodeURIComponent(resolution.postId)}`,
       callInit(formPost({ is_ai_generated: 'true' }, input.pageAccessToken), input.signal),
     );
     return true;
@@ -321,6 +331,34 @@ async function applyAiLabel(
 export function absolutePermalink(raw: string): string {
   if (raw.startsWith('https://')) return raw;
   return `https://www.facebook.com${raw.startsWith('/') ? '' : '/'}${raw}`;
+}
+
+async function readPermalink(targetId: string, input: PublishFacebookMediaInput): Promise<string | null> {
+  try {
+    const media = await facebookFetch(
+      'FACEBOOK_PERMALINK_FAILED',
+      graphUrl(encodeURIComponent(targetId), { fields: 'permalink_url' }),
+      callInit(bearer(input.pageAccessToken), input.signal),
+    );
+    const raw = readOptionalString(media, 'permalink_url');
+    return raw === null ? null : absolutePermalink(raw);
+  } catch (error) {
+    input.onPermalinkError(error);
+    return null;
+  }
+}
+
+async function readPhotoPermalink(
+  resolution: PagePostIdResolution | null,
+  input: PublishFacebookMediaInput,
+): Promise<string | null> {
+  if (resolution !== null && resolution.kind === 'resolved') return readPermalink(resolution.postId, input);
+  if (resolution !== null && resolution.kind === 'failed') {
+    input.onPermalinkError(resolution.error);
+    return null;
+  }
+  input.onPermalinkError(new FacebookError('FACEBOOK_PERMALINK_FAILED: Meta returned no Page post id for this photo', 502));
+  return null;
 }
 
 export async function publishFacebookMedia(
@@ -347,19 +385,25 @@ export async function publishFacebookMedia(
   const postId = readOptionalString(published, 'id');
   if (postId === null) throw new FacebookError('FACEBOOK_PUBLISH_FAILED: missing id', 502);
 
-  const aiLabelApplied = input.aiLabel === true && await applyAiLabel(published, postId, input);
+  const isSinglePhoto = input.media.kind === 'image' && !isAlbum;
+  const wantsAiLabel = input.aiLabel === true;
+  let pagePostResolution: PagePostIdResolution | null = null;
+  if (isSinglePhoto || wantsAiLabel) {
+    pagePostResolution = await resolvePagePostId(
+      published,
+      postId,
+      input,
+      wantsAiLabel ? 'FACEBOOK_AI_LABEL_LOOKUP_FAILED' : 'FACEBOOK_PERMALINK_FAILED',
+    );
+  }
+
+  const aiLabelApplied = wantsAiLabel && pagePostResolution !== null && await applyAiLabel(input, pagePostResolution);
 
   let permalink: string | null = null;
-  try {
-    const media = await facebookFetch(
-      'FACEBOOK_PERMALINK_FAILED',
-      graphUrl(encodeURIComponent(postId), { fields: 'permalink_url' }),
-      callInit(bearer(input.pageAccessToken), input.signal),
-    );
-    const raw = readOptionalString(media, 'permalink_url');
-    permalink = raw === null ? null : absolutePermalink(raw);
-  } catch (error) {
-    input.onPermalinkError(error);
+  if (isSinglePhoto) {
+    permalink = await readPhotoPermalink(pagePostResolution, input);
+  } else {
+    permalink = await readPermalink(postId, input);
   }
   return { postId, permalink, aiLabelApplied };
 }
