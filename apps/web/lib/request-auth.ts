@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { NextResponse } from 'next/server';
+import { accountExists } from '@/lib/access';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { resolveApiKey, validateApiKeyFormat } from '@/lib/api-keys';
@@ -158,11 +159,16 @@ function looksLikeJwt(value: string): boolean {
 async function resolveOAuthAccessToken(
   candidateKey: string,
 ): Promise<SupabaseSessionAuth | null> {
+  const userId = await oauthTokenOwner(candidateKey);
+  if (userId === null || !(await accountExists(userId))) return null;
+  return { userId, accessToken: candidateKey, isOAuth: true };
+}
+
+async function oauthTokenOwner(candidateKey: string): Promise<string | null> {
   try {
     const keys = await getOAuthKeys();
     const claims = await verifyAccessToken(keys, candidateKey, { resource: getMcpResource() });
-    if (!claims.scope.split(' ').includes(MCP_TOOL_SCOPE)) return null;
-    return { userId: claims.sub, accessToken: candidateKey, isOAuth: true };
+    return claims.scope.split(' ').includes(MCP_TOOL_SCOPE) ? claims.sub : null;
   } catch {
     return null;
   }
