@@ -81,7 +81,7 @@ jobs:
             exit 0
           fi
           finding_count=$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('$findings','utf8')).findings.length)")
-          existing_id=$(gh api "repos/$repo/issues/$pr/comments" --jq '.[] | select(.body | contains("<!-- api-naming-lint -->")) | .id' | head -n 1 || true)
+          existing_id=$(gh api "repos/$repo/issues/$pr/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- api-naming-lint -->"))) | .id' | head -n 1 || true)
           if [[ "$finding_count" == "0" && -z "$existing_id" ]]; then
             echo "no findings and no previous comment; nothing to post"
             exit 0

@@ -1117,7 +1117,7 @@ jobs:
           findings=/tmp/ui-gates/findings.json
           pr="${{ github.event.pull_request.number }}"
           repo="${{ github.repository }}"
-          existing_id=$(gh api "repos/$repo/issues/$pr/comments" --jq '.[] | select(.body | contains("<!-- ui-coverage-gates -->")) | .id' | head -n 1 || true)
+          existing_id=$(gh api "repos/$repo/issues/$pr/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- ui-coverage-gates -->"))) | .id' | head -n 1 || true)
           if [[ ! -f "$findings" ]]; then
             echo "no findings file; skipping PR comment"
             exit 0
