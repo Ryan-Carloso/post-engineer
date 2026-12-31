@@ -22,6 +22,7 @@ import {
   PINTEREST_TITLE_MAX_CHARS,
   PINTEREST_DESCRIPTION_MAX_CHARS,
 } from '@/lib/pinterest';
+import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/videos';
 
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
@@ -112,6 +113,16 @@ describe('handlePinterestUpload', () => {
     expect(publishPinterestImage).not.toHaveBeenCalled();
   });
 
+  it('rejects a video over the 200 MB product limit before publishing anything', async () => {
+    const big = new File([MP4_BYTES], 'clip.mp4', { type: 'video/mp4' });
+    Object.defineProperty(big, 'size', { value: MAX_VIDEO_UPLOAD_BYTES + 1 });
+    const result = await handlePinterestUpload(formData({ video: big }), 'user-1');
+    expect(result.success).toBe(false);
+    expect(result.results[0].error).toContain('200 MB');
+    expect(result.results[0].errorCode).toBe('content_rejected');
+    expect(publishPinterestVideo).not.toHaveBeenCalled();
+  });
+
   it("publishes the video as a Pin on the board with the account's token and records use", async () => {
     const result = await handlePinterestUpload(formData(), 'user-1');
     expect(result).toEqual({
@@ -127,6 +138,7 @@ describe('handlePinterestUpload', () => {
       contentType: 'video/mp4',
     });
     expect(vi.mocked(publishPinterestVideo).mock.calls[0][0].filename).toMatch(/^pinterest_\d+_[0-9a-f]{8}\.mp4$/);
+    expect(vi.mocked(publishPinterestVideo).mock.calls[0][0].video).toBeInstanceOf(File);
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', 'pinterest', 'user-9');
   });
 

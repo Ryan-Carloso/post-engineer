@@ -1,3 +1,5 @@
+export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+
 export const USAGE = `usage (dry run by default, nothing is written or deleted):
   node apps/web/scripts/migrate-storage-to-r2.mjs
   node apps/web/scripts/migrate-storage-to-r2.mjs --apply
@@ -6,7 +8,9 @@ export const USAGE = `usage (dry run by default, nothing is written or deleted):
 needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
 
   --apply          copy objects to R2 and delete the legacy engine archives
-  --delete-source  after a copy is verified by size, delete the Supabase copy (needs --apply)`;
+  --delete-source  after a copy is verified by size, delete the Supabase copy (needs --apply)
+
+objects larger than ${MAX_UPLOAD_BYTES} bytes (the maximum upload size) that are not already in R2 are reported failed and skipped, never downloaded`;
 
 const COPIED_BUCKETS = ['personas', 'uploads', 'videos'];
 const ENGINE_ARCHIVE = /^[^/]+\/[^/]+\/[^/]+\/final-1\.mp4$/;
@@ -76,6 +80,9 @@ async function copyObject({ supabase, r2, bucket, object, apply, deleteSource })
   if (existing !== null && existing.size === object.size) {
     if (apply && deleteSource) await removeSource(supabase, bucket, object.path);
     return apply && deleteSource ? 'already-in-r2-source-deleted' : 'already-in-r2';
+  }
+  if (object.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`object ${bucket}/${object.path} is ${object.size} bytes, above the maximum upload size of ${MAX_UPLOAD_BYTES} bytes`);
   }
   if (!apply) return 'would-copy';
   const { data, error } = await supabase.storage.from(bucket).download(object.path);

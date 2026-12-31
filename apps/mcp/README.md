@@ -50,8 +50,9 @@ a remote MCP client — including ChatGPT, which requires a public HTTPS
 endpoint, OAuth, and tool annotations — at that URL and sign in; no
 local install or API key is needed. The OAuth sign-in reaches every
 persona of the account, including personas created later: it has no
-persona selection. To limit an agent to some personas, use the stdio
-package with an API key that selects them. Every tool carries MCP annotations: the 14 read tools (the bare nouns, plus
+persona selection. An API key is the same: it also reaches every persona,
+including later ones, with no persona selection. Every tool carries MCP
+annotations: the 14 read tools (the bare nouns, plus
 `posts`, `insights`, `experiments`, `persona_media` and `skills`) carry `readOnlyHint: true`
 with `destructiveHint: false`, and the 11 write tools (the `_write` twins, plus
 `publish_video`) carry the opposite pair, so annotation-aware clients can

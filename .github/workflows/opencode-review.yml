@@ -18,6 +18,7 @@ jobs:
   review:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment: ai-review
     permissions:
       contents: read
       pull-requests: write
@@ -41,7 +42,7 @@ jobs:
           set -euo pipefail
           if [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "has_opencode_go_key=false" >> "$GITHUB_OUTPUT"
-            echo "OPENCODE_GO_API_KEY secret is not set. Add it in repo Settings > Secrets and variables > Actions to enable the OpenCode Go fallback reviewer (it runs only when the Muse primary fails); without it a Muse failure falls back to the free race only."
+            echo "OPENCODE_GO_API_KEY secret is not set. Add it in Settings > Environments > ai-review environment to enable the OpenCode Go fallback reviewer (it runs only when the Muse primary fails); without it a Muse failure falls back to the free race only."
           else
             echo "has_opencode_go_key=true" >> "$GITHUB_OUTPUT"
           fi
@@ -62,13 +63,13 @@ jobs:
           fi
           if [ -z "${GROQ_API_KEY:-}" ]; then
             echo "has_groq_key=false" >> "$GITHUB_OUTPUT"
-            echo "GROQ_API_KEY secret is not set. Add it in repo Settings > Secrets and variables > Actions to enable the Groq race contestant; the race will run without it."
+            echo "GROQ_API_KEY secret is not set. Add it in Settings > Environments > ai-review environment to enable the Groq race contestant; the race will run without it."
           else
             echo "has_groq_key=true" >> "$GITHUB_OUTPUT"
           fi
           if [ -z "${MUSE_AUTH_JSON:-}" ]; then
             echo "has_muse_key=false" >> "$GITHUB_OUTPUT"
-            echo "MUSE_AUTH_JSON secret is not set. Add the Muse subscription auth.json content in repo Settings > Secrets and variables > Actions to enable the Muse Ember primary review; without it the review falls back to OpenCode."
+            echo "MUSE_AUTH_JSON secret is not set. Add the Muse subscription auth.json content in Settings > Environments > ai-review environment to enable the Muse Ember primary review; without it the review falls back to OpenCode."
           else
             echo "has_muse_key=true" >> "$GITHUB_OUTPUT"
           fi

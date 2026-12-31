@@ -75,16 +75,26 @@ export async function run(argv, deps) {
   const { supabase, log, now = () => new Date() } = deps;
 
   if (options.command === 'grant') {
+    const until = new Date(options.until);
+    if (Number.isNaN(until.getTime()) || until.getTime() <= now().getTime()) {
+      throw new Error(`grant --until ${options.until} must be a valid future date; use revoke to end access now`);
+    }
     const userId = await resolveUserIdByEmail(supabase, options.email);
     if (userId === null) throw new Error(`no user with email ${options.email}`);
-    const until = new Date(options.until);
     const { data, error } = await supabase
       .from('user_profiles')
       .upsert({ id: userId, access_until: until.toISOString() }, { onConflict: 'id' })
-      .select('id');
+      .select('id, access_until');
     if (error) throw new Error(`grant failed: ${error.message}`);
     if (data === null || data.length === 0) throw new Error(`grant failed: no profile for ${options.email}`);
-    log(`granted ${options.email} access until ${until.toISOString()}`);
+    const storedRaw = data[0].access_until;
+    const stored = typeof storedRaw === 'string' ? new Date(storedRaw) : null;
+    if (stored === null || Number.isNaN(stored.getTime()) || stored.getTime() !== until.getTime()) {
+      throw new Error(
+        `grant failed: stored access_until ${String(storedRaw)} does not match requested ${until.toISOString()}`,
+      );
+    }
+    log(`granted ${options.email} access until ${stored.toISOString()}`);
     return { updated: 1 };
   }
 

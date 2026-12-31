@@ -14,7 +14,7 @@ export const telegramStrings = {
     telegramSetupBotFather: 'Abra o @BotFather no Telegram, envie /newbot e siga os passos. Copie o token que ele enviar.',
     telegramSetupAddChannel: 'Abra o seu canal, adicione o bot como administrador e dê a ele permissão para publicar mensagens.',
     telegramSetupAddGroup: 'Abra o seu grupo e adicione o bot como membro. Se o grupo só deixar administradores enviar mensagens, promova o bot a administrador.',
-    telegramSetupChatId: 'Cole o @usuário público do chat, ou o ID numérico dele (canais e supergrupos começam com -100). Dica: adicione o @RawDataBot ao chat para ver o ID.',
+    telegramSetupChatId: 'Cole o @usuário público do chat, ou o ID numérico dele (canais e supergrupos começam com -100). Dica: sem um @usuário público, envie uma mensagem no chat — ou encaminhe uma mensagem dele para o seu bot — e abra https://api.telegram.org/bot<TOKEN>/getUpdates com o seu token; o ID está em chat.id (em forward_from_chat.id, se você encaminhou). Não compartilhe esse link: ele contém o seu token.',
     telegramSecurityHint:
       'O token do bot é como uma senha: quem o tiver pode publicar como o seu bot. Mantenha-o privado — se vazar, revogue-o com /revoke no @BotFather.',
     telegramConnectError: 'Não foi possível conectar o Telegram. Verifique o token do bot, o chat e se o bot pode publicar lá.',
