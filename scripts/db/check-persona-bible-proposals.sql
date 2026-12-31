@@ -194,14 +194,20 @@ select pg_temp.expect_state(
   $$update public.persona_bible_proposals set applied_version = null$$,
   '23514', 'an applied proposal carries its applied version');
 
+insert into auth.sessions (id, user_id) values
+  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),
+  ('cccccccc-0000-0000-0000-0000000000c1', 'cccccccc-cccc-cccc-cccc-cccccccccccc');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-cccccccccccc', true);
+select set_config('request.jwt.claim.session_id', 'cccccccc-0000-0000-0000-0000000000c1', true);
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_proposals$$,
   '0', 'another user sees no proposal');
 
 select set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', true);
+select set_config('request.jwt.claim.session_id', 'bbbbbbbb-0000-0000-0000-0000000000b1', true);
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_proposals$$,

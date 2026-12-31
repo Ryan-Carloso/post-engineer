@@ -92,7 +92,7 @@ describe('supabase/migrations/148_post-captions.sql', () => {
     expect(ci).toContain('-f scripts/db/check-post-captions.sql');
     const table = snapshot.tables.post_captions;
     expect(table.rls).toBe(true);
-    expect(Object.values(table.policies).map((policy) => policy.cmd)).toEqual(['r']);
+    expect(Object.values(table.policies).map((policy) => policy.cmd)).toEqual(['r', '*']);
     expect(table.columns.find((column) => column.name === 'raw_text')?.notNull).toBe(false);
   });
 });

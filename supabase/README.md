@@ -190,6 +190,7 @@ redefines `public.admit_beta_seat()` so every local profile is entitled
 | 184 | `migrations/184_persona-name-length.sql` | Caps `personas.name` at 100 characters with an idempotent `personas_name_length_check` check constraint (`not valid` first, validated when no existing row is longer), matching the API limit. Idempotent. |
 | 185 | `migrations/185_monthly-post-limit-reservation.sql` | Monthly post limit without gaps: `publish_ledger.claimed_at` (backfilled from `created_at`, set by each claim) decides the month a post counts in. Both claim functions take a lock per user and count posts that are already publishing, one place per account, through `monthly_posts_used`. `claim_direct_publish` checks the limit and claims every account of a direct publish in one step. Idempotent. |
 | 186 | `migrations/186_server-only-attention-and-persona-writes.sql` | `persona_default_accounts`, `slot_attention_dismissals` and `attention_mutes` are read-only for the signed-in owner; only the server (`service_role`) writes them. Idempotent. |
+| 187 | `migrations/187_signed-out-session-rls.sql` | A deleted session ends direct database access: `has_active_auth_session()` (security definer, empty `search_path`, fail-closed) checks the token's `session_id` still exists in `auth.sessions` for `auth.uid()`, and a restrictive policy on every table readable by `authenticated` requires it for reads and writes. Sign-out of all devices now blocks PostgREST reads immediately instead of at token expiry; `service_role` bypasses RLS. Idempotent. |
 
 ## Schema snapshot
 

@@ -348,8 +348,12 @@ select pg_temp.expect_value(
         and not has_function_privilege('anon', 'public.find_user_captions_due(uuid, timestamptz, integer)', 'execute'))::text$$,
   'true', 'the caption functions are for the service role only');
 
+insert into auth.sessions (id, user_id)
+values ('cccccccc-0000-0000-0000-0000000000c1', 'cccccccc-cccc-cccc-cccc-cccccccccccc');
+
 set local role authenticated;
 set local request.jwt.claim.sub = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+set local request.jwt.claim.session_id = 'cccccccc-0000-0000-0000-0000000000c1';
 
 select pg_temp.expect_value(
   $$select string_agg(video_id, ',') from public.post_captions$$,

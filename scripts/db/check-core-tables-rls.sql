@@ -128,16 +128,20 @@ begin
       'slot_attention_dismissals', 'attention_mutes'
     )
     and (
-      p.polcmd = '*'
+      (p.polcmd = '*' and p.polpermissive)
       or p.polroles <> array[(select oid from pg_roles where rolname = 'authenticated')]
     );
   if v_count <> 0 then
-    raise exception 'core tables still have a for-all or non-authenticated policy (% rows)', v_count;
+    raise exception 'core tables still have a permissive for-all or non-authenticated policy (% rows)', v_count;
   end if;
 end $$;
 
+insert into auth.sessions (id, user_id)
+values ('aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
+select set_config('request.jwt.claim.session_id', 'aaaaaaaa-0000-0000-0000-0000000000a1', true);
 
 select pg_temp.expect_count(
   $$select count(*) from public.user_profiles where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
@@ -284,6 +288,33 @@ select pg_temp.expect_state(
 select pg_temp.expect_state(
   $$delete from public.attention_mutes where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
   '42501', 'mute delete denied');
+
+select set_config('request.jwt.claim.session_id', 'dddddddd-dddd-dddd-dddd-dddddddddddd', true);
+select pg_temp.expect_count(
+  $$select count(*) from public.personas$$,
+  0, 'a deleted session reads no personas');
+select pg_temp.expect_count(
+  $$select count(*) from public.scheduled_posts$$,
+  0, 'a deleted session reads no slots');
+select pg_temp.expect_state(
+  $$insert into public.persona_default_accounts (persona_id, provider, provider_account_id) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'youtube', 'yt-a')$$,
+  '42501', 'a deleted session writes nothing');
+select set_config('request.jwt.claim.session_id', '', true);
+select pg_temp.expect_count(
+  $$select count(*) from public.personas$$,
+  0, 'a token without a session reads no personas');
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","session_id":"aaaaaaaa-0000-0000-0000-0000000000a1"}', true);
+select pg_temp.expect_count(
+  $$select count(*) from public.personas$$,
+  1, 'a session in the claims JSON reads its own personas');
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","session_id":"dddddddd-dddd-dddd-dddd-dddddddddddd"}', true);
+select pg_temp.expect_count(
+  $$select count(*) from public.personas$$,
+  0, 'a deleted session in the claims JSON reads no personas');
+select set_config('request.jwt.claims', '', true);
+select pg_temp.expect_state(
+  $$select id from auth.sessions$$,
+  '42501', 'authenticated cannot read the sessions table');
 
 reset role;
 set local role anon;

@@ -146,8 +146,12 @@ select pg_temp.expect_value(
 
 select pg_temp.set_tags('cccccccc-cccc-cccc-cccc-cccccccccccc', '40000000-0000-0000-0000-000000000002', pg_temp.tags('persona', 'happy', 'mixed'), 'agent');
 
+insert into auth.sessions (id, user_id)
+values ('cccccccc-0000-0000-0000-0000000000c1', 'cccccccc-cccc-cccc-cccc-cccccccccccc');
+
 set local role authenticated;
 set local request.jwt.claim.sub = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+set local request.jwt.claim.session_id = 'cccccccc-0000-0000-0000-0000000000c1';
 
 select pg_temp.expect_value(
   $$select string_agg(tags->>'background', ',') from public.post_thumbnail_tags$$,
