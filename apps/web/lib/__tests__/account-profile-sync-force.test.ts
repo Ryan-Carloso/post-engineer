@@ -83,6 +83,24 @@ describe('syncAccountProfile with force', () => {
     expect(ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS).toBeGreaterThan(10 * 60_000);
   });
 
+  it.each([
+    ['synced', { profileSyncedAt: RECENT }],
+    ['failed', { profileSyncedAt: undefined, profileSyncFailedAt: RECENT, profileSyncFailedReason: 'rate_limited' }],
+  ])('makes no YouTube call when the profile %s a minute ago, even when forced', async (_name, metadata) => {
+    sources.youtube = { ...sources.instagram };
+    const youtube: SocialAccountRecord = { ...record(metadata), provider: 'youtube' };
+    const result = await syncAccountProfile(supabase, 'u1', youtube, { now: () => NOW, force: true });
+    expect(sources.youtube.fetch).not.toHaveBeenCalled();
+    expect(result).toBe(youtube);
+  });
+
+  it('fetches a YouTube profile again after five minutes when forced', async () => {
+    sources.youtube = { ...sources.instagram };
+    const youtube: SocialAccountRecord = { ...record({ profileSyncedAt: TEN_MINUTES_AGO }), provider: 'youtube' };
+    await syncAccountProfile(supabase, 'u1', youtube, { now: () => NOW, force: true });
+    expect(sources.youtube.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('still holds a credential failure when forced, so a dead token is not hammered', async () => {
     const held = record({ profileSyncFailedAt: TEN_MINUTES_AGO, profileSyncFailedReason: 'unauthorized' });
     const result = await syncAccountProfile(supabase, 'u1', held, { now: () => NOW, force: true });

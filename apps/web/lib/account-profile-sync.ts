@@ -10,6 +10,7 @@ import { notifyAccountBreak } from './owner-alert-mail';
 
 export const ACCOUNT_PROFILE_SYNC_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS = 60 * 60 * 1000;
+const YOUTUBE_FORCED_SYNC_MIN_AGE_MS = 5 * 60 * 1000;
 
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'Error';
@@ -94,6 +95,15 @@ export function profileSyncPending(record: SocialAccountRecord, now: Date): bool
   const source = PROFILE_SOURCES[record.provider];
   if (source === undefined) return false;
   return profileNeedsSync(record, source.applies(record) ? source.pictureKey : null, now);
+}
+
+export function forcedSyncHeld(record: SocialAccountRecord, now: Date): boolean {
+  if (record.provider !== 'youtube') return false;
+  const { profileSyncedAt, profileSyncFailedAt } = record.accountMetadata;
+  return [profileSyncedAt, profileSyncFailedAt].some((at) => {
+    const age = typeof at === 'string' ? now.getTime() - Date.parse(at) : Number.NaN;
+    return age >= 0 && age < YOUTUBE_FORCED_SYNC_MIN_AGE_MS;
+  });
 }
 
 function pictureIsDead(record: SocialAccountRecord, pictureKey: string, now: Date): boolean {
@@ -320,7 +330,8 @@ export async function syncAccountProfile(
     return record;
   }
   const applies = source.applies(record);
-  const due = options.force === true || profileNeedsSync(record, applies ? source.pictureKey : null, now);
+  const forced = options.force === true && !forcedSyncHeld(record, now);
+  const due = forced || profileNeedsSync(record, applies ? source.pictureKey : null, now);
   if (!applies) {
     return due ? verifyStoredCredential(supabase, userId, record, now, options) : record;
   }
