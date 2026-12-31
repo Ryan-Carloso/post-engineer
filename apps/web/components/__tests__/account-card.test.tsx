@@ -92,6 +92,8 @@ describe('AccountCard', () => {
       const { container } = render(<AccountCard {...baseProps} error onReconnect={() => {}} />);
       expect(container.querySelector('[data-testid="account-card"]')?.className).toContain('border-destructive');
       expect(screen.getByRole('img', { name: 'accounts.tokenInvalid' }).className).toContain('bg-destructive-solid');
+      expect(screen.getByTestId('youtube-reconnect-button').className).toContain('hover:bg-destructive-solid');
+      expect(screen.getByTestId('youtube-reconnect-button').className).toContain('hover:text-destructive-foreground');
     });
 
     it('keeps the trash button and no reconnect action on a healthy card', () => {
