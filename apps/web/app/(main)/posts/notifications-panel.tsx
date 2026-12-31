@@ -99,7 +99,7 @@ export function NotificationsBell({ slots, joins, notices, mutes = NO_MUTES, ope
           {badgeCount > 0 && (
             <span
               data-testid="notifications-badge"
-              className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-semibold text-white tabular-nums"
+              className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive-solid px-1 text-xs font-semibold text-destructive-foreground tabular-nums"
             >
               {badgeCount}
             </span>

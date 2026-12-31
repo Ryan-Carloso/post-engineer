@@ -84,7 +84,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.apiKeyManage);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireSupabaseSession(request, { confirmSession: true });
   if (authError || !auth) return authError;
 
   if (auth.isApiKey === true || auth.isOAuth === true) {

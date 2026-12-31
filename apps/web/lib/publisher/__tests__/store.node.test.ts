@@ -235,12 +235,18 @@ describe('storage', () => {
   });
 
   it('opens a video upload still held by the legacy bucket and maps a missing one', async () => {
-    const blob = new Blob([new Uint8Array([1, 2, 3])]);
-    const { client } = storageClient({ download: vi.fn(async () => ({ data: blob, error: null })) });
-    const file = await createPublisherStore(client).openVideoUpload('u/a.mp4', 10);
-    expect(file.blob.size).toBe(3);
+    vi.stubGlobal('fetch', async () => new Response(new Uint8Array([1, 2, 3])));
+    try {
+      const { client } = storageClient({
+        createSignedUrl: vi.fn(async () => ({ data: { signedUrl: 'https://legacy.test/signed' }, error: null })),
+      });
+      const file = await createPublisherStore(client).openVideoUpload('u/a.mp4', 10);
+      expect(file.blob.size).toBe(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
 
-    const gone = storageClient({ download: vi.fn(async () => ({ data: null, error: { message: 'Object not found' } })) });
+    const gone = storageClient({ createSignedUrl: vi.fn(async () => ({ data: null, error: { message: 'Object not found' } })) });
     await expect(createPublisherStore(gone.client).openVideoUpload('u/a.mp4', 10)).rejects.toThrow(StorageNotFoundError);
   });
 });
@@ -338,8 +344,18 @@ describe('stored media helpers', () => {
   });
 
   it('heads a videos object through inspect and rejects an unsupported bucket', async () => {
-    const present = storedClient({ videos: { download: vi.fn(async () => ({ data: MP4_BLOB, error: null })) } });
-    expect(await createPublisherStore(present.client).headStorageObject!('videos', 'u/a.mp4')).toEqual({ sizeBytes: MP4_BLOB.size });
+    vi.stubGlobal(
+      'fetch',
+      async () => new Response(MP4_BLOB, { status: 200, headers: { 'content-length': String(MP4_BLOB.size) } }),
+    );
+    const present = storedClient({
+      videos: { createSignedUrl: vi.fn(async () => ({ data: { signedUrl: 'https://legacy.test/signed' }, error: null })) },
+    });
+    try {
+      expect(await createPublisherStore(present.client).headStorageObject!('videos', 'u/a.mp4')).toEqual({ sizeBytes: MP4_BLOB.size });
+    } finally {
+      vi.unstubAllGlobals();
+    }
     await expect(createPublisherStore(present.client).headStorageObject!('secrets', 'u/a.mp4')).rejects.toThrow(/unsupported bucket/);
   });
 });

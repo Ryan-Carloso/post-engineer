@@ -8,8 +8,8 @@ export const mcpGuide: DocPage = {
   description: {
     en: 'Connect Claude and other agents to Post Engineer with the MCP server, locally or remotely.',
   },
-  updatedAt: '2026-12-28',
-  contentHash: 'b8bdd596b5da6a9a5294c09d5ad79f38939ead7de51ef927219e7ae7955bd52d',
+  updatedAt: '2026-12-31',
+  contentHash: '220acaa504bf2abb2c7b4ad3a6b2ad6dff35fbb08574fc6c6c1b6f002ee5da58',
   blocks: [
     {
       kind: 'paragraph',
@@ -29,7 +29,7 @@ export const mcpGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Use the hosted server when the agent cannot run local commands. It serves the same tools over Streamable HTTP with OAuth sign-in. The OAuth sign-in reaches every persona of your account, including the ones you create later; to limit an agent to some personas, use the local server with an API key that selects them.',
+        en: 'Use the hosted server when the agent cannot run local commands. It serves the same tools over Streamable HTTP with OAuth sign-in. The OAuth sign-in reaches every persona of your account, including the ones you create later, and so does an API key: every key reaches all your personas, including later ones, with no persona selection.',
       },
     },
     {

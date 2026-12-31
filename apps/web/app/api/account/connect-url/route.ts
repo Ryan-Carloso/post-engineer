@@ -154,7 +154,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
 
   const logId = logger.generateLogId();
   try {
-    const { auth, error: authError } = await requireSupabaseSession(request);
+    const { auth, error: authError } = await requireSupabaseSession(request, { confirmSession: true });
+    if (authError?.status === 503) return authError;
     if (authError || !auth) {
       return errorResponse(401, CONNECT_URL_ERRORS.AUTHENTICATION_REQUIRED, 'POST /api/account/connect-url');
     }

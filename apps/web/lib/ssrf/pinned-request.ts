@@ -76,6 +76,12 @@ function abortError(signal: AbortSignal): Error {
   return error;
 }
 
+const BODILESS_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
+
+function hasNoBody(method: string, status: number): boolean {
+  return method === 'HEAD' || (status >= 300 && status < 400) || BODILESS_STATUSES.has(status);
+}
+
 const BODY_CHUNK_BYTES = 256 * 1024;
 
 async function* chunksOf(body: Blob): AsyncGenerator<Uint8Array> {
@@ -141,10 +147,15 @@ export function requestPinned(
           settle(() => reject(new Error('response had no status')));
           return;
         }
+        if (status < 200 || status > 599) {
+          settle(() => reject(new Error(`response had an unsupported status ${status}`)));
+          state.req?.destroy();
+          return;
+        }
         const headerValues = headersFrom(incoming);
-        if (method === 'HEAD' || (status >= 300 && status < 400) || status === 204 || status === 304) {
-          incoming.resume();
+        if (hasNoBody(method, status)) {
           settle(() => resolve(new Response(null, { status, headers: headerValues })));
+          state.req?.destroy();
           return;
         }
         const chunks: Buffer[] = [];

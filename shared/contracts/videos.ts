@@ -7,6 +7,9 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, PERSONA_PHOTO_CONTENT_T
 
 export const MAX_REPORTED_ISSUES = 20;
 
+export const CAPTION_MAX_CHARS = 5000;
+export const CAPTION_TOO_LONG_MESSAGE = `caption must be at most ${CAPTION_MAX_CHARS} characters.`;
+
 export * from './upload-types.js';
 
 export const MintVideoUploadBodySchema = z.object({
@@ -74,7 +77,7 @@ const PublishByIdBodySchema = z.object({
   title: optionalContractString('title'),
   description: optionalContractString('description'),
   privacyStatus: optionalContractString('privacyStatus'),
-  caption: optionalContractString('caption'),
+  caption: z.string({ error: () => 'caption must be a string.' }).max(CAPTION_MAX_CHARS, CAPTION_TOO_LONG_MESSAGE).optional(),
   boardId: optionalContractString('boardId'),
   firstComment: optionalContractString('firstComment'),
 }).superRefine((body, ctx) => {

@@ -191,18 +191,18 @@ describe('fetchProviderCounters (bluesky, linkedin)', () => {
   });
 
   it('reads LinkedIn social actions with the owner token', async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'li-tok' } } as never);
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'li-tok' } } as never);
     vi.mocked(getLinkedInSocialActions).mockResolvedValue({ likesSummary: { totalLikes: 9 } });
 
     const counters = await fetchProviderCounters('user-1', { provider: 'linkedin', accountId: 'li', externalId: 'urn:li:share:1' }, CTX);
 
-    expect(getSocialAccountTokens).toHaveBeenCalledWith({}, 'user-1', 'linkedin', 'li');
+    expect(getFreshSocialAccountTokens).toHaveBeenCalledWith({}, 'user-1', 'linkedin', 'li');
     expect(getLinkedInSocialActions).toHaveBeenCalledWith('li-tok', 'urn:li:share:1');
     expect(counters).toEqual({ views: null, likes: 9, comments: null, saves: null });
   });
 
   it('throws on an expired LinkedIn token without calling the API', async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValue({
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue({
       tokens: { access_token: 'li-tok', expiry_date: Date.now() - 1000 },
     } as never);
     await expect(

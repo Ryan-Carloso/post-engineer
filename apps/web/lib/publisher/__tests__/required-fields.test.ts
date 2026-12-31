@@ -426,6 +426,41 @@ describe('Mastodon required fields and stored slot validation', () => {
     return { from } as unknown as SupabaseClient;
   }
 
+  function ownedUploadClient(uploads: Array<Record<string, unknown>>): SupabaseClient {
+    const from = (table: string) => {
+      const filters: Array<[string, unknown]> = [];
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => {
+          filters.push([column, value]);
+          return chain;
+        },
+        in: async () => ({
+          data: [{ provider_account_id: 'mastodon.social:1', account_metadata: {} }],
+          error: null,
+        }),
+        maybeSingle: async () => {
+          if (table !== 'video_uploads') return { data: null, error: null };
+          const row = uploads.find((upload) => filters.every(([column, value]) => upload[column] === value));
+          return { data: row ?? null, error: null };
+        },
+        then: (resolve: (value: { data: unknown; error: unknown }) => unknown) =>
+          Promise.resolve({ data: [], error: null }).then(resolve),
+      };
+      return chain;
+    };
+    return { from } as unknown as SupabaseClient;
+  }
+
+  async function rejectionMessage(promise: Promise<unknown>): Promise<string> {
+    try {
+      await promise;
+      return 'resolved';
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+
   const mastodonSlot = {
     ...slot,
     media_content_type: 'video/mp4',
@@ -552,6 +587,50 @@ describe('Mastodon required fields and stored slot validation', () => {
       upload: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 2048 },
     });
     await expect(validateStoredPublishSlot(client, mastodonSlot, mastodonRow)).resolves.toBeUndefined();
+  });
+
+  it('accepts a stored Mastodon slot whose upload belongs to the schedule owner', async () => {
+    const client = ownedUploadClient([
+      {
+        id: slot.media_ref,
+        user_id: 'user-1',
+        declared_content_type: 'video/mp4',
+        detected_content_type: 'video/mp4',
+        size_bytes: 2048,
+      },
+    ]);
+    await expect(validateStoredPublishSlot(client, mastodonSlot, mastodonRow)).resolves.toBeUndefined();
+  });
+
+  it('answers a cross-user upload id the same as an id that does not exist', async () => {
+    const foreignClient = ownedUploadClient([
+      {
+        id: slot.media_ref,
+        user_id: 'user-2',
+        declared_content_type: 'video/mp4',
+        detected_content_type: 'video/mp4',
+        size_bytes: 2048,
+      },
+    ]);
+    const missingClient = ownedUploadClient([]);
+    const foreignMessage = await rejectionMessage(validateStoredPublishSlot(foreignClient, mastodonSlot, mastodonRow));
+    const missingMessage = await rejectionMessage(validateStoredPublishSlot(missingClient, mastodonSlot, mastodonRow));
+    expect(foreignMessage).toBe('mastodon publish media upload was not found');
+    expect(foreignMessage).toBe(missingMessage);
+  });
+
+  it('refuses to read Mastodon upload facts when the schedule has no owner user', async () => {
+    const client = mastodonClient({
+      accounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: {} }],
+      upload: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 2048 },
+    });
+    await expect(
+      validateStoredPublishSlot(client, mastodonSlot, {
+        ...mastodonRow,
+        user_id: null,
+        mastodon_account_ids: [],
+      }),
+    ).rejects.toThrow('mastodon publish media upload requires an owner user id');
   });
 
   it('rejects a stored Mastodon slot over the instance text limit', async () => {

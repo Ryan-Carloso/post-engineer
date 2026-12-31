@@ -3,15 +3,16 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { isStorageObjectMissing } from '@/lib/storage/legacy-errors';
-import { MediaOverLimitError, type MediaFile } from '@/lib/storage/media-file';
-import { UPLOAD_HEADER_BYTES, readUploadFacts, type StoredUploadFacts } from '@/lib/videos/signed-upload';
+import { MediaOverLimitError, readToMediaFile, type MediaFile } from '@/lib/storage/media-file';
+import { UPLOAD_HEADER_BYTES, type StoredUploadFacts } from '@/lib/videos/signed-upload';
 
 const LEGACY_VIDEO_UPLOAD_BUCKET = 'videos';
 const RANGE_TIMEOUT_MS = 15_000;
+const DOWNLOAD_TIMEOUT_MS = 120_000;
+const SERVER_READ_URL_TTL_SECONDS = 60;
 
 export interface LegacyVideoUploadStorage {
   inspect(path: string): Promise<StoredUploadFacts | null>;
-  inspectRanged?(path: string): Promise<StoredUploadFacts | null>;
   open(path: string, maxBytes: number): Promise<MediaFile | null>;
   signReadUrl(path: string, ttlSeconds: number): Promise<string>;
   remove(paths: string[]): Promise<{ error: { message: string } | null }>;
@@ -48,30 +49,23 @@ function totalFromRangeHeader(response: Response): number | null {
 
 export function createLegacyVideoUploadStorage(client: () => SupabaseClient): LegacyVideoUploadStorage {
   const bucket = () => client().storage.from(LEGACY_VIDEO_UPLOAD_BUCKET);
-  const download = async (path: string): Promise<Blob | null> => {
-    const { data, error } = await bucket().download(path);
-    if (error === null) return data;
-    if (isStorageObjectMissing(error)) return null;
-    throw new Error(`legacy storage download failed: ${error.message}`);
+  const serverReadUrl = async (path: string): Promise<string | null> => {
+    const { data, error } = await bucket().createSignedUrl(path, SERVER_READ_URL_TTL_SECONDS);
+    if (error === null && data !== null) return data.signedUrl;
+    if (error !== null && isStorageObjectMissing(error)) return null;
+    throw new Error(`legacy storage sign failed: ${error?.message ?? 'no url'}`);
   };
   return {
     async inspect(path) {
-      const blob = await download(path);
-      return blob === null ? null : readUploadFacts(blob);
-    },
-    async inspectRanged(path) {
-      const { data, error } = await bucket().createSignedUrl(path, 60);
-      if (error !== null || data === null) {
-        if (error !== null && isStorageObjectMissing(error)) return null;
-        throw new Error(`legacy storage sign failed: ${error?.message ?? 'no url'}`);
-      }
-      const head = await fetch(data.signedUrl, { method: 'HEAD', signal: AbortSignal.timeout(RANGE_TIMEOUT_MS) });
+      const signedUrl = await serverReadUrl(path);
+      if (signedUrl === null) return null;
+      const head = await fetch(signedUrl, { method: 'HEAD', signal: AbortSignal.timeout(RANGE_TIMEOUT_MS) });
       if (head.status === 404) return null;
       if (!head.ok) throw new Error(`legacy storage head failed: HTTP ${head.status}`);
       const sizeBytes = totalFromRangeHeader(head) ?? -1;
       if (sizeBytes < 0) throw new Error('legacy storage head returned no size');
       if (sizeBytes === 0) return { sizeBytes: 0, header: Buffer.alloc(0) };
-      const ranged = await fetch(data.signedUrl, {
+      const ranged = await fetch(signedUrl, {
         headers: { Range: `bytes=0-${UPLOAD_HEADER_BYTES - 1}` },
         signal: AbortSignal.timeout(RANGE_TIMEOUT_MS),
       });
@@ -81,10 +75,19 @@ export function createLegacyVideoUploadStorage(client: () => SupabaseClient): Le
       return { sizeBytes, header: await readCapped(ranged.body, UPLOAD_HEADER_BYTES) };
     },
     async open(path, maxBytes) {
-      const blob = await download(path);
-      if (blob === null) return null;
-      if (blob.size > maxBytes) throw new MediaOverLimitError(maxBytes);
-      return { blob, release: async () => undefined };
+      const signedUrl = await serverReadUrl(path);
+      if (signedUrl === null) return null;
+      const response = await fetch(signedUrl, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+      if (response.status === 404) return null;
+      if (!response.ok || response.body === null) {
+        await response.body?.cancel();
+        throw new Error(`legacy storage download failed: HTTP ${response.status}`);
+      }
+      if (Number(response.headers.get('content-length') ?? 0) > maxBytes) {
+        await response.body.cancel();
+        throw new MediaOverLimitError(maxBytes);
+      }
+      return readToMediaFile(response.body, maxBytes);
     },
     async signReadUrl(path, ttlSeconds) {
       const { data, error } = await bucket().createSignedUrl(path, ttlSeconds);

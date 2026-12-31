@@ -3023,6 +3023,34 @@
                 "whop_webhook_events_pkey": "PRIMARY KEY (webhook_id)"
             }
         },
+        "mcp_oauth_used_codes": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "jti",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "used_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "mcp_oauth_used_codes_pkey": "PRIMARY KEY (jti)"
+            }
+        },
         "post_comment_notices": {
             "rls": true,
             "columns": [
@@ -3631,6 +3659,12 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "family_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {

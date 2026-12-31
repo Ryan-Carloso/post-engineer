@@ -22,9 +22,14 @@ interface InstalledManifest {
   skills: Record<string, { hash: string; version: number }>;
 }
 
+const SKILL_SLUG_MAX_LENGTH = 64;
+
 const InstalledManifestSchema = z.object({
   version: z.literal(1),
-  skills: z.record(z.string(), z.object({ hash: z.string(), version: z.number().int().positive() })),
+  skills: z.record(
+    z.string().max(SKILL_SLUG_MAX_LENGTH).regex(PROMPT_REF_SLUG_PATTERN),
+    z.object({ hash: z.string(), version: z.number().int().positive() }),
+  ),
 });
 
 export interface SkillsInstallReport {
@@ -42,6 +47,7 @@ export interface SkillsExportReport {
   updated: string[];
   unchanged: string[];
   conflicts: string[];
+  skipped: string[];
 }
 
 interface InstallContext {
@@ -120,11 +126,16 @@ function installOneSkill(ctx: InstallContext, skill: OfficialSkill): void {
 }
 
 function pruneRemoved(ctx: InstallContext, slugs: ReadonlySet<string>): void {
+  const skillsDir = resolve(ctx.dir);
   for (const [slug, tracked] of Object.entries(ctx.manifest.skills)) {
     if (slugs.has(slug)) continue;
     const target = skillTarget(ctx.dir, slug);
+    const folder = dirname(resolve(target));
+    if (dirname(folder) !== skillsDir) {
+      throw new Error(`manifest skill "${slug}" does not resolve to a direct child of the skills dir; refusing to remove it.`);
+    }
     if (existsSync(target) && skillHashOf(target) === tracked.hash) {
-      rmSync(dirname(target), { recursive: true, force: true });
+      rmSync(folder, { recursive: true, force: true });
       ctx.report.removed.push(slug);
     }
     delete ctx.manifest.skills[slug];
@@ -183,7 +194,7 @@ export interface ExportOptions {
 export async function exportLegacySkills(options: ExportOptions): Promise<SkillsExportReport> {
   const baseUrl = resolveBaseUrl(options.baseUrl);
   const targetDir = resolve(options.dir);
-  const report: SkillsExportReport = { dir: targetDir, exported: [], updated: [], unchanged: [], conflicts: [] };
+  const report: SkillsExportReport = { dir: targetDir, exported: [], updated: [], unchanged: [], conflicts: [], skipped: [] };
   const listRaw = await fetchApiJson(`${baseUrl}/api/prompts?source=own`, options.apiKey);
   const listed = ListPromptsResponseSchema.safeParse(listRaw);
   if (!listed.success) throw new Error('GET /api/prompts returned an unexpected shape.');
@@ -191,8 +202,12 @@ export async function exportLegacySkills(options: ExportOptions): Promise<Skills
     const detailRaw = await fetchApiJson(`${baseUrl}/api/prompts/${encodeURIComponent(summary.slug)}`, options.apiKey);
     const detail = GetPromptResponseSchema.safeParse(detailRaw);
     if (!detail.success) throw new Error(`GET /api/prompts/${summary.slug} returned an unexpected shape.`);
+    if (detail.data.prompt.source !== 'own' || detail.data.prompt.slug !== summary.slug) {
+      report.skipped.push(summary.slug);
+      continue;
+    }
     const slug = detail.data.prompt.slug;
-    if (slug.length > 64 || !PROMPT_REF_SLUG_PATTERN.test(slug)) {
+    if (slug.length > SKILL_SLUG_MAX_LENGTH || !PROMPT_REF_SLUG_PATTERN.test(slug)) {
       throw new Error(`prompt ${slug} has a slug that cannot be exported as a skill directory.`);
     }
     const markdown = legacySkillMarkdown(slug, detail.data.prompt.title, detail.data.prompt.prompt || detail.data.prompt.body);
@@ -296,6 +311,7 @@ function formatSkillsExportReport(report: SkillsExportReport): string {
   if (report.updated.length > 0) lines.push(`updated: ${report.updated.join(', ')}`);
   if (report.unchanged.length > 0) lines.push(`unchanged: ${report.unchanged.join(', ')}`);
   if (report.conflicts.length > 0) lines.push(`conflicts (left untouched, rerun with --force to replace): ${report.conflicts.join(', ')}`);
+  if (report.skipped.length > 0) lines.push(`skipped (no longer your own prompt, left unsaved): ${report.skipped.join(', ')}`);
   return `${lines.join('\n')}\n`;
 }
 
