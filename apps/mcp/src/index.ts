@@ -29,6 +29,7 @@ const { default: pkg } = await import('../package.json', { with: { type: 'json' 
 
 export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
+export { instrumentMcpAnalytics } from './posthog-analytics.js';
 
 export function createPostEngineerMcpServer(
   client?: PostEngineerClient,
@@ -83,11 +84,14 @@ export async function main(): Promise<void> {
     const authOptions = parseHttpAuthOptions(process.env);
     const apiKey = authOptions !== null ? process.env.POST_ENGINEER_API_KEY : requireApiKey();
     await serveHttpTransport(
-      (auth) =>
-        createPostEngineerMcpServer(
+      async (auth) => {
+        const server = createPostEngineerMcpServer(
           new PostEngineerClient({ apiKey: auth?.bearer ?? apiKey, suppressVersionHeader: true }),
           'http',
-        ),
+        );
+        await instrumentMcpAnalytics(server);
+        return server;
+      },
       httpOptions,
       authOptions,
     );
@@ -101,6 +105,7 @@ export async function main(): Promise<void> {
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
   process.stdin.once('end', shutdown);
+  await instrumentMcpAnalytics(server);
   await server.connect(transport);
 }
 

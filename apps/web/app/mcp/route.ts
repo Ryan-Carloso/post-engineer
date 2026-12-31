@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createPostEngineerMcpServer, PostEngineerClient, handleMcpWebRequest } from 'post-engineer-mcp';
+import {
+  createPostEngineerMcpServer,
+  PostEngineerClient,
+  handleMcpWebRequest,
+  instrumentMcpAnalytics,
+} from 'post-engineer-mcp';
 import { getIssuer, getMcpResource, MCP_TOOL_SCOPE } from '@/lib/oauth/config';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyAccessToken, type AccessTokenClaims, type OAuthKeyMaterial } from '@/lib/oauth/tokens';
@@ -99,12 +104,14 @@ async function handleMcpRequest(request: Request): Promise<Response> {
     const subjectLimited = await applyRateLimit(request, RATE_LIMITS.mcpRemote, claims.sub);
     if (subjectLimited !== null) return subjectLimited;
 
-    return await handleMcpWebRequest(request, () =>
-      createPostEngineerMcpServer(
+    return await handleMcpWebRequest(request, async () => {
+      const server = createPostEngineerMcpServer(
         new PostEngineerClient({ apiKey: token, suppressVersionHeader: true }),
         'http',
-      ),
-    );
+      );
+      await instrumentMcpAnalytics(server);
+      return server;
+    });
   } catch (error) {
     logger.error(
       '[mcp] hosted endpoint failed',
