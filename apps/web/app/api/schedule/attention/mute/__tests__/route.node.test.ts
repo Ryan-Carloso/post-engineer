@@ -5,7 +5,7 @@ vi.mock('@/lib/request-auth', () => ({ requireWebSession: vi.fn() }));
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(() => 'log-id'), warn: vi.fn(() => 'log-id'), info: vi.fn(() => 'log-id') },
 }));
-vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
+vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
@@ -14,7 +14,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 import { POST } from '../route';
 import { requireWebSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const BODY = { provider: '3speak', accountId: 'hive-1', code: 'rc_quota', muted: true };
@@ -36,7 +36,7 @@ function fake({ accounts = [{ id: 'acc-1' }] as unknown[], accountError = null a
     limit: async () => ({ data: accountError === null ? accounts : null, error: accountError }),
   };
   const from = vi.fn((table: string) => (table === 'social_accounts' ? accountsChain : { upsert, delete: remove }));
-  vi.mocked(createSupabaseServerClient).mockResolvedValue({ from } as never);
+  vi.mocked(createSupabaseServiceClient).mockReturnValue({ from } as never);
   return { upsert, remove, filters };
 }
 
