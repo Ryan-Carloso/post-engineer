@@ -26,11 +26,11 @@ import { YOUTUBE_USER_DAILY_LIMITS, takeYouTubeUserCall } from '@/lib/youtube-us
 
 const ROUTE = 'GET /api/metrics/retention-curve';
 
-function curveResponse(curve: StoredRetentionCurve, video: RetentionVideoFacts, now: Date): NextResponse {
+function curveResponse(curve: StoredRetentionCurve, now: Date): NextResponse {
   return NextResponse.json({
     success: true,
     points: curve.points,
-    drop: findRetentionDrop(curve.points, video.durationSeconds),
+    drop: findRetentionDrop(curve.points, curve.durationSeconds),
     startDate: curve.startDate,
     endDate: curve.endDate,
     provisional: isProvisional(curve.endDate, now.toISOString()),
@@ -65,13 +65,13 @@ async function loadVideoFacts(
 async function loadCurve(userId: string, account: string, video: string): Promise<NextResponse> {
   const now = new Date();
   const key = retentionKey(userId, account, video);
-  const facts = storedVideoFacts(key, now);
   const curve = storedCurve(key, now);
-  if (facts !== null && curve !== null) return curveResponse(curve, facts, now);
+  if (curve !== null) return curveResponse(curve, now);
 
   const daily = await takeYouTubeUserCall('read', userId, now);
   if (!daily.allowed) return dailyLimitResponse(daily);
   const client = await getAuthenticatedClient(userId, account);
+  const facts = storedVideoFacts(key, now);
   const loaded = facts ?? (await loadVideoFacts(client, account, video));
   if (loaded === null) return apiErrorResponse(404, 'Video not found.', { route: ROUTE });
   if (facts === null) storeVideoFacts(key, loaded, now);
@@ -83,9 +83,14 @@ async function loadCurve(userId: string, account: string, video: string): Promis
       code: 'YOUTUBE_ANALYTICS_SCOPE_MISSING',
     });
   }
-  const fresh = { points: result.points, startDate: range.startDate, endDate: range.endDate };
+  const fresh = {
+    points: result.points,
+    durationSeconds: loaded.durationSeconds,
+    startDate: range.startDate,
+    endDate: range.endDate,
+  };
   storeCurve(key, fresh, now);
-  return curveResponse(fresh, loaded, now);
+  return curveResponse(fresh, now);
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {

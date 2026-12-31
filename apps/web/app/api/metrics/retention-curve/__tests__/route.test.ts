@@ -113,6 +113,24 @@ describe('GET /api/metrics/retention-curve', () => {
     }
   });
 
+  it('serves a stored curve for its whole hour, also after the stored video expired', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    vi.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z'), toFake: ['Date'] });
+    try {
+      await get('?account=UC-own&video=vid_1');
+      vi.setSystemTime(new Date('2026-12-31T15:30:00Z'));
+      const stored: unknown = await (await get('?account=UC-own&video=vid_1')).json();
+      vi.setSystemTime(new Date('2026-12-31T16:15:00Z'));
+      vi.mocked(takeYouTubeUserCall).mockResolvedValue({ allowed: false, remaining: 0, retryAfterSeconds: 60 });
+      const again = await get('?account=UC-own&video=vid_1');
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual(stored);
+      expect(queryRetentionCurve).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('never gives a stored curve to another user', async () => {
     mockLookup({ data: [{ post_id: 'p1' }], error: null });
     await get('?account=UC-own&video=vid_1');

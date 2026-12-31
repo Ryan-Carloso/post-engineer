@@ -330,8 +330,9 @@ export async function syncAccountProfile(
     return record;
   }
   const applies = source.applies(record);
-  const forced = options.force === true && !forcedSyncHeld(record, now);
-  const due = forced || profileNeedsSync(record, applies ? source.pictureKey : null, now);
+  const force = options.force === true;
+  const held = force && forcedSyncHeld(record, now);
+  const due = !held && (force || profileNeedsSync(record, applies ? source.pictureKey : null, now));
   if (!applies) {
     return due ? verifyStoredCredential(supabase, userId, record, now, options) : record;
   }

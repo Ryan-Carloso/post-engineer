@@ -12,6 +12,7 @@ export interface RetentionVideoFacts {
 
 export interface StoredRetentionCurve {
   points: RetentionPoint[];
+  durationSeconds: number | null;
   startDate: string;
   endDate: string;
 }
