@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseAuthorizeRequest, buildErrorRedirect } from '../authorize';
+import { parseAuthorizeRequest, buildErrorRedirect, buildErrorDocument } from '../authorize';
 import { getMcpResource } from '../config';
 
 vi.mock('../resolve-client', () => ({
@@ -91,6 +91,57 @@ describe('parseAuthorizeRequest', () => {
     expect(buildErrorRedirect('data:text/html,x', 'invalid_request')).toBeNull();
     expect(buildErrorRedirect('http://evil.example/cb', 'invalid_request')).toBeNull();
     expect(buildErrorRedirect('https://ok.example/cb#f', 'invalid_request')).toBeNull();
+  });
+
+  it('builds an error document naming a remote destination host with a click-through link', () => {
+    const body = buildErrorDocument(
+      'https://ok.example/cb',
+      'invalid_scope',
+      'xyz',
+      'bad scope',
+    );
+    expect(body).toContain('invalid_scope');
+    expect(body).toContain('bad scope');
+    expect(body).toContain('será entregue a este endereço');
+    expect(body).not.toContain('programa neste computador');
+    expect(body).toContain('<strong>ok.example</strong>');
+    expect(body).toContain(
+      'href="https://ok.example/cb?error=invalid_scope&amp;error_description=bad+scope&amp;state=xyz"',
+    );
+    expect(body).not.toContain('http-equiv="refresh"');
+  });
+
+  it('builds an error document naming a local destination as a program on this computer', () => {
+    const body = buildErrorDocument(
+      'http://127.0.0.1:4321/cb',
+      'invalid_request',
+      'xyz',
+      'bad request',
+    );
+    expect(body).toContain('programa neste computador');
+    expect(body).not.toContain('será entregue a este endereço');
+    expect(body).toContain('<strong>127.0.0.1:4321</strong>');
+    expect(body).toContain('href="http://127.0.0.1:4321/cb?error=invalid_request&amp;');
+  });
+
+  it('builds an error document without a destination or link for an unsafe redirect_uri', () => {
+    const body = buildErrorDocument('javascript:alert(1)', 'invalid_request', 'xyz', 'bad');
+    expect(body).toContain('invalid_request');
+    expect(body).not.toContain('href=');
+    expect(body).not.toContain('<strong>');
+    expect(body).not.toContain('javascript:');
+  });
+
+  it('escapes markup in the error document', () => {
+    const body = buildErrorDocument(
+      'https://ok.example/cb',
+      'e<rror',
+      'xyz',
+      `<script>"x"&'y'`,
+    );
+    expect(body).toContain('&lt;script&gt;&quot;x&quot;&amp;&#39;y&#39;');
+    expect(body).not.toContain('<script>');
+    expect(body).toContain('e&lt;rror');
   });
 
   it('builds the error redirect with description and state', () => {

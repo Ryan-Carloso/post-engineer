@@ -1,10 +1,17 @@
-"""Pin the deploy workflow's trigger semantics.
+"""Pin the deploy workflow's trigger and environment semantics.
 
 deploy.yml applies pending Supabase migrations to production. It must run on
-PR merge to main (the user's ship decision), not gated on the full CI suite
+merge to main (the user's ship decision), not gated on the full CI suite
 going green on main — branch protection already encodes the quality bar via
 required checks, and gating on CI held migrations back whenever a
 non-required job (e.g. cypress) went red after merge.
+
+The migrate job runs in the protected Production environment, whose
+deployment branch policy accepts only main, so the production Supabase
+secrets live in that environment instead of the repository: a workflow on
+any other branch cannot read them (#1451). The trigger is therefore push
+to main — a merged PR is exactly that push, while a pull_request event's
+ref (refs/pull/N/merge) would be refused by the branch policy.
 
 The web app deploys through Vercel's Git auto-deploy on merge, so this
 workflow carries no Vercel deploy-hook step: the hook secret was never set
@@ -28,28 +35,51 @@ def workflow():
     return data
 
 
-def test_triggers_on_pull_request_closed_to_main(workflow):
+def test_triggers_on_push_to_main(workflow):
     on = workflow["on"]
-    pr = on["pull_request"]
-    assert "closed" in pr["types"]
-    assert "main" in pr["branches"]
+    assert on["push"]["branches"] == ["main"], (
+        "a merged PR is a push to main; the Production environment's "
+        "main-only branch policy would refuse a pull_request ref"
+    )
+    assert "pull_request" not in on
+    assert "workflow_dispatch" in on
     assert "workflow_run" not in on
 
 
-def test_migrate_job_only_runs_for_merged_prs(workflow):
-    condition = workflow["jobs"]["migrate"]["if"]
-    assert "github.event.pull_request.merged == true" in condition
+def test_migrate_job_runs_in_the_production_environment(workflow):
+    assert workflow["jobs"]["migrate"]["environment"] == "Production", (
+        "the production Supabase secrets live in the Production environment "
+        "behind a main-only deployment branch policy; without the "
+        "environment the job can only read repository secrets, which any "
+        "branch workflow can also read"
+    )
 
 
-def test_migrate_job_skips_fork_prs(workflow):
-    condition = workflow["jobs"]["migrate"]["if"]
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in condition
+def test_migrate_job_has_no_pull_request_guard(workflow):
+    assert "if" not in workflow["jobs"]["migrate"], (
+        "push to main and maintainer dispatch need no merged/fork guard; "
+        "a pull_request condition would skip every push run"
+    )
 
 
-def test_checks_out_the_merge_commit(workflow):
+def test_checks_out_the_pushed_commit_and_forces_main_on_dispatch(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
-    assert "github.event.pull_request.merge_commit_sha" in checkout["with"]["ref"]
+    ref = checkout["with"]["ref"]
+    assert "github.sha" in ref
+    assert "github.event_name == 'workflow_dispatch'" in ref
+    assert "refs/heads/main" in ref, (
+        "a manual dispatch migrates main's code, never the dispatched branch"
+    )
+
+
+def test_readme_places_the_pipeline_secrets_in_the_production_environment():
+    readme = (REPO_ROOT / "supabase" / "README.md").read_text()
+    assert "Environments → Production" in readme
+    assert "repo settings → Secrets and variables → Actions" not in readme, (
+        "the Supabase secrets are environment secrets now; documenting them "
+        "as repository secrets recreates the exposure #1451 removes"
+    )
 
 
 def test_deploy_runs_serialized(workflow):

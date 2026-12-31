@@ -67,7 +67,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.threespeakConnect);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireWebSession(request);
+  const { auth, error: authError } = await requireWebSession(request, { confirmSession: true });
   if (authError || !auth) {
     return authError ?? routeErrorResponse(401, 'Authentication required.', 'POST /api/threespeak-connect');
   }

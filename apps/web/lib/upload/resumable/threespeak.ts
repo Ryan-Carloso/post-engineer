@@ -1,4 +1,5 @@
 import { createThreespeakUploadToken, ThreespeakError } from '@/lib/threespeak';
+import { trustedThreespeakUploadUrl } from '@/lib/threespeak-embed';
 import { classifyHttpStatus, createResumableUpload, markFatal, type DriverOptions } from './driver';
 import type { ChunkOutcome, ResumableProtocol, ResumableStateBase, ResumableUpload } from './types';
 
@@ -44,13 +45,17 @@ function tusMetadata(filename: string, contentType: string): string {
   return `filename ${encode(filename)},filetype ${encode(contentType)}`;
 }
 
-function absoluteLocation(uploadUrl: string, location: string): string {
-  const base = uploadUrl.endsWith('/') ? uploadUrl : `${uploadUrl}/`;
+function trustedUploadUrl(value: string, base?: string): string {
   try {
-    return new URL(location, base).toString();
-  } catch {
-    throw fail('upload creation returned an invalid location.', 502);
+    return trustedThreespeakUploadUrl(value, base);
+  } catch (error) {
+    throw error instanceof Error ? markFatal(error) : error;
   }
+}
+
+function sessionLocation(uploadUrl: string, location: string): string {
+  const base = uploadUrl.endsWith('/') ? uploadUrl : `${uploadUrl}/`;
+  return trustedUploadUrl(location.replace(/^http:\/\//i, 'https://'), base);
 }
 
 function bearer(token: string): Record<string, string> {
@@ -81,8 +86,10 @@ function threespeakProtocol(
   return {
     async start(bytes, signal) {
       const minted = await createThreespeakUploadToken(context.owner, { fetchFn, callSignal: signal });
-      const response = await fetchFn(minted.uploadUrl, {
+      const uploadUrl = trustedUploadUrl(minted.uploadUrl);
+      const response = await fetchFn(uploadUrl, {
         method: 'POST',
+        redirect: 'manual',
         headers: {
           'Tus-Resumable': TUS_VERSION,
           'Upload-Length': String(bytes.size),
@@ -101,7 +108,7 @@ function threespeakProtocol(
       return {
         kind: 'threespeak',
         v: 1,
-        sessionUri: absoluteLocation(minted.uploadUrl, location),
+        sessionUri: sessionLocation(uploadUrl, location),
         token: minted.token,
         permlink: minted.permlink,
         embedUrl: minted.embedUrl,
@@ -114,8 +121,9 @@ function threespeakProtocol(
       if (state.offset >= state.total) {
         return { kind: 'done', result: { permlink: state.permlink, embedUrl: state.embedUrl, state } };
       }
-      const response = await fetchFn(state.sessionUri, {
+      const response = await fetchFn(trustedUploadUrl(state.sessionUri), {
         method: 'HEAD',
+        redirect: 'manual',
         headers: { 'Tus-Resumable': TUS_VERSION, ...bearer(state.token) },
         signal,
       });
@@ -131,8 +139,9 @@ function threespeakProtocol(
         return { kind: 'done', result: { permlink: state.permlink, embedUrl: state.embedUrl, state } };
       }
       const end = Math.min(state.total, state.offset + chunkBytes);
-      const response = await fetchFn(state.sessionUri, {
+      const response = await fetchFn(trustedUploadUrl(state.sessionUri), {
         method: 'PATCH',
+        redirect: 'manual',
         headers: {
           'Tus-Resumable': TUS_VERSION,
           'Content-Type': 'application/offset+octet-stream',

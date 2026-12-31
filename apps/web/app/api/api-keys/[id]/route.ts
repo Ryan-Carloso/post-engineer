@@ -31,7 +31,7 @@ async function deleteHandler(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireSupabaseSession(request, { confirmSession: true });
   if (authError || !auth) return authError;
   const limited = await applyRateLimit(request, RATE_LIMITS.apiKeyManage, auth.userId);
   if (limited) return limited;
@@ -69,7 +69,7 @@ async function patchHandler(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireSupabaseSession(request, { confirmSession: true });
   if (authError || !auth) return authError;
   const limited = await applyRateLimit(request, RATE_LIMITS.apiKeyManage, auth.userId);
   if (limited) return limited;

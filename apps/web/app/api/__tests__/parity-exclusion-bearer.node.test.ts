@@ -14,6 +14,10 @@ vi.mock('@/lib/oauth/tokens', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/oauth/tokens')>();
   return { ...actual, verifyAccessToken: (...args: unknown[]) => verifyAccessToken(...args) };
 });
+vi.mock('@/lib/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/access')>()),
+  accountExists: vi.fn(async () => true),
+}));
 vi.mock('@/lib/oauth/keys', () => ({ getOAuthKeys: vi.fn(async () => ({})) }));
 vi.mock('@/lib/oauth/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/oauth/config')>();

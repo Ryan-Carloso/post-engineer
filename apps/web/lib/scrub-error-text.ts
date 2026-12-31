@@ -49,6 +49,19 @@ export function scrubErrorText(text: string, maxChars = 500, roots: Array<ScrubR
   return firstLine + TRUNCATION_MARKER + cleaned.slice(cleaned.length - tailBudget);
 }
 
+const MAX_STACK_CHARS = 4000;
+const MAX_CAUSE_DEPTH = 3;
+
+export function scrubError(error: Error, depth = 0): Error {
+  const scrubbed = new Error(scrubErrorText(error.message));
+  scrubbed.name = error.name;
+  scrubbed.stack = error.stack === undefined ? undefined : scrubErrorText(error.stack, MAX_STACK_CHARS);
+  if (error.cause instanceof Error && depth < MAX_CAUSE_DEPTH) {
+    scrubbed.cause = scrubError(error.cause, depth + 1);
+  }
+  return scrubbed;
+}
+
 export function scrubTextLeaves(value: unknown, maxChars = 500, depth = 0): unknown {
   if (typeof value === 'string') return scrubErrorText(value, maxChars);
   if (depth >= 5) return value;

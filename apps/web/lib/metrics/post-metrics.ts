@@ -231,6 +231,7 @@ function recordSnapshotFailure(
     {
       postId: post.id,
       provider: target.provider,
+      account_id: target.accountId,
       error: message,
       status,
       metaCode,

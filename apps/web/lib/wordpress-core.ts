@@ -2,6 +2,7 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 
 import type { MediaKind } from '@/lib/contracts/providers';
 import { WordpressError, type WordpressErrorOptions } from '@/lib/errors';
+import { dropHtmlBlocks } from '@/lib/html-blocks';
 import {
   RESPONSE_OVERFLOW_HEADER,
   requestPinned,
@@ -289,10 +290,7 @@ function stripHtmlTags(value: string): string {
 }
 
 function stripHtmlToText(value: string): string {
-  const withoutBlocks = value
-    .replace(/<script[\s\S]*?<\/script/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style/gi, ' ');
-  return stripHtmlTags(withoutBlocks).replace(/\s+/g, ' ').trim();
+  return stripHtmlTags(dropHtmlBlocks(value, ['script', 'style'])).replace(/\s+/g, ' ').trim();
 }
 
 function truncateDetail(value: string): string {

@@ -40,6 +40,7 @@ describe('AccountTile', () => {
   it('offers only reconnect on a broken account', () => {
     renderTile({ error: true });
     expect(screen.getByTestId('3speak-reconnect-button')).toBeInTheDocument();
+    expect(screen.getByTestId('3speak-reconnect-button')).toHaveClass('hover:bg-destructive-solid', 'hover:text-destructive-foreground');
     expect(screen.queryByTestId('3speak-remove-button')).toBeNull();
   });
 

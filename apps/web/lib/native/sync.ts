@@ -313,6 +313,26 @@ async function removeOne(
   return { ok: false, refusal: cancelRefusal(network, removed) };
 }
 
+async function mayAlreadyBeLive(outcome: NativeOutcome, slot: NativeSyncSlot, deps: NativeSyncDeps): Promise<boolean> {
+  const publishAt = timeOf(outcome.native.publishAt);
+  const isDue = publishAt === null || publishAt <= deps.clock().getTime();
+  const reading = await deps.adapter(outcome.native.network).read(nativeTargetOf(outcome, slot, slot.userId));
+  if (!reading.ok) return isDue && reading.code !== 'not_found';
+  if (reading.value.status === 'published') return true;
+  return isDue && reading.value.status === 'pending';
+}
+
+async function removeUnlessLive(
+  outcome: NativeOutcome,
+  slot: NativeSyncSlot,
+  deps: NativeSyncDeps,
+): Promise<RemovalAttempt> {
+  if (await mayAlreadyBeLive(outcome, slot, deps)) {
+    return { ok: false, refusal: openOnNetworkRefusal(outcome.native.network, outcome.native.remoteUrl ?? null) };
+  }
+  return removeOne(outcome, slot, deps);
+}
+
 function markCancelled(outcome: NativeOutcome): void {
   outcome.native = { ...outcome.native, status: 'cancelled' };
   delete outcome.native.checks;
@@ -344,7 +364,7 @@ export async function cancelNativeForSlot(
   const removed: NativeNetwork[] = [];
   const refusals: NativeRefusal[] = [];
   for (const outcome of natives) {
-    const attempt = await removeOne(outcome, slot, deps);
+    const attempt = await removeUnlessLive(outcome, slot, deps);
     if (attempt.ok) {
       markCancelled(outcome);
       removed.push(outcome.native.network);
@@ -368,7 +388,7 @@ export async function clearNativeForReupload(
   const removed: NativeNetwork[] = [];
   const refusals: NativeRefusal[] = [];
   for (const outcome of natives) {
-    const attempt = await removeOne(outcome, slot, deps);
+    const attempt = await removeUnlessLive(outcome, slot, deps);
     if (!attempt.ok) {
       refusals.push(attempt.refusal);
       continue;
@@ -390,13 +410,13 @@ export async function resyncNativeAccount(
   const { slot, provider, accountId } = input;
   const outcome = findNativeOutcome(slot, provider, accountId);
   if (outcome === null) return { ok: false, refusal: notScheduledRefusal(provider) };
-  if (!isResyncable(outcome.native)) {
+  if (!EDITABLE_STATUSES.includes(outcome.native.status) || !isResyncable(outcome.native)) {
     return { ok: false, refusal: openOnNetworkRefusal(provider, outcome.native.remoteUrl ?? null) };
   }
   const now = deps.clock();
   const frozen = assertNotFrozen({ ...slot, outcomes: [outcome] }, now);
   if (frozen !== null) return { ok: false, refusal: frozen };
-  const attempt = await removeOne(outcome, slot, deps);
+  const attempt = await removeUnlessLive(outcome, slot, deps);
   if (!attempt.ok) {
     await deps.saveOutcomes(slot.id, slot.outcomes);
     return { ok: false, refusal: attempt.refusal };
@@ -405,15 +425,6 @@ export async function resyncNativeAccount(
   outcome.nextEventAt = now.toISOString();
   await deps.saveOutcomes(slot.id, slot.outcomes);
   return { ok: true, removed: [provider] };
-}
-
-async function mayAlreadyBeLive(outcome: NativeOutcome, slot: NativeSyncSlot, deps: NativeSyncDeps): Promise<boolean> {
-  const publishAt = timeOf(outcome.native.publishAt);
-  const isDue = publishAt === null || publishAt <= deps.clock().getTime();
-  const reading = await deps.adapter(outcome.native.network).read(nativeTargetOf(outcome, slot, slot.userId));
-  if (!reading.ok) return isDue && reading.code !== 'not_found';
-  if (reading.value.status === 'published') return true;
-  return isDue && reading.value.status === 'pending';
 }
 
 export async function cancelNativeAccount(

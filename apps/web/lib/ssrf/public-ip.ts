@@ -63,20 +63,13 @@ function inIpv6Network(addr: bigint, network: string, prefixLen: number): boolea
   return (addr >> shift) === (net >> shift);
 }
 
+const IPV6_GLOBAL_UNICAST = ['2000::', 3] as const;
+
 const IPV6_NON_GLOBAL: ReadonlyArray<readonly [string, number]> = [
-  ['::', 128],
-  ['::1', 128],
-  ['64:ff9b:1::', 48],
-  ['100::', 64],
-  ['100:0:0:1::', 64],
   ['2001::', 23],
   ['2001:db8::', 32],
   ['2002::', 16],
   ['3fff::', 20],
-  ['5f00::', 16],
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['ff00::', 8],
 ];
 
 const IPV6_GLOBAL_EXCEPTIONS: ReadonlyArray<readonly [string, number]> = [
@@ -103,5 +96,5 @@ function isPublicIpv6(ip: string): boolean {
   }
   if (IPV6_GLOBAL_EXCEPTIONS.some(([net, len]) => inIpv6Network(addr, net, len))) return true;
   if (IPV6_NON_GLOBAL.some(([net, len]) => inIpv6Network(addr, net, len))) return false;
-  return true;
+  return inIpv6Network(addr, ...IPV6_GLOBAL_UNICAST);
 }
