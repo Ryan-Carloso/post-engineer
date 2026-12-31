@@ -5,7 +5,7 @@ import { HASHNODE_IMAGE_MAX_BYTES } from '@/lib/hashnode-limits';
 import { assertHashnodeContent, assertHashnodeTitle, buildHashnodeMarkdown } from '@/lib/hashnode-markdown';
 import { OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch';
 import { HASHNODE_CONFIRM_IMAGE_UPLOAD_MUTATION, HASHNODE_CREATE_IMAGE_UPLOAD_URL_MUTATION, HASHNODE_ME_QUERY, HASHNODE_PUBLICATIONS_QUERY, HASHNODE_PUBLICATION_MEMBERS_QUERY, HASHNODE_PUBLICATION_QUERY, HASHNODE_PUBLISH_POST_MUTATION, type HashnodePublishedPost, type HashnodeRequestOptions, type HashnodeUploadedImage, type UnknownRecord } from '@/lib/hashnode-queries';
-import { hashNodeError, isRedirectResponse, hashnodeGraphql, recordOf, requestOptionsOf, requestOverridesOf, requireHashnodePat, requireHashnodePublicationId, retryAfterSecondsOf, scrubDetail, sendRequest, stringOf, thrownRequestError } from '@/lib/hashnode-graphql';
+import { hashNodeError, isRedirectResponse, hashnodeGraphql, recordOf, requestOptionsOf, requestOverridesOf, requireHashnodePat, requireHashnodePublicationId, retryAfterSecondsOf, scrubDetail, stringOf, thrownRequestError } from '@/lib/hashnode-graphql';
 import { httpsUrlOf, normalizeHost } from '@/lib/hashnode-publications';
 import { requestPinned } from '@/lib/ssrf/pinned-request';
 import { resolvePublicHost } from '@/lib/ssrf/resolve-public-host';
@@ -104,17 +104,11 @@ function sendCoverImage(
   bytes: Uint8Array,
   options: HashnodeRequestOptions,
 ): Promise<Response> {
-  const headers = { 'Content-Type': contentType };
-  const timeoutMs = options.timeoutMs ?? OUTBOUND_UPLOAD_TIMEOUT_MS;
-  if (options.fetchImpl !== undefined) {
-    const init = { method: 'PUT', headers, body: new Uint8Array(bytes).buffer };
-    return sendRequest(signedUrl.toString(), init, { ...options, operation: 'media', timeoutMs });
-  }
   return requestPinned(signedUrl.toString(), addresses, {
     method: 'PUT',
-    headers,
+    headers: { 'Content-Type': contentType },
     body: bytes,
-    timeoutMs,
+    timeoutMs: options.timeoutMs ?? OUTBOUND_UPLOAD_TIMEOUT_MS,
     maxBytes: HASHNODE_UPLOAD_RESPONSE_MAX_BYTES,
     ...(options.signal === undefined ? {} : { signal: options.signal }),
   });

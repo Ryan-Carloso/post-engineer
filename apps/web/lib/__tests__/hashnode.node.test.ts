@@ -62,6 +62,9 @@ function fetchMockReturning(...responses: Array<Response | Error>) {
     if (next instanceof Error) throw next;
     return next;
   });
+  vi.mocked(requestPinned).mockImplementation((url, _addresses, { method, headers, body }) =>
+    mock(url, { method, headers: { ...headers }, body: body as BodyInit }),
+  );
   return mock;
 }
 
@@ -1159,7 +1162,7 @@ describe('Hashnode cover image upload', () => {
     const putCall = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
     expect(putCall[0]).toBe('https://s3.example/put?sig=1');
     expect(putCall[1].method).toBe('PUT');
-    expect(putCall[1].redirect).toBe('manual');
+    expect(requestPinned).toHaveBeenCalledWith('https://s3.example/put?sig=1', [PUBLIC_ADDRESS], expect.anything());
     expect(headersOf(putCall[1])).toEqual({ 'Content-Type': 'image/png' });
     expect(headersOf(putCall[1]).Authorization).toBeUndefined();
 
@@ -1228,7 +1231,7 @@ describe('Hashnode cover image upload', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const putInit = fetchMock.mock.calls[1]?.[1];
     if (putInit === undefined) throw new Error('missing PUT request init');
-    expect(putInit.redirect).toBe('manual');
+    expect(requestPinned).toHaveBeenCalledExactlyOnceWith('https://s3.example/put?sig=1', [PUBLIC_ADDRESS], expect.anything());
     expect(headersOf(putInit).Authorization).toBeUndefined();
   });
 
