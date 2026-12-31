@@ -130,6 +130,26 @@ describe('GET /oauth/authorize', () => {
     expect(body).not.toContain('http-equiv="refresh"');
   });
 
+  it('names a local destination as a program on this computer', async () => {
+    vi.mocked(resolveClient).mockResolvedValue({
+      clientName: 'Local MCP',
+      redirectUris: ['http://localhost:3000/cb'],
+    });
+    const url = new URL(authorizeUrl());
+    url.searchParams.set('redirect_uri', 'http://localhost:3000/cb');
+    url.searchParams.set('response_type', 'token');
+    const response = await GET(new Request(url));
+    expect(response.status).toBe(400);
+    expect(response.headers.get('location')).toBeNull();
+    const body = await response.text();
+    expect(body).toContain('programa neste computador');
+    expect(body).not.toContain('será entregue a este endereço');
+    expect(body).toContain('<strong>localhost:3000</strong>');
+    expect(body).toContain(
+      'href="http://localhost:3000/cb?error=unsupported_response_type&amp;error_description=Only+response_type%3Dcode+is+supported.&amp;state=xyz"',
+    );
+  });
+
   it('escapes the error target it renders on the interstitial', async () => {
     vi.mocked(resolveClient).mockResolvedValue(CLIENT);
     const url = new URL(authorizeUrl());
