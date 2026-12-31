@@ -51,6 +51,7 @@ function optionalString(body: Record<string, unknown>, field: string, maxLength:
   return value;
 }
 
+
 export function parsePublishBody(body: unknown): PublishUploadedInput {
   if (!isRecord(body)) {
     throw new ValidationError('A JSON body with uploadId, provider and accountIds is required.', 'uploadId');

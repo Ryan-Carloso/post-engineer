@@ -21,6 +21,7 @@ import {
 import { liveErrorMessage } from '@/lib/live-scrub';
 import type { LiveDestinationRow, LiveSessionRow, LiveSessionWithDestinations, LiveStore } from '@/lib/live-store';
 import { decryptJson, encryptJson } from '@/lib/token-crypto';
+import type { YouTubeLiveCall } from '@/lib/youtube-user-limits';
 
 const PAIRING_CODE_TTL_MS = 15 * 60_000;
 
@@ -49,6 +50,7 @@ export type LiveOutcome<T> =
 export interface LiveServiceDeps {
   store: LiveStore;
   accessToken: (userId: string, provider: LiveProvider, accountId: string) => Promise<string>;
+  callYouTube: <T>(request: YouTubeLiveCall, run: () => Promise<T>, now: Date) => Promise<T>;
   fetchFn?: LiveFetch;
   now?: () => Date;
   encryptConnection?: (connection: LiveConnection) => string;
@@ -303,7 +305,13 @@ export class LiveService {
       now: this.now(),
       fetchFn: this.deps.fetchFn,
     };
-    return createOAuthProviderLive(destination.provider, input, categoryId);
+    const create = () => createOAuthProviderLive(destination.provider, input, categoryId);
+    if (destination.provider !== 'youtube') return create();
+    return this.deps.callYouTube(
+      { call: 'liveCreate', userId, target: destination.provider_account_id },
+      create,
+      input.now,
+    );
   }
 
   private async issuePairingCode(
@@ -398,6 +406,11 @@ export class LiveService {
     if (found.session.status === 'ended') {
       return { ok: true, value: { success: true, session: sessionView(found) } };
     }
+    await store.updateSession(id, caller.userId, {
+      pairing_code_hash: null,
+      pairing_expires_at: null,
+      pairing_used_at: null,
+    });
     let allEnded = true;
     for (const destination of found.destinations) {
       if (destination.status !== 'ready') continue;
@@ -408,9 +421,6 @@ export class LiveService {
       await store.updateSession(id, caller.userId, {
         status: 'ended',
         ended_at: this.now().toISOString(),
-        pairing_code_hash: null,
-        pairing_expires_at: null,
-        pairing_used_at: null,
       });
     }
     const reloaded = await store.getSession(caller.userId, id);
@@ -422,14 +432,19 @@ export class LiveService {
     const store = this.deps.store;
     try {
       if (destination.provider !== 'kick') {
-        if (destination.external_id === null) {
+        const externalId = destination.external_id;
+        if (externalId === null) {
           throw new Error(`The ${LIVE_PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
         }
         const accessToken = await this.deps.accessToken(userId, destination.provider, destination.provider_account_id);
         if (destination.provider === 'youtube') {
-          await endYouTubeLive(accessToken, destination.external_id, this.deps.fetchFn);
+          await this.deps.callYouTube(
+            { call: 'liveEnd', userId, target: externalId },
+            () => endYouTubeLive(accessToken, externalId, this.deps.fetchFn),
+            this.now(),
+          );
         } else {
-          await endFacebookLive(accessToken, destination.external_id, this.deps.fetchFn);
+          await endFacebookLive(accessToken, externalId, this.deps.fetchFn);
         }
       }
       await store.updateDestination(destination.id, userId, {

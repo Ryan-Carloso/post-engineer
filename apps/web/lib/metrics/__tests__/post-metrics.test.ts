@@ -375,6 +375,7 @@ describe('collectPostMetrics', () => {
     expect(logger.warn).toHaveBeenCalledWith('[post-metrics] snapshot failed', {
       postId: 'post-1',
       provider: 'youtube',
+      account_id: 'yt-acct',
       error: 'token expired',
       status: undefined,
       metaCode: undefined,
@@ -400,6 +401,7 @@ describe('collectPostMetrics', () => {
     expect(logger.warn).toHaveBeenCalledWith('[post-metrics] snapshot failed: token dead', {
       postId: 'post-1',
       provider: 'instagram',
+      account_id: 'ig-acct',
       error: 'Error validating access token: The session has been invalidated',
       status: 400,
       metaCode: 190,
@@ -472,6 +474,7 @@ describe('collectPostMetrics', () => {
     expect(logger.warn).toHaveBeenCalledWith('[post-metrics] snapshot failed', {
       postId: 'post-1',
       provider: 'instagram',
+      account_id: 'ig-acct',
       error: 'Invalid parameter',
       status: 400,
       metaCode: 100,

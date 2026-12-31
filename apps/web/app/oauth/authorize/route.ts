@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { parseAuthorizeRequest, buildErrorRedirect } from '@/lib/oauth/authorize';
-import { REDIRECT_URI_NOT_ALLOWED } from '@/lib/oauth/redirect-uri';
+import { parseAuthorizeRequest, buildErrorDocument } from '@/lib/oauth/authorize';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { mintConsentRequest } from '@/lib/oauth/tokens';
 import { getIssuer } from '@/lib/oauth/config';
@@ -22,16 +21,19 @@ export async function GET(request: Request): Promise<NextResponse> {
       reason: validation.description,
     });
     if (validation.redirectUri) {
-      const target = buildErrorRedirect(
+      const body = buildErrorDocument(
         validation.redirectUri,
         validation.error,
         validation.state,
         validation.description,
       );
-      if (target === null) {
-        return NextResponse.json({ error: REDIRECT_URI_NOT_ALLOWED }, { status: 400 });
-      }
-      return NextResponse.redirect(target);
+      return new NextResponse(body, {
+        status: 400,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+        },
+      });
     }
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }

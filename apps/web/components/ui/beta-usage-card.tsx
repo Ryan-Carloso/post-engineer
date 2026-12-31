@@ -15,7 +15,7 @@ export type BetaUsageState =
 const NEAR_LIMIT_RATIO = 0.9;
 
 function usageToneClass(reached: boolean, near: boolean): string {
-  if (reached) return 'bg-destructive';
+  if (reached) return 'bg-destructive-solid';
   if (near) return 'bg-warning';
   return 'bg-brand';
 }

@@ -97,23 +97,42 @@ export function classifyBillingReason(billingReason: string | null): WhopLedgerK
   return 'uncredited';
 }
 
-export function refundLedgerAmount(status: string, amount: string): string {
-  return status === 'succeeded' ? negateDecimalString(amount) : '0.00';
+export function whopAccountName(account: Record<string, unknown>): string | null {
+  if (typeof account.title === 'string') return account.title;
+  return typeof account.name === 'string' ? account.name : null;
 }
 
-export function disputeLedgerAmount(status: string, amount: string): string {
-  if (status === 'won' || status === 'warning_closed') return formatScaledDecimal(parseDecimalToScaled(amount));
-  if (
-    status === 'needs_response' ||
-    status === 'under_review' ||
-    status === 'generating_response' ||
-    status === 'lost' ||
-    status === 'prevented' ||
-    status.startsWith('warning_')
-  ) {
-    return negateDecimalString(amount);
-  }
-  return '0.00';
+export function refundLedgerAmount(status: string, amount: string | null): string {
+  return status === 'succeeded' && amount !== null ? negateDecimalString(amount) : '0.00';
+}
+
+const DISPUTE_RETURNED = new Set(['won', 'warning_closed']);
+const DISPUTE_CLOSED = new Set([...DISPUTE_RETURNED, 'lost', 'prevented']);
+const DISPUTE_OPEN = new Set(['needs_response', 'under_review', 'generating_response']);
+
+export interface DisputeLedgerEntry {
+  kind: string;
+  status: string | null;
+  amount: string;
+}
+
+function disputeNetEffect(status: string, amount: string | null): string | null {
+  if (DISPUTE_RETURNED.has(status)) return '0.00';
+  if (amount === null) return null;
+  const held = DISPUTE_CLOSED.has(status) || DISPUTE_OPEN.has(status) || status.startsWith('warning_');
+  return held ? negateDecimalString(amount) : null;
+}
+
+export function disputeLedgerAmount(
+  status: string,
+  amount: string | null,
+  recorded: readonly DisputeLedgerEntry[],
+): string {
+  const entries = recorded.filter((entry) => entry.kind === 'dispute');
+  const alreadyClosed = entries.some((entry) => entry.status !== null && DISPUTE_CLOSED.has(entry.status));
+  const target = disputeNetEffect(status, amount);
+  if (target === null || (alreadyClosed && !DISPUTE_CLOSED.has(status))) return '0.00';
+  return sumDecimalStrings([target, ...entries.map((entry) => negateDecimalString(entry.amount))]);
 }
 
 export function verifyWhopWebhookSignature(input: {

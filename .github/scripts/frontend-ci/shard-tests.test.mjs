@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assignShards, readTimings, WEB_SHARD_TOTAL } from './shard-tests.mjs';
+import { assignShards, planDigest, readTimings, WEB_SHARD_TOTAL } from './shard-tests.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -53,6 +53,20 @@ describe('readTimings', () => {
 
   it('accepts a missing file', () => {
     assert.deepEqual(readTimings(null), {});
+  });
+});
+
+describe('planDigest', () => {
+  it('is stable for the same plan', () => {
+    const bins = [['a.test.ts'], ['b.test.ts', 'c.test.ts']];
+    assert.equal(planDigest(bins), planDigest([['a.test.ts'], ['b.test.ts', 'c.test.ts']]));
+  });
+
+  it('changes when a file moves to another shard', () => {
+    assert.notEqual(
+      planDigest([['a.test.ts'], ['b.test.ts']]),
+      planDigest([['b.test.ts'], ['a.test.ts']]),
+    );
   });
 });
 

@@ -61,6 +61,29 @@ describe('readMetaErrorCode / readMetaErrorSubcode', () => {
     ).toBe(true);
   });
 
+  it('classifies only the deterministic nonexisting-field post_id lookup answer as unsupported', () => {
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError('FACEBOOK_AI_LABEL_LOOKUP_FAILED: (#100) Tried accessing nonexisting field (post_id)', 400, 100),
+      ),
+    ).toBe(true);
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError('FACEBOOK_AI_LABEL_LOOKUP_FAILED: (#100) Tried accessing nonexisting field (video_insights)', 400, 100),
+      ),
+    ).toBe(false);
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError('FACEBOOK_AI_LABEL_LOOKUP_FAILED: (#3) Application does not have the capability to make this API call.', 400, 3),
+      ),
+    ).toBe(false);
+    expect(
+      isUnsupportedFacebookAiLabelError(
+        new FacebookError('FACEBOOK_AI_LABEL_LOOKUP_FAILED: status 500', 500),
+      ),
+    ).toBe(false);
+  });
+
   it('does not classify other Facebook failures as unsupported AI label failures', () => {
     expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_AI_LABEL_FAILED: status 500', 500))).toBe(false);
     expect(isUnsupportedFacebookAiLabelError(new FacebookError('FACEBOOK_PUBLISH_FAILED: (#3) capability', 400, 3))).toBe(false);

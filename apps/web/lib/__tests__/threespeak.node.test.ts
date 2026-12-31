@@ -568,7 +568,19 @@ describe('linkThreespeakHivePost', () => {
 
 describe('extractHashtags', () => {
   it('lowercases, dedupes, and drops the #', () => {
-    expect(extractHashtags('Hello #Hive #hive #Post-Engineer!')).toEqual(['hive', 'post-engineer']);
+    expect([...extractHashtags('Hello #Hive #hive #Post-Engineer!')]).toEqual(['hive', 'post-engineer']);
+  });
+
+  it('reads many different hashtags in time that follows the length of the text', () => {
+    const count = 150_000;
+    const caption = Array.from({ length: count }, (_value, index) => `#tag${index}`).join(' ');
+    expect([...extractHashtags(caption)]).toHaveLength(count);
+  }, 3_000);
+
+  it('hands over the first hashtag before it reads the rest of the text', () => {
+    const reader = extractHashtags('#one #two #three')[Symbol.iterator]();
+    expect(reader.next().value).toBe('one');
+    expect(reader.next().value).toBe('two');
   });
 });
 
@@ -673,6 +685,15 @@ describe('publishThreespeakUploadedVideo', () => {
       'tag7',
       'tag8',
     ]);
+  });
+
+  it('keeps repeated and overlong hashtags out of the ten tags of a long caption', async () => {
+    const caption = ['#same', '#same_', '#Same', `#${'l'.repeat(25)}`, '#---', '#other'].join(' ');
+    const { fetchFn, broadcast } = publishFetch();
+    await publishThreespeakUploadedVideo(publishInput({ caption }), fetchFn);
+    const operations = broadcast()?.operations as Array<[string, Record<string, unknown>]>;
+    const metadata = JSON.parse(String(operations[0]?.[1].json_metadata)) as { tags: string[] };
+    expect(metadata.tags).toEqual(['hive-181335', 'same', 'other']);
   });
 
   it('normalizes hashtags with underscores into Hive tags', async () => {

@@ -200,7 +200,7 @@ describe('Native scheduling on the network', () => {
 
       cy.location('pathname', LONG_WAIT).should('eq', '/posts');
       fakeCalls().then((calls) => {
-        expect(callsOf(calls, 'youtube').map((call) => call.method)).to.deep.equal(['DELETE']);
+        expect(callsOf(calls, 'youtube').map((call) => call.method)).to.deep.equal(['GET', 'DELETE']);
         expect(onlyCallOf(calls, 'youtube', 'DELETE').query.id).to.equal(accountOf(0).remoteId);
         expect(onlyCallOf(calls, 'facebook', 'DELETE').path.endsWith(`/${accountOf(1).remoteId}`)).to.equal(true);
         expect(onlyCallOf(calls, 'fanvue', 'DELETE').path).to.equal(`/fanvue/posts/${accountOf(2).remoteId}`);

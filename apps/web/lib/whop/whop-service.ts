@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger';
 import {
   classifyBillingReason,
   disputeLedgerAmount,
+  whopAccountName,
   extractWhopEvent,
   negateDecimalString,
   refundLedgerAmount,
@@ -80,15 +81,15 @@ export class WhopService {
     }
     const tokens = await exchangeWhopCode(code, verifier, businessId);
     const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me', undefined, undefined, { step: 'account_fetch', businessId });
-    let businessName: string | null = null;
-    if (typeof account.title === 'string') businessName = account.title;
-    else if (typeof account.name === 'string') businessName = account.name;
+    if (typeof account.id === 'string' && account.id !== businessId) {
+      throw new WhopServiceError('WHOP_BUSINESS_MISMATCH', 'Whop connected a different business. Check the business ID and try again.', 409);
+    }
     const previous = await this.store.connectionForPersona(row.persona_id);
     return this.store.upsertConnection({
       owner_id: row.owner_id,
       persona_id: row.persona_id,
       business_id: businessId,
-      business_name: businessName,
+      business_name: whopAccountName(account),
       encrypted_tokens: encryptWhopTokens(tokens),
       status: 'connected',
       picked_variant_id: previous?.business_id === businessId ? previous.picked_variant_id : null,
@@ -424,10 +425,10 @@ export class WhopService {
     const originRaw = event.paymentId === null ? null : await this.store.ledgerForPayment(event.paymentId);
     const origin = originRaw !== null && originRaw.business_id === event.businessId ? originRaw : null;
     const pending = origin === null;
-    const amount = event.amount ?? '0.00';
     const status = event.status ?? 'unknown';
+    const recorded = event.disputeId === null ? [] : await this.store.ledgerForDispute(event.disputeId, event.businessId);
     const signed =
-      adjustmentKind === 'refund' ? refundLedgerAmount(status, amount) : disputeLedgerAmount(status, amount);
+      adjustmentKind === 'refund' ? refundLedgerAmount(status, event.amount) : disputeLedgerAmount(status, event.amount, recorded);
     await this.store.insertLedger({
       owner_id: origin?.owner_id ?? null,
       persona_id: origin?.persona_id ?? null,
@@ -445,7 +446,8 @@ export class WhopService {
       credited: origin?.credited ?? false,
       pending_adjustment: pending,
     });
-    if (adjustmentKind === 'dispute' && event.disputeFeeCharged && event.disputeFee !== null) {
+    const feeRecorded = recorded.some((entry) => entry.kind === 'dispute_fee');
+    if (adjustmentKind === 'dispute' && event.disputeFeeCharged && event.disputeFee !== null && !feeRecorded) {
       await this.store.insertLedger({
         owner_id: origin?.owner_id ?? null,
         persona_id: origin?.persona_id ?? null,
@@ -454,7 +456,7 @@ export class WhopService {
         payment_id: event.paymentId,
         event_type: event.eventType,
         kind: 'dispute_fee',
-        status,
+        status: 'charged',
         dispute_id: event.disputeId,
         amount: negateDecimalString(event.disputeFee),
         currency: event.currency,

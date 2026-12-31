@@ -145,7 +145,7 @@ export const PROVIDER_POST_VIEWS = {
   hashnode: 'not-reported',
 } as const satisfies Record<SocialProvider, ProviderPostViews>;
 
-export const TOKEN_REFRESH_PENDING_PROVIDERS = ['linkedin'] as const satisfies readonly SocialProvider[];
+export const TOKEN_REFRESH_PENDING_PROVIDERS = [] as const satisfies readonly SocialProvider[];
 const TOKEN_REFRESH_ON_USE_PROVIDERS = ['kick'] as const satisfies readonly AccountProvider[];
 type RefreshTokenProvider = {
   [Provider in SocialProvider]: (typeof PROVIDER_TOKEN_RENEWAL)[Provider] extends 'refresh-token' ? Provider : never;

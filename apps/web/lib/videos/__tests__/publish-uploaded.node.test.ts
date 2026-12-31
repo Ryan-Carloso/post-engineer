@@ -316,6 +316,9 @@ describe('parsePublishBody', () => {
         privacyStatus: 'friends',
       }),
     ).toThrow(/privacy/);
+    const longest = { personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: '3speak', accountIds: ['x'] };
+    expect(parsePublishBody({ ...longest, caption: 'c'.repeat(5000) }).caption).toHaveLength(5000);
+    expect(() => parsePublishBody({ ...longest, caption: 'c'.repeat(5001) })).toThrow('caption must be at most 5000 characters.');
     expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['x'], caption: '   ' })).toThrow(
       /Caption/,
     );

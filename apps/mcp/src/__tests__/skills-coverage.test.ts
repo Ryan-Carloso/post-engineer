@@ -129,6 +129,80 @@ describe('skills CLI edge cases', () => {
     expect(existsSync(join(dir, 'gone-skill'))).toBe(false);
   });
 
+  it('refuses a manifest whose skill name escapes the skills dir and deletes nothing', () => {
+    const base = mkdtempSync(join(tmpdir(), 'pe-skills-traversal-'));
+    const dir = join(base, 'skills');
+    const victim = join(base, 'victim');
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(victim, { recursive: true });
+    const markdown = '---\nname: victim\ndescription: victim\n---\n\nBody\n';
+    writeFileSync(join(victim, 'SKILL.md'), markdown);
+    const hash = readLocalSkillFile(join(victim, 'SKILL.md')).hash;
+    writeFileSync(join(dir, '.post-engineer-official.json'), JSON.stringify({ version: 1, skills: { '../victim': { hash, version: 1 } } }));
+    expect(() => installOfficialSkills(dir)).toThrow('not a valid Post Engineer skills manifest');
+    expect(existsSync(join(victim, 'SKILL.md'))).toBe(true);
+  });
+
+  it('does not save a prompt whose detail reply is not the user own prompt', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pe-skills-export-owner-'));
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/prompts') {
+        return Response.json({ success: true, prompts: [{ slug: 'mine', title: 'Mine', source: 'own', visibility: 'private', verified: false }] });
+      }
+      return Response.json({
+        success: true,
+        prompt: {
+          slug: 'mine',
+          title: 'Mine',
+          source: 'community',
+          visibility: 'public',
+          verified: false,
+          kind: 'general',
+          prompt: 'someone else',
+          body: 'someone else',
+          versionId: '11111111-1111-4111-8111-111111111111',
+          version: 1,
+        },
+      });
+    });
+    const report = await exportLegacySkills({ dir, force: false, apiKey: 'pe_live_x', baseUrl: 'https://example.test' });
+    expect(existsSync(join(dir, 'mine', 'SKILL.md'))).toBe(false);
+    expect(report.skipped).toContain('mine');
+    expect(report.exported).toEqual([]);
+    const formatted = await executeSkillsCommand({ action: 'export', dir, force: false, apiKey: 'pe_live_x', baseUrl: 'https://example.test' });
+    expect(formatted).toContain('skipped (no longer your own prompt, left unsaved): mine');
+  });
+
+  it('does not save a prompt whose detail reply carries a different slug', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pe-skills-export-slug-'));
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/prompts') {
+        return Response.json({ success: true, prompts: [{ slug: 'mine', title: 'Mine', source: 'own', visibility: 'private', verified: false }] });
+      }
+      return Response.json({
+        success: true,
+        prompt: {
+          slug: 'other',
+          title: 'Other',
+          source: 'own',
+          visibility: 'private',
+          verified: false,
+          kind: 'general',
+          prompt: 'other prompt',
+          body: 'other prompt',
+          versionId: '11111111-1111-4111-8111-111111111111',
+          version: 1,
+        },
+      });
+    });
+    const report = await exportLegacySkills({ dir, force: false, apiKey: 'pe_live_x', baseUrl: 'https://example.test' });
+    expect(existsSync(join(dir, 'mine', 'SKILL.md'))).toBe(false);
+    expect(existsSync(join(dir, 'other', 'SKILL.md'))).toBe(false);
+    expect(report.skipped).toContain('mine');
+  });
+
   it('treats an unparseable skill file as a conflict and runs CLI commands', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pe-skills-conflict-'));
     const slug = officialSkills()[0]?.slug ?? 'missing';

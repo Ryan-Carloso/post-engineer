@@ -303,6 +303,12 @@ function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
         });
       }
     },
+    async deferRefresh(userId, target, until) {
+      const { error } = await targetMatch(supabase, userId, target, {
+        refresh_claimed_at: until.toISOString(),
+      });
+      if (error) throw new Error(`live refresh backoff write failed: ${error.message}`);
+    },
     now: () => new Date(),
     logger,
   };

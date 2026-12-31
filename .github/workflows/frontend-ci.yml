@@ -167,6 +167,7 @@ jobs:
             --base "$BASE_SHA" \
             --shard "$SHARD" \
             --total 4 \
+            --marker-out "$GITHUB_WORKSPACE/apps/web/.shard-marker.json" \
             --timings "$GITHUB_WORKSPACE/.github/frontend-ci/web-test-timings.json")"
           if [[ -z "$files_out" ]]; then
             selected=0
@@ -174,7 +175,6 @@ jobs:
             mapfile -t files <<< "$files_out"
             selected=${#files[@]}
           fi
-          printf '{"shard":%s,"selected":%s}\n' "$SHARD" "$selected" > apps/web/.shard-marker.json
           if [[ "$selected" -eq 0 ]]; then
             echo "shard ${SHARD}/4 has no tests"
             exit 0

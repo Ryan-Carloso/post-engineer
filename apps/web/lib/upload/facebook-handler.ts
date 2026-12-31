@@ -167,6 +167,7 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     );
     return { accountId, success: true, postId: scheduledId };
   }
+  const mediaKind = media.kind === 'image' && input.mediaUrls !== undefined && input.mediaUrls.length > 1 ? 'album' : media.kind;
   const published = await publishFacebookMedia({
     pageAccessToken,
     pageId: accountId,
@@ -178,10 +179,10 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     onPermalinkError: (error) => logger.warn('upload-content/facebook: permalink read failed', { account_id: accountId, error: String(error) }),
     onAiLabelError: (error) => {
       if (isUnsupportedFacebookAiLabelError(error)) {
-        logger.warn('upload-content/facebook: AI label edit unsupported; the post is live without the AI disclosure', { account_id: accountId, reason: 'facebook_ai_label_unsupported' });
+        logger.warn('upload-content/facebook: AI label edit unsupported; the post is live without the AI disclosure', { account_id: accountId, reason: 'facebook_ai_label_unsupported', media_kind: mediaKind });
         return;
       }
-      logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { account_id: accountId });
+      logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { account_id: accountId, media_kind: mediaKind });
     },
   });
   await touchSocialAccountAfterPublish(

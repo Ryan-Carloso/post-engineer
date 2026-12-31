@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, findBaseArtifact, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, request, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
+import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, findBaseArtifact, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, removeLegacyComment, request, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -645,5 +645,29 @@ describe('request', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe('removeLegacyComment', () => {
+  it('deletes only legacy comments written by github-actions[bot]', async () => {
+    const legacyMarker = '<!-- cypress-ui-screenshots -->';
+    const comments = [
+      { id: 1, user: { login: 'github-actions[bot]', type: 'Bot' }, body: `${legacyMarker}\nold report` },
+      { id: 2, user: { login: 'someone-else', type: 'User' }, body: `${legacyMarker}\nquoted by a person` },
+      { id: 3, user: { login: 'dependabot[bot]', type: 'Bot' }, body: `${legacyMarker}\nposted by another bot` },
+      { id: 4, user: { login: 'github-actions[bot]', type: 'Bot' }, body: 'no marker here' },
+    ];
+    const deleted = [];
+    const api = async (url, options = {}) => {
+      if (options.method === 'DELETE') {
+        deleted.push(url);
+        return null;
+      }
+      return comments;
+    };
+
+    await removeLegacyComment(api, 'owner/repo', 7);
+
+    assert.deepEqual(deleted, ['/repos/owner/repo/issues/comments/1']);
   });
 });

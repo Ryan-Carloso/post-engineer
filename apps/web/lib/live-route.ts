@@ -10,6 +10,7 @@ import { liveAccessToken } from '@/lib/live-tokens';
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
 import type { PersonaRouteAuth } from '@/lib/persona-route-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { callYouTubeForUser } from '@/lib/youtube-user-limits';
 
 const LIVE_BODY_MAX_BYTES = 16_384;
 
@@ -17,6 +18,7 @@ export function liveService(): LiveService {
   return new LiveService({
     store: createLiveStore(createSupabaseServiceClient()),
     accessToken: liveAccessToken,
+    callYouTube: callYouTubeForUser,
   });
 }
 
