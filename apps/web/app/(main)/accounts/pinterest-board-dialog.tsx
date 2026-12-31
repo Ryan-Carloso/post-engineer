@@ -9,7 +9,8 @@ import { SelectField } from '@/components/ui/select';
 import { accountOption } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
-import { usePinterestBoardDialog, usePinterestBoardsQuery, useSaveDefaultBoardMutation, type BoardOption } from '@/lib/pinterest-boards';
+import { useCreateBoardMutation, usePinterestBoardDialog, usePinterestBoardsQuery, useSaveDefaultBoardMutation, type BoardOption } from '@/lib/pinterest-boards';
+import { INPUT_CLASS } from '@/lib/ui';
 import type { PinterestAccountData } from '@/lib/providers/registry';
 
 const PINTEREST_URL = 'https://www.pinterest.com/';
@@ -60,19 +61,49 @@ function BoardChoice({ account, boards, onRetry, onClose }: {
     );
   }
   if (boards.length === 0) {
-    return (
-      <>
-        <InlineFieldError className="mt-0" data-testid="pinterest-no-boards" message={t('accounts.boardNone')} />
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <Button asChild variant="outline">
-            <a href={PINTEREST_URL} target="_blank" rel="noopener noreferrer">{t('accounts.boardOpenPinterest')}</a>
-          </Button>
-          <Button type="button" onClick={onRetry}>{t('accounts.boardCheckAgain')}</Button>
-        </div>
-      </>
-    );
+    return <CreateBoardForm account={account} onRetry={onRetry} onClose={onClose} />;
   }
   return <BoardForm account={account} boards={boards} onClose={onClose} />;
+}
+
+function CreateBoardForm({ account, onRetry, onClose }: {
+  account: PinterestAccountData;
+  onRetry: () => void;
+  onClose: () => void;
+}): ReactNode {
+  const { t } = useI18n();
+  const fieldId = useId();
+  const create = useCreateBoardMutation();
+  const [name, setName] = useState(() => accountOption(account).label);
+  const trimmed = name.trim();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (trimmed !== '') create.mutate({ accountId: account.providerAccountId, name: trimmed }, { onSuccess: onClose });
+      }}
+    >
+      <InlineFieldError className="mt-0" data-testid="pinterest-no-boards" message={t('accounts.boardNone')} />
+      <FieldLabel htmlFor={fieldId} className="mt-4">{t('accounts.boardCreateName')}</FieldLabel>
+      <input
+        id={fieldId}
+        data-testid="pinterest-board-name"
+        value={name}
+        maxLength={100}
+        disabled={create.isPending}
+        onChange={(event) => setName(event.target.value)}
+        className={`${INPUT_CLASS} mt-1.5`}
+      />
+      {create.isError ? <InlineFieldError message={t('accounts.boardCreateError')} /> : null}
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <Button asChild variant="outline">
+          <a href={PINTEREST_URL} target="_blank" rel="noopener noreferrer">{t('accounts.boardOpenPinterest')}</a>
+        </Button>
+        <Button type="button" variant="outline" disabled={create.isPending} onClick={onRetry}>{t('accounts.boardCheckAgain')}</Button>
+        <Button type="submit" disabled={trimmed === '' || create.isPending}>{t('accounts.boardCreate')}</Button>
+      </div>
+    </form>
+  );
 }
 
 function initialBoard(boards: readonly BoardOption[], current: string | undefined): string | null {

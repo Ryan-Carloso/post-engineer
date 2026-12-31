@@ -359,6 +359,18 @@ export const SetPinterestDefaultBoardResponseSchema = z.object({
   board: PinterestBoardSchema,
 });
 
+export const CreatePinterestBoardBodySchema = z.strictObject({
+  accountId: nonBlank('accountId is required.'),
+  name: nonBlank('name is required.').refine((value) => value.trim().length <= 100, {
+    message: 'name must be at most 100 characters.',
+  }),
+});
+
+export const CreatePinterestBoardResponseSchema = z.object({
+  success: z.literal(true),
+  board: PinterestBoardSchema,
+});
+
 export const PersonaPublishingAccountsSchema = z.object({
   youtube: z.array(z.string()),
   instagram: z.array(z.string()),

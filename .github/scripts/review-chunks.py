@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 VERDICT = re.compile(r"^Verdict: (APPROVE|REQUEST_CHANGES)\s*$", re.M)
+FINDING_HEADING = re.compile(r"^###\s+(?:CRITICAL|MAJOR|MINOR)\b", re.I)
 
 
 def chunk_count(changed_lines: int, files: int, diff_bytes: int, target_bytes: int = 25000) -> int:
@@ -69,6 +70,7 @@ def merge_reviews(reviews: list[str]) -> str:
     verdicts = []
     bodies = []
     refuted = []
+    has_findings = False
     for index, review in enumerate(reviews, start=1):
         verdict = None
         kept = []
@@ -79,6 +81,8 @@ def merge_reviews(reviews: list[str]) -> str:
                 kept.append(line)
                 continue
             if not in_fence:
+                if FINDING_HEADING.match(line):
+                    has_findings = True
                 match = VERDICT.match(line)
                 if match:
                     if match.group(1) == "REQUEST_CHANGES" or verdict is None:
@@ -106,8 +110,12 @@ def merge_reviews(reviews: list[str]) -> str:
         seen.add(key)
         unique.append(body)
     bodies = unique
-    verdict = "REQUEST_CHANGES" if "REQUEST_CHANGES" in verdicts else "APPROVE"
-    tail = "No material findings.\n\n" if verdict == "APPROVE" else ""
+    verdict = (
+        "REQUEST_CHANGES"
+        if "REQUEST_CHANGES" in verdicts or has_findings
+        else "APPROVE"
+    )
+    tail = "No material findings.\n\n" if verdict == "APPROVE" and not has_findings else ""
     if refuted:
         tail += "\n".join(refuted) + "\n\n"
     return "\n\n".join(bodies) + f"\n\n{tail}Verdict: {verdict}\n"
