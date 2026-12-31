@@ -71,7 +71,7 @@ describe('ui stories', () => {
     );
     const button = container.querySelector('button');
     expect(button).toHaveTextContent('Agendar');
-    expect(button?.className).toContain('bg-destructive');
+    expect(button?.className).toContain('bg-destructive-solid');
   });
 
   it('DocArticle follows the locale arg', () => {

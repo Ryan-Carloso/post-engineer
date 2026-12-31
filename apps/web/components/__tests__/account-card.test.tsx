@@ -91,7 +91,7 @@ describe('AccountCard', () => {
     it('uses a red border and a red status dot on a broken card', () => {
       const { container } = render(<AccountCard {...baseProps} error onReconnect={() => {}} />);
       expect(container.querySelector('[data-testid="account-card"]')?.className).toContain('border-destructive');
-      expect(screen.getByRole('img', { name: 'accounts.tokenInvalid' }).className).toContain('bg-destructive');
+      expect(screen.getByRole('img', { name: 'accounts.tokenInvalid' }).className).toContain('bg-destructive-solid');
     });
 
     it('keeps the trash button and no reconnect action on a healthy card', () => {
