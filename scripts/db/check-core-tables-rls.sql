@@ -255,6 +255,15 @@ select set_config('request.jwt.claim.session_id', '', true);
 select pg_temp.expect_count(
   $$select count(*) from public.personas$$,
   0, 'a token without a session reads no personas');
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","session_id":"aaaaaaaa-0000-0000-0000-0000000000a1"}', true);
+select pg_temp.expect_count(
+  $$select count(*) from public.personas$$,
+  1, 'a session in the claims JSON reads its own personas');
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","session_id":"dddddddd-dddd-dddd-dddd-dddddddddddd"}', true);
+select pg_temp.expect_count(
+  $$select count(*) from public.personas$$,
+  0, 'a deleted session in the claims JSON reads no personas');
+select set_config('request.jwt.claims', '', true);
 select pg_temp.expect_state(
   $$select id from auth.sessions$$,
   '42501', 'authenticated cannot read the sessions table');

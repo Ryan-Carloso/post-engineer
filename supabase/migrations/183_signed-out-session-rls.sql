@@ -8,8 +8,20 @@ as $$
 declare
   v_session_id uuid;
   v_raw text;
+  v_claims text;
 begin
-  v_raw := pg_catalog.current_setting('request.jwt.claim.session_id', true);
+  v_claims := pg_catalog.current_setting('request.jwt.claims', true);
+  if v_claims is not null and v_claims <> '' then
+    begin
+      v_raw := v_claims::jsonb ->> 'session_id';
+    exception
+      when invalid_text_representation then
+        v_raw := null;
+    end;
+  end if;
+  if v_raw is null or v_raw = '' then
+    v_raw := pg_catalog.current_setting('request.jwt.claim.session_id', true);
+  end if;
   if v_raw is null or v_raw = '' then
     return false;
   end if;
