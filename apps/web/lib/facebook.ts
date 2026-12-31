@@ -350,16 +350,24 @@ export async function publishFacebookMedia(
   const aiLabelApplied = input.aiLabel === true && await applyAiLabel(published, postId, input);
 
   let permalink: string | null = null;
-  try {
-    const media = await facebookFetch(
-      'FACEBOOK_PERMALINK_FAILED',
-      graphUrl(encodeURIComponent(postId), { fields: 'permalink_url' }),
-      callInit(bearer(input.pageAccessToken), input.signal),
+  const isSinglePhoto = !isAlbum && input.media.kind === 'image';
+  const permalinkTarget = isSinglePhoto ? readOptionalString(published, 'post_id') : postId;
+  if (permalinkTarget === null) {
+    input.onPermalinkError(
+      new FacebookError('FACEBOOK_PERMALINK_FAILED: publish response carried no post_id', 502),
     );
-    const raw = readOptionalString(media, 'permalink_url');
-    permalink = raw === null ? null : absolutePermalink(raw);
-  } catch (error) {
-    input.onPermalinkError(error);
+  } else {
+    try {
+      const media = await facebookFetch(
+        'FACEBOOK_PERMALINK_FAILED',
+        graphUrl(encodeURIComponent(permalinkTarget), { fields: 'permalink_url' }),
+        callInit(bearer(input.pageAccessToken), input.signal),
+      );
+      const raw = readOptionalString(media, 'permalink_url');
+      permalink = raw === null ? null : absolutePermalink(raw);
+    } catch (error) {
+      input.onPermalinkError(error);
+    }
   }
   return { postId, permalink, aiLabelApplied };
 }

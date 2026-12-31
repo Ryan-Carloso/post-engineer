@@ -656,6 +656,57 @@ describe('publishFacebookMedia', () => {
     await expect(publishFacebookMedia(input)).resolves.toEqual({ postId: 'vid-1', permalink: null, aiLabelApplied: false });
   });
 
+  it('reads the permalink from post_id for a single photo, not from the photo id', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1', post_id: '111_9' }))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: 'https://www.facebook.com/111_9' }));
+    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' } };
+    await expect(publishFacebookMedia(image)).resolves.toEqual({
+      postId: 'photo-1',
+      permalink: 'https://www.facebook.com/111_9',
+      aiLabelApplied: false,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const permalinkRead = call(1);
+    expect(permalinkRead.url.pathname).toBe('/v23.0/111_9');
+    expect(permalinkRead.url.pathname).not.toContain('photo-1');
+    expect(permalinkRead.url.searchParams.get('fields')).toBe('permalink_url');
+    expect(input.onPermalinkError).not.toHaveBeenCalled();
+  });
+
+  it('skips the permalink read and reports a distinct error for a single photo without post_id', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }));
+    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' } };
+    await expect(publishFacebookMedia(image)).resolves.toEqual({
+      postId: 'photo-1',
+      permalink: null,
+      aiLabelApplied: false,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(input.onPermalinkError).toHaveBeenCalledTimes(1);
+    const error = input.onPermalinkError.mock.calls[0][0] as FacebookError;
+    expect(error).toBeInstanceOf(FacebookError);
+    expect(error.message).toBe('FACEBOOK_PERMALINK_FAILED: publish response carried no post_id');
+    expect(error.statusCode).toBe(502);
+  });
+
+  it('continues reading the permalink from the video id for a video even when post_id is present', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'vid-1', post_id: '111_9' }))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: '/111/videos/vid-1/' }));
+    await expect(publishFacebookMedia(input)).resolves.toEqual({
+      postId: 'vid-1',
+      permalink: 'https://www.facebook.com/111/videos/vid-1/',
+      aiLabelApplied: false,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const permalinkRead = call(1);
+    expect(permalinkRead.url.pathname).toBe('/v23.0/vid-1');
+    expect(permalinkRead.url.pathname).not.toContain('111_9');
+    expect(permalinkRead.url.searchParams.get('fields')).toBe('permalink_url');
+    expect(input.onPermalinkError).not.toHaveBeenCalled();
+  });
+
   it('throws when the publish is rejected or returns no id', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ error: { message: 'no permission' } }, 403));
     await expect(publishFacebookMedia(input)).rejects.toThrow('FACEBOOK_PUBLISH_FAILED: no permission');
