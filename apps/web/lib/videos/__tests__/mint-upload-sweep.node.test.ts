@@ -44,6 +44,24 @@ describe('the expired upload sweep of mintVideoUpload', () => {
     expect([...store.rows.keys()]).toEqual([minted.uploadId]);
   });
 
+  it.each([
+    ['an expired upload', 'pending', '2026-12-25T09:00:00.000Z', true],
+    ['an upload already used by a post', 'consumed', '2026-12-25T09:00:00.000Z', false],
+    ['an upload whose expiry moved forward', 'ready', '2026-12-25T11:00:00.000Z', false],
+  ] as const)('sweeps %s as its current row allows', async (_name, status, expiresAt, removed) => {
+    const store = fakeUploadStore();
+    const storage = fakeUploadStorage(null);
+    const first = await mintVideoUpload(store, storage, 'user-1', { contentType: 'image/png', sizeBytes: 4 }, NOW);
+    const row = store.rows.get(first.uploadId)!;
+    store.rows.set(row.id, { ...row, status, expires_at: expiresAt });
+    vi.spyOn(store, 'listExpired').mockResolvedValue([row]);
+
+    await scheduled[0]();
+
+    expect(storage.removed).toEqual(removed ? [[row.storage_path]] : []);
+    expect(store.rows.has(row.id)).toBe(!removed);
+  });
+
   it('keeps the minted upload and logs the error when the sweep fails', async () => {
     const store = fakeUploadStore();
     const failure = new Error('db down');
