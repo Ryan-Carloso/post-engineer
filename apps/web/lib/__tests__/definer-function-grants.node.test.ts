@@ -11,6 +11,7 @@ const DEFINER_TRIGGER_FUNCTIONS = new Set([
   'post_metrics_set_persona',
   'post_metrics_set_prompt_ref',
   'post_metrics_set_prompt_version',
+  'user_prompts_enforce_limit',
   'user_prompts_record_version',
 ]);
 
