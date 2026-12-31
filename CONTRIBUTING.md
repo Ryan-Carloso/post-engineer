@@ -70,6 +70,7 @@ Previews are served from the `storybook-previews` branch. One-time setup
 by a repository admin: Settings → Pages → Source: Deploy from a branch →
 `storybook-previews` / (root). To backfill a preview for an older pull
 request, run the `Storybook preview` workflow manually with the PR number.
+Previews are built only for pull requests from a branch of this repository.
 
 ## Code conventions
 

@@ -12,6 +12,7 @@ describe('OAuthConsentCard', () => {
         displayName="Meu Agente"
         email="owner@example.com"
         scopes={['mcp:tools', 'offline_access']}
+        destination={{ host: 'agent.example.com', isLocal: false }}
       />,
     );
     expect(screen.getByRole('heading', { name: 'Conectar Meu Agente?' })).toBeInTheDocument();
@@ -30,7 +31,13 @@ describe('OAuthConsentCard', () => {
 
   it('falls back to an unknown account label and an empty-scope note', () => {
     const { container } = render(
-      <OAuthConsentCard token="request-token" displayName="Meu Agente" email={undefined} scopes={[]} />,
+      <OAuthConsentCard
+        token="request-token"
+        displayName="Meu Agente"
+        email={undefined}
+        scopes={[]}
+        destination={{ host: 'localhost:9876', isLocal: true }}
+      />,
     );
     expect(screen.getByText('conta desconhecida')).toBeInTheDocument();
     expect(screen.getByText('Nenhum escopo solicitado')).toBeInTheDocument();

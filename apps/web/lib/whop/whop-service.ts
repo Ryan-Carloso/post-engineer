@@ -62,9 +62,9 @@ export class WhopService {
     return buildWhopAuthorizeUrl({ businessId, state, codeVerifier });
   }
 
-  async completeConnect(code: string, state: string): Promise<WhopConnectionRow> {
+  async completeConnect(ownerId: string, code: string, state: string): Promise<WhopConnectionRow> {
     const stateHash = crypto.createHash('sha256').update(state).digest('hex');
-    const row = await this.store.consumeOAuthState(stateHash);
+    const row = await this.store.consumeOAuthState(stateHash, ownerId);
     if (row === null || new Date(row.expires_at).getTime() < Date.now()) {
       throw new WhopServiceError('WHOP_OAUTH_STATE_INVALID', 'Whop connect state is invalid or expired.', 400);
     }

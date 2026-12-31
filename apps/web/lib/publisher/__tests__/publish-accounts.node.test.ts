@@ -654,6 +654,53 @@ describe('publishSlotAccounts', () => {
     const result = await setup(slot, publish).run();
     expect(result.outcomes[0]).toMatchObject({ accountId: '', status: 'failed', code: 'content_rejected' });
   });
+
+  it('keeps the local rejection detail on the outcome and the provider failure', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: '',
+          success: false,
+          error: 'Image exceeds the Bluesky 1 MB limit',
+          errorCode: 'content_rejected',
+          detail: 'Image exceeds the Bluesky 1 MB limit',
+        },
+      ]),
+    );
+    const result = await setup(makeSlot(), publish).run();
+    expect(result.outcomes[0]).toMatchObject({
+      status: 'failed',
+      code: 'content_rejected',
+      requiresUser: true,
+      detail: 'Image exceeds the Bluesky 1 MB limit',
+    });
+    expect(result.providerFailures[0]).toMatchObject({
+      code: 'content_rejected',
+      terminal: true,
+      detail: 'Image exceeds the Bluesky 1 MB limit',
+    });
+  });
+
+  it('keeps the rejection detail when the publish call itself is rejected', async () => {
+    const publish = vi.fn<PublishFn>(async () => ({
+      ok: false,
+      status: 400,
+      errorCode: 'content_rejected',
+      error: 'Video title is required',
+      detail: 'Video title is required',
+      cause: new Error('Video title is required'),
+    }) as PublishContentResult);
+    const result = await setup(makeSlot(), publish).run();
+    expect(result.outcomes[0]).toMatchObject({
+      status: 'failed',
+      code: 'content_rejected',
+      detail: 'Video title is required',
+    });
+    expect(result.providerFailures[0]).toMatchObject({
+      code: 'content_rejected',
+      detail: 'Video title is required',
+    });
+  });
 });
 
 afterEach(() => {

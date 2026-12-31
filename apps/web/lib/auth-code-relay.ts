@@ -1,5 +1,4 @@
 import { isLocalHostname } from '@/lib/oauth-utils';
-import { isOwnVercelPreviewHost } from '@/lib/vercel-preview-host';
 
 const AUTH_CALLBACK_PATH = '/auth/callback';
 
@@ -16,9 +15,5 @@ export function isCodeRelayTarget(value: string): boolean {
   if (target === null) return false;
   if (target.username !== '' || target.password !== '') return false;
   if (target.pathname !== AUTH_CALLBACK_PATH || target.hash !== '') return false;
-  if (target.protocol === 'https:') {
-    return target.port === '' && isOwnVercelPreviewHost(target.hostname);
-  }
-  if (target.protocol === 'http:') return isLocalHostname(target.hostname);
-  return false;
+  return target.protocol === 'http:' && isLocalHostname(target.hostname);
 }

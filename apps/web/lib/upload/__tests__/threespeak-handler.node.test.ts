@@ -155,7 +155,7 @@ describe('handleThreespeakUpload', () => {
     const result = await handleThreespeakUpload(formData({ video: big }), 'user-1');
     expect(result).toEqual({
       success: false,
-      results: [{ accountId: '', success: false, error: 'Video exceeds the 3Speak 2GB limit', errorCode: 'content_rejected' }],
+      results: [{ accountId: '', success: false, error: 'Video exceeds the 3Speak 2GB limit', errorCode: 'content_rejected', detail: 'Video exceeds the 3Speak 2GB limit' }],
     });
     expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
   });

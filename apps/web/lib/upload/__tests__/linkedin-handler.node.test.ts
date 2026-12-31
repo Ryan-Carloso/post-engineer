@@ -212,6 +212,7 @@ describe('handleLinkedinUpload', () => {
     );
     expect(res.success).toBe(false);
     expect(res.results[0]).toMatchObject({ success: false, errorCode: 'content_rejected' });
+    expect(res.results[0].detail).toBe(res.results[0].error);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 

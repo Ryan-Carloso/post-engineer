@@ -4,7 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { usePinterestBoardsQuery } from '../pinterest-boards';
+import { pinterestBoardOpener, useCreateBoardMutation, usePinterestBoardDialog, usePinterestBoardsQuery } from '../pinterest-boards';
 
 function wrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -168,5 +168,35 @@ describe('usePinterestBoardsQuery', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchMock).toHaveBeenCalledWith('/api/pinterest/boards?accountId=acct%201%262');
+  });
+});
+
+describe('useCreateBoardMutation', () => {
+  it('creates the board and returns it', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ success: true, board: { id: 'b9', name: 'Nova' } }, 201));
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useCreateBoardMutation(), { wrapper: wrapper() });
+    await expect(result.current.mutateAsync({ accountId: 'acct-1', name: 'Nova' })).resolves.toEqual({ id: 'b9', name: 'Nova' });
+    expect(fetchMock).toHaveBeenCalledWith('/api/pinterest/boards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accountId: 'acct-1', name: 'Nova' }),
+    });
+  });
+
+  it('fails when Pinterest refuses the creation', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ success: false, error: 'Failed to create the Pinterest board.' }, 502)));
+    const { result } = renderHook(() => useCreateBoardMutation(), { wrapper: wrapper() });
+    await expect(result.current.mutateAsync({ accountId: 'acct-1', name: 'Nova' })).rejects.toThrow();
+  });
+});
+
+describe('pinterestBoardOpener', () => {
+  it('is null without an account and opens the dialog with one', () => {
+    expect(pinterestBoardOpener(null)).toBeNull();
+    usePinterestBoardDialog.getState().close();
+    pinterestBoardOpener('acct-1')?.();
+    expect(usePinterestBoardDialog.getState().request).toEqual({ accountId: 'acct-1', onlyIfMissing: false });
+    usePinterestBoardDialog.getState().close();
   });
 });

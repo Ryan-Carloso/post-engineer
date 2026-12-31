@@ -6,6 +6,7 @@ import { verifyConsentRequest } from '@/lib/oauth/tokens';
 import { logger } from '@/lib/logger';
 import { resolveClient } from '@/lib/oauth/resolve-client';
 import { sanitizeClientName } from '@/lib/oauth/client-name';
+import { redirectDestination } from '@/lib/oauth/redirect-uri';
 import { OAuthConsentCard } from './consent-card';
 
 export default async function OAuthConsentPage({
@@ -24,7 +25,8 @@ export default async function OAuthConsentPage({
     throw new Error('OAuth signing keys unavailable', { cause: error });
   }
   const claims = token ? await verifyConsentRequest(keys, token).catch(() => null) : null;
-  if (!claims || !token) {
+  const destination = claims ? redirectDestination(claims.redirectUri) : null;
+  if (!claims || !token || !destination) {
     redirect('/landing');
   }
 
@@ -41,5 +43,13 @@ export default async function OAuthConsentPage({
   const scopes = claims.scope.split(' ').filter((scope) => scope.length > 0);
   const displayName = sanitizeClientName(client?.clientName, 'o aplicativo');
 
-  return <OAuthConsentCard token={token} displayName={displayName} email={user.email} scopes={scopes} />;
+  return (
+    <OAuthConsentCard
+      token={token}
+      displayName={displayName}
+      email={user.email}
+      scopes={scopes}
+      destination={destination}
+    />
+  );
 }

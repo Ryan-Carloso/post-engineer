@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { instrumentMcpAnalytics } from './posthog-analytics.js';
 
 export const MAX_MCP_HTTP_BODY_BYTES = 1024 * 1024;
 
@@ -8,6 +9,7 @@ export async function handleMcpWebRequest(
   serverFactory: () => McpServer | Promise<McpServer>,
 ): Promise<Response> {
   const server = await serverFactory();
+  await instrumentMcpAnalytics(server);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     maxRequestBodySize: MAX_MCP_HTTP_BODY_BYTES,

@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { PROD_AUTH_CALLBACK, resolveLoginRedirectUrl } from '@/lib/login-redirect';
 
 const PROD = PROD_AUTH_CALLBACK;
-const PREVIEW = 'post-enginner-git-fix-abc123-ryan-carlosos-projects.vercel.app';
+const PREVIEW = 'post-engineer-git-fix-abc123-ryan-carlosos-projects.vercel.app';
 
 describe('resolveLoginRedirectUrl', () => {
-  it('keeps an own Vercel preview relaying through the production callback', () => {
+  it('returns a hosted preview to its own callback', () => {
     const origin = `https://${PREVIEW}`;
-    const previewCallback = `${origin}/auth/callback`;
-    const relayed = `${PROD}?next=${encodeURIComponent(previewCallback)}`;
-    expect(resolveLoginRedirectUrl(PREVIEW, origin, null, null)).toBe(relayed);
-    expect(resolveLoginRedirectUrl(PREVIEW, origin, '/posts', 'https://relay.example/auth/callback')).toBe(relayed);
+    expect(resolveLoginRedirectUrl(PREVIEW, origin, null, null)).toBe(`${origin}/auth/callback`);
+    expect(resolveLoginRedirectUrl(PREVIEW, origin, '/posts', 'https://relay.example/auth/callback')).toBe(
+      `${origin}/auth/callback?next=${encodeURIComponent('/posts')}`,
+    );
   });
 
   it('sends localhost through the relay only when one is set, using the request origin', () => {

@@ -221,13 +221,10 @@ describe('app/login/page — resolveLoginRedirectUrl', () => {
     );
   });
 
-  it('vercel preview relays through production back to the preview origin', async () => {
+  it('hosted preview returns to its own callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    const origin = 'https://post-enginner-git-fix-abc123-ryan-carlosos-projects.vercel.app';
-    const previewCallback = `${origin}/auth/callback`;
-    expect(resolveLoginRedirectUrl('post-enginner-git-fix-abc123-ryan-carlosos-projects.vercel.app', origin, null)).toBe(
-      `${PROD}?next=${encodeURIComponent(previewCallback)}`,
-    );
+    const origin = 'https://post-engineer-git-fix-abc123-ryan-carlosos-projects.vercel.app';
+    expect(resolveLoginRedirectUrl(new URL(origin).hostname, origin, null)).toBe(`${origin}/auth/callback`);
   });
 
   it('third-party vercel.app host uses its own callback instead of the preview relay', async () => {
@@ -330,11 +327,11 @@ describe('app/login/page — hydration', () => {
 });
 
 describe('app/login/page — shouldShowOAuthDebug', () => {
-  it('shows debug on localhost and vercel previews, hides on production', async () => {
+  it('shows debug on localhost only', async () => {
     const { shouldShowOAuthDebug } = await import('../page');
     expect(shouldShowOAuthDebug('localhost')).toBe(true);
     expect(shouldShowOAuthDebug('127.0.0.1')).toBe(true);
-    expect(shouldShowOAuthDebug('post-enginner-git-fix-abc123-ryan-carlosos-projects.vercel.app')).toBe(true);
+    expect(shouldShowOAuthDebug('post-engineer-git-fix-abc123-ryan-carlosos-projects.vercel.app')).toBe(false);
     expect(shouldShowOAuthDebug('attacker-app.vercel.app')).toBe(false);
     expect(shouldShowOAuthDebug('post-engineer.com')).toBe(false);
   });

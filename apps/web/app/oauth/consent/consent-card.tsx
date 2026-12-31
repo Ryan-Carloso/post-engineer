@@ -1,6 +1,7 @@
 'use client';
 
 import { OAUTH_PERSONA_NOTICE } from '@/lib/oauth/oauth-persona-notice';
+import type { RedirectDestination } from '@/lib/oauth/redirect-uri';
 import { Button } from '@/components/ui/button';
 
 export function OAuthConsentCard({
@@ -8,11 +9,13 @@ export function OAuthConsentCard({
   displayName,
   email,
   scopes,
+  destination,
 }: {
   token: string;
   displayName: string;
   email: string | undefined;
   scopes: string[];
+  destination: RedirectDestination;
 }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface px-5 py-12">
@@ -24,6 +27,21 @@ export function OAuthConsentCard({
           Este aplicativo quer agir no seu Post Engineer (criar personas, publicar e agendar
           posts) com a sua conta <span className="font-medium text-ink">{email ?? 'conta desconhecida'}</span>.
         </p>
+        <div
+          data-testid="oauth-destination"
+          className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm leading-relaxed text-ink ring-1 ring-hairline"
+        >
+          <p>
+            {destination.isLocal
+              ? 'O acesso será entregue a um programa neste computador:'
+              : 'O acesso será entregue a este endereço:'}
+          </p>
+          <p className="mt-1 font-semibold break-all">{destination.host}</p>
+          <p className="mt-1 text-muted-text">
+            Aplicativo não verificado: o nome foi informado por ele mesmo. Autorize só se você
+            reconhece este endereço.
+          </p>
+        </div>
         <p
           data-testid="oauth-persona-notice"
           className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm leading-relaxed text-ink ring-1 ring-hairline"

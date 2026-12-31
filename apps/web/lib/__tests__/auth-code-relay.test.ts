@@ -5,17 +5,18 @@ const PREVIEW_HOST = 'post-enginner-git-fix-xyz-ryan-carlosos-projects.vercel.ap
 
 describe('isCodeRelayTarget', () => {
   it.each([
-    `https://${PREVIEW_HOST}/auth/callback`,
-    'https://post-enginner-k3j2h1g0f-ryan-carlosos-projects.vercel.app/auth/callback',
     'http://localhost:3434/auth/callback',
     'http://127.0.0.1:3434/auth/callback',
     'http://[::1]:3434/auth/callback',
-    `https://${PREVIEW_HOST}/auth/callback?param=1`,
+    'http://localhost:3434/auth/callback?param=1',
   ])('relays to %s', (target) => {
     expect(isCodeRelayTarget(target)).toBe(true);
   });
 
   it.each([
+    [`https://${PREVIEW_HOST}/auth/callback`, 'hosted preview'],
+    ['https://post-engineer-git-main-ryan-carlosos-projects.vercel.app/auth/callback', 'hosted branch preview'],
+    ['https://post-engineer.com/auth/callback', 'https host'],
     ['https://post-enginner-ryan-carlosos-projects.vercel.app-not-ours-post-enginner-ryan-carlosos-projects.vercel.app/auth/callback', 'issue #454 attacker host'],
     ['https://post-enginner-x.evil-ryan-carlosos-projects.vercel.app/auth/callback', 'dotted lookalike host'],
     ['https://attacker-app.vercel.app/auth/callback', 'third-party vercel.app host'],

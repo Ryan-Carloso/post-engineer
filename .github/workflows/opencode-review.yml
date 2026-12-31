@@ -104,11 +104,16 @@ jobs:
         if: steps.check.outputs.has_muse_key == 'true'
         env:
           MUSE_NO_AUTO_UPDATE: "1"
+          MUSE_LAUNCHER_SHA256: ffb95b823e2a71f49ce98f9ddcb7cd7c731b77615aae9f5f253819c69453079f
         run: |
           set -euo pipefail
+          curl -fsSL "https://api.meta.ai/muse-launcher.sh" -o "$RUNNER_TEMP/muse-launcher.sh"
+          if ! echo "${MUSE_LAUNCHER_SHA256}  $RUNNER_TEMP/muse-launcher.sh" | sha256sum -c -; then
+            echo "::warning::The Muse launcher changed (sha256 $(sha256sum "$RUNNER_TEMP/muse-launcher.sh" | cut -d' ' -f1)). It was not run and the review falls back to OpenCode. Read the new launcher, then update MUSE_LAUNCHER_SHA256."
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/muse-bin"
-          curl -fsSL "https://api.meta.ai/muse-launcher.sh" -o "$RUNNER_TEMP/muse-bin/muse"
-          chmod +x "$RUNNER_TEMP/muse-bin/muse"
+          install -m 0755 "$RUNNER_TEMP/muse-launcher.sh" "$RUNNER_TEMP/muse-bin/muse"
           MUSE_LAUNCHER_INSTALL=1 "$RUNNER_TEMP/muse-bin/muse" --version
           echo "$RUNNER_TEMP/muse-bin" >> "$GITHUB_PATH"
           echo "MUSE_NO_AUTO_UPDATE=1" >> "$GITHUB_ENV"
