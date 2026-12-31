@@ -14,6 +14,7 @@ import {
 import { currentUserPromptVersion } from '@/lib/prompt-versions';
 import {
   promptDetailBody,
+  promptLimitReached,
   promptNotFound,
   readJsonBody,
   readPromptSlug,
@@ -76,6 +77,7 @@ async function patchHandler(request: Request, context: RouteContext): Promise<Ne
     const db = createSupabaseServiceClient();
     const outcome = await updateOwnUserPrompt(db, owner.userId, slug, parsed.body);
     if (outcome.kind === 'not_found') return promptNotFound(PATCH_ROUTE);
+    if (outcome.kind === 'limit_reached') return promptLimitReached(PATCH_ROUTE, outcome.limit);
     if (outcome.kind === 'slug_taken') return slugTaken(PATCH_ROUTE);
     const version = await currentUserPromptVersion(db, outcome.row.id);
     return NextResponse.json({ success: true, prompt: promptDetailBody(outcome.row, 'own', version) });
