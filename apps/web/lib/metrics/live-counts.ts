@@ -1,9 +1,10 @@
 import type { SocialProvider } from '@/lib/providers/registry';
 import type { LiveCountView } from './metrics-query';
 import { metricsTargets, type MetricsCounters, type MetricsTarget } from './post-metrics';
-import { classifySnapshotFailure } from './snapshot-failure';
+import { classifySnapshotFailure, snapshotFailureDetails } from './snapshot-failure';
 
 export const METRICS_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
+export const MEDIA_GONE_REFRESH_DEFER_MS = 7 * 24 * 60 * 60 * 1000;
 export const LIVE_MAX_POSTS = 50;
 export const LIVE_BUDGET_MS = 45_000;
 const LIVE_CONCURRENCY = 5;
@@ -52,6 +53,7 @@ export interface LiveCountsDeps {
   fetchCounters: (userId: string, target: MetricsTarget) => Promise<MetricsCounters>;
   resolveTarget: (userId: string, target: MetricsTarget) => Promise<MetricsTarget | null>;
   save: (userId: string, target: LiveTarget, counters: MetricsCounters, fetchedAt: Date) => Promise<void>;
+  deferRefresh: (userId: string, target: LiveTarget, until: Date) => Promise<void>;
   now: () => Date;
   logger: LiveLogger;
 }
@@ -132,22 +134,48 @@ export async function runWithinBudget<T>(
 }
 
 async function refreshOne(deps: LiveCountsDeps, userId: string, target: LiveTarget): Promise<void> {
+  let resolved: MetricsTarget | null = null;
   try {
-    const resolved = await deps.resolveTarget(userId, target);
+    resolved = await deps.resolveTarget(userId, target);
     if (resolved === null) return;
     const counters = await deps.fetchCounters(userId, resolved);
     await deps.save(userId, { ...target, accountId: resolved.accountId }, counters, deps.now());
   } catch (error) {
-    if (classifySnapshotFailure(error) === 'insights_unavailable') {
+    const accountId = resolved === null ? target.accountId : resolved.accountId;
+    const externalId = resolved === null ? target.externalId : resolved.externalId;
+    const { status } = snapshotFailureDetails(error);
+    const kind = classifySnapshotFailure(error);
+    if (kind === 'insights_unavailable') {
       deps.logger.info('[metrics-live] live count skipped: insights not available for this post/account', {
         postId: target.postId,
         provider: target.provider,
+        account_id: accountId,
+        externalId,
+        status,
       });
+      return;
+    }
+    if (kind === 'media_gone') {
+      deps.logger.info('[metrics-live] live count skipped: post no longer exists on the provider', {
+        postId: target.postId,
+        provider: target.provider,
+        account_id: accountId,
+        externalId,
+        status,
+      });
+      await deps.deferRefresh(
+        userId,
+        { ...target, accountId, externalId },
+        new Date(deps.now().getTime() + MEDIA_GONE_REFRESH_DEFER_MS),
+      );
       return;
     }
     deps.logger.warn('[metrics-live] live count not read', {
       postId: target.postId,
       provider: target.provider,
+      account_id: accountId,
+      externalId,
+      status,
       error: error instanceof Error ? error.message : String(error),
     });
   }

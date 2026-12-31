@@ -28,6 +28,7 @@ import { fetchLiveCounters, fetchYouTubeCounters } from '../provider-counters';
 import { queryVideoDailySeries } from '@/lib/youtube-analytics';
 import { logger } from '@/lib/logger';
 import { METRICS_NONE } from '../metrics-query';
+import { TumblrError } from '@/lib/errors';
 
 const PERSONA = '11111111-2222-4333-8444-555555555555';
 const OTHER = '99999999-2222-4333-8444-555555555555';
@@ -150,6 +151,38 @@ describe('liveCountsFor', () => {
     expect(updates[0]?.values).toMatchObject({ views: 77, account_id: 'yt' });
     expect(updates[0]?.filters).toContainEqual(['user_id', 'user-1']);
     expect(live).toEqual([expect.objectContaining({ postId: 'own', views: 77, viewsPerDay: 77 })]);
+  });
+
+  it('defers the next refresh a week when the post is gone from the provider', async () => {
+    vi.mocked(fetchLiveCounters).mockRejectedValue(new TumblrError(
+      'api_error',
+      'Tumblr blog API endpoint was not found. Check the blog URL or reconnect the blog.',
+      404,
+    ));
+    const posts = {
+      data: [{
+        id: 'own', schedule_id: 's-own', published_at: '2026-12-01T00:00:00.000Z',
+        publish_outcomes: [{ provider: 'tumblr', accountId: 't:blog', status: 'published', postId: '837' }],
+      }],
+      error: null,
+    };
+    const { client, updates } = fakeClient(
+      { scheduled_posts: posts, schedules: SCHEDULES, post_metrics_latest: { data: [], error: null } },
+      { data: [{ post_id: 'own', provider: 'tumblr', external_id: '837' }], error: null },
+    );
+    const before = Date.now();
+    await liveCountsFor(client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null });
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.values).toMatchObject({ account_id: 't:blog' });
+    const until = Date.parse(String(updates[0]?.values.refresh_claimed_at));
+    expect(until - before).toBeGreaterThan(6.9 * 24 * 60 * 60 * 1000);
+    expect(until - before).toBeLessThan(7.1 * 24 * 60 * 60 * 1000);
+    expect(updates[0]?.filters).toContainEqual(['external_id', '837']);
+    expect(logger.info).toHaveBeenCalledWith(
+      '[metrics-live] live count skipped: post no longer exists on the provider',
+      { postId: 'own', provider: 'tumblr', account_id: 't:blog', externalId: '837', status: 404 },
+    );
+    expect(logger.warn).not.toHaveBeenCalledWith('[metrics-live] live count not read', expect.anything());
   });
 
   it('answers no live counts, and logs, when a read fails', async () => {
