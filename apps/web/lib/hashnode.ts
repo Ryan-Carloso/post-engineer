@@ -1,10 +1,16 @@
+import { lookup } from 'node:dns/promises';
+
 import { HashnodeError } from '@/lib/errors';
 import { HASHNODE_IMAGE_MAX_BYTES } from '@/lib/hashnode-limits';
 import { assertHashnodeContent, assertHashnodeTitle, buildHashnodeMarkdown } from '@/lib/hashnode-markdown';
 import { OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch';
 import { HASHNODE_CONFIRM_IMAGE_UPLOAD_MUTATION, HASHNODE_CREATE_IMAGE_UPLOAD_URL_MUTATION, HASHNODE_ME_QUERY, HASHNODE_PUBLICATIONS_QUERY, HASHNODE_PUBLICATION_MEMBERS_QUERY, HASHNODE_PUBLICATION_QUERY, HASHNODE_PUBLISH_POST_MUTATION, type HashnodePublishedPost, type HashnodeRequestOptions, type HashnodeUploadedImage, type UnknownRecord } from '@/lib/hashnode-queries';
-import { hashNodeError, isRedirectResponse, hashnodeGraphql, recordOf, requestOptionsOf, requestOverridesOf, requireHashnodePat, requireHashnodePublicationId, retryAfterSecondsOf, scrubDetail, sendRequest, stringOf, thrownRequestError } from '@/lib/hashnode-graphql';
+import { hashNodeError, isRedirectResponse, hashnodeGraphql, recordOf, requestOptionsOf, requestOverridesOf, requireHashnodePat, requireHashnodePublicationId, retryAfterSecondsOf, scrubDetail, stringOf, thrownRequestError } from '@/lib/hashnode-graphql';
 import { httpsUrlOf, normalizeHost } from '@/lib/hashnode-publications';
+import { requestPinned } from '@/lib/ssrf/pinned-request';
+import { resolvePublicHost } from '@/lib/ssrf/resolve-public-host';
+
+const HASHNODE_UPLOAD_RESPONSE_MAX_BYTES = 1024 * 1024;
 
 export { HASHNODE_CONFIRM_IMAGE_UPLOAD_MUTATION, HASHNODE_CREATE_IMAGE_UPLOAD_URL_MUTATION, HASHNODE_GRAPHQL_ENDPOINT, HASHNODE_ME_QUERY, HASHNODE_PUBLICATIONS_QUERY, HASHNODE_PUBLICATION_MEMBERS_QUERY, HASHNODE_PUBLICATION_QUERY, HASHNODE_PUBLISH_POST_MUTATION, type HashnodePublication, type HashnodePublishedPost, type HashnodeUploadedImage, type HashnodeUser } from '@/lib/hashnode-queries';
 export { hashnodePublicationMetadataOf, hashnodePublicationNameOf, listHashnodePublications, resolveHashnodePublication, validateHashnodePat } from '@/lib/hashnode-publications';
@@ -76,7 +82,36 @@ function parseImageUploadUrl(uploadUrl: string): URL {
   if (signedUrl.protocol !== 'https:') {
     throw hashNodeError('redirect_blocked', 502, { detail: 'Hashnode returned a non-https image upload URL.' });
   }
+  if (signedUrl.port !== '' || signedUrl.username !== '' || signedUrl.password !== '') {
+    throw hashNodeError('redirect_blocked', 502, { detail: 'Hashnode returned an image upload URL with a port or credentials.' });
+  }
   return signedUrl;
+}
+
+async function publicUploadAddresses(signedUrl: URL): Promise<readonly string[]> {
+  const resolved = await resolvePublicHost(signedUrl.hostname, lookup);
+  if (resolved.ok) return resolved.addresses;
+  if (resolved.reason === 'not-public') {
+    throw hashNodeError('redirect_blocked', 502, { detail: 'Hashnode returned an image upload host that is not public.' });
+  }
+  throw hashNodeError('transient', 503, { detail: 'The Hashnode image upload host could not be resolved.' });
+}
+
+function sendCoverImage(
+  signedUrl: URL,
+  addresses: readonly string[],
+  contentType: 'image/jpeg' | 'image/png',
+  bytes: Uint8Array,
+  options: HashnodeRequestOptions,
+): Promise<Response> {
+  return requestPinned(signedUrl.toString(), addresses, {
+    method: 'PUT',
+    headers: { 'Content-Type': contentType },
+    body: bytes,
+    timeoutMs: options.timeoutMs ?? OUTBOUND_UPLOAD_TIMEOUT_MS,
+    maxBytes: HASHNODE_UPLOAD_RESPONSE_MAX_BYTES,
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+  });
 }
 
 async function putCoverImage(
@@ -85,17 +120,10 @@ async function putCoverImage(
   bytes: Uint8Array,
   options: HashnodeRequestOptions,
 ): Promise<void> {
+  const addresses = await publicUploadAddresses(signedUrl);
   let putResponse: Response;
   try {
-    putResponse = await sendRequest(
-      signedUrl.toString(),
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': contentType },
-        body: new Uint8Array(bytes).buffer,
-      },
-      { ...options, operation: 'media', timeoutMs: options.timeoutMs ?? OUTBOUND_UPLOAD_TIMEOUT_MS },
-    );
+    putResponse = await sendCoverImage(signedUrl, addresses, contentType, bytes, options);
   } catch (error) {
     throw thrownRequestError(error, options);
   }
