@@ -37,7 +37,7 @@ function fakeStore(): VideoUploadStore {
     listExpired: async (now, limit, onlyId) =>
       [...h.rows.values()]
         .filter((row) => ['pending', 'ready'].includes(row.status) && Date.parse(row.expires_at) <= now.getTime())
-        .filter((row) => (onlyId === undefined ? row.expires_at !== '1970-01-01T00:00:00.000Z' : row.id === onlyId))
+        .filter((row) => onlyId === undefined || row.id === onlyId)
         .slice(0, limit),
     listLiveUploadIds: async (ids) => new Set([...h.liveUploads].filter((id) => ids.includes(id))),
   };

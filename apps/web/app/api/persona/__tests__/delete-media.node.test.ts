@@ -115,7 +115,6 @@ function holds(row: Row, column: string, condition: string): boolean {
   if (condition.startsWith('eq.')) return actual === condition.slice(3);
   if (condition.startsWith('gt.')) return actual > condition.slice(3);
   if (condition.startsWith('lte.')) return actual <= condition.slice(4);
-  if (condition.startsWith('neq.')) return actual !== condition.slice(4);
   if (condition.startsWith('in.')) return inList(condition).includes(actual);
   throw new Error(`unexpected condition ${condition}`);
 }

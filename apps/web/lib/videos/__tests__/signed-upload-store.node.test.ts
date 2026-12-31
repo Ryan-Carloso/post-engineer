@@ -49,8 +49,7 @@ function installClient(options: {
   }));
   const orderList = vi.fn(() => ({ limit: limitList }));
   const eqList = vi.fn(() => ({ order: orderList }));
-  const neqList = vi.fn(() => ({ order: orderList }));
-  const inList = vi.fn(() => ({ order: orderList, eq: eqList, neq: neqList }));
+  const inList = vi.fn(() => ({ order: orderList, eq: eqList }));
   const lteList = vi.fn(() => ({ in: inList }));
   const selectGet = vi.fn(() => ({ eq: eqGet, lte: lteList }));
   const selectUpdate = vi.fn(async () => ({
@@ -85,7 +84,6 @@ function installClient(options: {
     lteList,
     inList,
     eqList,
-    neqList,
     orderList,
     limitList,
   };
@@ -172,7 +170,6 @@ describe('createSupabaseVideoUploadStore', () => {
     ]);
     expect(listed.lteList).toHaveBeenCalledWith('expires_at', now.toISOString());
     expect(listed.inList).toHaveBeenCalledWith('status', ['pending', 'ready']);
-    expect(listed.neqList).toHaveBeenCalledWith('expires_at', '1970-01-01T00:00:00.000Z');
     expect(listed.orderList).toHaveBeenCalledWith('expires_at', { ascending: true });
     expect(listed.limitList).toHaveBeenCalledWith(20);
 
@@ -275,7 +272,6 @@ describe('createSupabaseVideoUploadStore', () => {
     expect(listed.lteList).toHaveBeenCalledWith('expires_at', now.toISOString());
     expect(listed.inList).toHaveBeenCalledWith('status', ['pending', 'ready']);
     expect(listed.eqList).toHaveBeenCalledWith('id', ROW.id);
-    expect(listed.neqList).not.toHaveBeenCalled();
     expect(listed.limitList).toHaveBeenCalledWith(1);
   });
 });

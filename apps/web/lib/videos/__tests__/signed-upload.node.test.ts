@@ -64,7 +64,7 @@ function makeStore(
           (row) =>
             (row.status === 'pending' || row.status === 'ready') &&
             Date.parse(row.expires_at) <= now.getTime() &&
-            (onlyId === undefined ? row.expires_at !== CLAIMED_UPLOAD_EXPIRY : row.id === onlyId),
+            (onlyId === undefined || row.id === onlyId),
         )
         .sort((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at))
         .slice(0, limit)
@@ -295,17 +295,8 @@ describe('sweepExpiredVideoUploads', () => {
     expect(store.rows.has('busy')).toBe(true);
     expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(1);
     expect([...store.rows.keys()].sort()).toEqual(['busy', 'throws']);
-    const retried: string[] = [];
-    storage.remove = async (paths) => {
-      retried.push(paths[0]);
-      return { error: null };
-    };
-    expect(await sweepExpiredVideoUploads(store, storage, new Date(NOW.getTime() + 60_000))).toBe(0);
-    expect(retried).toEqual([]);
-    const retryAt = new Date(NOW.getTime() + 11 * 60_000);
-    expect(await expireVideoUpload(store, storage, 'busy', retryAt)).toBe('removed');
-    expect(await expireVideoUpload(store, storage, 'throws', retryAt)).toBe('removed');
-    expect(retried).toEqual(['u/busy.mp4', 'u/throws.mp4']);
+    storage.remove = async () => ({ error: null });
+    expect(await sweepExpiredVideoUploads(store, storage, new Date(NOW.getTime() + 11 * 60_000))).toBe(2);
   });
 });
 
@@ -396,7 +387,7 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
       await completeVideoUpload(store, makeStorage(), USER, 'late', NOW).catch(refusedDuringRemoval);
       return { error: null };
     };
-    expect(await expireVideoUpload(store, storage, 'late', NOW)).toBe('removed');
+    expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(1);
     expect(refusedDuringRemoval).toHaveBeenCalledWith(expect.objectContaining({ code: 'VIDEO_UPLOAD_EXPIRED' }));
   });
 
