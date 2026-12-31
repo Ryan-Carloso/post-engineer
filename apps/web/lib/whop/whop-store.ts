@@ -252,12 +252,8 @@ export class WhopStore {
   }
 
   async ledgerForDispute(disputeId: string, businessId: string | null): Promise<DisputeLedgerEntry[]> {
-    if (businessId === null) return [];
-    const { data, error } = await this.supabase
-      .from('whop_ledger')
-      .select('kind, status, amount::text')
-      .eq('dispute_id', disputeId)
-      .eq('business_id', businessId);
+    const rows = this.supabase.from('whop_ledger').select('kind, status, amount::text').eq('dispute_id', disputeId);
+    const { data, error } = await (businessId === null ? rows.is('business_id', null) : rows.eq('business_id', businessId));
     if (error) throw error;
     return (data === null ? [] : data) as DisputeLedgerEntry[];
   }

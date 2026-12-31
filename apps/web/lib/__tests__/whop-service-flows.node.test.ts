@@ -502,7 +502,7 @@ describe('whop webhook kinds', () => {
     }
     expect(inserted.map((row) => [row.kind, row.status, row.amount])).toEqual([
       ['dispute', 'needs_response', '-9.00'],
-      ['dispute_fee', 'needs_response', '-15.00'],
+      ['dispute_fee', 'charged', '-15.00'],
       ['dispute', 'under_review', '0.00'],
       ['dispute', 'lost', '0.00'],
     ]);

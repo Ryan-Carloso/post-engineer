@@ -456,7 +456,7 @@ export class WhopService {
         payment_id: event.paymentId,
         event_type: event.eventType,
         kind: 'dispute_fee',
-        status,
+        status: 'charged',
         dispute_id: event.disputeId,
         amount: negateDecimalString(event.disputeFee),
         currency: event.currency,

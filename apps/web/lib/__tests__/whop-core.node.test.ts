@@ -7,6 +7,7 @@ import {
   extractWhopEvent,
   moneyAmount,
   refundLedgerAmount,
+  whopAccountName,
   sumDecimalStrings,
   verifyWhopWebhookSignature,
 } from '@/lib/whop/whop-core';
@@ -35,6 +36,7 @@ describe('whop classification', () => {
     expect(refundLedgerAmount('succeeded', '9.00')).toBe('-9.00');
     expect(refundLedgerAmount('pending', '9.00')).toBe('0.00');
     expect(refundLedgerAmount('failed', '9.00')).toBe('0.00');
+    expect(refundLedgerAmount('succeeded', null)).toBe('0.00');
   });
 
   it.each([
@@ -193,5 +195,13 @@ describe('whop core edges', () => {
         nowSeconds: 1_000_100_000,
       }),
     ).toBe(false);
+  });
+});
+
+describe('whopAccountName', () => {
+  it('prefers the title, then the name', () => {
+    expect(whopAccountName({ title: 'Shop', name: 'shop-1' })).toBe('Shop');
+    expect(whopAccountName({ name: 'shop-1' })).toBe('shop-1');
+    expect(whopAccountName({})).toBeNull();
   });
 });
