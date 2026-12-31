@@ -39,6 +39,7 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
         lte: (column: string, value: string) => {
           in: (column: string, values: readonly string[]) => ExpiredUploadQuery & {
             eq: (column: string, value: string) => ExpiredUploadQuery;
+            neq: (column: string, value: string) => ExpiredUploadQuery;
           };
         };
       };
@@ -105,7 +106,9 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
         .select('id, storage_path')
         .lte('expires_at', now.toISOString())
         .in('status', EXPIRABLE_STATUSES);
-      const { data, error } = await (onlyId === undefined ? expired : expired.eq('id', onlyId))
+      const { data, error } = await (
+        onlyId === undefined ? expired.neq('expires_at', CLAIMED_UPLOAD_EXPIRY) : expired.eq('id', onlyId)
+      )
         .order('expires_at', { ascending: true })
         .limit(limit);
       if (error !== null) throw new Error(`Failed to list expired video uploads: ${error.message}`);
