@@ -98,6 +98,21 @@ values
     'cipher-b'
   );
 
+insert into public.persona_default_accounts (persona_id, provider, provider_account_id)
+values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'youtube', 'yt-a'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb01', 'youtube', 'yt-b');
+
+insert into public.slot_attention_dismissals (user_id, slot_id, provider, account_id, code)
+values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03', 'youtube', 'yt-a', 'upload_limit'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb03', 'youtube', 'yt-b', 'upload_limit');
+
+insert into public.attention_mutes (user_id, provider, account_id, code)
+values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'youtube', 'yt-a', 'upload_limit'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'youtube', 'yt-b', 'upload_limit');
+
 do $$
 declare
   v_count integer;
@@ -109,7 +124,8 @@ begin
   where n.nspname = 'public'
     and c.relname in (
       'user_profiles', 'personas', 'schedules', 'scheduled_posts',
-      'social_accounts'
+      'social_accounts', 'persona_default_accounts',
+      'slot_attention_dismissals', 'attention_mutes'
     )
     and (
       (p.polcmd = '*' and p.polpermissive)
@@ -241,6 +257,38 @@ select pg_temp.expect_state(
   $$select encrypted_tokens from public.social_accounts where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04'$$,
   '42501', 'encrypted_tokens still unreadable');
 
+select pg_temp.expect_count(
+  $$select count(*) from public.persona_default_accounts$$,
+  1, 'only own persona accounts readable');
+select pg_temp.expect_count(
+  $$select count(*) from public.slot_attention_dismissals$$,
+  1, 'only own dismissals readable');
+select pg_temp.expect_count(
+  $$select count(*) from public.attention_mutes$$,
+  1, 'only own mutes readable');
+
+select pg_temp.expect_state(
+  $$insert into public.persona_default_accounts (persona_id, provider, provider_account_id) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'youtube', 'not-connected')$$,
+  '42501', 'persona account insert denied');
+select pg_temp.expect_state(
+  $$update public.persona_default_accounts set provider_account_id = 'x' where persona_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01'$$,
+  '42501', 'persona account update denied');
+select pg_temp.expect_state(
+  $$delete from public.persona_default_accounts where persona_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01'$$,
+  '42501', 'persona account delete denied');
+select pg_temp.expect_state(
+  $$insert into public.slot_attention_dismissals (user_id, slot_id, provider, code) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03', 'youtube', 'other')$$,
+  '42501', 'dismissal insert denied');
+select pg_temp.expect_state(
+  $$delete from public.slot_attention_dismissals where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  '42501', 'dismissal delete denied');
+select pg_temp.expect_state(
+  $$insert into public.attention_mutes (user_id, provider, account_id, code) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'youtube', 'yt-a', 'other')$$,
+  '42501', 'mute insert denied');
+select pg_temp.expect_state(
+  $$delete from public.attention_mutes where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  '42501', 'mute delete denied');
+
 select set_config('request.jwt.claim.session_id', 'dddddddd-dddd-dddd-dddd-dddddddddddd', true);
 select pg_temp.expect_count(
   $$select count(*) from public.personas$$,
@@ -271,6 +319,12 @@ select pg_temp.expect_state(
 reset role;
 set local role anon;
 select pg_temp.expect_state(
+  $$select persona_id from public.persona_default_accounts$$, '42501', 'anon persona account read denied');
+select pg_temp.expect_state(
+  $$select id from public.slot_attention_dismissals$$, '42501', 'anon dismissal read denied');
+select pg_temp.expect_state(
+  $$select id from public.attention_mutes$$, '42501', 'anon mute read denied');
+select pg_temp.expect_state(
   $$select * from public.user_profiles$$, '42501', 'anon profile read denied');
 select pg_temp.expect_state(
   $$select id from public.scheduled_posts$$, '42501', 'anon slot read denied');
@@ -279,6 +333,21 @@ select pg_temp.expect_state(
 
 reset role;
 set local role service_role;
+select pg_temp.expect_state(
+  $$insert into public.persona_default_accounts (persona_id, provider, provider_account_id) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'youtube', 'yt-a2')$$,
+  'ok', 'service_role can add a persona account');
+select pg_temp.expect_state(
+  $$delete from public.persona_default_accounts where persona_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01' and provider_account_id = 'yt-a2'$$,
+  'ok', 'service_role can remove a persona account');
+select pg_temp.expect_state(
+  $$insert into public.slot_attention_dismissals (user_id, slot_id, provider, account_id, code) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03', 'youtube', 'yt-a', 'upload_limit') on conflict (user_id, slot_id, provider, account_id, code) do nothing$$,
+  'ok', 'service_role can store a dismissal twice');
+select pg_temp.expect_state(
+  $$insert into public.attention_mutes (user_id, provider, account_id, code) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'youtube', 'yt-a', 'upload_limit') on conflict (user_id, provider, account_id, code) do nothing$$,
+  'ok', 'service_role can store a mute twice');
+select pg_temp.expect_state(
+  $$delete from public.attention_mutes where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  'ok', 'service_role can remove a mute');
 select pg_temp.expect_state(
   $$update public.user_profiles set access_until = '2099-06-01T00:00:00Z' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
   'ok', 'service_role can write access_until');

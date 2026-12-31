@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireWebSession } from '@/lib/request-auth';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { MUTABLE_ATTENTION_CODES } from '@/lib/attention-mutes';
@@ -45,7 +45,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
   const { provider, accountId, code, muted } = parsed.data;
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseServiceClient();
 
   if (!muted) {
     const { error } = await supabase
