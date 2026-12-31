@@ -10,6 +10,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   DESCRIPTION_MAX_LENGTH,
@@ -40,6 +41,7 @@ export function PostFields({
   disabled,
   onChange,
   onBoardChange,
+  onCreateBoard,
 }: {
   draft: ComposerDraft;
   providers: readonly SocialProvider[];
@@ -50,6 +52,7 @@ export function PostFields({
   disabled: boolean;
   onChange: (patch: Partial<ComposerDraft>) => void;
   onBoardChange: (boardId: string) => void;
+  onCreateBoard: (() => void) | null;
 }) {
   const { t } = useI18n();
   const youtube = providers.includes('youtube');
@@ -162,24 +165,16 @@ export function PostFields({
         ) : null}
 
         {pinterest ? (
-          <div>
-            <FieldLabel htmlFor="composer-board">
-              {t('composer.boardLabel')}
-            </FieldLabel>
-            <SelectField
-              id="composer-board"
-              value={draft.pinterestBoardId === '' ? null : draft.pinterestBoardId}
-              disabled={disabled || boardsLoading || boardsError}
-              placeholder={boardsLoading ? t('composer.boardLoading') : t('composer.boardSelect')}
-              onValueChange={onBoardChange}
-              options={boards.map((board) => ({ value: board.id, label: board.name }))}
-              className="mt-1.5"
-            />
-            <FieldHint>{t('composer.boardHint')}</FieldHint>
-            {boardsError ? <InlineFieldError message={t('composer.boardError')} /> : null}
-            {!boardsLoading && !boardsError && boards.length === 0 ? <InlineFieldError message={t('composer.boardNone')} /> : null}
-            {issueFor('board') !== null && <InlineFieldError message={issueFor('board') ?? ''} />}
-          </div>
+          <PinterestBoardField
+            boardId={draft.pinterestBoardId}
+            boards={boards}
+            boardsLoading={boardsLoading}
+            boardsError={boardsError}
+            issue={issueFor('board')}
+            disabled={disabled}
+            onBoardChange={onBoardChange}
+            onCreateBoard={onCreateBoard}
+          />
         ) : null}
 
         {firstComment ? (
@@ -203,5 +198,56 @@ export function PostFields({
         ) : null}
       </div>
     </Card>
+  );
+}
+
+function PinterestBoardField({
+  boardId,
+  boards,
+  boardsLoading,
+  boardsError,
+  issue,
+  disabled,
+  onBoardChange,
+  onCreateBoard,
+}: {
+  boardId: string;
+  boards: BoardOption[];
+  boardsLoading: boolean;
+  boardsError: boolean;
+  issue: string | null;
+  disabled: boolean;
+  onBoardChange: (boardId: string) => void;
+  onCreateBoard: (() => void) | null;
+}) {
+  const { t } = useI18n();
+  return (
+    <div>
+      <FieldLabel htmlFor="composer-board">
+        {t('composer.boardLabel')}
+      </FieldLabel>
+      <SelectField
+        id="composer-board"
+        value={boardId === '' ? null : boardId}
+        disabled={disabled || boardsLoading || boardsError}
+        placeholder={boardsLoading ? t('composer.boardLoading') : t('composer.boardSelect')}
+        onValueChange={onBoardChange}
+        options={boards.map((board) => ({ value: board.id, label: board.name }))}
+        className="mt-1.5"
+      />
+      <FieldHint>{t('composer.boardHint')}</FieldHint>
+      {boardsError ? <InlineFieldError message={t('composer.boardError')} /> : null}
+      {!boardsLoading && !boardsError && boards.length === 0 ? (
+        <>
+          <InlineFieldError message={t('composer.boardNone')} />
+          {onCreateBoard !== null ? (
+            <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onCreateBoard} className="mt-2">
+              {t('composer.boardCreate')}
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+      {issue !== null && <InlineFieldError message={issue} />}
+    </div>
   );
 }

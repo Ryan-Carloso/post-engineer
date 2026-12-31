@@ -45,9 +45,9 @@ site (first fenced block, at the `**Location:**` lines) and the definition
 `**Definition:** path/to/file.ext:START-END` line, quoting the body of the
 callee or contract the finding says is broken, from the attached diff or
 context). A finding published with only one quote is automatically
-demoted to `MINOR` by the grounding verifier and does not block merge —
-when you cannot produce both quotes, write the finding as `MINOR`
-yourself. Runtime claims (what a `Blob`, a copy or a runtime call does)
+demoted to `MINOR` by the grounding verifier — when you cannot produce
+both quotes, write the finding as `MINOR` yourself. Runtime claims (what
+a `Blob`, a copy or a runtime call does)
 need a quote backing them, or they are `MINOR` at most.
 
 ## Severity rubric
@@ -98,8 +98,6 @@ Rules for `**Location:**`:
 
 After the findings, write one line: `Verdict: APPROVE | REQUEST_CHANGES`.
 
-- REQUEST_CHANGES only when at least one `### CRITICAL` or `### MAJOR`
-  finding exists. Only a proven CRITICAL or MAJOR blocks merge.
-- APPROVE with zero findings, together with the line `No material findings.`
-- APPROVE is also correct when the only findings are `### MINOR`: a MINOR
-  is advisory and never blocks merge on its own.
+- REQUEST_CHANGES when any grounded finding exists — `CRITICAL`, `MAJOR`
+  or `MINOR`. Every finding must be fixed before merge.
+- APPROVE only with zero findings, together with the line `No material findings.`

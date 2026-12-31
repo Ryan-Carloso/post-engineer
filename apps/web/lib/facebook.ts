@@ -1,7 +1,27 @@
-import { withCallSignal } from '@/lib/call-signal';
 import { FacebookError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { isPermanentFacebookInsightsError, readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
+import { isPermanentFacebookInsightsError } from '@/lib/meta-error-code';
+import {
+  FACEBOOK_API_VERSION,
+  FACEBOOK_GRAPH,
+  FACEBOOK_GRAPH_ORIGIN,
+  FACEBOOK_GRAPH_VIDEO,
+  bearer,
+  callInit,
+  facebookFetch,
+  formPost,
+  graphUrl,
+  isRecord,
+  readOptionalCount,
+  readOptionalString,
+  readRecord,
+  requireAccessToken,
+  requireEnv,
+  type JsonRecord,
+} from '@/lib/facebook-graph';
+import { debugTokenSubcasePhrase, fetchDebugTokenExpiry } from '@/lib/facebook-debug-token';
+
+export { FACEBOOK_API_VERSION };
 
 export const FACEBOOK_TEXT_MAX_CHARS = 63206;
 export const FACEBOOK_VIDEO_MAX_BYTES = 4 * 1024 * 1024 * 1024;
@@ -14,91 +34,7 @@ export const FACEBOOK_SCOPES = [
   'read_insights',
 ] as const;
 
-export const FACEBOOK_API_VERSION = 'v23.0';
 const FACEBOOK_DIALOG_URL = `https://www.facebook.com/${FACEBOOK_API_VERSION}/dialog/oauth`;
-const FACEBOOK_GRAPH_ORIGIN = 'https://graph.facebook.com';
-const FACEBOOK_GRAPH = `${FACEBOOK_GRAPH_ORIGIN}/${FACEBOOK_API_VERSION}`;
-const FACEBOOK_GRAPH_VIDEO = `https://graph-video.facebook.com/${FACEBOOK_API_VERSION}`;
-const REQUEST_TIMEOUT_MS = 15_000;
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (value === undefined || value === '') {
-    throw new FacebookError(`FACEBOOK_ENV_MISSING: ${name} is not defined`, 500);
-  }
-  return value;
-}
-
-type JsonRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readRecord(body: JsonRecord, key: string): JsonRecord | null {
-  const value = body[key];
-  return isRecord(value) ? value : null;
-}
-
-function readOptionalString(body: JsonRecord, key: string): string | null {
-  const value = body[key];
-  return typeof value === 'string' && value !== '' ? value : null;
-}
-
-function readOptionalCount(body: JsonRecord, key: string): number | null {
-  const value = body[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function describeFailure(body: JsonRecord | null, status: number): string {
-  const error = body === null ? null : readRecord(body, 'error');
-  const message = error === null ? null : readOptionalString(error, 'message');
-  return message ?? `status ${status}`;
-}
-
-async function facebookFetch(code: string, url: string, init: RequestInit = {}): Promise<JsonRecord> {
-  const signal = withCallSignal(init.signal ?? undefined, REQUEST_TIMEOUT_MS);
-  const response = await fetch(url, { ...init, signal });
-  const parsed: unknown = await response.json().catch(() => null);
-  const body = isRecord(parsed) ? parsed : null;
-  if (!response.ok) {
-    throw new FacebookError(`${code}: ${describeFailure(body, response.status)}`, response.status, readMetaErrorCode(body), readMetaErrorSubcode(body));
-  }
-  if (body === null) {
-    throw new FacebookError(`${code}: invalid response body`, 502);
-  }
-  return body;
-}
-
-function bearer(accessToken: string): RequestInit {
-  return { headers: { Authorization: `Bearer ${accessToken}` } };
-}
-
-function callInit(init: RequestInit, signal: AbortSignal | undefined): RequestInit {
-  return signal === undefined ? init : { ...init, signal };
-}
-
-function formPost(params: Record<string, string>, accessToken?: string): RequestInit {
-  return {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      ...(accessToken === undefined ? {} : { Authorization: `Bearer ${accessToken}` }),
-    },
-    body: new URLSearchParams(params).toString(),
-  };
-}
-
-function graphUrl(path: string, params: Record<string, string> = {}): string {
-  const query = new URLSearchParams(params).toString();
-  return `${FACEBOOK_GRAPH}/${path}${query === '' ? '' : `?${query}`}`;
-}
-
-function requireAccessToken(code: string, body: JsonRecord): string {
-  const token = readOptionalString(body, 'access_token');
-  if (token === null) throw new FacebookError(`${code}: missing access_token`, 502);
-  return token;
-}
 
 export function buildFacebookAuthorizationUrl(state: string, redirectUriOverride?: string): string {
   const params = new URLSearchParams({
@@ -113,7 +49,7 @@ export function buildFacebookAuthorizationUrl(state: string, redirectUriOverride
 
 export interface FacebookUserToken {
   accessToken: string;
-  expiresInSeconds: number;
+  expiresInSeconds: number | null;
 }
 
 function parseExpiresIn(value: unknown): number | null {
@@ -135,19 +71,6 @@ function describeExpiresInSubcase(value: unknown): string {
   return typeof value;
 }
 
-async function fetchDebugTokenExpiresInSeconds(accessToken: string): Promise<number | null> {
-  const appAccessToken = `${requireEnv('FACEBOOK_CLIENT_ID')}|${requireEnv('FACEBOOK_CLIENT_SECRET')}`;
-  const body = await facebookFetch(
-    'FACEBOOK_TOKEN_FAILED',
-    graphUrl('debug_token', { input_token: accessToken, access_token: appAccessToken }),
-  );
-  const data = readRecord(body, 'data');
-  const expiresAt = data === null ? null : readOptionalCount(data, 'expires_at');
-  if (expiresAt === null) return null;
-  const seconds = Math.floor(expiresAt - Date.now() / 1000);
-  return seconds > 0 ? seconds : null;
-}
-
 async function readUserToken(body: JsonRecord): Promise<FacebookUserToken> {
   const accessToken = requireAccessToken('FACEBOOK_TOKEN_FAILED', body);
   const expiresIn = parseExpiresIn(body.expires_in);
@@ -160,22 +83,19 @@ async function readUserToken(body: JsonRecord): Promise<FacebookUserToken> {
     expires_in_type: typeof body.expires_in,
     expires_in_subcase: subcase,
   });
-  let debugExpiresIn: number | null = null;
-  let debugFailure: unknown = null;
-  try {
-    debugExpiresIn = await fetchDebugTokenExpiresInSeconds(accessToken);
-  } catch (caught) {
-    debugFailure = caught;
+  const debugExpiry = await fetchDebugTokenExpiry(accessToken);
+  if (debugExpiry.kind === 'expires') {
+    return { accessToken, expiresInSeconds: debugExpiry.seconds };
   }
-  if (debugExpiresIn !== null) {
-    return { accessToken, expiresInSeconds: debugExpiresIn };
+  if (debugExpiry.kind === 'never') {
+    return { accessToken, expiresInSeconds: null };
   }
   const error = new FacebookError(
-    `FACEBOOK_TOKEN_FAILED: expires_in unusable (${subcase}); debug_token returned no usable expires_at`,
+    `FACEBOOK_TOKEN_FAILED: expires_in unusable (${subcase}); ${debugTokenSubcasePhrase(debugExpiry.subcase)}`,
     502,
   );
-  if (debugFailure !== null) {
-    Object.assign(error, { cause: debugFailure });
+  if (debugExpiry.cause !== undefined) {
+    Object.assign(error, { cause: debugExpiry.cause });
   }
   throw error;
 }
@@ -214,7 +134,7 @@ export async function exchangeFacebookCodeForToken(
 export async function refreshFacebookTokenFromPayload(
   tokens: { access_token?: unknown; refresh_token?: unknown },
   providerAccountId: string,
-): Promise<{ accessToken: string; refreshToken: string; expiresInSeconds: number }> {
+): Promise<{ accessToken: string; refreshToken: string; expiresInSeconds: number | null }> {
   const storedUserToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
   if (storedUserToken === '') {
     throw new FacebookError('FACEBOOK_TOKEN_FAILED: refresh token is missing. Reconnect the Page.', 401);

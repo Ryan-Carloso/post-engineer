@@ -6,6 +6,12 @@ import type { ComposerDraft, ComposerIssue, ComposerMode } from '@/lib/post-comp
 import { MissingIssuesHint } from './submit-readiness';
 import { WhenField } from './when-field';
 
+type ComposerSubmitStatus =
+  | { kind: 'idle' }
+  | { kind: 'uploading'; percent: number }
+  | { kind: 'publishing' }
+  | { kind: 'done' };
+
 interface ComposerSidebarProps {
   draft: ComposerDraft;
   bounds: { min: string; max: string };
@@ -13,7 +19,7 @@ interface ComposerSidebarProps {
   timezones: readonly string[];
   busy: boolean;
   failure: 'upload' | 'publish' | null;
-  submitLabel: string;
+  status: ComposerSubmitStatus;
   missingIssues: ComposerIssue[];
   onModeChange: (mode: ComposerMode) => void;
   onPublishAtChange: (publishAt: string) => void;
@@ -27,13 +33,14 @@ export function ComposerSidebar({
   timezones,
   busy,
   failure,
-  submitLabel,
+  status,
   missingIssues,
   onModeChange,
   onPublishAtChange,
   onTimezoneChange,
 }: ComposerSidebarProps) {
   const { t } = useI18n();
+  const submitLabel = submitLabelFor(t, status, draft.mode);
   return (
     <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
       <WhenField
@@ -78,4 +85,14 @@ export function ComposerSidebar({
       </div>
     </aside>
   );
+}
+
+function submitLabelFor(
+  t: ReturnType<typeof useI18n>['t'],
+  status: ComposerSubmitStatus,
+  mode: ComposerMode,
+): string {
+  if (status.kind === 'uploading') return t('composer.uploading', { percent: status.percent });
+  if (status.kind === 'publishing') return t('composer.publishing');
+  return mode === 'asap' ? t('composer.submitAsap') : t('composer.submitScheduled');
 }
