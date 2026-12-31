@@ -176,8 +176,9 @@ describe('whop connect flow', () => {
       .completeConnect('owner-1', 'code-1', 'state-1')
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'token_exchange', businessId: 'biz_1' });
-    expect((error as Error).message).toContain('company mismatch');
-    expect((error as Error).message).not.toContain('fake-access-token-value');
+    expect((error as Error).message).not.toContain('company mismatch');
+    expect(((error as Error).cause as Error).message).toContain('company mismatch');
+    expect(((error as Error).cause as Error).message).not.toContain('fake-access-token-value');
   });
 
   it('completeConnect failure at the account fetch is named account_fetch, not token_exchange (#1305)', async () => {
@@ -195,7 +196,8 @@ describe('whop connect flow', () => {
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'account_fetch', businessId: 'biz_1' });
     expect((error as Error).message).toContain('GET /accounts/me');
-    expect((error as Error).message).toContain('insufficient_scope');
+    expect((error as Error).message).not.toContain('insufficient_scope');
+    expect(((error as Error).cause as Error).message).toContain('insufficient_scope');
   });
 
   it('refresh failure keeps the sanitized upstream detail on the WhopServiceError cause', async () => {
@@ -217,8 +219,9 @@ describe('whop connect flow', () => {
     expect(error).toMatchObject({ code: 'WHOP_NEEDS_RECONNECT', status: 409 });
     const cause = (error as { cause?: unknown }).cause;
     expect(cause).toMatchObject({ name: 'WhopApiError', step: 'token_refresh', status: 401 });
-    expect((cause as Error).message).toContain('refresh token dead upstream');
-    expect((cause as Error).message).not.toContain('fake-refresh-token-value');
+    expect((cause as Error).message).not.toContain('refresh token dead upstream');
+    expect(((cause as Error).cause as Error).message).toContain('refresh token dead upstream');
+    expect(((cause as Error).cause as Error).message).not.toContain('fake-refresh-token-value');
   });
 });
 
