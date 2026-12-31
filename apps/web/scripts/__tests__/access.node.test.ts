@@ -13,15 +13,18 @@ interface FakeErrors {
   rpc?: string;
 }
 
-function fakeSupabase(rows: { id: string }[] | null = [{ id: 'user-9' }], errors: FakeErrors = {}) {
-  const calls: { table?: string; rpc?: string; args?: unknown; upsert?: unknown }[] = [];
+function fakeSupabase(
+  rows: { id: string; access_until?: string | null }[] | null = [{ id: 'user-9', access_until: '2027-01-01T00:00:00+00:00' }],
+  errors: FakeErrors = {},
+) {
+  const calls: { table?: string; rpc?: string; args?: unknown; upsert?: unknown; select?: string }[] = [];
   return {
     calls,
     from(table: string) {
       return {
         upsert: (values: unknown, options: unknown) => ({
-          select: async () => {
-            calls.push({ table, upsert: values, args: options });
+          select: async (columns: string) => {
+            calls.push({ table, upsert: values, args: options, select: columns });
             return { data: rows, error: errors.upsert === undefined ? null : { message: errors.upsert } };
           },
         }),
@@ -87,16 +90,62 @@ describe('access CLI', () => {
   it('grants access by writing access_until for the matched email', async () => {
     const supabase = fakeSupabase();
     const admin = adminFor([{ id: 'user-9', email: 'A@B.c' }]);
+    const log = vi.fn();
     const granted = await run(['grant', '--email', 'a@b.c', '--until', '2027-01-01T00:00:00Z'], {
       supabase: { ...supabase, auth: { admin } },
-      log: () => {},
+      log,
     });
     expect(granted).toEqual({ updated: 1 });
     expect(supabase.calls[0]).toEqual({
       table: 'user_profiles',
       upsert: { id: 'user-9', access_until: '2027-01-01T00:00:00.000Z' },
       args: { onConflict: 'id' },
+      select: 'id, access_until',
     });
+    expect(log).toHaveBeenCalledWith('granted a@b.c access until 2027-01-01T00:00:00.000Z');
+  });
+
+  it('refuses a grant whose --until is today or in the past without writing', async () => {
+    const now = () => new Date('2026-12-31T12:00:00Z');
+    for (const until of ['2026-12-31T12:00:00Z', '2026-12-30T12:00:00Z']) {
+      const supabase = fakeSupabase();
+      const admin = adminFor([{ id: 'user-9', email: 'a@b.c' }]);
+      await expect(
+        run(['grant', '--email', 'a@b.c', '--until', until], {
+          supabase: { ...supabase, auth: { admin } },
+          log: () => {},
+          now,
+        }),
+      ).rejects.toThrow(/must be a valid future date; use revoke/);
+      expect(supabase.calls).toEqual([]);
+      expect(admin.listUsers).not.toHaveBeenCalled();
+    }
+  });
+
+  it('refuses a grant whose --until is not a date without lookup or write', async () => {
+    const supabase = fakeSupabase();
+    const admin = adminFor([{ id: 'user-9', email: 'a@b.c' }]);
+    await expect(
+      run(['grant', '--email', 'a@b.c', '--until', 'not-a-date'], {
+        supabase: { ...supabase, auth: { admin } },
+        log: () => {},
+      }),
+    ).rejects.toThrow(/ISO date|valid future date/);
+    expect(supabase.calls).toEqual([]);
+    expect(admin.listUsers).not.toHaveBeenCalled();
+  });
+
+  it('fails loudly when the stored access_until differs from the requested date', async () => {
+    const supabase = fakeSupabase([{ id: 'user-9', access_until: '2099-01-01T00:00:00+00:00' }]);
+    const admin = adminFor([{ id: 'user-9', email: 'a@b.c' }]);
+    const log = vi.fn();
+    await expect(
+      run(['grant', '--email', 'a@b.c', '--until', '2027-01-01T00:00:00Z'], {
+        supabase: { ...supabase, auth: { admin } },
+        log,
+      }),
+    ).rejects.toThrow(/stored access_until 2099-01-01T00:00:00\+00:00 does not match requested 2027-01-01T00:00:00\.000Z/);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('pages through the auth users until it finds the email', async () => {

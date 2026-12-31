@@ -26,7 +26,7 @@ function builder(result: { data: unknown; error: unknown } | Array<{ data: unkno
   const calls: Calls = {};
   const queue = Array.isArray(result) ? [...result] : [result, { data: [], error: null }];
   const chain: Record<string, unknown> = {};
-  for (const method of ['select', 'in', 'or', 'lt', 'gt', 'is', 'range', 'order', 'limit', 'update', 'eq']) {
+  for (const method of ['select', 'in', 'or', 'lt', 'gt', 'is', 'range', 'order', 'limit', 'update', 'eq', 'not']) {
     chain[method] = (...args: unknown[]) => {
       (calls[method] ??= []).push(args);
       return chain;
@@ -90,6 +90,24 @@ describe('createTokenRefreshStore.listExpiring', () => {
     ]);
   });
 
+  it('leaves accounts that need a reconnect and skipped users out of the batch', async () => {
+    const { chain, calls } = builder({ data: [], error: null });
+    const { supabase } = client(chain);
+
+    await createTokenRefreshStore(supabase).listExpiring(['instagram'], null, before, 51, undefined, ['u1', 'u2']);
+
+    expect(calls.eq).toEqual([['needs_reconnect', false], ['needs_reconnect', false]]);
+    expect(calls.not).toEqual([['user_id', 'in', '(u1,u2)'], ['user_id', 'in', '(u1,u2)']]);
+  });
+
+  it('still reads one asked account that needs a reconnect', async () => {
+    const { chain, calls } = builder({ data: [row], error: null });
+    const { supabase } = client(chain);
+
+    await createTokenRefreshStore(supabase).listExpiring(['instagram'], null, before, 1, 'row-1');
+
+    expect(calls.eq).toEqual([['id', 'row-1'], ['id', 'row-1']]);
+  });
 
   it('pages past armed never-expires rows so they never consume the batch limit', async () => {
     const armed = (id: string) => ({
