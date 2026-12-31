@@ -720,6 +720,29 @@ describe('cancelNativeAccount and posts that are already live', () => {
   });
 });
 
+describe('posts that went live before the slot caught up', () => {
+  const target = { provider: 'youtube' as const, accountId: 'acct-yt' };
+  const actions = [
+    ['cancel', (slot: NativeSyncSlot, deps: NativeSyncDeps) => cancelNativeForSlot({ slot }, deps)],
+    ['media change', (slot: NativeSyncSlot, deps: NativeSyncDeps) => clearNativeForReupload({ slot }, deps)],
+    ['resync', (slot: NativeSyncSlot, deps: NativeSyncDeps) => resyncNativeAccount({ slot, ...target }, deps)],
+  ] as const;
+
+  it.each(actions)('keeps a post the network already published on %s', async (_name, act) => {
+    const { deps, recording } = harness({ read: { ok: true, value: { status: 'published', url: null } } });
+    const result = await act(slotOf(), deps);
+    expect(result).toMatchObject({ ok: false, refusal: { status: 409, code: 'NATIVE_OPEN_ON_NETWORK' } });
+    expect(recording.removes).toEqual([]);
+  });
+
+  it.each(['confirmed', 'cancelled', 'unknown'] as const)('refuses to resync an item recorded as %s', async (status) => {
+    const { deps, recording } = harness();
+    const slot = slotOf({ outcomes: [outcomeOf('youtube', 'acct-yt', { status })] });
+    expect(await resyncNativeAccount({ slot, ...target }, deps)).toMatchObject({ ok: false, refusal: { status: 409 } });
+    expect(recording.removes).toEqual([]);
+  });
+});
+
 describe('the native sync store seam', () => {
   it('never saves when there was nothing to do', async () => {
     const saveOutcomes = vi.fn();
