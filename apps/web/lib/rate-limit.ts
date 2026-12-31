@@ -17,6 +17,7 @@ export const RATE_LIMITS = {
   instagramPost: { name: 'instagram-post', limit: 10, windowMs: 60_000 },
   pinterestUpload: { name: 'pinterest-upload', limit: 10, windowMs: 60_000 },
   pinterestBoards: { name: 'pinterest-boards', limit: 60, windowMs: 60_000 },
+  pinterestBoardCreate: { name: 'pinterest-board-create', limit: 10, windowMs: 60_000 },
   oauthToken: { name: 'oauth-token', limit: 30, windowMs: 60_000 },
   passwordReset: { name: 'password-reset', limit: 5, windowMs: 60_000 },
   oauthRegister: { name: 'oauth-register', limit: 10, windowMs: 60_000 },

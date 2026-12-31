@@ -39,6 +39,7 @@ function renderFields(overrides: {
 } = {}) {
   const onChange = vi.fn();
   const onBoardChange = vi.fn();
+  const onCreateBoard = vi.fn();
   const issues = overrides.issues ?? {};
   const props: Parameters<typeof PostFields>[0] = {
     draft: { ...createDraft('UTC'), title: 'Hello', description: 'World', ...overrides.draft },
@@ -50,13 +51,14 @@ function renderFields(overrides: {
     disabled: overrides.disabled ?? false,
     onChange,
     onBoardChange,
+    onCreateBoard,
   };
   const utils = render(
     <I18nProvider>
       <PostFields {...props} />
     </I18nProvider>,
   );
-  return { ...utils, onChange, onBoardChange, props };
+  return { ...utils, onChange, onBoardChange, onCreateBoard, props };
 }
 
 describe('PostFields', () => {
@@ -190,8 +192,10 @@ describe('PostFields', () => {
     renderFields({ providers: ['pinterest'], boardsLoading: true });
     expect(screen.queryByText('composer.boardNone')).toBeNull();
     cleanup();
-    renderFields({ providers: ['pinterest'] });
+    const { onCreateBoard } = renderFields({ providers: ['pinterest'] });
     expect(screen.getByText('composer.boardNone')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'composer.boardCreate' }));
+    expect(onCreateBoard).toHaveBeenCalledTimes(1);
   });
 
   it('hides the board select for non-pinterest providers', () => {

@@ -408,6 +408,45 @@ describe('Accounts — UI', () => {
     cy.contains('1 conta com problema').should('be.visible');
     cy.get('[data-testid=instagram-disconnect-button]').should('be.visible');
   });
+  it('cria a pasta do Pinterest sem sair do app quando a conta não tem nenhuma', () => {
+    cy.intercept('GET', '/api/account', {
+      statusCode: 200,
+      body: {
+        authenticated: true,
+        accounts: [
+          {
+            provider: 'pinterest',
+            recordId: 'acc-pin-1',
+            providerAccountId: 'pin-1',
+            accountName: 'projeto_europa',
+            connectedAt: 1_700_000_000_000,
+            lastUsed: 1_700_000_000_000,
+            status: 'ok',
+          },
+        ],
+        message: 'ok',
+      },
+    }).as('getAccounts');
+    cy.intercept('GET', '/api/pinterest/boards*', {
+      statusCode: 200,
+      body: { success: true, boards: [] },
+    }).as('getBoards');
+    cy.intercept('POST', '/api/pinterest/boards', {
+      statusCode: 201,
+      body: { success: true, board: { id: 'b9', name: 'projeto_europa' } },
+    }).as('createBoard');
+
+    cy.visit('/accounts');
+    cy.wait('@getAccounts');
+    cy.contains('button', 'Escolher pasta').scrollIntoView().click();
+    cy.wait('@getBoards');
+    cy.get('[data-testid="pinterest-no-boards"]').should('be.visible');
+    cy.get('[data-testid="pinterest-board-name"]').should('have.value', 'projeto_europa');
+    cy.screenshotForUiCoverage('pinterest-create-board-dialog');
+    cy.contains('button', 'Criar pasta').click();
+    cy.wait('@createBoard').its('request.body').should('deep.equal', { accountId: 'pin-1', name: 'projeto_europa' });
+    cy.get('[role="dialog"]').should('not.exist');
+  });
 });
 
 export {};
