@@ -302,7 +302,13 @@ builds these paths, and the tests pin the shape per writer.
   committed `lib/schema-expectations.gen.ts` is stale.
 - Update the table above. It is the single migration list.
 
-## Pipeline secrets (repo settings → Secrets and variables → Actions)
+## Pipeline secrets (repo settings → Environments → Production)
+
+The deploy workflow's `migrate` job runs in the `Production` environment,
+whose deployment branch policy accepts only `main`. The secrets below are
+environment secrets of that environment, never repository secrets: a
+workflow on any other branch cannot read them, and the repository copies
+are deleted.
 
 | Secret                   | Used for                                              |
 | ------------------------ | ----------------------------------------------------- |
