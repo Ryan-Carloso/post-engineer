@@ -4,7 +4,7 @@ import { metricsTargets, type MetricsCounters, type MetricsTarget } from './post
 import { classifySnapshotFailure, snapshotFailureDetails } from './snapshot-failure';
 
 export const METRICS_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
-export const MEDIA_GONE_REFRESH_DEFER_MS = 7 * 24 * 60 * 60 * 1000;
+const MEDIA_GONE_REFRESH_DEFER_MS = 7 * 24 * 60 * 60 * 1000;
 export const LIVE_MAX_POSTS = 50;
 export const LIVE_BUDGET_MS = 45_000;
 const LIVE_CONCURRENCY = 5;
