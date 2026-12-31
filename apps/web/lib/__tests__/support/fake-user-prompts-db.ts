@@ -15,6 +15,10 @@ interface Outcome {
 
 type Operation = 'select' | 'insert' | 'update' | 'delete';
 
+const TOTAL_PROMPT_LIMIT = 200;
+const PUBLIC_PROMPT_LIMIT = 50;
+const LIMIT_REACHED = 'UPL01';
+
 interface FakePromptVersion {
   id: string;
   prompt_id: string | null;
@@ -95,6 +99,13 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
     const row = insertRow(entry);
     rows.push(row);
     recordVersion(row);
+  }
+
+  function violatesLimit(candidate: UserPromptRow, ignoreId: string | null, isInsert: boolean): boolean {
+    if (candidate.verified) return false;
+    const own = rows.filter((other) => other.owner_id === candidate.owner_id && other.id !== ignoreId);
+    if (isInsert && own.length >= TOTAL_PROMPT_LIMIT) return true;
+    return candidate.visibility === 'public' && own.filter((other) => other.visibility === 'public').length >= PUBLIC_PROMPT_LIMIT;
   }
 
   function violatesUnique(candidate: UserPromptRow, ignoreId: string | null): boolean {
@@ -189,6 +200,43 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
       return this;
     }
 
+    private runInsert(): Outcome | UserPromptRow[] {
+      const created = insertRow(this.values);
+      if (violatesLimit(created, null, true)) {
+        return { data: null, error: { code: LIMIT_REACHED, message: 'user prompt limit reached' } };
+      }
+      if (violatesUnique(created, null)) {
+        return { data: null, error: { code: '23505', message: 'duplicate key value' } };
+      }
+      rows.push(created);
+      recordVersion(created);
+      return [created];
+    }
+
+    private runUpdate(matches: UserPromptRow[]): Outcome | UserPromptRow[] {
+      const updated: UserPromptRow[] = [];
+      for (const row of matches) {
+        const next = applyUpdate(row, this.values);
+        if ('visibility' in this.values && violatesLimit(next, row.id, false)) {
+          return { data: null, error: { code: LIMIT_REACHED, message: 'user prompt limit reached' } };
+        }
+        if (violatesUnique(next, row.id)) {
+          return { data: null, error: { code: '23505', message: 'duplicate key value' } };
+        }
+        rows[rows.indexOf(row)] = next;
+        recordVersion(next);
+        updated.push(next);
+      }
+      return updated;
+    }
+
+    private runDelete(matches: UserPromptRow[]): void {
+      for (const row of matches) {
+        rows.splice(rows.indexOf(row), 1);
+        for (const entry of versions) if (entry.prompt_id === row.id) entry.prompt_id = null;
+      }
+    }
+
     private run(): Outcome {
       queries.push(this.label.join(' '));
       if (this.operation === 'update' && pendingUpdateHook !== null) {
@@ -204,30 +252,15 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
       const matches = rows.filter((row) => this.filters.every((filter) => filter(row)));
       let affected: UserPromptRow[] = matches;
       if (this.operation === 'insert') {
-        const created = insertRow(this.values);
-        if (violatesUnique(created, null)) {
-          return { data: null, error: { code: '23505', message: 'duplicate key value' } };
-        }
-        rows.push(created);
-        recordVersion(created);
-        affected = [created];
+        const inserted = this.runInsert();
+        if (!Array.isArray(inserted)) return inserted;
+        affected = inserted;
       } else if (this.operation === 'update') {
-        const updated: UserPromptRow[] = [];
-        for (const row of matches) {
-          const next = applyUpdate(row, this.values);
-          if (violatesUnique(next, row.id)) {
-            return { data: null, error: { code: '23505', message: 'duplicate key value' } };
-          }
-          rows[rows.indexOf(row)] = next;
-          recordVersion(next);
-          updated.push(next);
-        }
+        const updated = this.runUpdate(matches);
+        if (!Array.isArray(updated)) return updated;
         affected = updated;
       } else if (this.operation === 'delete') {
-        for (const row of matches) {
-          rows.splice(rows.indexOf(row), 1);
-          for (const entry of versions) if (entry.prompt_id === row.id) entry.prompt_id = null;
-        }
+        this.runDelete(matches);
       }
       if (this.operation !== 'select' && !this.returning) return { data: null, error: null };
       const ordered = [...affected].sort((left, right) => {

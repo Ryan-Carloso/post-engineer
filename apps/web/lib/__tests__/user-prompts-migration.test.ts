@@ -42,6 +42,39 @@ describe('supabase/migrations/076_user-prompts.sql', () => {
   });
 });
 
+describe('supabase/migrations/182_user-prompts-limits.sql', () => {
+  const limitsSql = read('supabase', 'migrations', '182_user-prompts-limits.sql');
+
+  it('caps each owner at 200 prompts in total and 50 of them public, under an advisory lock per owner', () => {
+    expect(limitsSql).toContain("pg_advisory_xact_lock(hashtextextended('user_prompts:' || new.owner_id::text, 0))");
+    expect(limitsSql).toMatch(/count\(\*\)[\s\S]*owner_id = new\.owner_id/);
+    expect(limitsSql).toContain('>= 200');
+    expect(limitsSql).toContain('>= 50');
+  });
+
+  it('raises its own errcode when a cap is passed, so the web layer can answer 409 instead of 500', () => {
+    expect(limitsSql).toContain("errcode = 'UPL01'");
+  });
+
+  it('guards inserts and visibility flips, counting a flip without the row itself', () => {
+    expect(limitsSql).toContain('before insert on public.user_prompts');
+    expect(limitsSql).toContain('before update of visibility on public.user_prompts');
+    expect(limitsSql).toContain('id <> new.id');
+  });
+
+  it('exempts verified prompts from the caps', () => {
+    expect(limitsSql).toContain('if new.verified then');
+  });
+
+  it('is idempotent and listed in the migration README and the behaviour check', () => {
+    expect(limitsSql).toContain('drop trigger if exists user_prompts_enforce_limits_insert');
+    expect(limitsSql).toContain('drop trigger if exists user_prompts_enforce_limits_update');
+    expect(read('supabase', 'README.md')).toContain('`migrations/182_user-prompts-limits.sql`');
+    expect(read('scripts', 'db', 'check-user-prompts.sql')).toContain('a user cannot create prompts beyond the total limit (182)');
+    expect(read('scripts', 'db', 'check-user-prompts.sql')).toContain('a user cannot publish prompts beyond the public limit (182)');
+  });
+});
+
 describe('supabase/migrations/109_user-prompts-drop-description.sql', () => {
   const dropSql = read('supabase', 'migrations', '109_user-prompts-drop-description.sql');
 

@@ -152,6 +152,13 @@ export function promptNotFound(route: string): NextResponse {
   });
 }
 
+export function promptLimitReached(route: string): NextResponse {
+  return apiErrorResponse(409, errorMessage(ERROR_CODES.PROMPT_LIMIT_REACHED), {
+    route,
+    code: ERROR_CODES.PROMPT_LIMIT_REACHED,
+  });
+}
+
 export function slugTaken(route: string): NextResponse {
   return apiErrorResponse(409, errorMessage(ERROR_CODES.PROMPT_SLUG_TAKEN), {
     route,

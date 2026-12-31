@@ -117,6 +117,42 @@ select pg_temp.expect_state(
     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'script-kind', 'T', 'B', 'script')$$,
   'ok', 'the script kind is accepted (141)');
 
+insert into public.user_prompts (owner_id, slug, title, body)
+select 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'cap-' || g, 'Cap', 'Body'
+from generate_series(1, 200) as g;
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body)
+    values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'cap-extra', 'T', 'B')$$,
+  'UPL01', 'a user cannot create prompts beyond the total limit (182)');
+
+insert into public.user_prompts (owner_id, slug, title, body, visibility)
+select 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'pub-' || g, 'Pub', 'Body', 'public'
+from generate_series(1, 50) as g;
+insert into public.user_prompts (owner_id, slug, title, body)
+values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'pub-extra', 'Extra', 'Body');
+select pg_temp.expect_state(
+  $$update public.user_prompts set visibility = 'public'
+    where owner_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee' and slug = 'pub-extra'$$,
+  'UPL01', 'a user cannot publish prompts beyond the public limit (182)');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, visibility)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'pub-new', 'T', 'B', 'public')$$,
+  'UPL01', 'a user cannot create a public prompt beyond the public limit (182)');
+update public.user_prompts set visibility = 'private'
+  where owner_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee' and slug = 'pub-1';
+select pg_temp.expect_state(
+  $$update public.user_prompts set visibility = 'public'
+    where owner_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee' and slug = 'pub-extra'$$,
+  'ok', 'a prompt can go public again once a public slot frees up (182)');
+
+insert into public.user_prompts (owner_id, slug, title, body, visibility, verified)
+select 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'official-' || g, 'Official', 'Body', 'public', true
+from generate_series(1, 51) as g;
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, visibility, verified)
+    values ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'official-new', 'T', 'B', 'public', true)$$,
+  'ok', 'verified prompts are exempt from the limits (182)');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
 select pg_temp.expect_state(

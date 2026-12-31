@@ -52,6 +52,7 @@ export const userPromptsStrings = {
     badgePublic: 'Público',
     errorGeneric: 'Algo deu errado. Tente de novo.',
     errorSlugTaken: 'Outro prompt público já usa este endereço.',
+    errorLimitReached: 'Você atingiu o número máximo de prompts da sua conta. Exclua um prompt antes de criar ou publicar outro.',
     errorValidation: 'Confira os campos: cada campo tem um limite de tamanho e o título precisa ter ao menos uma letra ou número.',
     errorRateLimited: 'Muitas requisições. Espere um instante e tente de novo.',
     errorForbidden: 'Sua conta não pode fazer isso.',

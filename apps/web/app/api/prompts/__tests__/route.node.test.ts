@@ -480,6 +480,21 @@ describe('POST /api/prompts', () => {
     expect(db.rows).toHaveLength(100);
   });
 
+  it('returns 409 PROMPT_LIMIT_REACHED instead of trying every slug when the owner is at the total limit', async () => {
+    const seed = Array.from({ length: 200 }, (_unused, index) => ({
+      owner_id: ALICE,
+      slug: `prompt-${index + 1}`,
+      title: 'Old',
+      body: 'a',
+    }));
+    const db = seedDb(seed);
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'PROMPT_LIMIT_REACHED' });
+    expect(db.rows).toHaveLength(200);
+  });
+
   it('numbers a public slug when another user took it publicly, but lets a private one reuse it', async () => {
     seedDb([publicRow(BOB, 'title')]);
     authenticatedAs(ALICE);
@@ -713,6 +728,19 @@ describe('PATCH /api/prompts/[slug]', () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: 'PROMPT_SLUG_TAKEN' });
     expect(db.rows[1].visibility).toBe('private');
+  });
+
+  it('returns 409 PROMPT_LIMIT_REACHED when making a prompt public at the public limit', async () => {
+    const seed = [
+      ...Array.from({ length: 50 }, (_unused, index) => publicRow(ALICE, `pub-${index + 1}`)),
+      { owner_id: ALICE, slug: 'mine', title: 'Mine', body: 'a' },
+    ];
+    const db = seedDb(seed);
+    authenticatedAs(ALICE);
+    const response = await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { visibility: 'public' } }), slugContext('mine'));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'PROMPT_LIMIT_REACHED' });
+    expect(db.rows.find((row) => row.slug === 'mine')?.visibility).toBe('private');
   });
 
   it('returns 400 for an empty patch and for a field the caller may not set', async () => {

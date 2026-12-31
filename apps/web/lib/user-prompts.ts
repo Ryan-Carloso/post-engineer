@@ -21,6 +21,8 @@ const SUMMARY_COLUMNS = 'id, owner_id, slug, title, visibility, kind, verified, 
 
 const UNIQUE_VIOLATION = '23505';
 
+const LIMIT_REACHED = 'UPL01';
+
 export class UserPromptStoreError extends Error {
   readonly cause: unknown;
 
@@ -49,7 +51,8 @@ export interface UserPromptPatch {
 export type WriteOutcome =
   | { kind: 'saved'; row: UserPromptRow }
   | { kind: 'not_found' }
-  | { kind: 'slug_taken' };
+  | { kind: 'slug_taken' }
+  | { kind: 'limit_reached' };
 
 function fail(operation: string, error: unknown): never {
   throw new UserPromptStoreError(operation, error);
@@ -57,6 +60,10 @@ function fail(operation: string, error: unknown): never {
 
 function isUniqueViolation(error: { code?: string }): boolean {
   return error.code === UNIQUE_VIOLATION;
+}
+
+function isLimitReached(error: { code?: string }): boolean {
+  return error.code === LIMIT_REACHED;
 }
 
 export async function createUserPrompt(db: Db, ownerId: string, input: NewUserPrompt): Promise<WriteOutcome> {
@@ -70,6 +77,7 @@ export async function createUserPrompt(db: Db, ownerId: string, input: NewUserPr
   };
   const { data, error } = await db.from('user_prompts').insert(values).select(COLUMNS).single();
   if (error !== null) {
+    if (isLimitReached(error)) return { kind: 'limit_reached' };
     if (isUniqueViolation(error)) return { kind: 'slug_taken' };
     return fail('insert', error);
   }
@@ -122,6 +130,7 @@ export async function listPublicUserPrompts(db: Db, terms: string[] = [], kind?:
   const base = db.from('user_prompts').select(SUMMARY_COLUMNS).eq('visibility', 'public');
   const filtered = kind === undefined ? base : base.eq('kind', kind);
   const { data, error } = await withSearchTerms(filtered, terms)
+    .order('verified', { ascending: false })
     .order('created_at', { ascending: false })
     .order('slug', { ascending: true })
     .limit(USER_PROMPT_LIST_LIMIT);
@@ -159,6 +168,7 @@ export async function updateOwnUserPrompt(
     .select(COLUMNS)
     .maybeSingle();
   if (error !== null) {
+    if (isLimitReached(error)) return { kind: 'limit_reached' };
     if (isUniqueViolation(error)) return { kind: 'slug_taken' };
     return fail('update own', error);
   }
