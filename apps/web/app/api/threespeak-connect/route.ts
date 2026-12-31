@@ -7,7 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, readConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields } from '@/lib/connect-fields';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
 
@@ -55,7 +55,7 @@ async function readCredentials(request: Request): Promise<
   | { ok: true; username: string; postingKey: string }
   | { ok: false; error: string; field: string }
 > {
-  const read = await readConnectFields(request, ['username', 'postingKey']);
+  const read = await parseConnectFields(request, ['username', 'postingKey']);
   if (!read.ok) return read;
   const { username, postingKey } = read.fields;
   if (!isFilled(username)) return { ok: false, error: 'Hive username is required.', field: 'username' };

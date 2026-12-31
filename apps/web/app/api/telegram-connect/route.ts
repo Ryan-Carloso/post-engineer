@@ -15,7 +15,7 @@ import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage, type ErrorCode } from '@/lib/error-codes';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, readConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields } from '@/lib/connect-fields';
 
 type ExpectedKind = 'channel' | 'group';
 
@@ -23,7 +23,7 @@ async function readCredentials(request: Request): Promise<
   | { ok: true; botToken: string; chatId: string; expected: ExpectedKind }
   | { ok: false; error: string; field: string }
 > {
-  const read = await readConnectFields(request, ['botToken', 'chatId', 'chatType']);
+  const read = await parseConnectFields(request, ['botToken', 'chatId', 'chatType']);
   if (!read.ok) return read;
   const { botToken, chatId, chatType } = read.fields;
   if (!isFilled(botToken)) return { ok: false, error: 'Telegram bot token is required.', field: 'botToken' };

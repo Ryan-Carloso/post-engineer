@@ -50,11 +50,13 @@ describe('tool annotations over HTTP tools/list', () => {
   it('carries readOnly/destructive/openWorld hints for every tool', async () => {
     const handle: HttpTransportHandle = await serveHttpTransport(
       () => createPostEngineerMcpServer({} as unknown as PostEngineerClient, 'http'),
-      { host: '127.0.0.1', port: 0, allowRemote: false },
+      { host: '127.0.0.1', port: 0, allowRemote: false, localToken: 'test-local-token' },
     );
     try {
       const client = new Client({ name: 'annotations-test', version: '1.0.0' });
-      await client.connect(new StreamableHTTPClientTransport(new URL(handle.url)));
+      await client.connect(new StreamableHTTPClientTransport(new URL(handle.url), {
+        requestInit: { headers: { authorization: 'Bearer test-local-token' } },
+      }));
       try {
         const { tools } = await client.listTools();
         const byName = new Map(tools.map((t) => [t.name, t.annotations]));

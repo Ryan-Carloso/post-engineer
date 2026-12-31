@@ -4,7 +4,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { readConnectFields } from '@/lib/connect-fields';
+import { parseConnectFields } from '@/lib/connect-fields';
 import { HashnodeConnectBodySchema } from '@/lib/contracts/accounts';
 import { reportProfileFetchFailed, reportProfileFetched } from '@/lib/account-profile-telemetry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -69,7 +69,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return authError ?? routeErrorResponse(401, 'Authentication required.', ROUTE);
   }
 
-  const read = await readConnectFields(request, ['pat', 'publication', 'publicationId', 'publicationHost']);
+  const read = await parseConnectFields(request, ['pat', 'publication', 'publicationId', 'publicationHost']);
   if (!read.ok) {
     return routeErrorResponse(400, read.error, ROUTE, { field: read.field });
   }
