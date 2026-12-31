@@ -237,8 +237,8 @@ async function discardObject(storage: VideoUploadStorage, path: string): Promise
   }
 }
 
-async function holdLiveUpload(store: VideoUploadStore, id: string, now: Date): Promise<void> {
-  await store.updateUpload(id, 'ready', { expires_at: uploadHoldUntil(now) });
+async function holdLiveUpload(store: VideoUploadStore, id: string, now: Date): Promise<boolean> {
+  return store.updateUpload(id, 'ready', { expires_at: uploadHoldUntil(now) });
 }
 
 const REMOVAL_LEASE_MS = 10 * 60 * 1000;
@@ -253,8 +253,7 @@ async function expireListedUpload(
   now: Date,
 ): Promise<UploadExpiryResult> {
   if (live) {
-    await holdLiveUpload(store, row.id, now);
-    return 'kept';
+    return (await holdLiveUpload(store, row.id, now)) ? 'kept' : 'failed';
   }
   try {
     const leaseUntil = new Date(now.getTime() + REMOVAL_LEASE_MS).toISOString();

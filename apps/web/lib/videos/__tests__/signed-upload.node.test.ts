@@ -367,6 +367,21 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
     expect(extended).toBe(false);
   });
 
+  it('reports failure when another sweep claims a live upload before the hold lands', async () => {
+    const store = makeStore([
+      row({ id: 'raced', status: 'ready', storage_path: 'u/raced.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() }),
+    ]);
+    const leaseUntil = new Date(NOW.getTime() + 10 * 60_000).toISOString();
+    store.listLiveUploadIds = async () => {
+      await store.claimExpiredUpload('raced', NOW, leaseUntil);
+      return new Set(['raced']);
+    };
+    const storage = makeStorage();
+    expect(await expireVideoUpload(store, storage, 'raced', NOW)).toBe('failed');
+    expect(storage.removed).toEqual([]);
+    expect(store.rows.get('raced')).toMatchObject({ status: 'pending', expires_at: leaseUntil });
+  });
+
   it('removes nothing when the live-post lookup fails', async () => {
     const store = makeStore([
       row({ id: 'maybe', status: 'ready', storage_path: 'u/maybe.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() }),
