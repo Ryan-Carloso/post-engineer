@@ -88,6 +88,9 @@ select pg_temp.expect_value($$select count(*)::text from public.scheduled_posts 
   '2', 'both scheduled posts are publishing');
 select pg_temp.expect_value($$select public.monthly_posts_before_claim('dddddddd-dddd-dddd-dddd-dddddddddddd', 'direct:middle')::text$$,
   '1', 'a direct publish sees the scheduled post claimed before it and not the one claimed after it');
+select public.claim_publish_ledger('publish:slot:10000000-0000-0000-0000-000000000003:video:v:youtube:yt-1', 'youtube', 'yt-1', 'dddddddd-dddd-dddd-dddd-dddddddddddd', 60, 't', null, false);
+select pg_temp.expect_value($$select public.monthly_posts_before_claim('dddddddd-dddd-dddd-dddd-dddddddddddd', 'direct:middle')::text$$,
+  '1', 'the earlier scheduled post keeps its place when it reaches the ledger after the direct publish');
 
 select pg_temp.expect_value($$select has_function_privilege('authenticated', 'public.monthly_posts_used(uuid, timestamptz, uuid, timestamptz)', 'execute')::text$$, 'false', 'authenticated cannot read the use of another user');
 select pg_temp.expect_value($$select has_function_privilege('authenticated', 'public.monthly_posts_before_claim(uuid, text)', 'execute')::text$$, 'false', 'authenticated cannot read the count before a claim');

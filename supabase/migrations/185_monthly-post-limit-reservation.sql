@@ -68,6 +68,7 @@ as $$
       where pl.user_id = p_user_id
         and pl.status in ('published', 'in_progress')
         and pl.claimed_at >= sp.created_at
+        and (p_before is null or pl.claimed_at < p_before)
         and starts_with(pl.key, 'publish:slot:' || sp.id::text || ':')
     ) as claimed
     from public.scheduled_posts sp
