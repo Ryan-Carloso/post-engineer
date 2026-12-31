@@ -23,7 +23,7 @@ export function publishTagsLimitError(field: string, tags: readonly string[]): s
   return null;
 }
 
-export function repeatedAccountId(ids: readonly string[]): string | null {
+function repeatedAccountId(ids: readonly string[]): string | null {
   const seen = new Set<string>();
   for (const id of ids) {
     const trimmed = id.trim();
