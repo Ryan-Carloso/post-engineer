@@ -55,10 +55,11 @@ async function spawnServer(args: string[], extraEnv: NodeJS.ProcessEnv): Promise
     symlinkSync(entry, linkEntry);
   }
   let spawnError: unknown;
+  const baseEnv: NodeJS.ProcessEnv = { ...process.env, POST_ENGINEER_API_KEY: 'test-local-only-key' };
+  delete baseEnv.MCP_HTTP_LOCAL_TOKEN;
   const child = spawn(process.execPath, [spawnEntry, ...args], {
     env: {
-      ...process.env,
-      POST_ENGINEER_API_KEY: 'test-local-only-key',
+      ...baseEnv,
       ...extraEnv,
     },
     stdio: ['pipe', 'ignore', 'ignore'],
@@ -96,7 +97,9 @@ describe('local-only transport', () => {
 
   it('starts a loopback HTTP server only with the explicit --http-transport flag', async () => {
     const testPort = await reserveEphemeralPort();
-    const child = await spawnServer(['--http-transport', '--http-port', String(testPort)], {});
+    const child = await spawnServer(['--http-transport', '--http-port', String(testPort)], {
+      MCP_HTTP_LOCAL_TOKEN: 'test-local-token',
+    });
     try {
       expect(await waitForListening(testPort, 10000)).toBe(true);
     } finally {

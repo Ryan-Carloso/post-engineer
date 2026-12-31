@@ -7,9 +7,20 @@ import { createPostEngineerMcpServer } from '../index.js';
 import type { PostEngineerClient } from '../client.js';
 import {
   parseHttpTransportOptions,
-  serveHttpTransport,
+  serveHttpTransport as serveHttpTransportImpl,
   type HttpTransportHandle,
+  type HttpTransportOptions,
 } from '../http-transport.js';
+
+const LOCAL_TOKEN = 'test-local-token';
+
+async function serveHttpTransport(
+  factory: Parameters<typeof serveHttpTransportImpl>[0],
+  options: HttpTransportOptions,
+  auth?: Parameters<typeof serveHttpTransportImpl>[2],
+): Promise<HttpTransportHandle> {
+  return serveHttpTransportImpl(factory, { ...options, localToken: options.localToken ?? LOCAL_TOKEN }, auth);
+}
 
 vi.mock('../analytics.js', () => ({
   mcpTelemetryHeaders: () => ({}),
@@ -100,6 +111,19 @@ describe('parseHttpTransportOptions', () => {
     expect(options).toEqual({ host: '0.0.0.0', port: 4123, allowRemote: true, trustProxyHeaders: false });
   });
 
+  it('reads the local token from MCP_HTTP_LOCAL_TOKEN and treats blank as unset', () => {
+    const withToken = parseHttpTransportOptions(['--http-transport', '--http-port', '4123'], {
+      MCP_HTTP_LOCAL_TOKEN: '  s3cret  ',
+    });
+    expect(withToken?.localToken).toBe('s3cret');
+    const blank = parseHttpTransportOptions(['--http-transport', '--http-port', '4123'], {
+      MCP_HTTP_LOCAL_TOKEN: '   ',
+    });
+    expect(blank?.localToken).toBeUndefined();
+    const flagOnly = parseHttpTransportOptions(['--http-transport', '--http-port', '4123'], {});
+    expect(flagOnly?.localToken).toBeUndefined();
+  });
+
   it('trusts proxy headers only with the explicit flag or env', () => {
     expect(
       parseHttpTransportOptions(['--http-transport', '--http-port', '4123', '--trust-proxy-headers'], {}),
@@ -150,7 +174,9 @@ describe('serveHttpTransport', () => {
     handles.push(handle);
 
     const mcpClient = new Client({ name: 'http-transport-test', version: '1.0.0' });
-    const transport = new StreamableHTTPClientTransport(new URL(handle.url));
+    const transport = new StreamableHTTPClientTransport(new URL(handle.url), {
+      requestInit: { headers: { authorization: `Bearer ${LOCAL_TOKEN}` } },
+    });
     await mcpClient.connect(transport);
     try {
       const httpTools = await mcpClient.listTools();
@@ -188,7 +214,7 @@ describe('serveHttpTransport', () => {
 
     const response = await fetch(handle.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${LOCAL_TOKEN}` },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: 1,
@@ -218,7 +244,7 @@ describe('serveHttpTransport', () => {
     handles.push(handle);
     const response = await fetch(handle.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${LOCAL_TOKEN}` },
       body: '{not json',
     });
     await response.arrayBuffer().catch(() => undefined);
@@ -230,7 +256,7 @@ describe('serveHttpTransport', () => {
     handles.push(handle);
     const response = await fetch(handle.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${LOCAL_TOKEN}` },
     });
     await response.arrayBuffer().catch(() => undefined);
     expect(response.status).toBe(400);
@@ -241,7 +267,7 @@ describe('serveHttpTransport', () => {
     handles.push(handle);
     const response = await fetch(handle.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${LOCAL_TOKEN}` },
       body: 'a'.repeat(1024 * 1024 + 1),
     });
     await response.arrayBuffer().catch(() => undefined);
@@ -346,12 +372,97 @@ describe('serveHttpTransport', () => {
       handles.push(handle);
       const response = await fetch(handle.url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${LOCAL_TOKEN}` },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
       });
       await response.arrayBuffer().catch(() => undefined);
       expect(response.status).toBe(500);
       expect(errorSpy).toHaveBeenCalledWith('MCP HTTP request failed:', expect.anything());
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('refuses to start on loopback without OAuth and without a local token', async () => {
+    await expect(
+      serveHttpTransportImpl(() => createPostEngineerMcpServer(mockClient()), {
+        host: '127.0.0.1',
+        port: 0,
+        allowRemote: false,
+      }),
+    ).rejects.toThrow(/MCP_HTTP_LOCAL_TOKEN/);
+  });
+
+  it('answers 401 on /mcp without the local token and never reaches the server factory', async () => {
+    const factory = vi.fn(() => createPostEngineerMcpServer(mockClient()));
+    const handle = await serveHttpTransportImpl(factory, {
+      host: '127.0.0.1',
+      port: 0,
+      allowRemote: false,
+      localToken: LOCAL_TOKEN,
+    });
+    handles.push(handle);
+    for (const headers of [
+      { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: 'Bearer wrong-token' },
+      { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Basic ${LOCAL_TOKEN}` },
+    ]) {
+      const response = await fetch(handle.url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      });
+      await response.arrayBuffer().catch(() => undefined);
+      expect(response.status).toBe(401);
+    }
+    expect(factory).not.toHaveBeenCalled();
+    expect((await fetch(handle.url.replace(/\/mcp$/, '/health'))).status).toBe(200);
+  });
+
+  it('serves /mcp with the correct local token bearer', async () => {
+    const handle = await serveHttpTransportImpl(() => createPostEngineerMcpServer(mockClient()), {
+      host: '127.0.0.1',
+      port: 0,
+      allowRemote: false,
+      localToken: LOCAL_TOKEN,
+    });
+    handles.push(handle);
+    const response = await fetch(handle.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${LOCAL_TOKEN}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
+    await response.arrayBuffer().catch(() => undefined);
+    expect(response.status).toBe(200);
+  });
+
+  it('warns at startup when OAuth is on without trusted proxy headers', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const auth = {
+        issuer: 'https://auth.example.test',
+        resource: 'https://api.example.test/mcp',
+        jwksUrl: 'http://127.0.0.1:1/.well-known/jwks.json',
+        rateLimitPerMinute: 120,
+      };
+      const untrusted = await serveHttpTransportImpl(() => createPostEngineerMcpServer(mockClient()), {
+        host: '127.0.0.1',
+        port: 0,
+        allowRemote: false,
+      }, auth);
+      handles.push(untrusted);
+      await untrusted.close();
+      const trusted = await serveHttpTransportImpl(() => createPostEngineerMcpServer(mockClient()), {
+        host: '127.0.0.1',
+        port: 0,
+        allowRemote: false,
+        trustProxyHeaders: true,
+      }, auth);
+      handles.push(trusted);
+      await trusted.close();
+      const warnings = errorSpy.mock.calls.map((call) => String(call[0]));
+      expect(warnings.some((line) => line.includes('--trust-proxy-headers'))).toBe(true);
+      expect(warnings.filter((line) => line.includes('--trust-proxy-headers'))).toHaveLength(1);
     } finally {
       errorSpy.mockRestore();
     }
