@@ -1,4 +1,5 @@
 import type { NextResponse } from 'next/server';
+import { PERSONA_NAME_MAX_LENGTH_MESSAGE } from '@/lib/contracts/persona-limits';
 import { personaValidationError } from './validation-error';
 
 const CHECK_VIOLATION = '23514';
@@ -7,6 +8,7 @@ const OBJECT_CHECK = /^personas_([a-z_]+)_object_check$/;
 
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   personas_visual_identity_check: 'A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.',
+  personas_name_length_check: PERSONA_NAME_MAX_LENGTH_MESSAGE,
 };
 
 const GENERIC_CHECK_MESSAGE = 'A persona value is not allowed.';

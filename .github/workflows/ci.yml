@@ -914,6 +914,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-bible-proposals.sql
 
+      - name: Check connected app grants behaviour
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-mcp-oauth-grants.sql
+
       - name: Check the schema snapshot is up to date
         run: |
           set -euo pipefail
@@ -1112,7 +1117,7 @@ jobs:
           findings=/tmp/ui-gates/findings.json
           pr="${{ github.event.pull_request.number }}"
           repo="${{ github.repository }}"
-          existing_id=$(gh api "repos/$repo/issues/$pr/comments" --jq '.[] | select(.body | contains("<!-- ui-coverage-gates -->")) | .id' | head -n 1 || true)
+          existing_id=$(gh api "repos/$repo/issues/$pr/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- ui-coverage-gates -->"))) | .id' | head -n 1 || true)
           if [[ ! -f "$findings" ]]; then
             echo "no findings file; skipping PR comment"
             exit 0

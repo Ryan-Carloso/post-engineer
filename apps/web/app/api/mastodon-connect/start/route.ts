@@ -107,7 +107,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.mastodonConnect);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireSupabaseSession(request, { confirmSession: true });
+  if (authError?.status === 503) return authError;
   if (authError || !auth) {
     return routeErrorResponse(401, 'Authentication required. Please log in.', ROUTE);
   }
@@ -159,6 +160,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
         instance: app.instance,
         client_id: app.clientId,
         client_secret: app.clientSecret,
+        startedVia: auth.isApiKey === true || auth.isOAuth === true ? 'link' : 'web',
       },
     });
     const authUrl = buildMastodonAuthorizeUrl(app.instance, app.clientId, redirectUri, state);

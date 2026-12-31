@@ -12,10 +12,10 @@ function fakeSupabase(results: Result[]) {
     const result = results[index];
     index += 1;
     const builder: Record<string, unknown> = {};
-    for (const op of ['select', 'eq', 'in', 'gte', 'order', 'limit', 'insert', 'update', 'delete', 'upsert']) {
+    for (const op of ['select', 'eq', 'is', 'in', 'gte', 'order', 'limit', 'insert', 'update', 'delete', 'upsert']) {
       builder[op] = (...args: unknown[]) => {
         record.ops.push(op);
-        if (op === 'eq') record.filters.push(args);
+        if (op === 'eq' || op === 'is') record.filters.push(args);
         return builder;
       };
     }
@@ -138,6 +138,27 @@ describe('whop store', () => {
     const { client } = fakeSupabase([{ data: null, error: { message: 'boom' } }]);
     const store = new WhopStore(client);
     await expect(store.personaOwner('persona-1')).rejects.toThrow('boom');
+  });
+});
+
+describe('whop store dispute rows', () => {
+  it('reads the rows of one dispute, also when the event names no business', async () => {
+    const rows = [{ kind: 'dispute', status: 'lost', amount: '-9.00' }];
+    const { client, calls } = fakeSupabase([ok(rows), ok(null), ok(rows)]);
+    const store = new WhopStore(client);
+    await expect(store.ledgerForDispute('dp_1', 'biz_1')).resolves.toEqual(rows);
+    await expect(store.ledgerForDispute('dp_1', 'biz_1')).resolves.toEqual([]);
+    await expect(store.ledgerForDispute('dp_1', null)).resolves.toEqual(rows);
+    expect(calls.map((call) => call.filters[1])).toEqual([
+      ['business_id', 'biz_1'],
+      ['business_id', 'biz_1'],
+      ['business_id', null],
+    ]);
+  });
+
+  it('throws a read failure instead of recording a wrong amount', async () => {
+    const { client } = fakeSupabase([{ data: null, error: { message: 'boom' } }]);
+    await expect(new WhopStore(client).ledgerForDispute('dp_1', 'biz_1')).rejects.toThrow('boom');
   });
 });
 

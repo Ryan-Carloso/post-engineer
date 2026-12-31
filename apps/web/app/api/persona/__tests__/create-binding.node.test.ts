@@ -72,11 +72,15 @@ describe('savePersonaBinding', () => {
 
   it('returns ok when the binding saves', async () => {
     const { client } = mockSupabase();
+    const service = vi.mocked(createSupabaseServiceClient)();
     mockedSetBinding.mockResolvedValueOnce(BINDING);
 
     const result = await savePersonaBinding(client as never, 'user-1', 'persona-1', BINDING, null);
 
     expect(result).toEqual({ ok: true });
+    expect(mockedSetBinding).toHaveBeenCalledWith({
+      supabase: service, userId: 'user-1', personaId: 'persona-1', accounts: BINDING,
+    });
     expect(mockedRollbackStorage).not.toHaveBeenCalled();
   });
 

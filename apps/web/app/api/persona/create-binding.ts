@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { ERROR_CODES } from '@/lib/error-codes';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
   setPersonaDefaultAccounts,
   type PersonaDefaultAccounts,
@@ -18,7 +19,7 @@ export async function savePersonaBinding(
   | { ok: false; status: number; code: string; error: string; cause: unknown }
 > {
   try {
-    await setPersonaDefaultAccounts({ supabase, userId, personaId, accounts: binding });
+    await setPersonaDefaultAccounts({ supabase: createSupabaseServiceClient(), userId, personaId, accounts: binding });
     return { ok: true };
   } catch (error) {
     logger.error('[api/persona] persona binding save failed; rolling back creation', error, { persona_id: personaId });

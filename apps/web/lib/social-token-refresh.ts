@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
 import { TOKEN_REFRESH_PROVIDERS, type SocialProvider, type TokenRefreshProvider } from '@/lib/contracts/providers';
+import { listAcrossUsers, pickFairBatch } from '@/lib/social-token-refresh-batch';
 
 export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 
@@ -34,6 +35,19 @@ export function tokenRefreshWindowMs(provider: string | null | undefined): numbe
   return (DEFAULT_REFRESH_WINDOW_BY_PROVIDER as Record<string, number>)[provider] ?? TOKEN_REFRESH_WINDOW_MS;
 }
 
+export function isArmedNeverExpires(
+  provider: string,
+  tokenExpiresAt: string | null | undefined,
+  tokens: SocialTokenPayload,
+): boolean {
+  return (
+    provider === 'facebook' &&
+    tokenExpiresAt === null &&
+    typeof tokens.refresh_token === 'string' &&
+    tokens.refresh_token !== ''
+  );
+}
+
 export const TOKEN_REFRESH_BATCH_LIMIT = 50;
 const TOKEN_REFRESH_LEASE_MS = 60_000;
 const TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS = 16;
@@ -55,6 +69,7 @@ export interface TokenRefreshCandidate {
 interface RefreshedToken {
   accessToken: string;
   refreshToken?: string;
+  refreshTokenExpiresAt?: number;
   expiresInSeconds: number | null;
 }
 
@@ -67,6 +82,7 @@ export interface TokenRefreshStore {
     before: Date,
     limit: number,
     onlyId?: string,
+    skipUserIds?: readonly string[],
   ): Promise<TokenRefreshCandidate[]>;
   saveRefreshed(
     candidate: TokenRefreshCandidate,
@@ -123,6 +139,12 @@ function validateRefreshed(provider: TokenRefreshProvider, refreshed: RefreshedT
   ) {
     throw new Error(`${provider} token refresh returned an invalid refresh_token`);
   }
+  if (
+    refreshed.refreshTokenExpiresAt !== undefined &&
+    (!Number.isFinite(refreshed.refreshTokenExpiresAt) || refreshed.refreshTokenExpiresAt <= 0)
+  ) {
+    throw new Error(`${provider} token refresh returned an invalid refresh_token_expiry_date`);
+  }
   return refreshed;
 }
 
@@ -170,6 +192,9 @@ async function refreshCandidateOnce(
   deps: TokenRefreshDeps,
   candidate: TokenRefreshCandidate,
 ): Promise<RefreshOutcome> {
+  if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) {
+    return outcome('skipped');
+  }
   const accessToken = candidate.tokens.access_token;
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {
@@ -191,6 +216,9 @@ async function refreshCandidateOnce(
       ...candidate.tokens,
       access_token: refreshed.accessToken,
       ...(refreshed.refreshToken !== undefined ? { refresh_token: refreshed.refreshToken } : {}),
+      ...(refreshed.refreshTokenExpiresAt !== undefined
+        ? { refresh_token_expiry_date: refreshed.refreshTokenExpiresAt }
+        : {}),
     };
     if (expiresAt === null) {
       delete nextTokens.expiry_date;
@@ -366,17 +394,15 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
   const listed: TokenRefreshCandidate[] = [];
   for (const provider of TOKEN_REFRESH_PROVIDERS) {
     const before = new Date(now.getTime() + tokenRefreshWindowMs(provider));
-    const rows = await deps.store.listExpiring(
-      [provider],
-      null,
-      before,
-      TOKEN_REFRESH_BATCH_LIMIT + 1,
-    );
+    const limit = TOKEN_REFRESH_BATCH_LIMIT + 1;
+    const rows = await listAcrossUsers(limit, (skipUserIds) => skipUserIds.length === 0
+      ? deps.store.listExpiring([provider], null, before, limit)
+      : deps.store.listExpiring([provider], null, before, limit, undefined, skipUserIds));
     listed.push(...rows);
   }
   sortCandidates(listed);
   const truncated = listed.length > TOKEN_REFRESH_BATCH_LIMIT;
-  const candidates = listed.slice(0, TOKEN_REFRESH_BATCH_LIMIT);
+  const candidates = pickFairBatch(listed, TOKEN_REFRESH_BATCH_LIMIT);
   const report: TokenRefreshReport = { refreshed: 0, failed: 0, unauthorized: 0, skipped: 0, truncated };
 
   for (const candidate of candidates) {

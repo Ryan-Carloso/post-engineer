@@ -40,7 +40,7 @@ describe('sendDiscord', () => {
     expect(url).toBe(URL_WITH_TOKEN);
     expect(init.method).toBe('POST');
     expect(init.redirect).toBe('error');
-    expect(JSON.parse(init.body as string)).toEqual({ content: 'hello' });
+    expect(JSON.parse(init.body as string)).toEqual({ content: 'hello', allowed_mentions: { parse: [] } });
   });
 
   it('never raises and never logs the url when the post fails', async () => {
@@ -90,6 +90,23 @@ describe('redactKnownUrl and safeDiscordReason', () => {
 });
 
 describe('messages', () => {
+  it('shows formatting, mentions and links written by a user as plain text', () => {
+    expect(slotPublishedMessage('*Maya*', '<@123> [open](https://x.test) `code` ||s|| ~~a~~ _b_ \\', ['youtube'])).toBe(
+      '✅ Post published — persona: \\*Maya\\* | title: \\<@123\\> \\[open\\](https://x.test) \\`code\\` \\|\\|s\\|\\| \\~\\~a\\~\\~ \\_b\\_ \\\\ | providers: youtube',
+    );
+  });
+
+  it('keeps each user field on one line and drops invisible direction marks', () => {
+    expect(slotFailedMessage('Ma\nya', 'First\r\n# Second\u2028third \u202Eback', 'line one\n> line two')).toBe(
+      '❌ Slot failed — persona: Ma ya | title: First # Second third back | reason: line one \\> line two',
+    );
+    expect(userActionMessage('Reconnect @everyone\n**now**')).toBe('⚠️ Reconnect @everyone \\*\\*now\\*\\*');
+  });
+
+  it('never cuts an escaped character in half inside a clipped field', () => {
+    const message = slotPublishedMessage('*'.repeat(500), 't', ['youtube']);
+    expect(message).toBe(`✅ Post published — persona: ${'\\*'.repeat(99)}… | title: t | providers: youtube`);
+  });
 
   it('clips long fields and the whole message to the Discord limit', () => {
     const message = slotFailedMessage('p'.repeat(500), 't'.repeat(500), 'r'.repeat(1000));

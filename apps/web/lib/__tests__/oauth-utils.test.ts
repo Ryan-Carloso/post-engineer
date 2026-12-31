@@ -8,6 +8,7 @@ import {
   oauthPopupResponse,
   resolveOAuthRedirectUri,
   setFanvueCodeVerifierCookie,
+  setOAuthNonceCookie,
   verifyOAuthNonce,
 } from '@/lib/oauth-utils';
 import { OAUTH_POPUP_RESULT_STORAGE_KEY } from '@/lib/oauth/popup';
@@ -72,14 +73,95 @@ describe('verifyOAuthNonce', () => {
     const request = new NextRequest('https://post-engineer.com/api/google-oauth/callback', {
       headers: { cookie: 'oauth_state_nonce=\u00e9a' },
     });
-    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'ab' })).toBe(false);
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'ab' }, 'user-a')).toBe(false);
   });
 
-  it('accepts a matching nonce', () => {
-    const request = new NextRequest('https://post-engineer.com/api/google-oauth/callback', {
-      headers: { cookie: 'oauth_state_nonce=nonce-1' },
+  it('accepts a matching nonce bound to the session user', () => {
+    const originalKey = process.env.TOKEN_ENCRYPTION_KEY;
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    try {
+      const mint = NextResponse.json({ ok: true });
+      setOAuthNonceCookie(mint, 'nonce-1', 'user-a');
+      const boundValue = decodeURIComponent(/oauth_state_nonce=([^;]*)/.exec(mint.headers.get('set-cookie') ?? '')?.[1] ?? '');
+      const request = new NextRequest('https://post-engineer.com/api/google-oauth/callback', {
+        headers: { cookie: `oauth_state_nonce=${boundValue}` },
+      });
+      expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(true);
+    } finally {
+      if (originalKey === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
+      else process.env.TOKEN_ENCRYPTION_KEY = originalKey;
+    }
+  });
+});
+
+describe('user-bound OAuth nonce cookie (#1453)', () => {
+  const VALID_KEY = Buffer.alloc(32, 7).toString('base64');
+  const originalKey = process.env.TOKEN_ENCRYPTION_KEY;
+
+  beforeEach(() => {
+    process.env.TOKEN_ENCRYPTION_KEY = VALID_KEY;
+  });
+
+  afterEach(() => {
+    if (originalKey === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
+    else process.env.TOKEN_ENCRYPTION_KEY = originalKey;
+  });
+
+  function boundCookieValue(userId: string, nonce: string): string {
+    const response = NextResponse.json({ ok: true });
+    setOAuthNonceCookie(response, nonce, userId);
+    const setCookie = response.headers.get('set-cookie') ?? '';
+    const match = /oauth_state_nonce=([^;]*)/.exec(setCookie);
+    if (match === null) throw new Error('nonce cookie was not set');
+    return decodeURIComponent(match[1]);
+  }
+
+  function callbackRequest(cookieValue: string): NextRequest {
+    return new NextRequest('https://post-engineer.com/api/google-oauth/callback', {
+      headers: { cookie: `oauth_state_nonce=${cookieValue}` },
     });
-    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' })).toBe(true);
+  }
+
+  it('binds the cookie value to the user who started the flow', () => {
+    const value = boundCookieValue('user-a', 'nonce-1');
+    expect(value).not.toBe('nonce-1');
+    expect(value.split('.')).toHaveLength(3);
+    expect(value).toContain('user-a');
+    expect(value).toContain('nonce-1');
+  });
+
+  it('accepts the callback when the session user is the user who started the flow', () => {
+    const request = callbackRequest(boundCookieValue('user-a', 'nonce-1'));
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(true);
+  });
+
+  it('refuses the callback after a change of user in the same browser', () => {
+    const request = callbackRequest(boundCookieValue('user-a', 'nonce-1'));
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-b')).toBe(false);
+  });
+
+  it('refuses a cookie whose binding was tampered with', () => {
+    const value = boundCookieValue('user-a', 'nonce-1');
+    const tampered = `${value.slice(0, -1)}${value.endsWith('a') ? 'b' : 'a'}`;
+    const request = callbackRequest(tampered);
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);
+  });
+
+  it('refuses a cookie whose binding segment is too short to be a sealed binding', () => {
+    const [userId, nonce] = boundCookieValue('user-a', 'nonce-1').split('.');
+    const request = callbackRequest(`${userId}.${nonce}.x`);
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);
+  });
+
+  it('refuses instead of throwing when the encryption key is gone at verify time', () => {
+    const request = callbackRequest(boundCookieValue('user-a', 'nonce-1'));
+    delete process.env.TOKEN_ENCRYPTION_KEY;
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);
+  });
+
+  it('refuses a legacy plain-nonce cookie with no user binding', () => {
+    const request = callbackRequest('nonce-1');
+    expect(verifyOAuthNonce(request, { provider: 'youtube', nonce: 'nonce-1' }, 'user-a')).toBe(false);
   });
 });
 

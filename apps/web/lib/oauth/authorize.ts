@@ -3,7 +3,12 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getMcpResource, normalizeScope, resourceMatches } from './config';
 import { resolveClient, type ResolvedOAuthClient } from './resolve-client';
-import { clientRedirectUrl, redirectUriAllowed, REDIRECT_URI_NOT_ALLOWED } from './redirect-uri';
+import {
+  clientRedirectUrl,
+  redirectDestination,
+  redirectUriAllowed,
+  REDIRECT_URI_NOT_ALLOWED,
+} from './redirect-uri';
 
 interface AuthorizeParams {
   clientId: string;
@@ -16,7 +21,8 @@ interface AuthorizeParams {
 
 export type AuthorizeValidation =
   | { ok: true; params: AuthorizeParams; client: ResolvedOAuthClient }
-  | { ok: false; error: string; description?: string; redirectUri?: string; state?: string };
+  | { ok: false; error: string; description?: undefined; redirectUri?: undefined; state?: undefined }
+  | { ok: false; error: string; description: string; redirectUri: string; state: string };
 
 export function buildErrorRedirect(
   redirectUri: string,
@@ -26,6 +32,47 @@ export function buildErrorRedirect(
 ): string | null {
   const url = clientRedirectUrl(redirectUri, { error, error_description: description, state });
   return url === null ? null : url.toString();
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function buildErrorDocument(
+  redirectUri: string,
+  error: string,
+  state: string | undefined,
+  description: string,
+): string {
+  const target = buildErrorRedirect(redirectUri, error, state, description);
+  const destination = redirectDestination(redirectUri);
+  const lines: string[] = [
+    '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
+    '<title>Erro na autorização</title></head><body>',
+    '<h1>A solicitação de autorização falhou.</h1>',
+    `<p><code>${escapeHtml(error)}</code> — ${escapeHtml(description)}</p>`,
+  ];
+  if (destination !== null) {
+    lines.push(
+      destination.isLocal
+        ? '<p>O erro será entregue a um programa neste computador:</p>'
+        : '<p>O erro será entregue a este endereço:</p>',
+      `<p><strong>${escapeHtml(destination.host)}</strong></p>`,
+    );
+  }
+  lines.push(
+    '<p>Aplicativo não verificado: o endereço foi informado por ele mesmo. Continue só se você reconhece este endereço.</p>',
+  );
+  if (target !== null) {
+    lines.push(`<p><a href="${escapeHtml(target)}">Continuar para o aplicativo</a></p>`);
+  }
+  lines.push('</body></html>');
+  return lines.join('');
 }
 
 export async function parseAuthorizeRequest(
@@ -52,7 +99,7 @@ export async function parseAuthorizeRequest(
   }
 
   const state = params.get('state') ?? '';
-  const fail = (error: string, description?: string): AuthorizeValidation => ({
+  const fail = (error: string, description: string): AuthorizeValidation => ({
     ok: false,
     error,
     description,

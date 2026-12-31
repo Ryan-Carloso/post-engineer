@@ -294,6 +294,9 @@ async function resolvePagePostId(
 ): Promise<PagePostIdResolution> {
   const fromPublish = readOptionalString(published, 'post_id');
   if (fromPublish !== null) return { kind: 'resolved', postId: fromPublish };
+  const isAlbum = input.media.kind === 'image' && input.mediaUrls !== undefined && input.mediaUrls.length > 1;
+  if (isAlbum) return { kind: 'resolved', postId: mediaId };
+  if (input.media.kind === 'image') return { kind: 'unresolvable' };
   try {
     const media = await facebookFetch(
       lookupFailureCode,

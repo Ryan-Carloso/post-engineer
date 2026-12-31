@@ -25,12 +25,12 @@ function recordingFetch(handler: (call: Call) => Response): { fetchFn: typeof fe
   return { fetchFn, calls };
 }
 
-function tokenCreated(): Response {
+function tokenCreated(uploadUrl: string = UPLOAD_URL): Response {
   return new Response(
     JSON.stringify({
       success: true,
       token: UPLOAD_TOKEN,
-      upload_url: UPLOAD_URL,
+      upload_url: uploadUrl,
       permlink: PERMLINK,
       embed_url: EMBED_URL,
     }),
@@ -144,6 +144,89 @@ describe('3Speak cover upload across invocations', () => {
         state: { ...stateAt(VIDEO.size, VIDEO.size), sessionUri: `${UPLOAD_URL}/up-9` },
       },
     });
+  });
+
+  it.each([
+    ['another host', 'https://files.example/uploads'],
+    ['a host that only starts like the service', 'https://embed2.3speak.tv.example/uploads'],
+    ['a host that only ends like the service', 'https://not3speak.tv/uploads'],
+    ['plain http', 'http://embed.test/uploads'],
+    ['another port', 'https://embed.test:8443/uploads'],
+    ['credentials in the address', 'https://user:pass@embed.test/uploads'],
+    ['text that is not an address', 'uploads'],
+  ])('refuses an upload address with %s and sends nothing to it', async (_name, uploadUrl) => {
+    const { fetchFn, calls } = recordingFetch(() => tokenCreated(uploadUrl));
+
+    const error = await stepUpload(upload(fetchFn), undefined, VIDEO).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(ThreespeakError);
+    expect(error).toMatchObject({ code: 'upload_failed', status: 502, message: '3Speak returned an upload address outside its service.' });
+    expect(calls.map((call) => call.url)).toEqual([TOKEN_URL]);
+  });
+
+  it('refuses a session address on another host', async () => {
+    const { fetchFn, calls } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
+      return new Response(null, { status: 201, headers: { Location: 'https://files.example/uploads/up-1' } });
+    });
+
+    const error = await stepUpload(upload(fetchFn), undefined, VIDEO).catch((thrown: unknown) => thrown);
+
+    expect(error).toMatchObject({ message: '3Speak returned an upload address outside its service.' });
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([`POST ${TOKEN_URL}`, `POST ${UPLOAD_URL}`]);
+  });
+
+  it('uploads over https when the service writes its own session address with http', async () => {
+    const { fetchFn, calls } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
+      if (call.method === 'POST') return new Response(null, { status: 201, headers: { Location: 'http://embed.test/uploads/up-1' } });
+      return patched(VIDEO.size);
+    });
+
+    const step = await stepUpload(upload(fetchFn), undefined, VIDEO);
+
+    expect(step.done).toBe(true);
+    expect(callAt(calls, 2).url).toBe(SESSION_URL);
+  });
+
+  it('accepts an upload host of the 3Speak domain that is not the configured one', async () => {
+    const uploadUrl = 'https://uploads.3speak.tv/files';
+    const { fetchFn, calls } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated(uploadUrl);
+      if (call.method === 'POST') return new Response(null, { status: 201, headers: { Location: `${uploadUrl}/up-1` } });
+      return patched(VIDEO.size);
+    });
+
+    const step = await stepUpload(upload(fetchFn), undefined, VIDEO);
+
+    expect(step.done).toBe(true);
+    expect(callAt(calls, 2).url).toBe(`${uploadUrl}/up-1`);
+  });
+
+  it('refuses to resume a saved session on another host', async () => {
+    const { fetchFn, calls } = recordingFetch(() => patched(VIDEO.size));
+    const saved = { ...stateAt(VIDEO.size, 0), sessionUri: 'https://files.example/uploads/up-1' };
+
+    const error = await stepUpload(upload(fetchFn), saved, VIDEO).catch((thrown: unknown) => thrown);
+
+    expect(error).toMatchObject({ message: '3Speak returned an upload address outside its service.' });
+    expect(calls).toEqual([]);
+  });
+
+  it('never follows a redirect with the upload token', async () => {
+    const { fetchFn, calls } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
+      if (call.method === 'POST') return created();
+      if (call.method === 'HEAD') return new Response(null, { status: 200, headers: { 'Upload-Offset': '0' } });
+      return patched(VIDEO.size);
+    });
+
+    await stepUpload(upload(fetchFn), undefined, VIDEO);
+    await stepUpload(upload(fetchFn), stateAt(VIDEO.size, 0), VIDEO);
+
+    const withToken = calls.filter((call) => headersOf(call).has('Authorization'));
+    expect(withToken.map((call) => call.method)).toEqual(['POST', 'PATCH', 'HEAD', 'PATCH']);
+    expect(withToken.every((call) => call.init.redirect === 'manual')).toBe(true);
   });
 
   it('uploads a large file in 5MB chunks', async () => {

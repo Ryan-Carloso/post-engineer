@@ -7,6 +7,7 @@ import McpDocsSection from '@/components/ui/mcp-docs-section';
 import { useSignedIn } from '@/components/session-gate';
 import { PageHeader } from '@/components/ui/page-header';
 import MyPromptsSection from './components/my-prompts-section';
+import ConnectedAppsSection from './components/connected-apps-section';
 import HubStep from './components/hub-step';
 import SignInCta from './components/sign-in-cta';
 
@@ -59,6 +60,7 @@ export default function RecipesPage() {
       >
         <McpDocsSection />
       </HubStep>
+      {signedIn && <ConnectedAppsSection />}
       {signedIn && <MyPromptsSection />}
     </div>
   );

@@ -32,41 +32,6 @@ export interface ResolvedApiKey {
   keyId: string;
 }
 
-export const API_KEY_RESOLVE_CACHE_TTL_MS = 60_000;
-const API_KEY_RESOLVE_CACHE_MAX_ENTRIES = 10_000;
-
-interface ApiKeyResolveCacheEntry {
-  value: ResolvedApiKey;
-  expiresAtMs: number;
-}
-
-const apiKeyResolveCache = new Map<string, ApiKeyResolveCacheEntry>();
-
-export function __resetApiKeyResolveCacheForTests(): void {
-  apiKeyResolveCache.clear();
-}
-
-function cachedResolvedApiKey(keyHash: string, nowMs: number): ResolvedApiKey | null {
-  const entry = apiKeyResolveCache.get(keyHash);
-  if (entry === undefined) return null;
-  if (nowMs >= entry.expiresAtMs) {
-    apiKeyResolveCache.delete(keyHash);
-    return null;
-  }
-  return { userId: entry.value.userId, keyId: entry.value.keyId };
-}
-
-function rememberResolvedApiKey(keyHash: string, value: ResolvedApiKey, nowMs: number): void {
-  if (apiKeyResolveCache.size >= API_KEY_RESOLVE_CACHE_MAX_ENTRIES) {
-    const oldest = apiKeyResolveCache.keys().next().value;
-    if (typeof oldest === 'string') apiKeyResolveCache.delete(oldest);
-  }
-  apiKeyResolveCache.set(keyHash, {
-    value: { userId: value.userId, keyId: value.keyId },
-    expiresAtMs: nowMs + API_KEY_RESOLVE_CACHE_TTL_MS,
-  });
-}
-
 export async function resolveApiKey(
   rawKey: string,
   supabase: SupabaseClient
@@ -76,9 +41,6 @@ export async function resolveApiKey(
   }
 
   const keyHash = hashApiKey(rawKey);
-
-  const cached = cachedResolvedApiKey(keyHash, Date.now());
-  if (cached !== null) return cached;
 
   const { data, error } = await supabase
     .from('user_api_keys')
@@ -93,12 +55,10 @@ export async function resolveApiKey(
 
   await touchApiKeyLastUsed(supabase, data.id as string, data.last_used_at);
 
-  const resolved: ResolvedApiKey = {
+  return {
     userId: data.user_id as string,
     keyId: data.id as string,
   };
-  rememberResolvedApiKey(keyHash, resolved, Date.now());
-  return resolved;
 }
 
 function isLastUsedStale(lastUsedAt: unknown, cutoffMs: number): boolean {

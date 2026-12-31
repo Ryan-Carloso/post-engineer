@@ -16,6 +16,7 @@ vi.mock('@/lib/oauth-utils', () => ({
   decodeOAuthState: vi.fn(),
   verifyOAuthNonce: vi.fn(),
   oauthPopupResponse: vi.fn(() => new Response('popup')),
+  clearOAuthFlowCookies: vi.fn(),
 }));
 const { channelsList } = vi.hoisted(() => ({ channelsList: vi.fn() }));
 vi.mock('@/lib/youtube', () => ({
@@ -438,22 +439,19 @@ describe('/api/google-oauth/callback', () => {
     expect(call?.tokens).not.toHaveProperty('refresh_token');
   });
 
-  it('MCP flow: the signed-in owner consumes the state and persists with the session client', async () => {
-    const sessionClient = sessionAs('api-key-owner');
+  it('MCP flow: the signed-in owner consumes the state and defers to owner confirmation (#1453)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    sessionAs('api-key-owner');
     vi.mocked(verifyOAuthNonce).mockReturnValue(false);
     const { store, hash } = connectUrlState('api-key-owner');
     const res = await GET(makeRequest('?code=c&state=s'));
-    expect(await res.text()).toBe('popup');
-    expect(oauthPopupResponse).toHaveBeenCalledWith(
-      'youtube-oauth-success',
-      expect.objectContaining({ account: expect.objectContaining({ channelId: 'chan-1' }) }),
-    );
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location') ?? '').toContain('/accounts/connect/confirm?state=');
     expect(store.rows.has(hash)).toBe(false);
-    expect(upsertSocialAccount).toHaveBeenCalledWith(
-      sessionClient,
-      expect.objectContaining({ userId: 'api-key-owner', provider: 'youtube' }),
-    );
-    expect(store.tables).toEqual(['oauth_states']);
+    expect(store.rows.size).toBe(1);
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(store.tables).toEqual(['oauth_states', 'oauth_states']);
+    vi.unstubAllEnvs();
   });
 
   it('MCP flow: another signed-in user cannot complete the owner connect URL', async () => {

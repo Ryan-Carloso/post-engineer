@@ -3,6 +3,7 @@ import 'server-only';
 import { lookup as dnsLookup } from 'node:dns/promises';
 
 import type { VideoScriptSource } from '@/lib/contracts/video-scripts';
+import { dropHtmlBlocks, replaceHtmlTags } from '@/lib/html-blocks';
 import { PinnedResponseTooLargeError, requestPinned } from '@/lib/ssrf/pinned-request';
 import { resolvePublicHost, type PublicHostLookup } from '@/lib/ssrf/resolve-public-host';
 
@@ -71,10 +72,7 @@ export function normalizeSourceText(text: string): string {
 }
 
 export function pageText(html: string): string {
-  const withoutBlocks = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, ' ');
-  const withoutTags = withoutBlocks.replace(/<[^>]*>/g, ' ');
+  const withoutTags = replaceHtmlTags(dropHtmlBlocks(html, ['script', 'style', 'noscript', 'template']));
   return withoutTags.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (entity, body: string) => decodeEntity(entity, body));
 }
 

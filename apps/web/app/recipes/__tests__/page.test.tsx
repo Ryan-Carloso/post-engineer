@@ -34,6 +34,7 @@ vi.mock('@/components/ui/api-keys-section', () => ({
   ),
 }));
 
+vi.mock('../components/connected-apps-section', () => ({ default: () => <section data-testid="connected-apps" /> }));
 vi.mock('../components/my-prompts-section', () => ({ default: () => <section data-testid="my-prompts-section" /> }));
 
 import RecipesPage from '../page';
@@ -64,6 +65,7 @@ describe('/recipes setup page', () => {
     expect(screen.getByTestId('api-keys-section')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Send the setup prompt to your agent' })).toBeInTheDocument();
     expect(screen.queryByTestId('recipes-hub')).not.toBeInTheDocument();
+    expect(screen.getByTestId('connected-apps')).toBeInTheDocument();
     expect(screen.getByTestId('my-prompts-section')).toBeInTheDocument();
     expect(screen.queryByText('Role setup recipes')).not.toBeInTheDocument();
   });

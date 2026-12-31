@@ -7,11 +7,11 @@ import { authorizationUrlResponse, startSocialOAuth } from '@/lib/oauth/social-s
 const APP = { provider: 'threads' } as const;
 
 async function getHandler(request: NextRequest) {
-  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri) => {
+  return startSocialOAuth(request, RATE_LIMITS.oauthStart, APP, async (redirectUri, userId) => {
     const { buildThreadsAuthorizationUrl } = await import('@/lib/threads');
     const { state, nonce } = createOAuthState({ provider: 'threads', redirectUri });
     const json = authorizationUrlResponse(buildThreadsAuthorizationUrl(state, redirectUri));
-    setOAuthNonceCookie(json, nonce);
+    setOAuthNonceCookie(json, nonce, userId);
     return json;
   });
 }

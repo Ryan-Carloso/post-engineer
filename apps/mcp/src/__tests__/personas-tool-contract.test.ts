@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CreatePersonaBodySchema, UpdatePersonaBodySchema } from '../contracts/personas.js';
+import { PERSONA_NAME_MAX_LENGTH, PERSONA_NAME_MAX_LENGTH_MESSAGE } from '../contracts/persona-limits.js';
 import { CreatePersonaSchema, UpdatePersonaSchema } from '../tools.js';
 import { byAction } from '../action-tool.js';
 import { CreatePersonaShape } from '../persona-create.js';
+
+const nameAtLimit = 'a'.repeat(PERSONA_NAME_MAX_LENGTH);
+const nameOverLimit = 'a'.repeat(PERSONA_NAME_MAX_LENGTH + 1);
 
 const validCreateTool = {
   name: 'Ava',
@@ -25,6 +29,18 @@ describe('personas · create: tool vs contract', () => {
     if (parsed.success) {
       expect(Object.keys(parsed.data).sort()).toEqual(['accounts', 'name']);
     }
+  });
+
+  it('both sides accept a 100-character name and reject 101 with the shared message', () => {
+    expect(CreatePersonaSchema.safeParse({ ...validCreateTool, name: nameAtLimit }).success).toBe(true);
+    expect(CreatePersonaBodySchema.safeParse({ name: nameAtLimit }).success).toBe(true);
+
+    const tool = CreatePersonaSchema.safeParse({ ...validCreateTool, name: nameOverLimit });
+    expect(tool.success).toBe(false);
+    if (!tool.success) expect(tool.error.issues[0]?.message).toBe(PERSONA_NAME_MAX_LENGTH_MESSAGE);
+    const contract = CreatePersonaBodySchema.safeParse({ name: nameOverLimit });
+    expect(contract.success).toBe(false);
+    if (!contract.success) expect(contract.error.issues[0]?.message).toBe(PERSONA_NAME_MAX_LENGTH_MESSAGE);
   });
 
   it('drops the removed pipelineTemplate field instead of forwarding it', () => {
@@ -78,5 +94,17 @@ describe('personas · update: tool vs contract', () => {
     expect(UpdatePersonaSchema.safeParse({ personaId: 'p1', name: 'Eve' }).success).toBe(true);
     expect(UpdatePersonaBodySchema.safeParse({ name: 'Eve' }).success).toBe(true);
     expect(UpdatePersonaSchema.safeParse({ personaId: 'p1', name: '' }).success).toBe(false);
+  });
+
+  it('both sides accept a 100-character name and reject 101 with the shared message', () => {
+    expect(UpdatePersonaSchema.safeParse({ personaId: 'p1', name: nameAtLimit }).success).toBe(true);
+    expect(UpdatePersonaBodySchema.safeParse({ name: nameAtLimit }).success).toBe(true);
+
+    const tool = UpdatePersonaSchema.safeParse({ personaId: 'p1', name: nameOverLimit });
+    expect(tool.success).toBe(false);
+    if (!tool.success) expect(tool.error.issues[0]?.message).toBe(PERSONA_NAME_MAX_LENGTH_MESSAGE);
+    const contract = UpdatePersonaBodySchema.safeParse({ name: nameOverLimit });
+    expect(contract.success).toBe(false);
+    if (!contract.success) expect(contract.error.issues[0]?.message).toBe(PERSONA_NAME_MAX_LENGTH_MESSAGE);
   });
 });

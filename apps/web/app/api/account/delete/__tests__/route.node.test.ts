@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   getClaims: vi.fn(),
   getSession: vi.fn(),
+  getUser: vi.fn(),
   deleteAccount: vi.fn(),
   service: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
-  createSupabaseServerClient: async () => ({ auth: { getClaims: h.getClaims, getSession: h.getSession } }),
+  createSupabaseServerClient: async () => ({ auth: { getClaims: h.getClaims, getSession: h.getSession, getUser: h.getUser } }),
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: h.service }));
 vi.mock('@/lib/account-deletion/delete-account', () => ({ deleteAccount: h.deleteAccount }));
@@ -53,6 +54,7 @@ beforeEach(() => {
   userNumber += 1;
   userId = `aaaaaaaa-aaaa-4aaa-8aaa-${String(userNumber).padStart(12, '0')}`;
   h.getSession.mockResolvedValue({ data: { session: { access_token: 'jwt' } } });
+  h.getUser.mockResolvedValue({ data: { user: { id: userId } }, error: null });
   h.deleteAccount.mockResolvedValue({ status: 'deleted' });
   signIn();
 });
@@ -92,6 +94,12 @@ describe('POST /api/account/delete', () => {
     expect(await answer(await send(undefined, headers))).toMatchObject({ http, success: false, code });
     expect(h.deleteAccount).not.toHaveBeenCalled();
     expect(h.service).not.toHaveBeenCalled();
+  });
+
+  it('refuses a session that was already signed out', async () => {
+    h.getUser.mockResolvedValue({ data: { user: null }, error: { name: 'AuthApiError', status: 403 } });
+    expect((await send()).status).toBe(401);
+    expect(h.deleteAccount).not.toHaveBeenCalled();
   });
 
   it('refuses a visitor without a session', async () => {

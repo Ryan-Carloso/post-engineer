@@ -627,6 +627,63 @@ describe('publishFacebookMedia', () => {
     expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(false);
   });
 
+  it('classifies the deterministic (#100) nonexisting post_id lookup answer as unsupported', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'vid-1' }))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: '(#100) Tried accessing nonexisting field (post_id)', code: 100 } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: '/111/videos/vid-1/' }));
+    await expect(publishFacebookMedia({ ...input, aiLabel: true, onAiLabelError })).resolves.toMatchObject({ aiLabelApplied: false });
+    expect(onAiLabelError).toHaveBeenCalledTimes(1);
+    expect(onAiLabelError.mock.calls[0][0]).toMatchObject({
+      message: 'FACEBOOK_AI_LABEL_LOOKUP_FAILED: (#100) Tried accessing nonexisting field (post_id)',
+      providerCode: 100,
+    });
+    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(true);
+  });
+
+  it('never looks up post_id on a single photo whose publish response carries none', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }));
+    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' }, aiLabel: true, onAiLabelError };
+    await expect(publishFacebookMedia(image)).resolves.toMatchObject({ permalink: null, aiLabelApplied: false });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(onAiLabelError).toHaveBeenCalledTimes(1);
+    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(true);
+    for (let index = 0; index < mockFetch.mock.calls.length; index += 1) {
+      expect(call(index).url.searchParams.get('fields')).not.toBe('post_id');
+    }
+  });
+
+  it('applies the AI disclosure directly to the album feed post id without a lookup', async () => {
+    const onAiLabelError = vi.fn();
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'photo-2' }))
+      .mockResolvedValueOnce(jsonResponse({ id: '111_42' }))
+      .mockResolvedValueOnce(jsonResponse({ success: true }))
+      .mockResolvedValueOnce(jsonResponse({ permalink_url: '/111_42' }));
+    const album = {
+      ...input,
+      media: { kind: 'image' as const, url: 'https://s.example/1.png' },
+      mediaUrls: ['https://s.example/1.png', 'https://s.example/2.png'],
+      aiLabel: true,
+      onAiLabelError,
+    };
+    await expect(publishFacebookMedia(album)).resolves.toEqual({
+      postId: '111_42',
+      permalink: 'https://www.facebook.com/111_42',
+      aiLabelApplied: true,
+    });
+    expect(onAiLabelError).not.toHaveBeenCalled();
+    for (let index = 0; index < mockFetch.mock.calls.length; index += 1) {
+      expect(call(index).url.searchParams.get('fields')).not.toBe('post_id');
+    }
+    const edit = call(3);
+    expect(edit.url.toString()).toBe('https://graph.facebook.com/v27.0/111_42');
+    expect(new URLSearchParams(String(edit.init.body)).get('is_ai_generated')).toBe('true');
+  });
+
   it('classifies the Meta capability rejection of the AI label edit as unsupported', async () => {
     const onAiLabelError = vi.fn();
     mockFetch
@@ -659,34 +716,12 @@ describe('publishFacebookMedia', () => {
     expect(call(2).url.searchParams.get('fields')).toBe('permalink_url');
   });
 
-  it('reads a single-photo permalink from the Page post resolved by lookup when the publish omits post_id', async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
-      .mockResolvedValueOnce(jsonResponse({ post_id: '111_9' }))
-      .mockResolvedValueOnce(jsonResponse({ permalink_url: 'https://www.facebook.com/page/posts/9' }));
-    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' } };
-    await expect(publishFacebookMedia(image)).resolves.toEqual({
-      postId: 'photo-1',
-      permalink: 'https://www.facebook.com/page/posts/9',
-      aiLabelApplied: false,
-    });
-    expect(mockFetch).toHaveBeenCalledTimes(3);
-    const lookup = call(1);
-    expect(lookup.url.pathname).toBe('/v23.0/photo-1');
-    expect(lookup.url.searchParams.get('fields')).toBe('post_id');
-    const permalinkRead = call(2);
-    expect(permalinkRead.url.pathname).toBe('/v23.0/111_9');
-    expect(permalinkRead.url.searchParams.get('fields')).toBe('permalink_url');
-    expect(input.onPermalinkError).not.toHaveBeenCalled();
-  });
 
   it('skips the permalink read and reports when no Page post id resolves for a photo', async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
-      .mockResolvedValueOnce(jsonResponse({}));
+    mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }));
     const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' } };
     await expect(publishFacebookMedia(image)).resolves.toEqual({ postId: 'photo-1', permalink: null, aiLabelApplied: false });
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
     for (const [url] of mockFetch.mock.calls) {
       expect(new URL(String(url)).searchParams.get('fields')).not.toBe('permalink_url');
     }
@@ -696,68 +731,15 @@ describe('publishFacebookMedia', () => {
     );
   });
 
-  it('reports the lookup failure and skips the permalink read when the photo post id lookup fails', async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
-      .mockResolvedValueOnce(jsonResponse({ error: { message: 'lookup exploded' } }, 500));
-    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' } };
-    await expect(publishFacebookMedia(image)).resolves.toEqual({ postId: 'photo-1', permalink: null, aiLabelApplied: false });
-    expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(call(1).url.searchParams.get('fields')).toBe('post_id');
-    expect(input.onPermalinkError).toHaveBeenCalledTimes(1);
-    expect(input.onPermalinkError).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'FACEBOOK_PERMALINK_FAILED: lookup exploded' }),
-    );
-  });
 
-  it('resolves the photo Page post id once for the AI label and the permalink', async () => {
-    const onAiLabelError = vi.fn();
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
-      .mockResolvedValueOnce(jsonResponse({ post_id: '111_9' }))
-      .mockResolvedValueOnce(jsonResponse({ success: true }))
-      .mockResolvedValueOnce(jsonResponse({ permalink_url: 'https://www.facebook.com/page/posts/9' }));
-    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' }, aiLabel: true, onAiLabelError };
-    await expect(publishFacebookMedia(image)).resolves.toEqual({
-      postId: 'photo-1',
-      permalink: 'https://www.facebook.com/page/posts/9',
-      aiLabelApplied: true,
-    });
-    expect(mockFetch).toHaveBeenCalledTimes(4);
-    const lookups = mockFetch.mock.calls.filter(([url]) => new URL(String(url)).searchParams.get('fields') === 'post_id');
-    expect(lookups).toHaveLength(1);
-    expect(call(2).url.toString()).toBe('https://graph.facebook.com/v27.0/111_9');
-    expect(call(3).url.pathname).toBe('/v23.0/111_9');
-    expect(call(3).url.searchParams.get('fields')).toBe('permalink_url');
-    expect(onAiLabelError).not.toHaveBeenCalled();
-    expect(input.onPermalinkError).not.toHaveBeenCalled();
-  });
 
-  it('shares a failed photo post id lookup between the AI label and permalink reports without classifying it unsupported', async () => {
-    const onAiLabelError = vi.fn();
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
-      .mockResolvedValueOnce(jsonResponse({ error: { message: 'lookup exploded' } }, 500));
-    const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' }, aiLabel: true, onAiLabelError };
-    await expect(publishFacebookMedia(image)).resolves.toEqual({ postId: 'photo-1', permalink: null, aiLabelApplied: false });
-    expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(onAiLabelError).toHaveBeenCalledTimes(1);
-    expect(onAiLabelError.mock.calls[0][0]).toMatchObject({ message: 'FACEBOOK_AI_LABEL_LOOKUP_FAILED: lookup exploded' });
-    expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(false);
-    expect(input.onPermalinkError).toHaveBeenCalledTimes(1);
-    expect(input.onPermalinkError).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'FACEBOOK_AI_LABEL_LOOKUP_FAILED: lookup exploded' }),
-    );
-  });
 
   it('reports both channels and issues no edit or permalink read when a photo has no Page post id', async () => {
     const onAiLabelError = vi.fn();
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }))
-      .mockResolvedValueOnce(jsonResponse({}));
+    mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'photo-1' }));
     const image = { ...input, media: { kind: 'image' as const, url: 'https://s.example/i.png' }, aiLabel: true, onAiLabelError };
     await expect(publishFacebookMedia(image)).resolves.toEqual({ postId: 'photo-1', permalink: null, aiLabelApplied: false });
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(onAiLabelError).toHaveBeenCalledTimes(1);
     expect(isUnsupportedFacebookAiLabelError(onAiLabelError.mock.calls[0][0])).toBe(true);
     expect(input.onPermalinkError).toHaveBeenCalledTimes(1);

@@ -75,6 +75,7 @@
             },
             "constraints": {
                 "personas_pkey": "PRIMARY KEY (id)",
+                "personas_name_length_check": "CHECK ((char_length(name) <= 100))",
                 "personas_bible_object_check": "CHECK (((bible IS NULL) OR (jsonb_typeof(bible) = 'object'::text)))",
                 "personas_visual_identity_check": "CHECK (((photo_path IS NULL) OR (avatar_url IS NULL))) NOT VALID",
                 "personas_identity_card_object_check": "CHECK (((identity_card IS NULL) OR (jsonb_typeof(identity_card) = 'object'::text)))"
@@ -1569,16 +1570,6 @@
                 }
             ],
             "policies": {
-                "attention_mutes_delete_own": {
-                    "cmd": "d",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": null
-                },
-                "attention_mutes_insert_own": {
-                    "cmd": "a",
-                    "qual": null,
-                    "withCheck": "(auth.uid() = user_id)"
-                },
                 "attention_mutes_select_own": {
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",
@@ -2953,6 +2944,34 @@
                 "whop_webhook_events_pkey": "PRIMARY KEY (webhook_id)"
             }
         },
+        "mcp_oauth_used_codes": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "jti",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "used_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "mcp_oauth_used_codes_pkey": "PRIMARY KEY (jti)"
+            }
+        },
         "post_comment_notices": {
             "rls": true,
             "columns": [
@@ -3536,6 +3555,12 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "family_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -3573,10 +3598,10 @@
                 }
             ],
             "policies": {
-                "persona_default_accounts_owner_all": {
-                    "cmd": "*",
+                "persona_default_accounts_select_own": {
+                    "cmd": "r",
                     "qual": "(EXISTS ( SELECT 1\n   FROM personas p\n  WHERE ((p.id = persona_default_accounts.persona_id) AND (p.user_id = auth.uid()))))",
-                    "withCheck": "(EXISTS ( SELECT 1\n   FROM personas p\n  WHERE ((p.id = persona_default_accounts.persona_id) AND (p.user_id = auth.uid()))))"
+                    "withCheck": null
                 }
             },
             "constraints": {
@@ -3631,16 +3656,6 @@
                 }
             ],
             "policies": {
-                "slot_attention_dismissals_delete_own": {
-                    "cmd": "d",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": null
-                },
-                "slot_attention_dismissals_insert_own": {
-                    "cmd": "a",
-                    "qual": null,
-                    "withCheck": "(auth.uid() = user_id)"
-                },
                 "slot_attention_dismissals_select_own": {
                     "cmd": "r",
                     "qual": "(auth.uid() = user_id)",

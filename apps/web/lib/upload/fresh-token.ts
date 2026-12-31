@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import { logger } from '@/lib/logger';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
-import { tokenRefreshWindowMs } from '@/lib/social-token-refresh';
+import { isArmedNeverExpires, tokenRefreshWindowMs } from '@/lib/social-token-refresh';
 import type { TokenRefreshProvider } from '@/lib/contracts/providers';
 import { refreshTokenIfNeeded } from '@/lib/social-token-refresh-deps';
 
@@ -33,7 +33,13 @@ export async function getFreshSocialAccountTokens(
   providerAccountId: string,
 ): ReturnType<typeof getSocialAccountTokens> {
   const current = await getSocialAccountTokens(supabase, ownerUserId, provider, providerAccountId);
-  if (!expiresWithinRefreshWindow(current.account.tokenExpiresAt, Date.now(), provider)) return current;
+  if (current.account.needsReconnect) return current;
+  const renewalNotArmed =
+    current.account.tokenExpiresAt === null &&
+    !isArmedNeverExpires(provider, current.account.tokenExpiresAt, current.tokens);
+  if (!renewalNotArmed && !expiresWithinRefreshWindow(current.account.tokenExpiresAt, Date.now(), provider)) {
+    return current;
+  }
   if (!(await refreshedInPlace(current.account.id, provider))) return current;
   return getSocialAccountTokens(supabase, ownerUserId, provider, providerAccountId);
 }
