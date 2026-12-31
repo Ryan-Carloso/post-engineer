@@ -12,6 +12,9 @@ import {
 } from '@/lib/facebook';
 import { FacebookError } from '@/lib/errors';
 import { isUnsupportedFacebookAiLabelError } from '@/lib/meta-error-code';
+import { logger } from '@/lib/logger';
+
+vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
@@ -32,6 +35,7 @@ function authHeader(init: RequestInit): string | undefined {
 
 beforeEach(() => {
   mockFetch.mockReset();
+  vi.mocked(logger.warn).mockClear();
   vi.stubEnv('FACEBOOK_CLIENT_ID', 'fb-cid');
   vi.stubEnv('FACEBOOK_CLIENT_SECRET', 'fb-secret');
   vi.stubEnv('FACEBOOK_REDIRECT_URI', 'https://app.example/fb/cb');
@@ -153,27 +157,97 @@ describe('exchangeFacebookCodeForToken', () => {
     expect(debugCall.url.searchParams.get('access_token')).toBe('fb-cid|fb-secret');
   });
 
-  it('names the absent subcase when expires_in is missing and debug_token has no usable expires_at', async () => {
+  it('names both subcases when expires_in is absent and debug_token expires_at is absent', async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
-      .mockResolvedValueOnce(jsonResponse({ access_token: 'long' }))
-      .mockResolvedValueOnce(jsonResponse({ data: { type: 'USER' } }));
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'secret-user-token-value', token_type: 'bearer' }))
+      .mockResolvedValueOnce(jsonResponse({ data: { type: 'USER', is_valid: true } }));
 
     const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(FacebookError);
-    expect((error as FacebookError).message).toContain('absent');
-    expect((error as FacebookError).message).not.toContain('missing expires_in');
+    expect((error as FacebookError).message).toBe(
+      'FACEBOOK_TOKEN_FAILED: expires_in unusable (absent); debug_token expires_at absent',
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[facebook] debug_token response shape',
+      expect.objectContaining({
+        debug_token_outcome: 'expires_at_absent',
+        debug_token_data_keys: ['type', 'is_valid'],
+        debug_token_expires_at_class: 'absent',
+        debug_token_is_valid: true,
+        debug_token_type: 'USER',
+        debug_token_data_access_expires_at_class: 'absent',
+      }),
+    );
+    const logged = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+    expect(logged).not.toContain('secret-user-token-value');
+    expect(logged).not.toContain('fb-secret');
   });
 
-  it('names the non-positive subcase when expires_in is zero and debug_token expires_at is zero', async () => {
+  it('treats debug_token expires_at zero as a token that never expires', async () => {
+    const dataAccessExpiresAt = Math.floor(Date.now() / 1000) + 90 * 24 * 3600;
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
-      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: 0 }))
-      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: 0 } }));
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'secret-user-token-value', token_type: 'bearer' }))
+      .mockResolvedValueOnce(jsonResponse({
+        data: { expires_at: 0, data_access_expires_at: dataAccessExpiresAt, is_valid: true, type: 'USER' },
+      }));
+
+    await expect(exchangeFacebookCodeForToken('code-1')).resolves.toEqual({
+      accessToken: 'secret-user-token-value',
+      expiresInSeconds: null,
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[facebook] debug_token response shape',
+      expect.objectContaining({
+        debug_token_outcome: 'never_expires',
+        debug_token_expires_at_class: 'zero',
+        debug_token_is_valid: true,
+        debug_token_type: 'USER',
+        debug_token_data_access_expires_at_class: 'future',
+      }),
+    );
+    const logged = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+    expect(logged).not.toContain('secret-user-token-value');
+    expect(logged).not.toContain('fb-secret');
+    expect(logged).not.toContain(String(dataAccessExpiresAt));
+  });
+
+  it.each([
+    ['data missing', {}, 'debug_token data missing or invalid', 'data_missing_or_invalid', 'data_missing'],
+    ['data invalid', { data: 'junk' }, 'debug_token data missing or invalid', 'data_missing_or_invalid', 'data_missing'],
+    ['expires_at non-numeric', { data: { expires_at: 'soon', is_valid: true } }, 'debug_token expires_at non-numeric', 'expires_at_non_numeric', 'non-numeric'],
+  ])('names the debug_token subcase when %s', async (_label, debugBody, phrase, outcome, expiresAtClass) => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', token_type: 'bearer' }))
+      .mockResolvedValueOnce(jsonResponse(debugBody));
 
     const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(FacebookError);
-    expect((error as FacebookError).message).toContain('non-positive');
+    expect((error as FacebookError).message).toBe(
+      `FACEBOOK_TOKEN_FAILED: expires_in unusable (absent); ${phrase}`,
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[facebook] debug_token response shape',
+      expect.objectContaining({ debug_token_outcome: outcome, debug_token_expires_at_class: expiresAtClass }),
+    );
+  });
+
+  it.each([
+    ['a future expires_at', () => Math.floor(Date.now() / 1000) + 3600],
+    ['a zero expires_at', () => 0],
+  ])('fails when debug_token says is_valid false despite %s', async (_label, expiresAt) => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'long', token_type: 'bearer' }))
+      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: expiresAt(), is_valid: false, type: 'USER' } }));
+
+    const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(FacebookError);
+    expect((error as FacebookError).message).toBe(
+      'FACEBOOK_TOKEN_FAILED: expires_in unusable (absent); debug_token is_valid false',
+    );
   });
 
   it('names the string subcase and keeps upstream text on cause when debug_token itself fails', async () => {
@@ -184,23 +258,39 @@ describe('exchangeFacebookCodeForToken', () => {
 
     const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(FacebookError);
-    expect((error as FacebookError).message).toContain('string');
+    expect((error as FacebookError).message).toBe(
+      'FACEBOOK_TOKEN_FAILED: expires_in unusable (string); debug_token request failed',
+    );
     expect((error as FacebookError).message).not.toContain('debug upstream detail');
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[facebook] debug_token response shape',
+      expect.objectContaining({ debug_token_outcome: 'request_failed' }),
+    );
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('debug upstream detail');
     const cause = (error as FacebookError & { cause?: unknown }).cause;
     expect(cause).toBeInstanceOf(FacebookError);
     expect((cause as FacebookError).message).toContain('debug upstream detail');
   });
 
-  it('names the non-positive subcase when debug_token expires_at is in the past', async () => {
+  it('names both subcases when debug_token expires_at is in the past', async () => {
     const past = Math.floor(Date.now() / 1000) - 60;
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ access_token: 'short' }))
       .mockResolvedValueOnce(jsonResponse({ access_token: 'long', expires_in: -5 }))
-      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: past } }));
+      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: past, is_valid: true } }));
 
     const error = await exchangeFacebookCodeForToken('code-1').catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(FacebookError);
-    expect((error as FacebookError).message).toContain('non-positive');
+    expect((error as FacebookError).message).toBe(
+      'FACEBOOK_TOKEN_FAILED: expires_in unusable (non-positive); debug_token expires_at in the past',
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[facebook] debug_token response shape',
+      expect.objectContaining({
+        debug_token_outcome: 'expires_at_past',
+        debug_token_expires_at_class: 'past',
+      }),
+    );
   });
 
   it('fails before any request when the secret is missing', async () => {
@@ -229,6 +319,19 @@ describe('refreshFacebookTokenFromPayload', () => {
     expect(exchangeBody.get('grant_type')).toBe('fb_exchange_token');
     expect(exchangeBody.get('fb_exchange_token')).toBe('user-old');
     expect(authHeader(call(1).init)).toBe('Bearer user-new');
+  });
+
+  it('returns a null expiry when the refreshed user token never expires', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'user-new', token_type: 'bearer' }))
+      .mockResolvedValueOnce(jsonResponse({ data: { expires_at: 0, is_valid: true, type: 'USER' } }))
+      .mockResolvedValueOnce(jsonResponse({
+        data: [{ id: '111', name: 'Page One', access_token: 'ptok-111-new' }],
+      }));
+
+    await expect(
+      refreshFacebookTokenFromPayload({ access_token: 'ptok-111-old', refresh_token: 'user-old' }, '111'),
+    ).resolves.toEqual({ accessToken: 'ptok-111-new', refreshToken: 'user-new', expiresInSeconds: null });
   });
 
   it('fails loudly when the Page is no longer in the managed list', async () => {

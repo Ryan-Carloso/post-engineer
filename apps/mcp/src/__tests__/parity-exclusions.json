@@ -194,6 +194,9 @@
     "PUT /api/pinterest/boards": {
       "kind": "web-only"
     },
+    "POST /api/pinterest/boards": {
+      "kind": "web-only"
+    },
     "PUT /api/prompts/[slug]/personas": {
       "kind": "web-only"
     },

@@ -11,14 +11,16 @@ import { PinterestBoardDialog } from '../pinterest-board-dialog';
 
 vi.mock('@/lib/session-expiry', () => ({ notifyIfSessionExpired: vi.fn() }));
 
-const server: { account: PublicAccountItem; boards: { id: string; name: string }[]; boardsStatus: number; saveStatus: number } = {
+const server: { account: PublicAccountItem; boards: { id: string; name: string }[]; boardsStatus: number; saveStatus: number; createStatus: number } = {
   account: { provider: 'pinterest', recordId: 'r1', providerAccountId: 'pin1', accountName: 'Maker', connectedAt: 0, lastUsed: 0 },
   boards: [],
   boardsStatus: 200,
   saveStatus: 200,
+  createStatus: 201,
 };
 const base = server.account;
 const saved: unknown[] = [];
+const created: unknown[] = [];
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -26,6 +28,14 @@ function json(body: unknown, status = 200): Response {
 
 async function respond(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (String(input) === '/api/account') return json({ authenticated: true, accounts: [server.account] });
+  if (init?.method === 'POST') {
+    const body = JSON.parse(String(init.body)) as { name: string };
+    created.push(body);
+    if (server.createStatus !== 201) return json({ success: false, error: 'raw server text' }, server.createStatus);
+    const board = { id: 'b9', name: body.name };
+    server.account = { ...base, defaultBoard: board } as PublicAccountItem;
+    return json({ success: true, board }, 201);
+  }
   if (init?.method !== 'PUT') return json({ success: server.boardsStatus === 200, boards: server.boards }, server.boardsStatus);
   const body = JSON.parse(String(init.body)) as { boardId: string };
   saved.push(body);
@@ -42,8 +52,9 @@ function open(onlyIfMissing = true): void {
 }
 
 beforeEach(() => {
-  Object.assign(server, { account: base, boards: [{ id: 'b1', name: 'Receitas' }, { id: 'b2', name: 'Viagens' }], boardsStatus: 200, saveStatus: 200 });
+  Object.assign(server, { account: base, boards: [{ id: 'b1', name: 'Receitas' }, { id: 'b2', name: 'Viagens' }], boardsStatus: 200, saveStatus: 200, createStatus: 201 });
   saved.length = 0;
+  created.length = 0;
   usePinterestBoardDialog.getState().close();
   vi.stubGlobal('fetch', vi.fn(respond));
 });
@@ -79,6 +90,27 @@ describe('PinterestBoardDialog', () => {
     server.boards = [{ id: 'b3', name: 'Nova' }];
     fireEvent.click(screen.getByRole('button', { name: 'Verificar de novo' }));
     expect(await screen.findByTestId('pinterest-board-select')).toHaveTextContent('Nova');
+  });
+
+  it('creates a board from the empty state and closes', async () => {
+    server.boards = [];
+    open();
+    const name = await screen.findByLabelText('Nome da nova pasta');
+    expect(name).toHaveValue('Maker');
+    fireEvent.change(name, { target: { value: 'Receitas da Maker' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar pasta' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(created).toEqual([{ accountId: 'pin1', name: 'Receitas da Maker' }]);
+  });
+
+  it('keeps the dialog open with a readable error when creating fails', async () => {
+    server.boards = [];
+    server.createStatus = 502;
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Criar pasta' }));
+    expect(await screen.findByText('Não foi possível criar a pasta. Tente novamente.')).toBeInTheDocument();
+    expect(screen.queryByText('raw server text')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('says when the boards could not be loaded and tries again', async () => {
