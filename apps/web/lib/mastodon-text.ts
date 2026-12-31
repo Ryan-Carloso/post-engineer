@@ -60,12 +60,16 @@ function mastodonTextLimitsFromRecord(metadata: Record<string, unknown>): Mastod
   };
 }
 
+const MAX_SUPPORTED_MIME_TYPES = 64;
+const MAX_MIME_TYPE_LENGTH = 100;
+
 export function parseSupportedMimeTypes(value: unknown): string[] {
   if (!Array.isArray(value)) return [...MASTODON_DEFAULT_SUPPORTED_MIME_TYPES];
   const types = value
     .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
-    .map((item) => item.trim().toLowerCase());
-  const unique = [...new Set(types)];
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => item.length <= MAX_MIME_TYPE_LENGTH);
+  const unique = [...new Set(types)].slice(0, MAX_SUPPORTED_MIME_TYPES);
   return unique.length > 0 ? unique : [...MASTODON_DEFAULT_SUPPORTED_MIME_TYPES];
 }
 
