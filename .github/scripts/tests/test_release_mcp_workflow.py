@@ -116,6 +116,13 @@ def test_tag_job_tags_the_commit_the_build_resolved(workflow):
     assert checkout["with"]["persist-credentials"] is True
 
 
+def test_every_oidc_job_declares_the_release_environment(workflow):
+    oidc = {n: j for n, j in workflow["jobs"].items() if j.get("permissions", {}).get("id-token") == "write"}
+    assert set(oidc) == {"publish", "registry"}
+    for name, job in oidc.items():
+        assert job.get("environment") == "mcp-release", name
+
+
 def test_registry_uses_the_build_server_json(workflow):
     registry = workflow["jobs"]["registry"]
     downloads = [s for s in registry["steps"] if s.get("uses", "").startswith("actions/download-artifact@")]

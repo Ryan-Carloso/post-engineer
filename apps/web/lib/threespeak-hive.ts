@@ -222,13 +222,14 @@ export async function fetchThreespeakProfile(
   return profileFromAccount(accounts[0]);
 }
 
-export function extractHashtags(caption: string): string[] {
-  const tags: string[] = [];
+export function* extractHashtags(caption: string): Generator<string, void, undefined> {
+  const seen = new Set<string>();
   for (const match of caption.matchAll(/#([A-Za-z0-9_-]+)/g)) {
     const tag = match[1].toLowerCase();
-    if (!tags.includes(tag)) tags.push(tag);
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    yield tag;
   }
-  return tags;
 }
 
 function buildThreespeakTags(caption: string): string[] {

@@ -120,6 +120,36 @@ describe('whop connect flow', () => {
     expect(upserted[0].encrypted_tokens).not.toContain('refresh-2');
   });
 
+  it('refuses a connect that Whop answered for another business', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('/oauth/token')
+          ? jsonResponse({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 })
+          : jsonResponse({ id: 'biz_2', title: 'Other' }),
+      ),
+    );
+    const upsertConnection = vi.fn();
+    const service = new WhopService(
+      fakeStore({
+        consumeOAuthState: async () => ({
+          owner_id: 'owner-1',
+          persona_id: 'persona-1',
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        }),
+        connectionForBusiness: async () => null,
+        connectionForPersona: async () => null,
+        upsertConnection,
+      }),
+    );
+    await expect(service.completeConnect('owner-1', 'code-1', 'state-1')).rejects.toMatchObject({
+      code: 'WHOP_BUSINESS_MISMATCH',
+      status: 409,
+    });
+    expect(upsertConnection).not.toHaveBeenCalled();
+  });
+
   it('rejects expired or unknown connect state', async () => {
     const service = new WhopService(fakeStore({ consumeOAuthState: async () => null }));
     await expect(service.completeConnect('owner-1', 'code', 'state')).rejects.toThrow('invalid or expired');
@@ -176,8 +206,9 @@ describe('whop connect flow', () => {
       .completeConnect('owner-1', 'code-1', 'state-1')
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'token_exchange', businessId: 'biz_1' });
-    expect((error as Error).message).toContain('company mismatch');
-    expect((error as Error).message).not.toContain('fake-access-token-value');
+    expect((error as Error).message).not.toContain('company mismatch');
+    expect(((error as Error).cause as Error).message).toContain('company mismatch');
+    expect(((error as Error).cause as Error).message).not.toContain('fake-access-token-value');
   });
 
   it('completeConnect failure at the account fetch is named account_fetch, not token_exchange (#1305)', async () => {
@@ -195,7 +226,8 @@ describe('whop connect flow', () => {
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ name: 'WhopApiError', status: 403, step: 'account_fetch', businessId: 'biz_1' });
     expect((error as Error).message).toContain('GET /accounts/me');
-    expect((error as Error).message).toContain('insufficient_scope');
+    expect((error as Error).message).not.toContain('insufficient_scope');
+    expect(((error as Error).cause as Error).message).toContain('insufficient_scope');
   });
 
   it('refresh failure keeps the sanitized upstream detail on the WhopServiceError cause', async () => {
@@ -217,8 +249,9 @@ describe('whop connect flow', () => {
     expect(error).toMatchObject({ code: 'WHOP_NEEDS_RECONNECT', status: 409 });
     const cause = (error as { cause?: unknown }).cause;
     expect(cause).toMatchObject({ name: 'WhopApiError', step: 'token_refresh', status: 401 });
-    expect((cause as Error).message).toContain('refresh token dead upstream');
-    expect((cause as Error).message).not.toContain('fake-refresh-token-value');
+    expect((cause as Error).message).not.toContain('refresh token dead upstream');
+    expect(((cause as Error).cause as Error).message).toContain('refresh token dead upstream');
+    expect(((cause as Error).cause as Error).message).not.toContain('fake-refresh-token-value');
   });
 });
 
@@ -418,6 +451,8 @@ describe('whop webhook kinds', () => {
           inserted.push(row);
           return true;
         },
+        ledgerForDispute: async (disputeId: string, businessId: string) =>
+          inserted.filter((row) => row.dispute_id === disputeId && row.business_id === businessId),
         applyPendingAdjustments: async () => undefined,
         ...extra,
       }),
@@ -457,6 +492,23 @@ describe('whop webhook kinds', () => {
     expect(inserted.map((row) => row.kind)).toEqual(['trial_started', 'dispute', 'dispute_fee']);
     expect(inserted[1].amount).toBe('-9.00');
     expect(inserted[2].amount).toBe('-15.00');
+  });
+
+  it('charges a dispute and its fee once across status changes', async () => {
+    const { service, inserted } = ledgerService();
+    for (const status of ['needs_response', 'under_review', 'lost']) {
+      await service.processWebhookEvent({
+        type: 'dispute.updated',
+        account_id: 'biz_1',
+        data: { id: 'dp_1', payment_id: 'pay_1', status, amount: 9, fee: { amount: '15.00' }, fee_charged: true },
+      });
+    }
+    expect(inserted.map((row) => [row.kind, row.status, row.amount])).toEqual([
+      ['dispute', 'needs_response', '-9.00'],
+      ['dispute_fee', 'charged', '-15.00'],
+      ['dispute', 'under_review', '0.00'],
+      ['dispute', 'lost', '0.00'],
+    ]);
   });
 
   it('sales clamps days and delegates to the store', async () => {

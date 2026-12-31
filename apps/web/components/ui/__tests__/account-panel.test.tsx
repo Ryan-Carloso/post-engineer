@@ -6,8 +6,8 @@ import { hydrateRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-const { pushMock, signOutMock, resetMock } = vi.hoisted(() => ({
-  pushMock: vi.fn(),
+const { assignMock, signOutMock, resetMock } = vi.hoisted(() => ({
+  assignMock: vi.fn(),
   signOutMock: vi.fn(),
   resetMock: vi.fn(),
 }));
@@ -29,7 +29,6 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: pushMock }),
   usePathname: () => '/account',
 }));
 
@@ -71,10 +70,7 @@ vi.stubGlobal('fetch', mockFetch);
 import { AccountPanel } from '../account-panel';
 import { useSessionQuery } from '@/lib/api';
 
-function createWrapper() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function createWrapper(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   function Wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
@@ -93,6 +89,7 @@ const SESSION_USER = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubGlobal('location', { ...window.location, assign: assignMock });
   signOutMock.mockResolvedValue({ error: null });
   mockFetch.mockResolvedValue({
     ok: true,
@@ -167,7 +164,27 @@ describe('AccountPanel', () => {
     expect(signOutMock).toHaveBeenCalledWith({ scope: 'local' });
     expect(resetMock).toHaveBeenCalledTimes(1);
     expect(signOutMock.mock.invocationCallOrder[0]).toBeLessThan(resetMock.mock.invocationCallOrder[0] ?? 0);
-    expect(pushMock).toHaveBeenCalledWith('/login');
+    expect(assignMock).toHaveBeenCalledWith('/login');
+  });
+
+  it.each([
+    ['this device', () => fireEvent.click(screen.getByTitle('nav.signOut'))],
+    [
+      'all devices',
+      () => {
+        fireEvent.click(screen.getByTestId('sign-out-all-button'));
+        fireEvent.click(screen.getByTestId('sign-out-all-confirm'));
+      },
+    ],
+  ])('forgets the data of the account when signing out of %s', async (_label, signOut) => {
+    const client = new QueryClient();
+    client.setQueryData(['posts'], [{ id: 'post-1' }]);
+    render(<AccountPanel />, { wrapper: createWrapper(client) });
+    signOut();
+    await waitFor(() => {
+      expect(assignMock).toHaveBeenCalledWith('/login');
+    });
+    expect(client.getQueryData(['posts'])).toBeUndefined();
   });
 
   it('does not reset PostHog on sign-out in development without the opt-in', async () => {
@@ -176,7 +193,7 @@ describe('AccountPanel', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
     fireEvent.click(screen.getByTitle('nav.signOut'));
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/login');
+      expect(assignMock).toHaveBeenCalledWith('/login');
     });
     expect(resetMock).not.toHaveBeenCalled();
   });
@@ -186,7 +203,7 @@ describe('AccountPanel', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
     fireEvent.click(screen.getByTitle('nav.signOut'));
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/login');
+      expect(assignMock).toHaveBeenCalledWith('/login');
     });
     expect(resetMock).not.toHaveBeenCalled();
   });
@@ -199,7 +216,7 @@ describe('AccountPanel', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
     fireEvent.click(screen.getByTitle('nav.signOut'));
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/login');
+      expect(assignMock).toHaveBeenCalledWith('/login');
     });
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('[posthog] failed to reset the browser identity'),
@@ -225,7 +242,7 @@ describe('AccountPanel', () => {
     });
     expect(resetMock).toHaveBeenCalledTimes(1);
     expect(signOutMock.mock.invocationCallOrder[0]).toBeLessThan(resetMock.mock.invocationCallOrder[0] ?? 0);
-    expect(pushMock).toHaveBeenCalledWith('/login');
+    expect(assignMock).toHaveBeenCalledWith('/login');
   });
 
   it('keeps the global sign-out dialog open and its controls disabled while the sign-out is in flight', async () => {
@@ -240,7 +257,7 @@ describe('AccountPanel', () => {
     expect(screen.getByTestId('sign-out-all-dialog')).toBeInTheDocument();
     expect(screen.getByTestId('sign-out-all-confirm')).toBeDisabled();
     expect(screen.getByTestId('sign-out-all-cancel')).toBeDisabled();
-    expect(pushMock).not.toHaveBeenCalled();
+    expect(assignMock).not.toHaveBeenCalled();
     expect(resetMock).not.toHaveBeenCalled();
   });
 
@@ -255,7 +272,7 @@ describe('AccountPanel', () => {
     });
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getByTestId('sign-out-all-dialog')).toBeInTheDocument();
-    expect(pushMock).not.toHaveBeenCalled();
+    expect(assignMock).not.toHaveBeenCalled();
     expect(resetMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('sign-out-all-confirm')).toBeEnabled();
     expect(screen.getByTestId('sign-out-all-cancel')).toBeEnabled();
@@ -274,7 +291,7 @@ describe('AccountPanel', () => {
 
     fireEvent.click(screen.getByTestId('sign-out-all-confirm'));
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/login');
+      expect(assignMock).toHaveBeenCalledWith('/login');
     });
     expect(screen.queryByTestId('sign-out-all-dialog')).not.toBeInTheDocument();
     expect(screen.queryByTestId('sign-out-all-error')).not.toBeInTheDocument();

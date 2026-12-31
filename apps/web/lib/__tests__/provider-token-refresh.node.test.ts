@@ -35,7 +35,7 @@ describe('provider token renewal declaration', () => {
       (provider) => PROVIDER_TOKEN_RENEWAL[provider] === 'refresh-token',
     );
     expect([...TOKEN_REFRESH_PROVIDERS, ...TOKEN_REFRESH_PENDING_PROVIDERS].sort()).toEqual([...scheduled].sort());
-    expect(TOKEN_REFRESH_PENDING_PROVIDERS).toEqual(['linkedin']);
+    expect(TOKEN_REFRESH_PENDING_PROVIDERS).toEqual([]);
   });
 
   it('registers a refresher for exactly the scheduled providers', () => {

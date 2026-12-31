@@ -25,6 +25,12 @@ function fakeStore(): VideoUploadStore {
       h.rows.set(id, { ...row, ...patch });
       return true;
     },
+    claimExpiredUpload: async (id, now) => {
+      const row = h.rows.get(id);
+      if (row === undefined || row.status === 'consumed' || Date.parse(row.expires_at) > now.getTime()) return false;
+      h.rows.set(id, { ...row, status: 'pending', expires_at: '1970-01-01T00:00:00.000Z' });
+      return true;
+    },
     deleteUpload: async (id) => {
       h.rows.delete(id);
     },

@@ -11,6 +11,8 @@ const migrationPath = join(
   '033_mcp-refresh-tokens.sql',
 );
 
+const grantsMigrationPath = join(repoRoot, 'supabase', 'migrations', '182_mcp-oauth-grants.sql');
+
 const tokenRoutePath = join(
   repoRoot,
   'apps',
@@ -128,18 +130,21 @@ describe('supabase/migrations/033_mcp-refresh-tokens.sql', () => {
 });
 
 describe('oauth token route call sites', () => {
-  it('passes exactly the six register arguments', () => {
+  it('passes exactly the seven redeem arguments', () => {
     const src = readFileSync(tokenRoutePath, 'utf8');
-    expect(src).toContain("rpc('register_mcp_refresh_token'");
+    const migration = readFileSync(grantsMigrationPath, 'utf8');
+    expect(src).toContain("rpc('redeem_mcp_authorization_code'");
     for (const p of [
-      'p_jti:',
-      'p_user_id:',
-      'p_client_id:',
-      'p_resource:',
-      'p_scope:',
-      'p_expires_at:',
+      'p_code_jti',
+      'p_user_id',
+      'p_client_id',
+      'p_resource',
+      'p_scope',
+      'p_refresh_jti',
+      'p_refresh_expires_at',
     ]) {
-      expect(src).toContain(p);
+      expect(src).toContain(`${p}:`);
+      expect(migration).toMatch(new RegExp(`${p} (text|uuid|timestamptz)`));
     }
   });
 
@@ -158,10 +163,18 @@ describe('oauth token route call sites', () => {
       expect(src).toContain(p);
     }
   });
+});
 
-  it('fails closed when registration fails', () => {
-    const src = readFileSync(tokenRoutePath, 'utf8');
-    expect(src).toContain('if (!refreshClaims || !(await registerRefreshToken(refreshClaims))) {');
-    expect(src).toContain("return NextResponse.json({ error: 'server_error' }, { status: 500 })");
+describe('supabase/migrations/182_mcp-oauth-grants.sql', () => {
+  const sql = readFileSync(grantsMigrationPath, 'utf8');
+
+  it('keeps the used codes table for the service role only', () => {
+    expect(sql).toContain('alter table public.mcp_oauth_used_codes enable row level security');
+    expect(sql).toContain('revoke all on table public.mcp_oauth_used_codes from public, anon, authenticated');
+    expect(sql).not.toContain('create policy');
+  });
+
+  it('serializes every change to the grants of one app and user', () => {
+    expect(sql.match(/pg_advisory_xact_lock/g)).toHaveLength(3);
   });
 });

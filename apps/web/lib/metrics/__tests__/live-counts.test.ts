@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FacebookError } from '@/lib/errors';
+import { BloggerError, FacebookError, TumblrError } from '@/lib/errors';
 import {
   dispatchRefresh,
   LIVE_MAX_POSTS,
@@ -40,6 +40,7 @@ function makeDeps(options: { claimed?: (targets: LiveTarget[]) => string[]; read
     save: vi.fn(async (_userId, target, counters, at) => {
       saved.push({ ...target, ...counters, fetchedAt: at.toISOString() } as LiveReading);
     }),
+    deferRefresh: vi.fn(async () => undefined),
     now: options.clock ?? (() => new Date('2026-12-11T00:00:00.000Z')),
     logger: { warn: vi.fn(), info: vi.fn() },
   };
@@ -90,8 +91,85 @@ describe('readLiveCounts', () => {
     expect(deps.logger.info).toHaveBeenCalledWith('[metrics-live] live count skipped: insights not available for this post/account', {
       postId: 'a',
       provider: 'facebook',
+      account_id: '111',
+      externalId: 'aext',
+      status: 400,
     });
     expect(deps.logger.warn).not.toHaveBeenCalled();
+    expect(deps.deferRefresh).not.toHaveBeenCalled();
+  });
+
+  it('logs a post gone from the provider at info level and defers the next refresh by a week', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new TumblrError(
+      'api_error',
+      'Tumblr blog API endpoint was not found. Check the blog URL or reconnect the blog.',
+      404,
+    ));
+    const live = await readLiveCounts(deps, 'user-1', [post('a', 'tumblr', 't:blog')]);
+    expect(live[0]).toMatchObject({ postId: 'a', views: null, fetchedAt: null });
+    expect(deps.logger.info).toHaveBeenCalledWith('[metrics-live] live count skipped: post no longer exists on the provider', {
+      postId: 'a',
+      provider: 'tumblr',
+      account_id: 't:blog',
+      externalId: 'aext',
+      status: 404,
+    });
+    expect(deps.logger.warn).not.toHaveBeenCalled();
+    expect(deps.deferRefresh).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ postId: 'a', provider: 'tumblr', accountId: 't:blog', externalId: 'aext' }),
+      new Date('2026-12-18T00:00:00.000Z'),
+    );
+  });
+
+  it('warns instead of throwing when the media-gone backoff write fails', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new TumblrError('api_error', 'gone', 404));
+    vi.mocked(deps.deferRefresh).mockRejectedValueOnce(new Error('backoff down'));
+    const live = await readLiveCounts(deps, 'user-1', [post('a', 'tumblr', 't:blog')]);
+    expect(live[0]).toMatchObject({ postId: 'a', views: null });
+    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] media-gone backoff write failed', {
+      postId: 'a',
+      provider: 'tumblr',
+      account_id: 't:blog',
+      externalId: 'aext',
+      status: 404,
+      error: 'backoff down',
+    });
+  });
+
+  it('warns with the target identity when resolving the target fails', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.resolveTarget).mockRejectedValueOnce(new BloggerError('transient', 'down', 500));
+    await readLiveCounts(deps, 'user-1', [post('a', 'blogger', 'blog-1')]);
+    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] live count not read', {
+      postId: 'a',
+      provider: 'blogger',
+      account_id: 'blog-1',
+      externalId: 'aext',
+      status: 500,
+      error: 'down',
+    });
+  });
+
+  it('warns with the account, external id and status when a live count read fails', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new BloggerError(
+      'transient',
+      'Blogger is temporarily unavailable. Try again shortly.',
+      500,
+    ));
+    await readLiveCounts(deps, 'user-1', [post('a', 'blogger', 'blog-1')]);
+    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] live count not read', {
+      postId: 'a',
+      provider: 'blogger',
+      account_id: 'blog-1',
+      externalId: 'aext',
+      status: 500,
+      error: 'Blogger is temporarily unavailable. Try again shortly.',
+    });
+    expect(deps.deferRefresh).not.toHaveBeenCalled();
   });
 
   it('does not read when no post has a measurable target', async () => {

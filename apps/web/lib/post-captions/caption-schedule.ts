@@ -1,4 +1,5 @@
 import { CAPTION_PROBE_QUOTA_UNITS, CAPTION_TEXT_MAX_STORAGE_DAYS } from '@/lib/youtube-captions';
+import { YOUTUBE_QUOTA_WINDOW_MS, youtubeQuotaDay } from '@/lib/youtube-quota-day';
 
 export const POST_CAPTION_STATUSES = [
   'ok',
@@ -26,7 +27,6 @@ const CAPTION_PURGE_SLACK_DAYS = 2;
 const CAPTION_TEXT_KEEP_DAYS = CAPTION_TEXT_MAX_STORAGE_DAYS - CAPTION_PURGE_SLACK_DAYS;
 const CAPTION_DAILY_QUOTA_UNITS = 5_000;
 export const CAPTION_DAILY_BUDGET = Math.floor(CAPTION_DAILY_QUOTA_UNITS / CAPTION_PROBE_QUOTA_UNITS);
-export const CAPTION_BUDGET_WINDOW_MS = 2 * DAY_MS;
 export const CAPTIONS_PER_RUN = 5;
 export const CAPTION_PROBE_MAX_MS = 50_000;
 
@@ -46,21 +46,14 @@ export function captionTextPurgeAfter(fetchedAt: Date): Date {
   return new Date(fetchedAt.getTime() + CAPTION_TEXT_KEEP_DAYS * DAY_MS);
 }
 
-const QUOTA_DAY = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Los_Angeles',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
 export function captionBudgetKey(now: Date): string {
-  return `youtube-captions:${QUOTA_DAY.format(now)}`;
+  return `youtube-captions:${youtubeQuotaDay(now)}`;
 }
 
 export async function takeCaptionBudget(
   counter: (key: string, windowMs: number) => Promise<{ count: number }>,
   now: Date,
 ): Promise<boolean> {
-  const { count } = await counter(captionBudgetKey(now), CAPTION_BUDGET_WINDOW_MS);
+  const { count } = await counter(captionBudgetKey(now), YOUTUBE_QUOTA_WINDOW_MS);
   return count <= CAPTION_DAILY_BUDGET;
 }
