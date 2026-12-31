@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { USER_PROMPT_LIMITS } from '@/lib/contracts/prompts';
 import type { Database } from '@/lib/supabase/database.gen';
 import type { UserPromptRow } from '@/lib/user-prompts';
 
@@ -97,6 +98,31 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
     recordVersion(row);
   }
 
+  function limitViolation(
+    candidate: UserPromptRow,
+    ignoreId: string | null,
+    before: UserPromptRow | null,
+  ): string | null {
+    if (candidate.verified) return null;
+    if (before === null) {
+      const total = rows.filter(
+        (row) => row.owner_id === candidate.owner_id && !row.verified && row.id !== ignoreId,
+      ).length;
+      if (total >= USER_PROMPT_LIMITS.maxPerUser) return 'PLM01';
+    }
+    const becomesPublic =
+      candidate.visibility === 'public' &&
+      (before === null || before.visibility !== 'public' || before.owner_id !== candidate.owner_id);
+    if (becomesPublic) {
+      const publics = rows.filter(
+        (row) =>
+          row.owner_id === candidate.owner_id && row.visibility === 'public' && !row.verified && row.id !== ignoreId,
+      ).length;
+      if (publics >= USER_PROMPT_LIMITS.maxPublicPerUser) return 'PLM02';
+    }
+    return null;
+  }
+
   function violatesUnique(candidate: UserPromptRow, ignoreId: string | null): boolean {
     return rows.some(
       (other) =>
@@ -108,6 +134,33 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
 
   function applyUpdate(before: UserPromptRow, values: Partial<UserPromptRow>): UserPromptRow {
     return { ...before, ...values, updated_at: now() };
+  }
+
+  function insertChecked(values: Partial<UserPromptRow>): { row: UserPromptRow } | { error: DbError } {
+    const created = insertRow(values);
+    const limit = limitViolation(created, null, null);
+    if (limit !== null) return { error: { code: limit, message: 'user_prompts per-user limit reached' } };
+    if (violatesUnique(created, null)) return { error: { code: '23505', message: 'duplicate key value' } };
+    rows.push(created);
+    recordVersion(created);
+    return { row: created };
+  }
+
+  function updateChecked(
+    matches: UserPromptRow[],
+    values: Partial<UserPromptRow>,
+  ): { updated: UserPromptRow[] } | { error: DbError } {
+    const updated: UserPromptRow[] = [];
+    for (const row of matches) {
+      const next = applyUpdate(row, values);
+      const limit = limitViolation(next, row.id, row);
+      if (limit !== null) return { error: { code: limit, message: 'user_prompts per-user limit reached' } };
+      if (violatesUnique(next, row.id)) return { error: { code: '23505', message: 'duplicate key value' } };
+      rows[rows.indexOf(row)] = next;
+      recordVersion(next);
+      updated.push(next);
+    }
+    return { updated };
   }
 
   class Query implements PromiseLike<Outcome> {
@@ -204,25 +257,13 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
       const matches = rows.filter((row) => this.filters.every((filter) => filter(row)));
       let affected: UserPromptRow[] = matches;
       if (this.operation === 'insert') {
-        const created = insertRow(this.values);
-        if (violatesUnique(created, null)) {
-          return { data: null, error: { code: '23505', message: 'duplicate key value' } };
-        }
-        rows.push(created);
-        recordVersion(created);
-        affected = [created];
+        const result = insertChecked(this.values);
+        if ('error' in result) return { data: null, error: result.error };
+        affected = [result.row];
       } else if (this.operation === 'update') {
-        const updated: UserPromptRow[] = [];
-        for (const row of matches) {
-          const next = applyUpdate(row, this.values);
-          if (violatesUnique(next, row.id)) {
-            return { data: null, error: { code: '23505', message: 'duplicate key value' } };
-          }
-          rows[rows.indexOf(row)] = next;
-          recordVersion(next);
-          updated.push(next);
-        }
-        affected = updated;
+        const result = updateChecked(matches, this.values);
+        if ('error' in result) return { data: null, error: result.error };
+        affected = result.updated;
       } else if (this.operation === 'delete') {
         for (const row of matches) {
           rows.splice(rows.indexOf(row), 1);
