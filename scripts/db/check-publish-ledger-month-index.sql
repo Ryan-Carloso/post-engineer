@@ -42,12 +42,12 @@ $$;
 insert into public.user_profiles (id, access_until)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() + interval '30 days');
 
-insert into public.publish_ledger (key, provider, account_id, user_id, status, created_at)
+insert into public.publish_ledger (key, provider, account_id, user_id, status, claimed_at)
 select 'other:' || i, 'youtube', 'acc', md5((i % 50)::text)::uuid,
   (array['published', 'in_progress', 'failed', 'unknown'])[1 + i % 4], now()
 from generate_series(1, 10000) i;
 
-insert into public.publish_ledger (key, provider, account_id, user_id, status, created_at)
+insert into public.publish_ledger (key, provider, account_id, user_id, status, claimed_at)
 values
   ('mine:published', 'youtube', 'acc', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'published', now()),
   ('mine:in-progress', 'youtube', 'acc', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'in_progress', now()),

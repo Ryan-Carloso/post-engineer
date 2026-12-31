@@ -73,7 +73,7 @@ select pg_temp.expect_value(
   $$select (access_until between now() + interval '29 days' and now() + interval '30 days')::text from public.user_profiles where id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'$$,
   'true', 'an explicit time-boxed grant survives a free seat');
 
-insert into public.publish_ledger (key, provider, account_id, user_id, status, created_at)
+insert into public.publish_ledger (key, provider, account_id, user_id, status, claimed_at)
 values
   ('k-pub', 'youtube', 'acc', '32323232-3232-3232-3232-323232323232', 'published', now()),
   ('k-run', 'youtube', 'acc', '32323232-3232-3232-3232-323232323232', 'in_progress', now()),

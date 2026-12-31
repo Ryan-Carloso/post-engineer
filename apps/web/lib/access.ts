@@ -87,6 +87,10 @@ export async function assertMonthlyPostLimit(
     });
   }
   if (published < limit) return null;
+  return monthlyPostLimitResponse(route, limit, published, now);
+}
+
+export function monthlyPostLimitResponse(route: string, limit: number, published: number, now: Date): NextResponse {
   return apiErrorResponse(402, formatErrorMessage(ERROR_CODES.MONTHLY_POST_LIMIT_REACHED, { limit }), {
     route,
     code: ERROR_CODES.MONTHLY_POST_LIMIT_REACHED,

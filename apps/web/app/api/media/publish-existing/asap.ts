@@ -12,6 +12,7 @@ import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { PUBLISH_ACCOUNT_FIELDS, isTextOnlyProvider } from '@/lib/contracts/providers';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import { createPublishLedgerClient, mergePartitionResults, partitionPublishAccounts, type PublishLedgerPartition } from '@/lib/upload/publish-ledger';
+import { claimDirectPublish } from '@/lib/upload/publish-ledger-direct';
 import { startLedgerHeartbeat } from '@/lib/upload/publish-ledger-heartbeat';
 import { releaseGrantedClaims, settlePartition } from '@/lib/upload/publish-ledger-settle';
 import { dispatchPublish } from '@/lib/videos/publish-uploaded';
@@ -33,6 +34,11 @@ import { validatePublishExistingContextWithAccounts } from './plan-validation';
 export interface AsapLedger {
   client: SupabaseClient;
   partitions: Map<Provider, PublishLedgerPartition>;
+}
+
+export interface MonthlyLimitReached {
+  limit: number;
+  published: number;
 }
 
 export interface ProviderPublish {
@@ -71,19 +77,26 @@ export async function claimAsapLedger(
   userId: string,
   providers: Provider[],
   accountIds: Record<Provider, string[]>,
-): Promise<AsapLedger> {
+  monthlyLimit: number | null,
+): Promise<AsapLedger | MonthlyLimitReached> {
   const ledger: AsapLedger = { client: createPublishLedgerClient(), partitions: new Map() };
+  const accounts = providers.flatMap((provider) => (accountIds[provider] ?? []).map((accountId) => ({ provider, accountId })));
+  const claims = await claimDirectPublish(ledger.client, scopeKey, userId, accounts, monthlyLimit);
+  if (claims.outcome === 'monthly_limit_reached') return { limit: claims.limit, published: claims.published };
   try {
     for (const provider of providers) {
       const form = new FormData();
-      for (const accountId of accountIds[provider] ?? []) form.append(PUBLISH_ACCOUNT_FIELDS[provider], accountId);
+      for (const account of accounts) {
+        if (account.provider === provider) form.append(PUBLISH_ACCOUNT_FIELDS[provider], account.accountId);
+      }
       ledger.partitions.set(
         provider,
-        await partitionPublishAccounts(ledger.client, scopeKey, provider, userId, form, {}),
+        await partitionPublishAccounts(ledger.client, scopeKey, provider, userId, form, {}, async ({ accountId }) =>
+          claims.claimOf({ provider, accountId })),
       );
     }
   } catch (error) {
-    await releaseAsapLedger(ledger, error);
+    await claims.release();
     throw error;
   }
   return ledger;
