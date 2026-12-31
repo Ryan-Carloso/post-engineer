@@ -1,4 +1,5 @@
 import { invalidAiLabelMessage, parseAiLabelFormValue } from '@/lib/ai-label-form';
+import { PERSONA_NAME_MAX_LENGTH, PERSONA_NAME_MAX_LENGTH_MESSAGE } from '@/lib/contracts/persona-limits';
 import { readPhotoUploadField } from '@/lib/persona-photo-field';
 import { parseIdentityCardField, type IdentityCardField } from './identity-card-field';
 
@@ -11,7 +12,7 @@ export interface PersonaPatchBody {
 
 type ParsePatchResult =
   | { ok: true; value: PersonaPatchBody }
-  | { ok: false; error: string; logMessage?: string };
+  | { ok: false; error: string; field?: string; logMessage?: string };
 
 export async function parsePatchBody(request: Request): Promise<ParsePatchResult> {
   let formData: FormData;
@@ -22,6 +23,9 @@ export async function parsePatchBody(request: Request): Promise<ParsePatchResult
   }
 
   const rawName = formData.get('name');
+  if (typeof rawName === 'string' && rawName.trim().length > PERSONA_NAME_MAX_LENGTH) {
+    return { ok: false, error: PERSONA_NAME_MAX_LENGTH_MESSAGE, field: 'name' };
+  }
   const name = typeof rawName === 'string' && rawName.trim().length > 0 ? rawName : null;
 
   const photo = readPhotoUploadField(formData);

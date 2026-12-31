@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
 import { PersonaPublishingAccountsSchema } from './accounts.js';
+import { PERSONA_NAME_MAX_LENGTH, PERSONA_NAME_MAX_LENGTH_MESSAGE } from './persona-limits.js';
 import {
   MAX_PERSONA_PHOTO_BYTES,
   PERSONA_PHOTO_CONTENT_TYPES,
@@ -54,7 +55,7 @@ const DeletePersonaResponseSchema = z.object({
 });
 
 export const CreatePersonaBodySchema = z.object({
-  name: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(PERSONA_NAME_MAX_LENGTH, PERSONA_NAME_MAX_LENGTH_MESSAGE),
   aiLabel: z.enum(['true', 'false']).optional(),
   publishingAccounts: z.string().optional(),
 });
@@ -67,7 +68,7 @@ const optionalFormText = <T extends z.ZodType>(schema: T) =>
 
 export const UpdatePersonaBodySchema = z
   .object({
-    name: optionalFormText(z.string().trim().min(1)),
+    name: optionalFormText(z.string().trim().min(1).max(PERSONA_NAME_MAX_LENGTH, PERSONA_NAME_MAX_LENGTH_MESSAGE)),
     aiLabel: optionalFormText(z.enum(['true', 'false'])),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update.' });

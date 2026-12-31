@@ -20,6 +20,7 @@ export const persona = {
   loadError: 'Não foi possível carregar suas personas',
   loadErrorHint: 'Verifique sua conexão e tente novamente.',
   errName: 'Dê um nome para a persona.',
+  errNameTooLong: 'O nome da persona deve ter no máximo {max} caracteres.',
   errServer: 'Não foi possível conectar ao servidor. Tente novamente.',
   errCodeNotFound: 'Esta persona não existe mais ou não está acessível.',
   errCodeAccessDenied: 'Você não tem acesso a esta persona.',

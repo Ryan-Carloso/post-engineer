@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
 import { surfaceAppErrorMessage } from '@/lib/errors';
+import { PERSONA_NAME_MAX_LENGTH } from '@/lib/contracts/persona-limits';
 import { useI18n } from '@/lib/i18n/provider';
 import { emptyPersonaDefaultAccounts, totalBoundAccounts, type PersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
@@ -49,6 +50,10 @@ export function NewPersonaCard({ first, channels, onClose }: { first: boolean; c
     const trimmed = name.trim();
     if (trimmed === '') {
       setError(t('persona.errName'));
+      return;
+    }
+    if (trimmed.length > PERSONA_NAME_MAX_LENGTH) {
+      setError(t('persona.errNameTooLong', { max: PERSONA_NAME_MAX_LENGTH }));
       return;
     }
     if (totalBoundAccounts(accounts) === 0) {
