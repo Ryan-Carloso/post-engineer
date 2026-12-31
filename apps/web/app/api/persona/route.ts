@@ -168,7 +168,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   if (!parsedPatch.ok) {
     return personaValidationError(parsedPatch.error, 'PATCH /api/persona', {
       logMessage: parsedPatch.logMessage,
-      field: 'body',
+      field: parsedPatch.field ?? 'body',
     });
   }
   const patch = parsedPatch.value;
