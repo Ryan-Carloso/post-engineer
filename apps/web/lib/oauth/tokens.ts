@@ -27,6 +27,7 @@ export interface AuthorizationCodeClaims extends AccessTokenClaims {
   redirectUri: string;
   resource: string;
   codeChallenge: string;
+  jti: string;
 }
 
 export interface RefreshTokenClaims extends AccessTokenClaims {
@@ -157,6 +158,7 @@ export async function verifyAuthorizationCode(
     redirectUri: requiredString(payload, 'redirect_uri'),
     resource: requiredString(payload, 'resource'),
     codeChallenge: requiredString(payload, 'code_challenge'),
+    jti: requiredString(payload, 'jti'),
   };
 }
 

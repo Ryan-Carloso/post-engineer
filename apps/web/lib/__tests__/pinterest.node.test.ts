@@ -5,7 +5,6 @@ import {
   PINTEREST_SCOPES,
   PINTEREST_TITLE_MAX_CHARS,
   PINTEREST_UPLOAD_TIMEOUT_MS,
-  PINTEREST_VIDEO_MAX_BYTES,
   MAX_BOARD_LIST_PAGES,
   buildPinterestAuthorizationUrl,
   createPinterestBoard,
@@ -209,7 +208,7 @@ describe('publishPinterestImage', () => {
 });
 
 describe('publishPinterestVideo', () => {
-  const video = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70]);
+  const video = new Blob([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70])], { type: 'video/mp4' });
 
   function registerResponse(): Record<string, unknown> {
     return {
@@ -418,10 +417,9 @@ describe('publishPinterestVideo', () => {
 });
 
 describe('Pinterest limits', () => {
-  it('pins the title, description and video ceilings', () => {
+  it('pins the title and description ceilings', () => {
     expect(PINTEREST_TITLE_MAX_CHARS).toBe(100);
     expect(PINTEREST_DESCRIPTION_MAX_CHARS).toBe(800);
-    expect(PINTEREST_VIDEO_MAX_BYTES).toBe(2 * 1024 * 1024 * 1024);
     expect(PINTEREST_UPLOAD_TIMEOUT_MS).toBe(10 * 60_000);
   });
 });

@@ -107,7 +107,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.mastodonConnect);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireSupabaseSession(request, { confirmSession: true });
+  if (authError?.status === 503) return authError;
   if (authError || !auth) {
     return routeErrorResponse(401, 'Authentication required. Please log in.', ROUTE);
   }

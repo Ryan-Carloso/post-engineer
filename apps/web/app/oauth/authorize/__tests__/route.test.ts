@@ -93,15 +93,73 @@ describe('GET /oauth/authorize', () => {
     expect(location).toContain('https://oauth-tunnel.ngrok.app/oauth/consent?request=');
   });
 
-  it('redirects validation errors to a safe registered redirect_uri', async () => {
+  it('answers validation errors with a local interstitial naming the destination, not a redirect', async () => {
     vi.mocked(resolveClient).mockResolvedValue(CLIENT);
     const url = new URL(authorizeUrl());
     url.searchParams.set('response_type', 'token');
     const response = await GET(new Request(url));
-    expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toBe(
-      'https://chatgpt.com/connector/callback?error=unsupported_response_type&error_description=Only+response_type%3Dcode+is+supported.&state=xyz',
+    expect(response.status).toBe(400);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.text();
+    expect(body).toContain('chatgpt.com');
+    expect(body).toContain('unsupported_response_type');
+    expect(body).toContain(
+      'href="https://chatgpt.com/connector/callback?error=unsupported_response_type&amp;error_description=Only+response_type%3Dcode+is+supported.&amp;state=xyz"',
     );
+    expect(body).not.toContain('http-equiv="refresh"');
+  });
+
+  it('names a self-registered destination host and waits for a click instead of bouncing pre-auth', async () => {
+    vi.mocked(resolveClient).mockResolvedValue({
+      clientName: 'Anyone',
+      redirectUris: ['https://evil.example/cb'],
+    });
+    const url = new URL(authorizeUrl());
+    url.searchParams.set('redirect_uri', 'https://evil.example/cb');
+    url.searchParams.set('response_type', 'token');
+    const response = await GET(new Request(url));
+    expect(response.status).toBe(400);
+    expect(response.headers.get('location')).toBeNull();
+    const body = await response.text();
+    expect(body).toContain('evil.example');
+    expect(body).toContain(
+      'href="https://evil.example/cb?error=unsupported_response_type&amp;error_description=Only+response_type%3Dcode+is+supported.&amp;state=xyz"',
+    );
+    expect(body).not.toContain('http-equiv="refresh"');
+  });
+
+  it('names a local destination as a program on this computer', async () => {
+    vi.mocked(resolveClient).mockResolvedValue({
+      clientName: 'Local MCP',
+      redirectUris: ['http://localhost:3000/cb'],
+    });
+    const url = new URL(authorizeUrl());
+    url.searchParams.set('redirect_uri', 'http://localhost:3000/cb');
+    url.searchParams.set('response_type', 'token');
+    const response = await GET(new Request(url));
+    expect(response.status).toBe(400);
+    expect(response.headers.get('location')).toBeNull();
+    const body = await response.text();
+    expect(body).toContain('programa neste computador');
+    expect(body).not.toContain('será entregue a este endereço');
+    expect(body).toContain('<strong>localhost:3000</strong>');
+    expect(body).toContain(
+      'href="http://localhost:3000/cb?error=unsupported_response_type&amp;error_description=Only+response_type%3Dcode+is+supported.&amp;state=xyz"',
+    );
+  });
+
+  it('escapes the error target it renders on the interstitial', async () => {
+    vi.mocked(resolveClient).mockResolvedValue(CLIENT);
+    const url = new URL(authorizeUrl());
+    url.searchParams.set('response_type', 'token');
+    url.searchParams.set('state', '"><script>alert(1)</script>');
+    const response = await GET(new Request(url));
+    const body = await response.text();
+    expect(body).not.toContain('<script>alert(1)');
+    expect(body).toContain('&amp;state=');
+    expect(body).not.toContain('&state=');
   });
 
   it('logs the rejection reason so a client failure is diagnosable', async () => {

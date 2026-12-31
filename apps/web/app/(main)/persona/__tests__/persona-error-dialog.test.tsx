@@ -26,6 +26,7 @@ describe('PersonaErrorDialog', () => {
       </I18nProvider>,
     );
     expect(screen.getByText(dictionaries.en.persona.errServer)).toBeInTheDocument();
+    expect(document.querySelector('.bg-destructive-solid')).not.toBeNull();
   });
 
   it('maps known server error codes to localized copy', () => {

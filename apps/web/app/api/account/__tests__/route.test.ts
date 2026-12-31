@@ -15,6 +15,7 @@ vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
   return {
     syncAccountProfile: vi.fn(),
     credentialFailureHeld: actual.credentialFailureHeld,
+    forcedSyncHeld: actual.forcedSyncHeld,
     isCredentialSyncFailure: actual.isCredentialSyncFailure,
     profileSyncPending: actual.profileSyncPending,
     recordProfileSyncFailure: vi.fn(async () => undefined),
@@ -28,6 +29,10 @@ vi.mock('@/lib/supabase/service', () => ({
 vi.mock('@/lib/api-keys', () => ({
   resolveApiKey: vi.fn(),
   validateApiKeyFormat: (key: string) => key.startsWith('post-engineer_'),
+}));
+
+vi.mock('@/lib/youtube-user-limits', () => ({
+  takeYouTubeUserCall: vi.fn(async () => ({ allowed: true, remaining: 1, retryAfterSeconds: 0 })),
 }));
 
 vi.mock('@/lib/native/sync-actions', () => ({

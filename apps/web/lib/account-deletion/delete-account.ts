@@ -38,15 +38,22 @@ async function readAccessUntil(supabase: Service, userId: string): Promise<strin
   return data === null ? null : data.access_until;
 }
 
-async function revokeAccess(supabase: Service, userId: string): Promise<void> {
+async function pauseAccess(supabase: Service, userId: string): Promise<string | null> {
   const { error } = await supabase.rpc('revoke_access', { p_user_id: userId });
   if (error !== null) throw new Error(`revoke_access failed: ${error.message}`);
+  return readAccessUntil(supabase, userId);
 }
 
-async function restoreAccess(supabase: Service, userId: string, accessUntil: string): Promise<void> {
+async function restoreAccess(
+  supabase: Service,
+  userId: string,
+  accessUntil: string,
+  pausedAt: string | null,
+): Promise<void> {
   if (Date.parse(accessUntil) <= Date.now()) return;
   for (let attempt = 1; ; attempt += 1) {
-    const { error } = await supabase.from('user_profiles').update({ access_until: accessUntil }).eq('id', userId);
+    const restore = supabase.from('user_profiles').update({ access_until: accessUntil }).eq('id', userId);
+    const { error } = await (pausedAt === null ? restore : restore.eq('access_until', pausedAt));
     if (error === null) return;
     if (attempt === RESTORE_ATTEMPTS) {
       logger.error('[account-delete] publishing access could not be restored', error, { user_id: userId, access_until: accessUntil });
@@ -86,13 +93,14 @@ async function stopPublishing(
   const accessUntil = await readAccessUntil(supabase, userId);
   if (accessUntil === null) return findBlock();
   let stopped = false;
+  let pausedAt: string | null = null;
   try {
-    await revokeAccess(supabase, userId);
+    pausedAt = await pauseAccess(supabase, userId);
     const block = await findBlock();
     stopped = block === null;
     return block;
   } finally {
-    if (!stopped) await restoreAccess(supabase, userId, accessUntil);
+    if (!stopped) await restoreAccess(supabase, userId, accessUntil, pausedAt);
   }
 }
 

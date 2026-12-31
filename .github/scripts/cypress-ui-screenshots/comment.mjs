@@ -340,10 +340,10 @@ export async function upsertPullRequestBody(api, repository, number, section) {
   });
 }
 
-async function removeLegacyComment(api, repository, number) {
+export async function removeLegacyComment(api, repository, number) {
   const comments = await api(`/repos/${repository}/issues/${number}/comments?per_page=100`);
   for (const comment of comments) {
-    if (comment.user?.type !== 'Bot' || !comment.body?.includes(marker)) continue;
+    if (comment.user?.login !== 'github-actions[bot]' || !comment.body?.includes(marker)) continue;
     try {
       await api(`/repos/${repository}/issues/comments/${comment.id}`, { method: 'DELETE' });
     } catch (error) {

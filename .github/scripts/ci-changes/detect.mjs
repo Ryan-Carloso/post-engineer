@@ -57,8 +57,8 @@ export function classifyChangedPaths(paths) {
 }
 
 export function changedPaths(base, head, runGit = defaultRunGit) {
-  return runGit(['diff', '--name-only', '--no-renames', `${base}...${head}`])
-    .split('\n')
+  return runGit(['diff', '--name-only', '--no-renames', '-z', `${base}...${head}`])
+    .split('\0')
     .filter((file) => file.length > 0);
 }
 

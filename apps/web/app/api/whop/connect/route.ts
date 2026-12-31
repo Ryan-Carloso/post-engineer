@@ -8,7 +8,7 @@ import { ConnectBodySchema } from '@/lib/whop/whop-schemas';
 const ROUTE = 'POST /api/whop/connect';
 
 async function postHandler(request: Request): Promise<NextResponse> {
-  const session = await requireWebSession(request);
+  const session = await requireWebSession(request, { confirmSession: true });
   if (session.error || !session.auth) return session.error ?? NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
   const auth = session.auth;
   const limited = await applyRateLimit(request, RATE_LIMITS.whopConnect, auth.userId);

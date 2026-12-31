@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { YOUTUBE_QUOTA_WINDOW_MS } from '@/lib/youtube-quota-day';
 import { CAPTION_PROBE_QUOTA_UNITS, CAPTION_TEXT_MAX_STORAGE_DAYS } from '@/lib/youtube-captions';
 import {
-  CAPTION_BUDGET_WINDOW_MS,
   CAPTION_DAILY_BUDGET,
   CAPTION_MAX_ATTEMPTS,
   captionBudgetKey,
@@ -64,7 +64,7 @@ describe('caption budget', () => {
   it('allows a probe while the day count is within the budget', async () => {
     const counter = vi.fn(async () => ({ count: CAPTION_DAILY_BUDGET }));
     await expect(takeCaptionBudget(counter, NOW)).resolves.toBe(true);
-    expect(counter).toHaveBeenCalledWith('youtube-captions:2026-12-20', CAPTION_BUDGET_WINDOW_MS);
+    expect(counter).toHaveBeenCalledWith('youtube-captions:2026-12-20', YOUTUBE_QUOTA_WINDOW_MS);
   });
 
   it('refuses once the day budget is spent', async () => {
