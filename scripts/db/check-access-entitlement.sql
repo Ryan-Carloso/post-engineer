@@ -35,6 +35,28 @@ end;
 $$;
 
 insert into public.user_profiles (id, access_until)
+values ('cccccccc-cccc-cccc-cccc-cccccccccccc', now() - interval '1 day');
+select pg_temp.expect_value(
+  $$select (access_until <= now())::text from public.user_profiles where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc'$$,
+  'true', 'an explicit past grant is not replaced with 2099');
+
+insert into public.user_profiles (id, access_until)
+values ('cccccccc-cccc-cccc-cccc-cccccccccccc', now() - interval '2 days')
+on conflict (id) do update set access_until = excluded.access_until;
+select pg_temp.expect_value(
+  $$select (access_until <= now() - interval '1 day 23 hours')::text from public.user_profiles where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc'$$,
+  'true', 'an upsert with an explicit past grant keeps the requested window');
+
+insert into public.user_profiles (id, access_until)
+values ('77777777-7777-7777-7777-777777777777', now());
+select pg_temp.expect_value(
+  $$select (access_until = '2099-01-01T00:00:00Z'::timestamptz)::text from public.user_profiles where id = '77777777-7777-7777-7777-777777777777'$$,
+  'true', 'an insert at the default now() waiting window auto-admits while a seat is free');
+select pg_temp.expect_value(
+  $$select public.revoke_access('77777777-7777-7777-7777-777777777777')::text$$,
+  '77777777-7777-7777-7777-777777777777', 'the auto-admitted seat is freed again');
+
+insert into public.user_profiles (id, access_until)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2099-01-01T00:00:00Z');
 
 insert into public.user_profiles (id, access_until)
