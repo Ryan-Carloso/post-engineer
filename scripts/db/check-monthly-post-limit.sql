@@ -74,6 +74,21 @@ from (values ('earlier', interval '2 seconds'), ('late', interval '1 second')) a
 select pg_temp.expect_value($$select public.monthly_posts_before_claim('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'direct:late')::text$$,
   '1', 'a claim made just before the month ends is checked against its own month');
 
+insert into public.user_profiles (id, access_until) values ('dddddddd-dddd-dddd-dddd-dddddddddddd', now() + interval '30 days');
+insert into public.schedules (id, user_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, times)
+values ('54444444-4444-4444-4444-444444444444', 'dddddddd-dddd-dddd-dddd-dddddddddddd', array['youtube'], array['yt-1'], '{}', '{}', '{}', '{}');
+insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, description, media_kind, media_ref)
+values
+  ('10000000-0000-0000-0000-000000000003', '54444444-4444-4444-4444-444444444444', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now() - interval '2 minutes', 'ready', 'title', 'description', 'upload', 'upload-3'),
+  ('10000000-0000-0000-0000-000000000004', '54444444-4444-4444-4444-444444444444', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now() - interval '1 minute', 'ready', 'title', 'description', 'upload', 'upload-4');
+select public.claim_next_publish_slot(now(), interval '30 minutes');
+select public.claim_publish_ledger('publish:direct:middle:youtube:yt-1', 'youtube', 'yt-1', 'dddddddd-dddd-dddd-dddd-dddddddddddd', 60, 't', null, false);
+select public.claim_publish_slot('10000000-0000-0000-0000-000000000004', 1000, now(), interval '30 minutes');
+select pg_temp.expect_value($$select count(*)::text from public.scheduled_posts where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd' and status = 'publishing'$$,
+  '2', 'both scheduled posts are publishing');
+select pg_temp.expect_value($$select public.monthly_posts_before_claim('dddddddd-dddd-dddd-dddd-dddddddddddd', 'direct:middle')::text$$,
+  '1', 'a direct publish sees the scheduled post claimed before it and not the one claimed after it');
+
 select pg_temp.expect_value($$select has_function_privilege('authenticated', 'public.monthly_posts_used(uuid, timestamptz, uuid, timestamptz)', 'execute')::text$$, 'false', 'authenticated cannot read the use of another user');
 select pg_temp.expect_value($$select has_function_privilege('authenticated', 'public.monthly_posts_before_claim(uuid, text)', 'execute')::text$$, 'false', 'authenticated cannot read the count before a claim');
 select pg_temp.expect_value($$select has_function_privilege('service_role', 'public.monthly_posts_before_claim(uuid, text)', 'execute')::text$$, 'true', 'service_role can read the count before a claim');

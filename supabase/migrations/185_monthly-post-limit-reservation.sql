@@ -3,6 +3,8 @@ update public.publish_ledger set claimed_at = created_at where claimed_at is nul
 alter table public.publish_ledger alter column claimed_at set default now();
 alter table public.publish_ledger alter column claimed_at set not null;
 
+alter table public.scheduled_posts add column if not exists publish_claimed_at timestamptz;
+
 create index if not exists publish_ledger_user_claimed_idx
   on public.publish_ledger (user_id, claimed_at)
   where status in ('published', 'in_progress');
@@ -73,6 +75,7 @@ as $$
     where sp.user_id = p_user_id
       and sp.status = 'publishing'
       and sp.id is distinct from p_except_slot
+      and (p_before is null or sp.publish_claimed_at is null or sp.publish_claimed_at < p_before)
   )
   select (
     (select count(*) from counted where p_before is null or claimed_at < p_before)
@@ -241,6 +244,7 @@ begin
     update public.scheduled_posts
     set status = 'publishing',
         publish_not_before = p_now + p_lease,
+        publish_claimed_at = case when v_row.status = 'ready' then clock_timestamp() else publish_claimed_at end,
         dispatch_hops = case when v_row.status = 'ready' then 0 else v_row.dispatch_hops + 1 end
     where id = p_slot_id;
   end if;
@@ -347,7 +351,8 @@ begin
 
   update public.scheduled_posts
   set status = 'publishing',
-      publish_not_before = p_now + p_lease
+      publish_not_before = p_now + p_lease,
+      publish_claimed_at = case when v_resumed then publish_claimed_at else clock_timestamp() end
   where id = v_id;
 
   select to_jsonb(sp)

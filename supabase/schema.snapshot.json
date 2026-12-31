@@ -1934,6 +1934,12 @@
                     "type": "text[]",
                     "default": "'{}'::text[]",
                     "notNull": true
+                },
+                {
+                    "name": "publish_claimed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
