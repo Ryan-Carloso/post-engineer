@@ -3,7 +3,7 @@ import 'server-only';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { syncMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { listLiveUploadIds } from '@/lib/videos/scheduled-upload-slots';
-import { CLAIMED_UPLOAD_EXPIRY, type VideoUploadRow, type VideoUploadStore } from '@/lib/videos/signed-upload';
+import type { VideoUploadRow, VideoUploadStore } from '@/lib/videos/signed-upload';
 
 interface QueryError {
   message: string;
@@ -23,6 +23,9 @@ interface UpdatedUploadQuery {
 }
 
 const EXPIRABLE_STATUSES = ['pending', 'ready'] as const;
+const REMOVAL_RETRY_MS = 10 * 60 * 1000;
+
+export const CLAIMED_UPLOAD_EXPIRY = '1970-01-01T00:00:00.000Z';
 
 export function createSupabaseVideoUploadStore(): VideoUploadStore {
   const supabase = createSupabaseServiceClient();
@@ -76,7 +79,7 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
       if (updated && typeof patch.expires_at === 'string') await syncMediaExpiry('video_upload', id, patch.expires_at);
       return updated;
     },
-    async claimExpiredUpload(id, now, retryAt) {
+    async claimExpiredUpload(id, now) {
       const { data, error } = await table()
         .update({ status: 'pending', expires_at: CLAIMED_UPLOAD_EXPIRY })
         .eq('id', id)
@@ -85,7 +88,9 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
         .select('id');
       if (error !== null) throw new Error(`Failed to claim the expired video upload: ${error.message}`);
       const claimed = data !== null && data.length > 0;
-      if (claimed) await syncMediaExpiry('video_upload', id, retryAt);
+      if (claimed) {
+        await syncMediaExpiry('video_upload', id, new Date(now.getTime() + REMOVAL_RETRY_MS).toISOString());
+      }
       return claimed;
     },
     async deleteUpload(id) {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
+import { CLAIMED_UPLOAD_EXPIRY } from '../signed-upload-store';
 import {
-  CLAIMED_UPLOAD_EXPIRY,
   MAX_VIDEO_UPLOAD_BYTES,
   VideoUploadError,
   assertUploadFitsProviders,
@@ -375,7 +375,7 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
     ]);
     const verifying = makeStorage();
     verifying.inspect = async () => {
-      await store.claimExpiredUpload('late', NOW, NOW.toISOString());
+      await store.claimExpiredUpload('late', NOW);
       return facts(MP4);
     };
     const beforeExpiry = new Date(NOW.getTime() - HOUR);
@@ -396,7 +396,7 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
       row({ id: 'raced', status: 'ready', storage_path: 'u/raced.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() }),
     ]);
     store.listLiveUploadIds = async () => {
-      await store.claimExpiredUpload('raced', NOW, NOW.toISOString());
+      await store.claimExpiredUpload('raced', NOW);
       return new Set(['raced']);
     };
     const storage = makeStorage();

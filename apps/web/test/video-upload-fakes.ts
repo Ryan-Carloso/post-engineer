@@ -1,4 +1,5 @@
-import { CLAIMED_UPLOAD_EXPIRY, type VideoUploadRow, type VideoUploadStorage, type VideoUploadStore } from '@/lib/videos/signed-upload';
+import type { VideoUploadRow, VideoUploadStorage, VideoUploadStore } from '@/lib/videos/signed-upload';
+import { CLAIMED_UPLOAD_EXPIRY } from '@/lib/videos/signed-upload-store';
 
 export type FakeStore = VideoUploadStore & { rows: Map<string, VideoUploadRow> };
 export type FakeStorage = VideoUploadStorage & { removed: string[][]; signed: Array<{ path: string; contentType: string; ttlMs: number }> };

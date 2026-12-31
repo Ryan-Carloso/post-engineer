@@ -207,7 +207,7 @@ describe('createSupabaseVideoUploadStore', () => {
     const now = new Date('2026-11-12T01:00:00.000Z');
     const retryAt = '2026-11-12T01:10:00.000Z';
     const client = installClient({ update: { data: [{ id: ROW.id }], error: null } });
-    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now, retryAt)).resolves.toBe(true);
+    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now)).resolves.toBe(true);
     expect(client.update).toHaveBeenCalledWith({ status: 'pending', expires_at: '1970-01-01T00:00:00.000Z' });
     expect(client.eqId).toHaveBeenCalledWith('id', ROW.id);
     expect(client.lteClaim).toHaveBeenCalledWith('expires_at', now.toISOString());
@@ -216,10 +216,10 @@ describe('createSupabaseVideoUploadStore', () => {
 
     syncMediaExpiry.mockClear();
     installClient({ update: { data: [], error: null } });
-    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now, retryAt)).resolves.toBe(false);
+    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now)).resolves.toBe(false);
     expect(syncMediaExpiry).not.toHaveBeenCalled();
     installClient({ update: { data: null, error: { message: 'busy' } } });
-    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now, retryAt)).rejects.toThrow(
+    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now)).rejects.toThrow(
       'Failed to claim the expired video upload: busy',
     );
   });

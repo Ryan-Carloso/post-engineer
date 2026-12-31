@@ -70,8 +70,6 @@ export class VideoUploadError extends Error {
   }
 }
 
-export const CLAIMED_UPLOAD_EXPIRY = '1970-01-01T00:00:00.000Z';
-
 export interface VideoUploadStore {
   insertUpload(row: VideoUploadRow): Promise<VideoUploadRow>;
   getUpload(id: string): Promise<VideoUploadRow | null>;
@@ -81,7 +79,7 @@ export interface VideoUploadStore {
     patch: Partial<VideoUploadRow>,
     expectedExpiresAt?: string,
   ): Promise<boolean>;
-  claimExpiredUpload(id: string, now: Date, retryAt: string): Promise<boolean>;
+  claimExpiredUpload(id: string, now: Date): Promise<boolean>;
   deleteUpload(id: string): Promise<void>;
   listExpired(
     now: Date,
@@ -244,8 +242,6 @@ async function holdLiveUpload(store: VideoUploadStore, id: string, now: Date): P
   return store.updateUpload(id, 'ready', { expires_at: uploadHoldUntil(now) });
 }
 
-const REMOVAL_RETRY_MS = 10 * 60 * 1000;
-
 export type UploadExpiryResult = 'removed' | 'kept' | 'failed';
 
 async function expireListedUpload(
@@ -259,8 +255,7 @@ async function expireListedUpload(
     return (await holdLiveUpload(store, row.id, now)) ? 'kept' : 'failed';
   }
   try {
-    const retryAt = new Date(now.getTime() + REMOVAL_RETRY_MS).toISOString();
-    if (!(await store.claimExpiredUpload(row.id, now, retryAt))) return 'kept';
+    if (!(await store.claimExpiredUpload(row.id, now))) return 'kept';
     const { error } = await storage.remove([row.storage_path]);
     if (error !== null) return 'failed';
     await store.deleteUpload(row.id);
