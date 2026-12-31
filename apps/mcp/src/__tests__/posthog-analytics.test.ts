@@ -59,6 +59,10 @@ describe('stripMcpAnalyticsEvent', () => {
         $mcp_input_responses: { answer: 'secret' },
         $mcp_error_message: 'failed with secret caption',
         $mcp_conversation_id: 'conv-1',
+        $exception_message: 'provider said secret caption',
+        $exception_list: [{ value: 'provider said secret caption' }],
+        $exception_stack_trace: 'at /home/user/secret/path.ts:1',
+        $exception_stack_trace_raw: 'at /home/user/secret/path.ts:1',
       },
     };
     const stripped = stripMcpAnalyticsEvent(event);

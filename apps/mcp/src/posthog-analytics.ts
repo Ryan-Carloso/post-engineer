@@ -16,6 +16,10 @@ const STRIPPED_PROPERTIES = [
   '$mcp_input_responses',
   '$mcp_error_message',
   '$mcp_conversation_id',
+  '$exception_message',
+  '$exception_list',
+  '$exception_stack_trace',
+  '$exception_stack_trace_raw',
 ] as const;
 
 type AnalyticsEnv = Record<string, string | undefined>;
