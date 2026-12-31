@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  MAX_UPLOAD_BYTES,
   classifyVideosObject,
   findOrphanedUploads,
   formatReport,
@@ -9,6 +10,7 @@ import {
   runMigration,
 } from '../storage-migration.mjs';
 import { createClients, main } from '../migrate-storage-to-r2.mjs';
+import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
 
 interface FakeObject {
   size: number;
@@ -204,6 +206,56 @@ describe('runMigration', () => {
     expect(removed).toEqual([]);
     expect(report.failed).toEqual([{ bucket: 'personas', path: 'u/p/photo.jpg', error: 'copy of personas/u/p/photo.jpg did not verify' }]);
     expect(formatReport(report, true)).toContain('failures: 1');
+  });
+
+  it('uses the shared maximum video upload size as its limit', () => {
+    expect(MAX_UPLOAD_BYTES).toBe(MAX_VIDEO_UPLOAD_BYTES);
+  });
+
+  it('reports an object above the maximum upload size as failed without downloading it, then copies the next', async () => {
+    const { supabase } = fakeSupabase({
+      videos: {
+        'u/direct-uploads/huge.mp4': { size: MAX_VIDEO_UPLOAD_BYTES + 1, type: 'video/mp4' },
+        'u/direct-uploads/small.mp4': { size: 3, type: 'video/mp4' },
+      },
+    });
+    const downloads: string[] = [];
+    const original = supabase.storage.from as (bucket: string) => object;
+    (supabase.storage as { from: unknown }).from = (bucket: string) => ({
+      ...original(bucket),
+      download: async (path: string) => {
+        downloads.push(path);
+        return { data: new Blob([new Uint8Array([1, 2, 3])]), error: null };
+      },
+    });
+    const { r2, store } = fakeR2();
+    const report = await runMigration({ supabase, r2, apply: true, deleteSource: true, now: NOW, log: () => undefined });
+    expect(report.failed).toEqual([
+      {
+        bucket: 'videos',
+        path: 'u/direct-uploads/huge.mp4',
+        error: `object videos/u/direct-uploads/huge.mp4 is ${MAX_VIDEO_UPLOAD_BYTES + 1} bytes, above the maximum upload size of ${MAX_VIDEO_UPLOAD_BYTES} bytes`,
+      },
+    ]);
+    expect(downloads).toEqual(['u/direct-uploads/small.mp4']);
+    expect([...store.keys()]).toEqual(['u/direct-uploads/small.mp4']);
+    expect(report.copied.map((item: { action: string }) => item.action)).toEqual(['copied-source-deleted']);
+  });
+
+  it('copies an object exactly at the maximum upload size as before', async () => {
+    const { supabase } = fakeSupabase({
+      videos: { 'u/direct-uploads/at-limit.mp4': { size: MAX_VIDEO_UPLOAD_BYTES, type: 'video/mp4' } },
+    });
+    const original = supabase.storage.from as (bucket: string) => object;
+    (supabase.storage as { from: unknown }).from = (bucket: string) => ({
+      ...original(bucket),
+      download: async () => ({ data: { arrayBuffer: async () => new ArrayBuffer(MAX_VIDEO_UPLOAD_BYTES) }, error: null }),
+    });
+    const { r2, store } = fakeR2();
+    const report = await runMigration({ supabase, r2, apply: true, deleteSource: false, now: NOW, log: () => undefined });
+    expect(report.failed).toEqual([]);
+    expect(report.copied).toEqual([{ bucket: 'videos', path: 'u/direct-uploads/at-limit.mp4', size: MAX_VIDEO_UPLOAD_BYTES, action: 'copied' }]);
+    expect(store.get('u/direct-uploads/at-limit.mp4')).toBe(MAX_VIDEO_UPLOAD_BYTES);
   });
 
   it('reports a failed download and a failed source delete as failures', async () => {

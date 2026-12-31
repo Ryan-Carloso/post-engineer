@@ -1,4 +1,5 @@
 export declare const USAGE: string;
+export declare const MAX_UPLOAD_BYTES: number;
 
 export interface MigrationReport {
   copied: Array<{ bucket: string; path: string; size: number; action: string }>;
