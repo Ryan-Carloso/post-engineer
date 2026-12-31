@@ -21,8 +21,7 @@ describe('supabase/migrations/189_videos-bucket-server-writes-only.sql', () => {
   });
 
   it('caps the bucket at the app limit with the signed-upload media types', () => {
-    expect(sql).toContain('add column if not exists file_size_limit bigint');
-    expect(sql).toContain('add column if not exists allowed_mime_types text[]');
+    expect(sql).not.toContain('alter table storage.buckets');
     expect(sql).toContain('file_size_limit = 200 * 1024 * 1024');
     expect(sql).toContain(
       "allowed_mime_types = array['video/mp4', 'video/quicktime', 'image/jpeg', 'image/png', 'image/webp']",

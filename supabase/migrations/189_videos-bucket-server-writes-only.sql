@@ -1,7 +1,3 @@
-alter table storage.buckets
-  add column if not exists file_size_limit bigint,
-  add column if not exists allowed_mime_types text[];
-
 drop policy if exists "videos_insert_own" on storage.objects;
 drop policy if exists "videos_update_own" on storage.objects;
 
