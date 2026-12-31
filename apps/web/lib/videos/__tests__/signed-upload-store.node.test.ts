@@ -56,8 +56,11 @@ function installClient(options: {
     data: options.update?.data ?? null,
     error: options.update?.error ?? null,
   }));
-  const eqStatus = vi.fn(() => ({ select: selectUpdate }));
-  const eqId = vi.fn(() => ({ eq: eqStatus }));
+  const eqExpiry = vi.fn(() => ({ select: selectUpdate }));
+  const eqStatus = vi.fn(() => ({ select: selectUpdate, eq: eqExpiry }));
+  const inClaim = vi.fn(() => ({ select: selectUpdate }));
+  const lteClaim = vi.fn(() => ({ in: inClaim }));
+  const eqId = vi.fn(() => ({ eq: eqStatus, lte: lteClaim }));
   const update = vi.fn(() => ({ eq: eqId }));
   const eqDelete = vi.fn(async () => ({ error: options.deleteError ?? null }));
   const removeRow = vi.fn(() => ({ eq: eqDelete }));
@@ -70,9 +73,13 @@ function installClient(options: {
   return {
     from,
     insert,
+    eqExpiry,
     eqGet,
     eqId,
     eqStatus,
+    update,
+    lteClaim,
+    inClaim,
     eqDelete,
     lteList,
     inList,
@@ -187,6 +194,34 @@ describe('createSupabaseVideoUploadStore', () => {
     const live = await createSupabaseVideoUploadStore().listLiveUploadIds([]);
     expect(live.size).toBe(0);
     expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('updates only a row that still has the expiry it was read with', async () => {
+    const client = installClient({ update: { data: [], error: null } });
+    const store = createSupabaseVideoUploadStore();
+    await expect(store.updateUpload(ROW.id, 'pending', { status: 'ready' }, ROW.expires_at)).resolves.toBe(false);
+    expect(client.eqExpiry).toHaveBeenCalledExactlyOnceWith('expires_at', ROW.expires_at);
+  });
+
+  it('claims only an upload that is still expired, and sets the alarm for a retry', async () => {
+    const now = new Date('2026-11-12T01:00:00.000Z');
+    const retryAt = '2026-11-12T01:10:00.000Z';
+    const client = installClient({ update: { data: [{ id: ROW.id }], error: null } });
+    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now)).resolves.toBe(true);
+    expect(client.update).toHaveBeenCalledWith({ status: 'pending', expires_at: '1970-01-01T00:00:00.000Z' });
+    expect(client.eqId).toHaveBeenCalledWith('id', ROW.id);
+    expect(client.lteClaim).toHaveBeenCalledWith('expires_at', now.toISOString());
+    expect(client.inClaim).toHaveBeenCalledWith('status', ['pending', 'ready']);
+    expect(syncMediaExpiry).toHaveBeenCalledExactlyOnceWith('video_upload', ROW.id, retryAt);
+
+    syncMediaExpiry.mockClear();
+    installClient({ update: { data: [], error: null } });
+    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now)).resolves.toBe(false);
+    expect(syncMediaExpiry).not.toHaveBeenCalled();
+    installClient({ update: { data: null, error: { message: 'busy' } } });
+    await expect(createSupabaseVideoUploadStore().claimExpiredUpload(ROW.id, now)).rejects.toThrow(
+      'Failed to claim the expired video upload: busy',
+    );
   });
 
   it('deletes a row', async () => {

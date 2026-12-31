@@ -1,4 +1,5 @@
 import type { VideoUploadRow, VideoUploadStorage, VideoUploadStore } from '@/lib/videos/signed-upload';
+import { CLAIMED_UPLOAD_EXPIRY } from '@/lib/videos/signed-upload-store';
 
 export type FakeStore = VideoUploadStore & { rows: Map<string, VideoUploadRow> };
 export type FakeStorage = VideoUploadStorage & { removed: string[][]; signed: Array<{ path: string; contentType: string; ttlMs: number }> };
@@ -18,10 +19,17 @@ export function fakeUploadStore(rows: VideoUploadRow[] = []): FakeStore {
       const row = map.get(id);
       return row === undefined ? null : { ...row };
     },
-    async updateUpload(id, expectedStatus, patch) {
+    async updateUpload(id, expectedStatus, patch, expectedExpiresAt) {
       const row = map.get(id);
       if (row === undefined || row.status !== expectedStatus) return false;
+      if (expectedExpiresAt !== undefined && row.expires_at !== expectedExpiresAt) return false;
       map.set(id, { ...row, ...patch });
+      return true;
+    },
+    async claimExpiredUpload(id, now) {
+      const row = map.get(id);
+      if (row === undefined || row.status === 'consumed' || Date.parse(row.expires_at) > now.getTime()) return false;
+      map.set(id, { ...row, status: 'pending', expires_at: CLAIMED_UPLOAD_EXPIRY });
       return true;
     },
     async deleteUpload(id) {
