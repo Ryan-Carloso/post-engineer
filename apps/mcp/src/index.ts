@@ -57,7 +57,7 @@ export function createPostEngineerMcpServer(
   registerScriptTools(server, apiClient, remote);
   registerContentTools(server, apiClient, remote);
   registerExperimentTools(server, apiClient);
-  instrumentMcpAnalytics(server);
+  void instrumentMcpAnalytics(server);
 
   return server;
 }

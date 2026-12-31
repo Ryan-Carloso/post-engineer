@@ -1,5 +1,5 @@
-import { instrument, type McpAnalytics, type MCPAnalyticsOptions } from '@posthog/mcp';
-import { PostHog } from 'posthog-node';
+import type { McpAnalytics, MCPAnalyticsOptions } from '@posthog/mcp';
+import type { PostHog } from 'posthog-node';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 const PUBLIC_POSTHOG_PROJECT_KEY = 'phc_6ZOeqGcXPEmdVs3SWWg7YLTpbFstE2BPyE95ZuKXLnc';
@@ -39,7 +39,7 @@ export function stripMcpAnalyticsEvent<T extends { properties: Record<string, un
   return event;
 }
 
-function clientFor(env: AnalyticsEnv): PostHog {
+function clientFor(env: AnalyticsEnv, PostHogClient: typeof PostHog): PostHog {
   const token =
     env.POSTHOG_PROJECT_TOKEN !== undefined && env.POSTHOG_PROJECT_TOKEN !== ''
       ? env.POSTHOG_PROJECT_TOKEN
@@ -49,18 +49,20 @@ function clientFor(env: AnalyticsEnv): PostHog {
   const key = `${host}\n${token}`;
   const existing = clients.get(key);
   if (existing !== undefined) return existing;
-  const client = new PostHog(token, { host, flushAt: 1, flushInterval: 1000 });
+  const client = new PostHogClient(token, { host, flushAt: 1, flushInterval: 1000 });
   clients.set(key, client);
   return client;
 }
 
-export function instrumentMcpAnalytics(
+export async function instrumentMcpAnalytics(
   server: McpServer,
   env: AnalyticsEnv = process.env,
-): McpAnalytics | null {
+): Promise<McpAnalytics | null> {
   if (!isMcpAnalyticsEnabled(env)) return null;
   try {
-    return instrument(server, clientFor(env), {
+    const { instrument } = await import('@posthog/mcp');
+    const { PostHog } = await import('posthog-node');
+    return instrument(server, clientFor(env, PostHog), {
       context: false,
       captureModel: false,
       enableConversationId: false,
@@ -76,8 +78,17 @@ export function instrumentMcpAnalytics(
   }
 }
 
-export async function shutdownMcpAnalytics(): Promise<void> {
-  const active = [...clients.values()];
-  clients.clear();
-  await Promise.allSettled(active.map(async (client) => client.shutdown()));
+let shutdownPromise: Promise<void> | null = null;
+
+export function shutdownMcpAnalytics(): Promise<void> {
+  if (shutdownPromise === null) {
+    const active = [...clients.values()];
+    clients.clear();
+    shutdownPromise = Promise.allSettled(
+      active.map(async (client) => client.shutdown()),
+    ).then(() => {
+      shutdownPromise = null;
+    });
+  }
+  return shutdownPromise;
 }

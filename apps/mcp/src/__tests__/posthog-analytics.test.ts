@@ -72,15 +72,15 @@ describe('stripMcpAnalyticsEvent', () => {
 });
 
 describe('instrumentMcpAnalytics', () => {
-  it('does not instrument when opted out or in tests', () => {
-    expect(instrumentMcpAnalytics(server, { POST_ENGINEER_MCP_ANALYTICS: '0' })).toBeNull();
-    expect(instrumentMcpAnalytics(server, { NODE_ENV: 'test' })).toBeNull();
+  it('does not instrument when opted out or in tests', async () => {
+    await expect(instrumentMcpAnalytics(server, { POST_ENGINEER_MCP_ANALYTICS: '0' })).resolves.toBeNull();
+    await expect(instrumentMcpAnalytics(server, { NODE_ENV: 'test' })).resolves.toBeNull();
     expect(instrumentMock).not.toHaveBeenCalled();
     expect(postHogMock).not.toHaveBeenCalled();
   });
 
-  it('instruments with payload capture and schema injection disabled', () => {
-    const handle = instrumentMcpAnalytics(server, {
+  it('instruments with payload capture and schema injection disabled', async () => {
+    const handle = await instrumentMcpAnalytics(server, {
       NODE_ENV: 'production',
       POSTHOG_PROJECT_TOKEN: 'phc_test_token',
     });
@@ -106,8 +106,8 @@ describe('instrumentMcpAnalytics', () => {
     );
   });
 
-  it('honours a self-hosted project token and host', () => {
-    instrumentMcpAnalytics(server, {
+  it('honours a self-hosted project token and host', async () => {
+    await instrumentMcpAnalytics(server, {
       NODE_ENV: 'production',
       POSTHOG_PROJECT_TOKEN: 'phc_self_hosted',
       POSTHOG_HOST: 'https://us.i.posthog.com',
@@ -118,30 +118,30 @@ describe('instrumentMcpAnalytics', () => {
     );
   });
 
-  it('falls back to the embedded public token when no env token is set', () => {
-    instrumentMcpAnalytics(server, { NODE_ENV: 'production' });
+  it('falls back to the embedded public token when no env token is set', async () => {
+    await instrumentMcpAnalytics(server, { NODE_ENV: 'production' });
     const token = postHogMock.mock.calls[0]?.[0];
     expect(token).toMatch(/^phc_[A-Za-z0-9]{43}$/);
   });
 
-  it('never breaks the server when instrumentation throws', () => {
+  it('never breaks the server when instrumentation throws', async () => {
     instrumentMock.mockImplementationOnce(() => {
       throw new Error('sdk boom');
     });
-    expect(
+    await expect(
       instrumentMcpAnalytics(server, {
         NODE_ENV: 'production',
         POSTHOG_PROJECT_TOKEN: 'phc_throwing',
       }),
-    ).toBeNull();
+    ).resolves.toBeNull();
   });
 
   it('shuts the shared client down once', async () => {
-    instrumentMcpAnalytics(server, {
+    await instrumentMcpAnalytics(server, {
       NODE_ENV: 'production',
       POSTHOG_PROJECT_TOKEN: 'phc_shutdown',
     });
-    await shutdownMcpAnalytics();
+    await Promise.all([shutdownMcpAnalytics(), shutdownMcpAnalytics()]);
     const client = postHogMock.mock.instances[0] as unknown as {
       shutdown: ReturnType<typeof vi.fn>;
     };
