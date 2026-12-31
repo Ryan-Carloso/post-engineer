@@ -111,6 +111,8 @@ describe('prompt client', () => {
 describe('promptFailureKey', () => {
   it.each([
     [{ status: 409, code: 'PROMPT_SLUG_TAKEN' }, 'userPrompts.errorSlugTaken'],
+    [{ status: 409, code: 'PROMPT_LIMIT_REACHED' }, 'userPrompts.errorLimitReached'],
+    [{ status: 409, code: 'PROMPT_PUBLIC_LIMIT_REACHED' }, 'userPrompts.errorPublicLimitReached'],
     [{ status: 400, code: 'VALIDATION_FAILED' }, 'userPrompts.errorValidation'],
     [{ status: 429, code: null }, 'userPrompts.errorRateLimited'],
     [{ status: 403, code: 'BROWSER_SESSION_REQUIRED' }, 'userPrompts.errorForbidden'],
