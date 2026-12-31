@@ -6,7 +6,7 @@ export function isFilled(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-export async function readConnectFields(
+export async function parseConnectFields(
   request: Request,
   names: readonly string[],
 ): Promise<{ ok: true; fields: Record<string, unknown> } | { ok: false; error: string; field: string }> {

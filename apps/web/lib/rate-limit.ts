@@ -2,7 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
-import { clientBucket } from '@/lib/rate-limit-ip';
+import { clientBucket } from '@/lib/contracts/rate-limit-ip';
 import { sharedRateLimitHit, type RateLimitDecision } from '@/lib/rate-limit-shared';
 
 export interface RateLimitProfile {
