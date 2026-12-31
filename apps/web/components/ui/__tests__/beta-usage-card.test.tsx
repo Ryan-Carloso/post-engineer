@@ -64,7 +64,7 @@ describe('BetaUsageCard', () => {
   it('says the limit is reached and caps the count at the limit', () => {
     renderCard({ kind: 'admitted', published: 203, limit: 200, resetsAt: RESET });
     expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('200/200');
-    expect(screen.getByTestId('beta-usage-bar')).toHaveClass('bg-destructive');
+    expect(screen.getByTestId('beta-usage-bar')).toHaveClass('bg-destructive-solid');
     expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('Monthly limit reached. Publishing reopens on Dec 1.');
   });
 

@@ -91,7 +91,18 @@ describe('AccountCard', () => {
     it('uses a red border and a red status dot on a broken card', () => {
       const { container } = render(<AccountCard {...baseProps} error onReconnect={() => {}} />);
       expect(container.querySelector('[data-testid="account-card"]')?.className).toContain('border-destructive');
-      expect(screen.getByRole('img', { name: 'accounts.tokenInvalid' }).className).toContain('bg-destructive');
+      expect(screen.getByRole('img', { name: 'accounts.tokenInvalid' }).className).toContain('bg-destructive-solid');
+      expect(screen.getByTestId('youtube-reconnect-button').className).toContain('hover:bg-destructive-solid');
+      expect(screen.getByTestId('youtube-reconnect-button').className).toContain('hover:text-destructive-foreground');
+    });
+
+    it('shows a green status dot with the connected label on a healthy card', () => {
+      render(<AccountCard {...baseProps} />);
+      const dot = screen.getByRole('img', { name: 'accounts.connectedAccount' });
+      expect(dot.className).toContain('size-2');
+      expect(dot.className).toContain('shrink-0');
+      expect(dot.className).toContain('rounded-full');
+      expect(dot.className).toContain('bg-emerald-500');
     });
 
     it('keeps the trash button and no reconnect action on a healthy card', () => {
