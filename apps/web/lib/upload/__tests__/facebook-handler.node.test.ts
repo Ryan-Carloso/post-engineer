@@ -147,37 +147,24 @@ describe('handleFacebookUpload', () => {
     expect(logger.error).toHaveBeenCalledWith(
       'upload-content/facebook: AI label edit failed; the post is live without the AI disclosure',
       expect.any(Error),
-      { account_id: '111' },
+      { account_id: '111', media_kind: 'video' },
     );
   });
 
-  it('warns instead of erroring when the AI label edit is unsupported by Meta', async () => {
+  it.each([
+    ['the AI label edit is unsupported by Meta', new FacebookError('FACEBOOK_AI_LABEL_FAILED: (#3) Application does not have the capability to make this API call.', 400, 3)],
+    ['the AI label post_id lookup hits the deterministic (#100) nonexisting field', new FacebookError('FACEBOOK_AI_LABEL_LOOKUP_FAILED: (#100) Tried accessing nonexisting field (post_id)', 400, 100)],
+    ['Meta answers code 12 (singular statuses deprecated) for the AI label edit', new FacebookError('FACEBOOK_AI_LABEL_FAILED: (#12) singular statuses API is deprecated for versions v2.4 and higher', 400, 12)],
+  ])('warns instead of erroring when %s', async (_name, error) => {
     const fd = formData();
     fd.set('aiLabel', 'true');
     await handleFacebookUpload(fd, 'user-1');
     const { onAiLabelError } = vi.mocked(publishFacebookMedia).mock.calls[0][0];
-    onAiLabelError?.(
-      new FacebookError('FACEBOOK_AI_LABEL_FAILED: (#3) Application does not have the capability to make this API call.', 400, 3),
-    );
+    onAiLabelError?.(error);
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
       'upload-content/facebook: AI label edit unsupported; the post is live without the AI disclosure',
-      { account_id: '111', reason: 'facebook_ai_label_unsupported' },
-    );
-  });
-
-  it('warns instead of erroring when Meta answers code 12 (singular statuses deprecated) for the AI label edit', async () => {
-    const fd = formData();
-    fd.set('aiLabel', 'true');
-    await handleFacebookUpload(fd, 'user-1');
-    const { onAiLabelError } = vi.mocked(publishFacebookMedia).mock.calls[0][0];
-    onAiLabelError?.(
-      new FacebookError('FACEBOOK_AI_LABEL_FAILED: (#12) singular statuses API is deprecated for versions v2.4 and higher', 400, 12),
-    );
-    expect(logger.error).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith(
-      'upload-content/facebook: AI label edit unsupported; the post is live without the AI disclosure',
-      { account_id: '111', reason: 'facebook_ai_label_unsupported' },
+      { account_id: '111', reason: 'facebook_ai_label_unsupported', media_kind: 'video' },
     );
   });
 
