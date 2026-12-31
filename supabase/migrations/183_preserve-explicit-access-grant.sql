@@ -4,7 +4,7 @@ language plpgsql
 set search_path = public
 as $$
 begin
-  if new.access_until is distinct from now() then
+  if tg_op <> 'INSERT' or new.access_until is distinct from now() then
     return new;
   end if;
   perform pg_advisory_xact_lock(hashtext('beta_seats'));

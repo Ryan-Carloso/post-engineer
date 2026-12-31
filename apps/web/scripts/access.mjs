@@ -76,8 +76,8 @@ export async function run(argv, deps) {
 
   if (options.command === 'grant') {
     const until = new Date(options.until);
-    if (until.getTime() <= now().getTime()) {
-      throw new Error(`grant --until ${until.toISOString()} must be in the future; use revoke to end access now`);
+    if (Number.isNaN(until.getTime()) || until.getTime() <= now().getTime()) {
+      throw new Error(`grant --until ${options.until} must be a valid future date; use revoke to end access now`);
     }
     const userId = await resolveUserIdByEmail(supabase, options.email);
     if (userId === null) throw new Error(`no user with email ${options.email}`);

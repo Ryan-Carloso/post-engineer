@@ -116,10 +116,23 @@ describe('access CLI', () => {
           log: () => {},
           now,
         }),
-      ).rejects.toThrow(/must be in the future; use revoke/);
+      ).rejects.toThrow(/must be a valid future date; use revoke/);
       expect(supabase.calls).toEqual([]);
       expect(admin.listUsers).not.toHaveBeenCalled();
     }
+  });
+
+  it('refuses a grant whose --until is not a date without lookup or write', async () => {
+    const supabase = fakeSupabase();
+    const admin = adminFor([{ id: 'user-9', email: 'a@b.c' }]);
+    await expect(
+      run(['grant', '--email', 'a@b.c', '--until', 'not-a-date'], {
+        supabase: { ...supabase, auth: { admin } },
+        log: () => {},
+      }),
+    ).rejects.toThrow(/ISO date|valid future date/);
+    expect(supabase.calls).toEqual([]);
+    expect(admin.listUsers).not.toHaveBeenCalled();
   });
 
   it('fails loudly when the stored access_until differs from the requested date', async () => {
