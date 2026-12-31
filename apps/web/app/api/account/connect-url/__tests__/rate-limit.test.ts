@@ -16,7 +16,11 @@ describe('POST /api/account/connect-url session check', () => {
       error: NextResponse.json({ success: false }, { status: 503 }),
     });
     const response = await POST(
-      new NextRequest('http://localhost:3434/api/account/connect-url', { method: 'POST', body: '{}' }),
+      new NextRequest('http://localhost:3434/api/account/connect-url', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.250.0.8' },
+        body: '{}',
+      }),
     );
     expect(response.status).toBe(503);
   });
