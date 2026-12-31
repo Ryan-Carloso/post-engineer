@@ -674,6 +674,7 @@ describe('LiveService.end failures', () => {
     expect(ended.value.session.status).toBe('created');
     expect(ended.value.session.destinations[0]?.error).toContain('quota');
     expect(ended.value.session.destinations[0]?.error).not.toContain('yt-key');
+    expect(store.sessions[0]).toMatchObject({ pairing_code_hash: null, pairing_expires_at: null });
   });
 
   it('answers 500 when the ended session cannot be reloaded', async () => {
