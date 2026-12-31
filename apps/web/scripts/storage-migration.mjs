@@ -10,7 +10,7 @@ needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, R2_ACCOUNT_ID, R2_ACC
   --apply          copy objects to R2 and delete the legacy engine archives
   --delete-source  after a copy is verified by size, delete the Supabase copy (needs --apply)
 
-objects larger than ${MAX_UPLOAD_BYTES} bytes (the maximum upload size) are reported failed and skipped, never downloaded`;
+objects larger than ${MAX_UPLOAD_BYTES} bytes (the maximum upload size) that are not already in R2 are reported failed and skipped, never downloaded`;
 
 const COPIED_BUCKETS = ['personas', 'uploads', 'videos'];
 const ENGINE_ARCHIVE = /^[^/]+\/[^/]+\/[^/]+\/final-1\.mp4$/;
