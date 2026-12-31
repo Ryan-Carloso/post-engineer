@@ -13,6 +13,7 @@ Guards the design decisions of the PR review workflow:
 - the checklist carries only classes no deterministic check proves; a CRITICAL/MAJOR needs double proof or the grounding verifier demotes it to MINOR, and any grounded finding (MINOR included) yields REQUEST_CHANGES; the rubric is attached to every run; Muse chunk 15m, chunk 15m, one 10m retry, job 60m
 - the LLM review is advisory (tribunal 2026-12-27): its steps are continue-on-error, its verdict and failure modes are logged but never fail the job, proven CRITICAL/MAJOR findings raise the ⚑ flag in the comment, and only the deterministic mechanical checks fail the job
 - the Groq model joins the free race only when GROQ_API_KEY is set; a missing key logs the secret name and skips the contestant, never fails the review; the groq provider stays built-in, never redefined
+- the AI secrets are secrets of the `ai-review` environment, never repository secrets (#1459): the job declares `environment: ai-review` so only this job can read them, and the workflow stays on `pull_request`, never `pull_request_target`, for secrets
 """
 from __future__ import annotations
 
@@ -398,6 +399,17 @@ def main() -> int:
         f"permissions={perms}",
     )
     check("removes .env* before review", "-name '.env*'" in text)
+    check(
+        "review AI secrets live in the ai-review environment",
+        doc["jobs"]["review"].get("environment") == "ai-review",
+        "repository secrets are readable by any branch workflow; only a job declaring the environment can read environment secrets (#1459)",
+    )
+    check(
+        "review runs on pull_request, never pull_request_target for secrets",
+        "pull_request_target" not in doc.get(True, {})
+        and "opened" in triggers,
+        "pull_request_target runs base workflow code with secrets; the review stays on pull_request (AGENTS.md)",
+    )
 
     check("PR diff built locally, not via gh pr diff", "gh pr diff" not in text)
     checkout_step = text.split("Checkout PR head", 1)[1].split("\n      - name:", 1)[0]

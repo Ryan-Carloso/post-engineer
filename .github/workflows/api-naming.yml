@@ -23,6 +23,7 @@ jobs:
     name: api-naming
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: api-naming
     permissions:
       contents: read
       pull-requests: write
