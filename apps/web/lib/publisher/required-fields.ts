@@ -278,26 +278,19 @@ async function uploadMediaFacts(
 ): Promise<{ contentType: string; sizeBytes: number } | null> {
   if (!schedule.providers.includes('mastodon')) return null;
   if (slot.media_kind !== 'upload' || slot.media_ref === null || slot.media_ref === '') return null;
-  const { data, error } = await supabase
-    .from('video_uploads')
-    .select('declared_content_type, detected_content_type, size_bytes')
-    .eq('id', slot.media_ref)
-    .maybeSingle();
-  if (error) throw new Error(`Failed to load upload media facts: ${error.message}`);
-  if (!isRecord(data)) {
+  if (schedule.userId === null || schedule.userId.trim() === '') {
+    throw new PublishPlanError('mastodon publish media upload requires an owner user id');
+  }
+  const uploadFacts = await loadUploadMediaFacts(supabase, slot.media_ref, schedule.userId);
+  if (uploadFacts === null) {
     throw new PublishPlanError('mastodon publish media upload was not found');
   }
-  const detected = typeof data.detected_content_type === 'string' ? data.detected_content_type : '';
-  const declared = typeof data.declared_content_type === 'string' ? data.declared_content_type : '';
   const stored = slot.media_content_type === null || slot.media_content_type === undefined ? '' : slot.media_content_type;
-  let contentType = stored;
-  if (detected !== '') contentType = detected;
-  else if (declared !== '') contentType = declared;
-  const sizeBytes = typeof data.size_bytes === 'number' && Number.isFinite(data.size_bytes) ? data.size_bytes : null;
-  if (contentType === '' || sizeBytes === null) {
+  const contentType = uploadFacts.contentType ?? (stored !== '' ? stored : null);
+  if (contentType === null || uploadFacts.sizeBytes === null) {
     throw new PublishPlanError('mastodon publish media type or size could not be confirmed');
   }
-  return { contentType, sizeBytes };
+  return { contentType, sizeBytes: uploadFacts.sizeBytes };
 }
 
 export async function validateStoredPublishSlot(
