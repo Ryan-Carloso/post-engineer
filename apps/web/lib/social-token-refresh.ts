@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
 import { TOKEN_REFRESH_PROVIDERS, type SocialProvider, type TokenRefreshProvider } from '@/lib/contracts/providers';
+import { listAcrossUsers, pickFairBatch } from '@/lib/social-token-refresh-batch';
 
 export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 
@@ -67,6 +68,7 @@ export interface TokenRefreshStore {
     before: Date,
     limit: number,
     onlyId?: string,
+    skipUserIds?: readonly string[],
   ): Promise<TokenRefreshCandidate[]>;
   saveRefreshed(
     candidate: TokenRefreshCandidate,
@@ -366,17 +368,15 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
   const listed: TokenRefreshCandidate[] = [];
   for (const provider of TOKEN_REFRESH_PROVIDERS) {
     const before = new Date(now.getTime() + tokenRefreshWindowMs(provider));
-    const rows = await deps.store.listExpiring(
-      [provider],
-      null,
-      before,
-      TOKEN_REFRESH_BATCH_LIMIT + 1,
-    );
+    const limit = TOKEN_REFRESH_BATCH_LIMIT + 1;
+    const rows = await listAcrossUsers(limit, (skipUserIds) => skipUserIds.length === 0
+      ? deps.store.listExpiring([provider], null, before, limit)
+      : deps.store.listExpiring([provider], null, before, limit, undefined, skipUserIds));
     listed.push(...rows);
   }
   sortCandidates(listed);
   const truncated = listed.length > TOKEN_REFRESH_BATCH_LIMIT;
-  const candidates = listed.slice(0, TOKEN_REFRESH_BATCH_LIMIT);
+  const candidates = pickFairBatch(listed, TOKEN_REFRESH_BATCH_LIMIT);
   const report: TokenRefreshReport = { refreshed: 0, failed: 0, unauthorized: 0, skipped: 0, truncated };
 
   for (const candidate of candidates) {

@@ -25,7 +25,7 @@ interface Calls {
 function builder(result: { data: unknown; error: unknown }) {
   const calls: Calls = {};
   const chain: Record<string, unknown> = {};
-  for (const method of ['select', 'in', 'or', 'lt', 'gt', 'order', 'limit', 'update', 'eq']) {
+  for (const method of ['select', 'in', 'or', 'lt', 'gt', 'order', 'limit', 'update', 'eq', 'not']) {
     chain[method] = (...args: unknown[]) => {
       (calls[method] ??= []).push(args);
       return chain;
@@ -83,6 +83,24 @@ describe('createTokenRefreshStore.listExpiring', () => {
     ]);
   });
 
+  it('leaves accounts that need a reconnect and skipped users out of the batch', async () => {
+    const { chain, calls } = builder({ data: [], error: null });
+    const { supabase } = client(chain);
+
+    await createTokenRefreshStore(supabase).listExpiring(['instagram'], null, before, 51, undefined, ['u1', 'u2']);
+
+    expect(calls.eq).toEqual([['needs_reconnect', false]]);
+    expect(calls.not).toEqual([['user_id', 'in', '(u1,u2)']]);
+  });
+
+  it('still reads one asked account that needs a reconnect', async () => {
+    const { chain, calls } = builder({ data: [row], error: null });
+    const { supabase } = client(chain);
+
+    await createTokenRefreshStore(supabase).listExpiring(['instagram'], null, before, 1, 'row-1');
+
+    expect(calls.eq).toEqual([['id', 'row-1']]);
+  });
 
   it('skips and logs a row whose token cannot be decrypted, keeping the others', async () => {
     const broken = { ...row, id: 'row-0', provider_account_id: 'ig-0', encrypted_tokens: 'garbage' };
