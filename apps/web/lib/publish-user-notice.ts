@@ -96,11 +96,18 @@ export function uploadLimitNotice(provider: string, exhausted: boolean): string 
   return `${base} Automatic retries are finished; schedule the post again later.`;
 }
 
-export function rcQuotaNotice(provider: string): string {
+export function rcQuotaNotice(provider: string, exhausted = false): string {
   const label = providerLabel(provider);
+  const base = `${label} did not publish because the Hive account does not have enough RC mana right now.`;
+  if (!exhausted) {
+    return (
+      `${base} ` +
+      'RC mana regenerates on its own, so this post will resume automatically; powering up HIVE is optional and no action is needed.'
+    );
+  }
   return (
-    `${label} did not publish because the Hive account does not have enough RC mana right now. ` +
-    'RC mana regenerates on its own, so this post will resume automatically; powering up HIVE is optional and no action is needed.'
+    `${base} Automatic retries are finished; ` +
+    'power up HIVE or wait for RC mana to regenerate, then schedule the post again.'
   );
 }
 
@@ -151,7 +158,7 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
   const label = providerLabel(provider);
   if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
   if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
-  if (code === 'rc_quota') return rcQuotaNotice(provider);
+  if (code === 'rc_quota') return rcQuotaNotice(provider, exhausted);
   if (code === 'published_late') return publishedLateNotice(provider);
   if (code === 'access_lapsed_kept') {
     return (
@@ -214,8 +221,8 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
 }
 
 function presentedRequiresUser(code: string, stored: unknown, status: unknown): boolean {
+  if (status === 'failed' && (code === 'retries_exhausted' || code === 'upload_limit' || code === 'rc_quota')) return true;
   if (code === 'rc_quota') return false;
-  if (status === 'failed' && (code === 'retries_exhausted' || code === 'upload_limit')) return true;
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
   if (code === 'endpoint_unavailable') return true;

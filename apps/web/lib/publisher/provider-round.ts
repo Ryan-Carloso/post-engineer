@@ -45,7 +45,7 @@ function startAttempts(input: StartAttemptsInput): AccountOutcome[] {
   for (const accountId of pending) {
     const key = outcomeKey(provider, accountId, media.name);
     const prior = indexed.get(key);
-    if (prior !== undefined && prior.status === 'retrying' && prior.code !== 'rc_quota' && attemptsOf(prior) >= MAX_PUBLISH_ATTEMPTS) {
+    if (prior !== undefined && prior.status === 'retrying' && attemptsOf(prior) >= MAX_PUBLISH_ATTEMPTS) {
       exhaustOutcome(prior);
       upsertOutcome(outcomes, prior);
       continue;
@@ -186,6 +186,7 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
   if (prior.dayRetryUsed === true) outcome.dayRetryUsed = true;
+  if (prior.rcQuotaFirstFailedAt !== undefined) outcome.rcQuotaFirstFailedAt = prior.rcQuotaFirstFailedAt;
   if (prior.idempotencyKey !== undefined) outcome.idempotencyKey = prior.idempotencyKey;
 }
 
