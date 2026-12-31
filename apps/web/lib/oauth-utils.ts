@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server';
 import type { OAuthProvider } from '@/lib/providers/registry';
 import { isOAuthProvider } from '@/lib/providers/registry';
 import { secretsMatch } from '@/lib/secrets';
-import { signOAuthNonceBinding } from '@/lib/token-crypto';
+import { createOAuthNonceBinding, verifyOAuthNonceBinding } from '@/lib/token-crypto';
 
 const OAUTH_NONCE_COOKIE = 'oauth_state_nonce';
 
@@ -37,7 +37,7 @@ export function createOAuthState(
 export function setOAuthNonceCookie(response: NextResponse, nonce: string, userId: string): void {
   response.cookies.set({
     name: OAUTH_NONCE_COOKIE,
-    value: `${userId}.${nonce}.${signOAuthNonceBinding(userId, nonce)}`,
+    value: `${userId}.${nonce}.${createOAuthNonceBinding(userId, nonce)}`,
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -125,17 +125,17 @@ export function verifyOAuthNonce(
   const [boundUserId, boundNonce, signature] = parts;
   if (boundUserId === undefined || boundNonce === undefined || signature === undefined) return false;
 
-  let expectedSignature: string;
+  let bindingValid: boolean;
   try {
-    expectedSignature = signOAuthNonceBinding(boundUserId, boundNonce);
+    bindingValid = verifyOAuthNonceBinding(boundUserId, boundNonce, signature);
   } catch {
     return false;
   }
 
   return (
+    bindingValid &&
     secretsMatch(boundUserId, sessionUserId) &&
-    secretsMatch(boundNonce, stateNonce) &&
-    secretsMatch(signature, expectedSignature)
+    secretsMatch(boundNonce, stateNonce)
   );
 }
 

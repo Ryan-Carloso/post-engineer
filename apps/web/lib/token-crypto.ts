@@ -101,12 +101,29 @@ export function decryptTokens(encrypted: string): EncryptedTokenPayload {
   }
 }
 
-export function signOAuthNonceBinding(userId: string, nonce: string): string {
-  const derived = crypto
-    .createHmac('sha256', getEncryptionKey())
-    .update('oauth-nonce-cookie:v1')
-    .digest();
-  return crypto.createHmac('sha256', derived).update(`${userId}.${nonce}`).digest('base64url');
+export function createOAuthNonceBinding(userId: string, nonce: string): string {
+  const key = getEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+  const encrypted = Buffer.concat([cipher.update(`${userId}.${nonce}`, 'utf-8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
+}
+
+export function verifyOAuthNonceBinding(userId: string, nonce: string, binding: string): boolean {
+  const key = getEncryptionKey();
+  const sealed = Buffer.from(binding, 'base64url');
+  if (sealed.length <= 28) return false;
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, sealed.subarray(0, 12));
+  decipher.setAuthTag(sealed.subarray(12, 28));
+  let plaintext: string;
+  try {
+    plaintext = Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString('utf-8');
+  } catch {
+    return false;
+  }
+  const expected = Buffer.from(`${userId}.${nonce}`, 'utf-8');
+  const actual = Buffer.from(plaintext, 'utf-8');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
 export function encryptJson(payload: Record<string, unknown>): string {
