@@ -6,6 +6,7 @@ import { getSlotPost } from '@/lib/post-detail';
 import { validateScheduleWindow } from '@/lib/schedule-window';
 import { hasExplicitOffset } from '@/lib/timezone';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
+import { PUBLISH_DESCRIPTION_MAX_LENGTH, PUBLISH_TITLE_MAX_LENGTH } from '@/lib/contracts/publish-limits';
 import { isCommentProvider } from '@/lib/contracts/providers';
 import { isSlotMutable } from '@/lib/contracts/slot-lifecycle';
 import { logger } from '@/lib/logger';
@@ -273,12 +274,12 @@ function applyTextPatches(
   rawTitle: unknown,
   rawDescription: unknown,
 ): NextResponse | null {
-  const description = parseTextField(rawDescription, 'description', 5000);
+  const description = parseTextField(rawDescription, 'description', PUBLISH_DESCRIPTION_MAX_LENGTH);
   if (description !== undefined && !description.ok) {
     return apiErrorResponse(400, description.error, { route: 'PATCH /api/schedule/slots', field: 'description' });
   }
   if (description !== undefined) patch.description = description.text;
-  const title = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
+  const title = parseTextField(rawTitle, 'title', PUBLISH_TITLE_MAX_LENGTH);
   if (title !== undefined && !title.ok) {
     return apiErrorResponse(400, title.error, { route: 'PATCH /api/schedule/slots', field: 'title' });
   }

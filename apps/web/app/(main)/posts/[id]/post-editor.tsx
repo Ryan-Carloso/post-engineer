@@ -12,7 +12,7 @@ import { useUpdateFirstCommentMutation } from '@/lib/api-first-comment';
 import { FIRST_COMMENT_MAX_LENGTH } from '@/lib/contracts/first-comment';
 import { COMMENT_PROVIDERS } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
-import { DESCRIPTION_MAX_LENGTH } from '@/lib/post-composer/compose';
+import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from '@/lib/post-composer/compose';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 
 export type EditField = 'title' | 'description' | 'firstComment';
@@ -248,7 +248,7 @@ export const PostEditor = ({
 
   const networks = COMMENT_PROVIDERS.map((provider) => PROVIDER_LABELS[provider]).join(', ');
   const fields: { field: EditField; rows: number; maxLength?: number; placeholder?: string }[] = [
-    { field: 'title', rows: 2 },
+    { field: 'title', rows: 2, maxLength: TITLE_MAX_LENGTH },
     { field: 'description', rows: 12, maxLength: DESCRIPTION_MAX_LENGTH, placeholder: t('posts.editDescriptionPlaceholder') },
     { field: 'firstComment', rows: 2, maxLength: FIRST_COMMENT_MAX_LENGTH },
   ];

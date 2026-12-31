@@ -12,6 +12,7 @@ import { INPUT_CLASS } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PUBLISH_CAPTION_MAX_LENGTH } from '@/lib/contracts/publish-limits';
 import {
   DESCRIPTION_MAX_LENGTH,
   TITLE_MAX_LENGTH,
@@ -119,6 +120,7 @@ export function PostFields({
               id="composer-caption"
               rows={3}
               value={draft.caption}
+              maxLength={PUBLISH_CAPTION_MAX_LENGTH}
               disabled={disabled}
               onChange={(event) => onChange({ caption: event.target.value })}
               className={INPUT_CLASS}

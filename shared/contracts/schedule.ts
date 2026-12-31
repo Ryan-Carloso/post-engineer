@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './first-comment.js';
+import { PUBLISH_DESCRIPTION_MAX_LENGTH, PUBLISH_TITLE_MAX_LENGTH } from './publish-limits.js';
 import {
   NativeAccountSchema,
   PublishLinkSchema,
@@ -291,9 +292,11 @@ function nonBlank(message: string) {
 
 export const UpdateSlotBodySchema = z
   .object({
-    title: nonBlank('title must be a non-empty string.').optional(),
+    title: nonBlank('title must be a non-empty string.')
+      .max(PUBLISH_TITLE_MAX_LENGTH, `title must be at most ${PUBLISH_TITLE_MAX_LENGTH} characters.`)
+      .optional(),
     description: nonBlank('description must be a non-empty string.')
-      .max(5000, 'description must be at most 5000 characters.')
+      .max(PUBLISH_DESCRIPTION_MAX_LENGTH, `description must be at most ${PUBLISH_DESCRIPTION_MAX_LENGTH} characters.`)
       .optional(),
     slotAt: z
       .string()

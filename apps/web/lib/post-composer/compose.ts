@@ -1,3 +1,7 @@
+import {
+  PUBLISH_DESCRIPTION_MAX_LENGTH,
+  PUBLISH_TITLE_MAX_LENGTH,
+} from '@/lib/contracts/publish-limits';
 import type { ScheduleMode } from '@/lib/contracts/schedule';
 import {
   COMMENT_PROVIDERS,
@@ -22,8 +26,8 @@ import {
 } from '@/lib/schedule-window';
 import { isValidTimezone, parseZonedDateTime, utcToZonedInputValue } from '@/lib/timezone';
 
-export const TITLE_MAX_LENGTH = 100;
-export const DESCRIPTION_MAX_LENGTH = 5000;
+export const TITLE_MAX_LENGTH = PUBLISH_TITLE_MAX_LENGTH;
+export const DESCRIPTION_MAX_LENGTH = PUBLISH_DESCRIPTION_MAX_LENGTH;
 
 export type ComposerMediaKind = 'video' | 'image' | 'text';
 export type ComposerMode = 'asap' | 'scheduled';
