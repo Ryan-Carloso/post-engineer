@@ -26,6 +26,9 @@
     "GET /api/blogger-connect/start": {
       "kind": "oauth-redirect"
     },
+    "GET /api/connected-apps": {
+      "kind": "web-session-only"
+    },
     "GET /api/coverage": {
       "kind": "ops-public"
     },
@@ -132,6 +135,9 @@
       "kind": "web-only"
     },
     "POST /api/bluesky-connect": {
+      "kind": "web-session-only"
+    },
+    "POST /api/connected-apps/disconnect": {
       "kind": "web-session-only"
     },
     "POST /api/devto-connect": {
