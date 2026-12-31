@@ -100,19 +100,18 @@ export class WhopApiError extends Error {
   readonly step: string;
   readonly businessId: string | null;
   readonly operation: string;
-  readonly upstreamDetail: string | null;
+  readonly cause?: Error;
 
   constructor(status: number, context: WhopApiErrorContext, upstreamDetail: string | null) {
     const parts = [`step: ${context.step}`, `operation: ${context.operation}`];
     if (context.businessId !== undefined) parts.push(`business_id: ${context.businessId}`);
-    const detailSuffix = upstreamDetail === null ? '' : `: ${upstreamDetail}`;
-    super(`Whop API request failed with status ${status} (${parts.join(', ')})${detailSuffix}`);
+    super(`Whop API request failed with status ${status} (${parts.join(', ')})`);
     this.name = 'WhopApiError';
     this.status = status;
     this.step = context.step;
     this.businessId = context.businessId ?? null;
     this.operation = context.operation;
-    this.upstreamDetail = upstreamDetail;
+    if (upstreamDetail !== null) this.cause = new Error(upstreamDetail);
   }
 }
 
