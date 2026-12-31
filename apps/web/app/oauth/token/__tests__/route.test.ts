@@ -16,9 +16,7 @@ vi.mock('@/lib/oauth/tokens', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/oauth/tokens')>();
   return {
     ...actual,
-    verifyRefreshToken: async (
-      ...args: Parameters<typeof actual.verifyRefreshToken>
-    ): ReturnType<typeof actual.verifyRefreshToken> => {
+    verifyRefreshToken: async (...args: Parameters<typeof actual.verifyRefreshToken>) => {
       if (refreshVerify.failNext) {
         refreshVerify.failNext = false;
         throw new Error('refresh token verification failed');
@@ -398,14 +396,10 @@ describe('POST /oauth/token', () => {
     refreshVerify.failNext = true;
     const failed = await exchange();
     expect(failed.status).toBe(500);
-    const failedBody = (await failed.json()) as Record<string, unknown>;
-    expect(failedBody.error).toBe('server_error');
-    expect(failedBody).not.toHaveProperty('refresh_token');
+    expect(await failed.json()).toEqual({ error: 'server_error' });
     const retried = await exchange();
     expect(retried.status).toBe(200);
-    expect(typeof ((await retried.json()) as Record<string, unknown>).refresh_token).toBe(
-      'string',
-    );
+    expect(await retried.json()).toMatchObject({ refresh_token: expect.any(String) });
   });
 
   it('fails closed with 500 when the rotation store errors', async () => {
