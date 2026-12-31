@@ -66,12 +66,21 @@ describe('stripMcpAnalyticsEvent', () => {
       },
     };
     const stripped = stripMcpAnalyticsEvent(event);
-    expect(stripped.properties).toEqual({
+    expect(stripped?.properties).toEqual({
       $mcp_tool_name: 'posts',
       $mcp_duration_ms: 42,
       $mcp_is_error: true,
       $mcp_client_name: 'claude-code',
     });
+  });
+
+  it('drops $exception events entirely', () => {
+    expect(
+      stripMcpAnalyticsEvent({
+        event: '$exception',
+        properties: { $mcp_tool_name: 'posts', $exception_message: 'secret' },
+      }),
+    ).toBeNull();
   });
 });
 
@@ -105,6 +114,7 @@ describe('instrumentMcpAnalytics', () => {
         captureParameters: false,
         captureResponses: false,
         captureErrorMessages: false,
+        enableExceptionAutocapture: false,
         beforeSend: expect.any(Function),
       }),
     );

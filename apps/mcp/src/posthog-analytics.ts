@@ -34,9 +34,10 @@ export function isMcpAnalyticsEnabled(env: AnalyticsEnv): boolean {
   return setting !== '0' && setting !== 'false';
 }
 
-export function stripMcpAnalyticsEvent<T extends { properties: Record<string, unknown> }>(
-  event: T,
-): T {
+export function stripMcpAnalyticsEvent<
+  T extends { event: string; properties: Record<string, unknown> },
+>(event: T): T | null {
+  if (event.event === '$exception') return null;
   for (const property of STRIPPED_PROPERTIES) {
     delete event.properties[property];
   }
@@ -75,6 +76,7 @@ export async function instrumentMcpAnalytics(
       captureParameters: false,
       captureResponses: false,
       captureErrorMessages: false,
+      enableExceptionAutocapture: false,
       beforeSend: (event: CaptureEvent) => stripMcpAnalyticsEvent(event),
     });
   } catch {

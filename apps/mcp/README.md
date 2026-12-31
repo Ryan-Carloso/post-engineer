@@ -79,7 +79,9 @@ state and MCP client name/version. Tool arguments, tool responses, agent
 intent and error message text are never sent: payload capture and the SDK's
 schema injection (`context`, `llm_model`, `conversation_id`) are disabled, and
 a `beforeSend` hook strips those properties from every event as a second line
-of defence. The embedded project token is PostHog's public, capture-only
+of defence. Exception autocapture is off and `$exception` events are dropped:
+failed calls stay visible as `$mcp_tool_call` with `$mcp_is_error`, without
+flooding error tracking with expected tool errors. The embedded project token is PostHog's public, capture-only
 project token — the same class of key the website ships to browsers
 (`NEXT_PUBLIC_POSTHOG_KEY`); it can write events and cannot read data.
 
