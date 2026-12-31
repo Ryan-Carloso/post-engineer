@@ -1,6 +1,8 @@
 import { mockPersonaWithoutNetworks } from '../support/persona-network';
 
-const CONFIRM_URL = '/accounts/connect/confirm?state=pending-1&provider=Instagram';
+function confirmUrl(state: string): string {
+  return `/accounts/connect/confirm?state=${state}&provider=Instagram`;
+}
 
 function pendingBody(accounts: Array<{ providerAccountId: string; accountName: string | null }>) {
   return { success: true, provider: 'instagram', displayName: 'Instagram', accounts };
@@ -18,7 +20,7 @@ describe('Confirmação de conexão — UI', () => {
   });
 
   it('mostra a conta pendente pelo nome e salva ao confirmar', () => {
-    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-1*', {
+    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-confirm*', {
       statusCode: 200,
       body: pendingBody([{ providerAccountId: 'ig-1', accountName: 'alice' }]),
     }).as('getPending');
@@ -27,7 +29,7 @@ describe('Confirmação de conexão — UI', () => {
       body: { success: true, accounts: [{ providerAccountId: 'ig-1', accountName: 'alice' }] },
     }).as('confirmPending');
 
-    cy.visit(CONFIRM_URL);
+    cy.visit(confirmUrl('pending-confirm'));
     cy.wait('@getPending');
 
     cy.contains('h1', 'Confirme sua conta do Instagram').should('be.visible');
@@ -40,7 +42,7 @@ describe('Confirmação de conexão — UI', () => {
   });
 
   it('descarta a conta ao cancelar e não salva nada', () => {
-    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-1*', {
+    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-cancel*', {
       statusCode: 200,
       body: pendingBody([{ providerAccountId: 'ig-1', accountName: 'alice' }]),
     }).as('getPending');
@@ -49,7 +51,7 @@ describe('Confirmação de conexão — UI', () => {
       body: { success: true, cancelled: true },
     }).as('cancelPending');
 
-    cy.visit(CONFIRM_URL);
+    cy.visit(confirmUrl('pending-cancel'));
     cy.wait('@getPending');
 
     cy.contains('button', 'Cancelar').click();
@@ -59,44 +61,44 @@ describe('Confirmação de conexão — UI', () => {
   });
 
   it('mostra o estado expirado quando a confirmação já não existe', () => {
-    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-1*', {
+    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-expired*', {
       statusCode: 410,
       body: { success: false, code: 'OAUTH_CONFIRMATION_EXPIRED' },
     }).as('getPending');
 
-    cy.visit(CONFIRM_URL);
+    cy.visit(confirmUrl('pending-expired'));
     cy.wait('@getPending');
 
     cy.contains('Esta confirmação expirou. Comece a conectar de novo nas suas contas.').should('be.visible');
   });
 
-  it('mostra o estado expirado sem buscar nada quando o state falta', () => {
-    cy.visit('/accounts/connect/confirm?provider=Instagram');
-
-    cy.contains('Esta confirmação expirou. Comece a conectar de novo nas suas contas.').should('be.visible');
-  });
-
   it('mostra o id da conta quando ela não tem nome', () => {
-    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-1*', {
+    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-unnamed*', {
       statusCode: 200,
       body: pendingBody([{ providerAccountId: 'ig-9', accountName: null }]),
     }).as('getPending');
 
-    cy.visit(CONFIRM_URL);
+    cy.visit(confirmUrl('pending-unnamed'));
     cy.wait('@getPending');
 
     cy.contains('ig-9').should('be.visible');
   });
 
   it('mostra a falha quando a leitura da confirmação falha', () => {
-    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-1*', {
+    cy.intercept('GET', '**/api/account/connect/confirm?state=pending-failure*', {
       statusCode: 500,
       body: { success: false },
     }).as('getPending');
 
-    cy.visit(CONFIRM_URL);
+    cy.visit(confirmUrl('pending-failure'));
     cy.wait('@getPending');
 
     cy.contains('Não foi possível salvar esta conta. Tente novamente.').should('be.visible');
+  });
+
+  it('mostra o estado expirado sem buscar nada quando o state falta', () => {
+    cy.visit('/accounts/connect/confirm?provider=Instagram');
+
+    cy.contains('Esta confirmação expirou. Comece a conectar de novo nas suas contas.').should('be.visible');
   });
 });
