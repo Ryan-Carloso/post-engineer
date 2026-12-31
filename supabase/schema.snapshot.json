@@ -1519,6 +1519,12 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "claimed_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
                 }
             ],
             "policies": {

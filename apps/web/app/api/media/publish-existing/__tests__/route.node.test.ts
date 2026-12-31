@@ -3,7 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
 import { NextResponse } from 'next/server';
 
-vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
+vi.mock('@/lib/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/access')>()),
+  assertAccessActive: vi.fn(async () => null),
+}));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
 }));
@@ -140,6 +143,7 @@ interface FakeConfig {
   liveUploadSlotsError?: unknown;
   ledgerClaims?: Record<string, Record<string, unknown>>;
   ledgerClaimError?: unknown;
+  postsBeforeClaim?: number;
   socialErrorAt?: number;
   socialError?: unknown;
   accountLimitsErrorAt?: number;
@@ -201,6 +205,7 @@ function fakeSupabase(config: FakeConfig = {}) {
       const accountId = String(args.p_account_id);
       return { data: config.ledgerClaims?.[accountId] ?? { outcome: 'claimed' }, error: null };
     }
+    if (fn === 'monthly_posts_before_claim') return { data: config.postsBeforeClaim ?? 0, error: null };
     return { data: true, error: null };
   });
   vi.mocked(putR2Object).mockImplementation(async (key: string) => {
@@ -1949,16 +1954,35 @@ describe('POST /api/media/publish-existing', () => {
       expect(records.map((call) => call.args.p_status)).toEqual(['published', 'failed']);
     });
 
-    it('publishes without the ledger when the caller sends no key', async () => {
+    it('writes a publish without a key to the ledger', async () => {
       const client = fakeSupabase({ socialRows: socialRows() });
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
       mockUploadStore({ uploadRow: uploadRow() });
+      vi.mocked(dispatchPublish)
+        .mockResolvedValueOnce({ success: true, provider: 'youtube', results: [recordedYoutube], logId: 'log-1' })
+        .mockResolvedValueOnce({ success: true, provider: 'instagram', results: [recordedInstagram], logId: 'log-1' });
       const { idempotencyKey: _omitted, ...body } = asapUploadBody();
 
       const response = await POST(jsonRequest(body));
       expect(response.status).toBe(200);
-      expect(client.__rpcCalls).toHaveLength(0);
       expect(vi.mocked(dispatchPublish)).toHaveBeenCalledTimes(2);
+      const calls = (fn: string) => client.__rpcCalls.filter((call) => call.fn === fn);
+      expect(calls('claim_publish_ledger')).toHaveLength(2);
+      expect(calls('record_publish_ledger').map((call) => call.args.p_status)).toEqual(['published', 'published']);
+    });
+
+    it('answers 402, releases the claims and publishes nothing when earlier claims fill the limit', async () => {
+      const client = fakeSupabase({ socialRows: socialRows(), postsBeforeClaim: 1000 });
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+      mockUploadStore({ uploadRow: uploadRow() });
+
+      const response = await POST(jsonRequest(asapUploadBody()));
+
+      expect(response.status).toBe(402);
+      expect((await response.json()).code).toBe('MONTHLY_POST_LIMIT_REACHED');
+      expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+      const records = client.__rpcCalls.filter((call) => call.fn === 'record_publish_ledger');
+      expect(records.map((call) => call.args.p_status)).toEqual(['failed', 'failed']);
     });
   });
 });

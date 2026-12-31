@@ -1007,6 +1007,7 @@ export interface Database {
         error_code: string | null;
         created_at: string;
         updated_at: string;
+        claimed_at: string;
         };
         Insert: {
         key: string;
@@ -1021,6 +1022,7 @@ export interface Database {
         error_code?: string | null;
         created_at?: string;
         updated_at?: string;
+        claimed_at?: string;
         };
         Update: {
         key?: string;
@@ -1035,6 +1037,7 @@ export interface Database {
         error_code?: string | null;
         created_at?: string;
         updated_at?: string;
+        claimed_at?: string;
         };
         Relationships: [];
       };
