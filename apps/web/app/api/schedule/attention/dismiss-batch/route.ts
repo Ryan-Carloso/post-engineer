@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireWebSession } from '@/lib/request-auth';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
@@ -47,7 +47,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
   const distinctSlotIds = [...new Set(slotIds)];
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseServiceClient();
   const { data: slots, error: slotError } = await supabase
     .from('scheduled_posts')
     .select('id')
