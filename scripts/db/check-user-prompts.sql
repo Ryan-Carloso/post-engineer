@@ -153,6 +153,15 @@ select pg_temp.expect_state(
     values ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'official-new', 'T', 'B', 'public', true)$$,
   'ok', 'verified prompts are exempt from the limits (182)');
 
+select pg_temp.expect_state(
+  $$update public.user_prompts set verified = false
+    where owner_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff' and slug = 'official-1'$$,
+  'UPL01', 'clearing verified rechecks the public limit (182)');
+select pg_temp.expect_state(
+  $$update public.user_prompts set owner_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+    where owner_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee' and slug = 'pub-extra'$$,
+  'UPL01', 'reassigning the owner rechecks the total limit (182)');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
 select pg_temp.expect_state(

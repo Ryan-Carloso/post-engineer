@@ -56,9 +56,9 @@ describe('supabase/migrations/182_user-prompts-limits.sql', () => {
     expect(limitsSql).toContain("errcode = 'UPL01'");
   });
 
-  it('guards inserts and visibility flips, counting a flip without the row itself', () => {
+  it('guards inserts and visibility, verified and owner changes, counting without the row itself', () => {
     expect(limitsSql).toContain('before insert on public.user_prompts');
-    expect(limitsSql).toContain('before update of visibility on public.user_prompts');
+    expect(limitsSql).toContain('before update of visibility, verified, owner_id on public.user_prompts');
     expect(limitsSql).toContain('id <> new.id');
   });
 
