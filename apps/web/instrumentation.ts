@@ -1,5 +1,6 @@
 import { formatBuildInfo, getBuildInfo } from "./lib/version";
 import { toError } from "./lib/logger";
+import { scrubError } from "./lib/scrub-error-text";
 import { flushPostHog, getPostHogServer, setPostHogFlushScheduler } from "./lib/posthog-server";
 
 export async function register() {
@@ -70,8 +71,8 @@ export async function onRequestError(
   try {
     const client = getPostHogServer();
     if (!client) return;
-    client.captureException(toError(error), {
-      path: request.path,
+    client.captureException(scrubError(toError(error)), {
+      path: request.path.split('?', 1)[0],
       method: request.method,
       routerKind: context.routerKind,
     });

@@ -53,6 +53,16 @@ def test_the_committed_workflow_passes():
             'if [ "${STEPS_MUSE_OK}" != "true" ] && [ "${STEPS_REVIEW_OUTCOME}" != "success" ]; then\n            fail=1',
             "only the deterministic mechanical checks fail the job",
         ),
+        (
+            "environment: ai-review",
+            "environment: mcp-release",
+            "review AI secrets live in the ai-review environment",
+        ),
+        (
+            "pull_request:",
+            "pull_request_target:",
+            "review runs on pull_request, never pull_request_target for secrets",
+        ),
     ],
 )
 def test_a_weakened_workflow_is_rejected(tmp_path, original, broken, expected):

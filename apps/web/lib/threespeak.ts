@@ -10,44 +10,41 @@ export {
 
 export const THREESPEAK_VIDEO_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
+export const MP4_MAX_BOXES = 1_000;
+
 export function parseMp4DurationSeconds(buffer: Buffer): number | null {
+  const moov = findBox(buffer, 'moov');
+  if (moov === null) return null;
+  const mvhd = findBox(moov.subarray(8), 'mvhd');
+  return mvhd === null ? null : mvhdDurationSeconds(mvhd);
+}
+
+function findBox(buffer: Buffer, wanted: string): Buffer | null {
   let offset = 0;
-  while (offset + 8 <= buffer.length) {
+  for (let seen = 0; seen < MP4_MAX_BOXES && offset + 8 <= buffer.length; seen += 1) {
     const size = buffer.readUInt32BE(offset);
     const type = buffer.toString('latin1', offset + 4, offset + 8);
     if (size < 8 || offset + size > buffer.length) return null;
-    if (type === 'moov') return parseMvhd(buffer.subarray(offset + 8, offset + size));
+    if (type === wanted) return buffer.subarray(offset, offset + size);
     offset += size;
   }
   return null;
 }
 
-function parseMvhd(moov: Buffer): number | null {
-  let offset = 0;
-  while (offset + 8 <= moov.length) {
-    const size = moov.readUInt32BE(offset);
-    const type = moov.toString('latin1', offset + 4, offset + 8);
-    if (size < 8 || offset + size > moov.length) return null;
-    if (type === 'mvhd') {
-      const box = moov.subarray(offset, offset + size);
-      if (box.length < 9) return null;
-      const version = box.readUInt8(8);
-      if (version === 0) {
-        if (box.length < 28) return null;
-        const timescale = box.readUInt32BE(20);
-        if (timescale === 0) return null;
-        return box.readUInt32BE(24) / timescale;
-      }
-      if (version === 1) {
-        if (box.length < 40) return null;
-        const timescale = box.readUInt32BE(28);
-        if (timescale === 0) return null;
-        const duration = box.readBigUInt64BE(32);
-        return Number(duration) / timescale;
-      }
-      return null;
-    }
-    offset += size;
+function mvhdDurationSeconds(box: Buffer): number | null {
+  if (box.length < 9) return null;
+  const version = box.readUInt8(8);
+  if (version === 0) {
+    if (box.length < 28) return null;
+    const timescale = box.readUInt32BE(20);
+    if (timescale === 0) return null;
+    return box.readUInt32BE(24) / timescale;
+  }
+  if (version === 1) {
+    if (box.length < 40) return null;
+    const timescale = box.readUInt32BE(28);
+    if (timescale === 0) return null;
+    return Number(box.readBigUInt64BE(32)) / timescale;
   }
   return null;
 }

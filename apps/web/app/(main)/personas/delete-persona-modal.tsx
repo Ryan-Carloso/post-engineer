@@ -195,7 +195,7 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
             type="button"
             onClick={handleDelete}
             disabled={!nameMatches || phase === 'deleting'}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground transition-colors hover:bg-destructive-hover disabled:opacity-40"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-destructive-solid px-5 py-2.5 text-sm font-semibold text-destructive-foreground transition-colors hover:bg-destructive-hover disabled:opacity-40"
           >
             {t('personas.deleteConfirm')}
           </Button>

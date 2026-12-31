@@ -39,6 +39,10 @@ vi.mock('@/lib/social-accounts', () => ({
   upsertSocialAccount: vi.fn(),
   touchSocialAccount: vi.fn(),
 }));
+vi.mock('@/lib/analytics', () => ({
+  trackApiEvent: vi.fn(),
+  trackApiEventAs: vi.fn(),
+}));
 
 import { GET as startGET } from '@/app/api/linkedin-auth/start/route';
 import { GET as callbackGET } from '@/app/api/linkedin-auth/callback/route';
@@ -54,6 +58,7 @@ import {
 } from '@/lib/linkedin';
 import { upsertSocialAccount } from '@/lib/social-accounts';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { trackApiEvent } from '@/lib/analytics';
 
 const USER_ID = 'user-uuid-1';
 
@@ -126,7 +131,7 @@ describe('GET /api/linkedin-auth/callback', () => {
   });
 
   it('success: saves member account AND each admin organization as separate accounts', async () => {
-    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000 });
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: 'https://media.licdn.com/p.jpg' });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([
       { id: 'urn:li:organization:111', name: 'Page Um' },
@@ -163,6 +168,57 @@ describe('GET /api/linkedin-auth/callback', () => {
     }
   });
 
+  it('stores the refresh credential on member and organization rows and reports only its shape', async () => {
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({
+      access_token: 'at-1',
+      expires_in: 5_184_000,
+      refresh_token: 'rt-1',
+      refresh_token_expires_in: 31_536_000,
+    });
+    vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: null });
+    vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([
+      { id: 'urn:li:organization:111', name: 'Page Um' },
+    ]);
+    vi.mocked(upsertSocialAccount).mockResolvedValue({ id: 'row-1' } as never);
+    const before = Date.now();
+    const res = await callbackGET(new Request('http://localhost/api/linkedin-auth/callback?code=code-1&state=state-xyz') as never);
+    expect((await res.json() as { popup: string }).popup).toBe('linkedin-oauth-success');
+    const calls = vi.mocked(upsertSocialAccount).mock.calls;
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(call[1].tokens.refresh_token).toBe('rt-1');
+      expect(call[1].tokens.refresh_token_expiry_date).toBeGreaterThanOrEqual(before + 31_536_000_000);
+      expect(call[1].tokens.refresh_token_expiry_date).toBeLessThanOrEqual(Date.now() + 31_536_000_000);
+    }
+    expect(trackApiEvent).toHaveBeenCalledWith('linkedin_token_response_shape', {
+      user_id: USER_ID,
+      has_refresh_credential: true,
+      has_refresh_expiry: true,
+    });
+  });
+
+  it('omits refresh fields and reports a false shape when LinkedIn issues none', async () => {
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({
+      access_token: 'at-1',
+      expires_in: 5_184_000,
+      refresh_token: null,
+      refresh_token_expires_in: null,
+    });
+    vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: null });
+    vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([]);
+    vi.mocked(upsertSocialAccount).mockResolvedValue({ id: 'row-1' } as never);
+    const res = await callbackGET(new Request('http://localhost/api/linkedin-auth/callback?code=code-1&state=state-xyz') as never);
+    expect((await res.json() as { popup: string }).popup).toBe('linkedin-oauth-success');
+    const tokens = vi.mocked(upsertSocialAccount).mock.calls[0][1].tokens;
+    expect(tokens).not.toHaveProperty('refresh_token');
+    expect(tokens).not.toHaveProperty('refresh_token_expiry_date');
+    expect(trackApiEvent).toHaveBeenCalledWith('linkedin_token_response_shape', {
+      user_id: USER_ID,
+      has_refresh_credential: false,
+      has_refresh_expiry: false,
+    });
+  });
+
   it('failing token exchange becomes an error popup (not 500 HTML)', async () => {
     vi.mocked(exchangeLinkedInCodeForToken).mockRejectedValueOnce(
       Object.assign(new Error('LINKEDIN_TOKEN_FAILED: code expired'), { name: 'LinkedInError' }),
@@ -180,7 +236,7 @@ describe('GET /api/linkedin-auth/callback', () => {
   });
 
   it('failing account save reports the connect failure with the owner id', async () => {
-    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000 });
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: null });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([]);
     const failure = new Error('db down');
@@ -213,7 +269,7 @@ describe('GET /api/linkedin-auth/callback', () => {
     const sessionClient = mockSupabase({ user: { id: 'api-key-owner' } });
     vi.mocked(verifyOAuthNonce).mockReturnValue(false);
     const { store, hash } = connectUrlState('api-key-owner');
-    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000 });
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: 'https://media.licdn.com/p.jpg' });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([]);
     vi.mocked(upsertSocialAccount).mockResolvedValue({ id: 'row-1' } as never);

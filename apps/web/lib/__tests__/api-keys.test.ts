@@ -6,8 +6,6 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: warnMock } }));
 
 import {
   API_KEY_LAST_USED_TOUCH_INTERVAL_MS,
-  API_KEY_RESOLVE_CACHE_TTL_MS,
-  __resetApiKeyResolveCacheForTests,
   generateRawApiKey,
   hashApiKey,
   extractKeyPrefix,
@@ -139,7 +137,6 @@ describe('API Keys Utilities', () => {
     }
 
     beforeEach(() => {
-      __resetApiKeyResolveCacheForTests();
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       warnMock.mockReset();
@@ -210,80 +207,21 @@ describe('API Keys Utilities', () => {
     });
   });
 
-  describe('resolveApiKey short-lived cache', () => {
-    const NOW = new Date('2026-12-17T12:00:00.000Z');
-    const RAW_KEY = 'pe_live_cache_key_1234567890abcdef123456';
-
-    function cacheMock() {
-      const single = vi.fn().mockResolvedValue({
-        data: {
-          id: 'key-id-cache',
-          user_id: 'user-cache',
-          revoked_at: null,
-          last_used_at: NOW.toISOString(),
-        },
+  it('stops accepting a key on the first request after it is revoked', async () => {
+    const single = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { id: 'key-1', user_id: 'user-1', revoked_at: null, last_used_at: new Date().toISOString() },
         error: null,
-      });
-      const supabase = {
-        from: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({
-              is: vi.fn().mockReturnValue({ single }),
-            }),
-          }),
-          update: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({ or: vi.fn().mockResolvedValue({ error: null }) }),
-          }),
-        }),
-      } as unknown as SupabaseClient;
-      return { supabase, single };
-    }
-
-    beforeEach(() => {
-      __resetApiKeyResolveCacheForTests();
-      vi.useFakeTimers();
-      vi.setSystemTime(NOW);
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('serves the second resolve inside the TTL without querying again', async () => {
-      const mock = cacheMock();
-      const first = await resolveApiKey(RAW_KEY, mock.supabase);
-      const second = await resolveApiKey(RAW_KEY, mock.supabase);
-      expect(first).toEqual({ userId: 'user-cache', keyId: 'key-id-cache' });
-      expect(second).toEqual(first);
-      expect(mock.single).toHaveBeenCalledTimes(1);
-    });
-
-    it('queries again after the TTL expires, so revocation takes effect', async () => {
-      const mock = cacheMock();
-      mock.single
-        .mockResolvedValueOnce({
-          data: {
-            id: 'key-id-cache',
-            user_id: 'user-cache',
-            revoked_at: null,
-            last_used_at: NOW.toISOString(),
-          },
-          error: null,
-        })
-        .mockResolvedValueOnce({ data: null, error: { message: 'Row not found' } });
-      await resolveApiKey(RAW_KEY, mock.supabase);
-      vi.advanceTimersByTime(API_KEY_RESOLVE_CACHE_TTL_MS + 1);
-      const afterExpiry = await resolveApiKey(RAW_KEY, mock.supabase);
-      expect(afterExpiry).toBeNull();
-      expect(mock.single).toHaveBeenCalledTimes(2);
-    });
-
-    it('does not cache misses', async () => {
-      const mock = cacheMock();
-      mock.single.mockResolvedValue({ data: null, error: { message: 'Row not found' } });
-      await resolveApiKey(RAW_KEY, mock.supabase);
-      await resolveApiKey(RAW_KEY, mock.supabase);
-      expect(mock.single).toHaveBeenCalledTimes(2);
-    });
+      })
+      .mockResolvedValue({ data: null, error: { message: 'Row not found' } });
+    const is = vi.fn().mockReturnValue({ single });
+    const supabase = {
+      from: vi.fn().mockReturnValue({ select: () => ({ eq: () => ({ is }) }) }),
+    } as unknown as SupabaseClient;
+    const rawKey = 'pe_live_revoked_key_1234567890abcdef1234';
+    await expect(resolveApiKey(rawKey, supabase)).resolves.toEqual({ userId: 'user-1', keyId: 'key-1' });
+    await expect(resolveApiKey(rawKey, supabase)).resolves.toBeNull();
+    expect(is).toHaveBeenCalledWith('revoked_at', null);
   });
 });

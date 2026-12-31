@@ -288,6 +288,9 @@ async function resolveAiLabelTarget(
 ): Promise<string | null> {
   const fromPublish = readOptionalString(published, 'post_id');
   if (fromPublish !== null) return fromPublish;
+  const isAlbum = input.media.kind === 'image' && input.mediaUrls !== undefined && input.mediaUrls.length > 1;
+  if (isAlbum) return mediaId;
+  if (input.media.kind === 'image') return null;
   const media = await facebookFetch(
     'FACEBOOK_AI_LABEL_LOOKUP_FAILED',
     graphUrl(encodeURIComponent(mediaId), { fields: 'post_id' }),

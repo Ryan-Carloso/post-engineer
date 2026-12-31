@@ -14,6 +14,7 @@ vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
   return {
     syncAccountProfile: vi.fn(),
     credentialFailureHeld: actual.credentialFailureHeld,
+    forcedSyncHeld: actual.forcedSyncHeld,
     isCredentialSyncFailure: actual.isCredentialSyncFailure,
     profileSyncPending: actual.profileSyncPending,
     recordProfileSyncFailure: vi.fn(async () => undefined),
@@ -29,7 +30,10 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
   applyRateLimit: vi.fn(async () => null),
 }));
 
+vi.mock('@/lib/youtube-user-limits', () => ({ takeYouTubeUserCall: vi.fn() }));
+
 import { GET } from '@/app/api/account/route';
+import { takeYouTubeUserCall } from '@/lib/youtube-user-limits';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { listSocialAccounts, type SocialAccountRecord } from '@/lib/social-accounts';
 import { syncAccountProfile } from '@/lib/account-profile-sync';
@@ -75,6 +79,25 @@ describe('GET /api/account?refresh=1', () => {
     expect(res.status).toBe(200);
     expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, { force: true, signal: expect.any(AbortSignal) });
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.accountProfileRefresh, 'u1');
+  });
+
+  it('keeps the stored YouTube profile over the daily limit and still syncs the other accounts', async () => {
+    const youtube: SocialAccountRecord = { ...stored, id: 'rec-2', provider: 'youtube', providerAccountId: 'UC-1', accountMetadata: {} };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stored, youtube]);
+    vi.mocked(takeYouTubeUserCall).mockResolvedValue({ allowed: false, remaining: 0, retryAfterSeconds: 60 });
+    const res = await GET(request('?refresh=1'));
+    expect(res.status).toBe(200);
+    expect((await res.json()).accounts).toHaveLength(2);
+    expect(takeYouTubeUserCall).toHaveBeenCalledExactlyOnceWith('read', 'u1', expect.any(Date));
+    expect(vi.mocked(syncAccountProfile).mock.calls.map((call) => call[2])).toEqual([stored]);
+  });
+
+  it('does not count a YouTube refresh that makes no call', async () => {
+    vi.mocked(takeYouTubeUserCall).mockClear();
+    const youtube: SocialAccountRecord = { ...stored, provider: 'youtube', accountMetadata: { profileSyncedAt: new Date().toISOString() } };
+    vi.mocked(listSocialAccounts).mockResolvedValue([youtube]);
+    await GET(request('?refresh=1'));
+    expect(takeYouTubeUserCall).not.toHaveBeenCalled();
   });
 
   it('does not sync or apply the refresh rate limit without the parameter', async () => {

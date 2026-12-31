@@ -145,7 +145,7 @@ function authorizationHeaders(pat?: string): Record<string, string> {
   return headers;
 }
 
-export async function sendRequest(
+async function sendRequest(
   url: string,
   init: RequestInit,
   options: HashnodeRequestOptions,

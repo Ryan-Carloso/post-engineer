@@ -67,7 +67,7 @@ export async function sendDiscord(message: string, deps: DiscordDeps = {}): Prom
     const response = await (deps.fetch ?? fetch)(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: message }),
+      body: JSON.stringify({ content: message, allowed_mentions: { parse: [] } }),
       redirect: 'error',
       signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
     });
@@ -90,27 +90,38 @@ function clip(text: string, maxChars: number): string {
   return text.length <= maxChars ? text : `${text.slice(0, maxChars - 1)}…`;
 }
 
+function plainText(text: string): string {
+  return text
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
+    .replace(/[\\*_~`|<>[\]]/g, '\\$&');
+}
+
+function userField(text: string, maxChars: number): string {
+  return plainText(clip(text, maxChars));
+}
+
 export function schedulerStartedMessage(): string {
   return '🗓️ Publish scheduler started';
 }
 
 export function slotPublishedMessage(persona: string, title: string, providers: string[]): string {
   return clip(
-    `✅ Post published — persona: ${clip(persona, 100)} | title: ${clip(title, 150)} | providers: ${providers.join(', ')}`,
+    `✅ Post published — persona: ${userField(persona, 100)} | title: ${userField(title, 150)} | providers: ${providers.join(', ')}`,
     DISCORD_MAX_CONTENT,
   );
 }
 
 export function slotFailedMessage(persona: string, title: string, reason: string): string {
-  const titlePart = title === '' ? '' : `title: ${clip(title, 150)} | `;
+  const titlePart = title === '' ? '' : `title: ${userField(title, 150)} | `;
   return clip(
-    `❌ Slot failed — persona: ${clip(persona, 100)} | ${titlePart}reason: ${clip(reason, 300)}`,
+    `❌ Slot failed — persona: ${userField(persona, 100)} | ${titlePart}reason: ${userField(reason, 300)}`,
     DISCORD_MAX_CONTENT,
   );
 }
 
 export function userActionMessage(notice: string): string {
-  return clip(`⚠️ ${notice}`, DISCORD_MAX_CONTENT);
+  return clip(`⚠️ ${plainText(notice)}`, DISCORD_MAX_CONTENT);
 }
 
 export function partialPublishMessage(slotId: string, failedProviders: string[]): string {

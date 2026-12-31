@@ -298,6 +298,7 @@ export interface Database {
         expires_at: string;
         consumed_at: string | null;
         created_at: string;
+        family_id: string | null;
         };
         Insert: {
         jti: string;
@@ -308,6 +309,7 @@ export interface Database {
         expires_at: string;
         consumed_at?: string | null;
         created_at?: string;
+        family_id?: string | null;
         };
         Update: {
         jti?: string;
@@ -318,6 +320,25 @@ export interface Database {
         expires_at?: string;
         consumed_at?: string | null;
         created_at?: string;
+        family_id?: string | null;
+        };
+        Relationships: [];
+      };
+      mcp_oauth_used_codes: {
+        Row: {
+        jti: string;
+        user_id: string;
+        used_at: string;
+        };
+        Insert: {
+        jti: string;
+        user_id: string;
+        used_at?: string;
+        };
+        Update: {
+        jti?: string;
+        user_id?: string;
+        used_at?: string;
         };
         Relationships: [];
       };

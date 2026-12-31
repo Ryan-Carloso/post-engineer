@@ -32,7 +32,7 @@ export const PersonaErrorDialog = () => {
   return (
     <ModalShell role="alertdialog" aria-labelledby="persona-error-dialog-title" className="max-w-md">
       <div className="flex items-start gap-3.5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive-solid text-destructive-foreground">
           <AlertIcon />
         </span>
         <div className="min-w-0 flex-1">

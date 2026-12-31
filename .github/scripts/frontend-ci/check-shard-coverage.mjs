@@ -1,22 +1,82 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { WEB_SHARD_TOTAL } from './shard-tests.mjs';
+import { WEB_SHARD_TOTAL, planDigest } from './shard-tests.mjs';
+
+function isStringList(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.length > 0);
+}
+
+function markerProblem(marker, total, seen) {
+  if (!Number.isInteger(marker.shard) || marker.shard < 1 || marker.shard > total) {
+    return `shard marker ${marker.shard} is outside 1..${total}`;
+  }
+  if (!Number.isInteger(marker.selected) || marker.selected < 0) {
+    return `shard ${marker.shard} has a bad selected count`;
+  }
+  if (seen.has(marker.shard)) return `duplicate marker for shard ${marker.shard}`;
+  seen.add(marker.shard);
+  if (!isStringList(marker.files)) return `shard ${marker.shard} marker has no files list`;
+  if (marker.selected !== marker.files.length) {
+    return `shard ${marker.shard} selected ${marker.selected} but its files list has ${marker.files.length} entries`;
+  }
+  if (!Array.isArray(marker.plan) || marker.plan.length !== total || !marker.plan.every(isStringList)) {
+    return `shard ${marker.shard} marker has no valid plan`;
+  }
+  if (typeof marker.planDigest !== 'string' || marker.planDigest.length === 0) {
+    return `shard ${marker.shard} marker has no plan digest`;
+  }
+  if (planDigest(marker.plan) !== marker.planDigest) {
+    return `shard ${marker.shard} plan digest does not match its plan`;
+  }
+  const planned = marker.plan.flat();
+  if (new Set(planned).size !== planned.length) {
+    return `shard ${marker.shard} plan lists a file more than once`;
+  }
+  return null;
+}
 
 export function assessShardCoverage({ markers, coverageShards, total }) {
   if (!Array.isArray(markers) || markers.length !== total) {
     return { ok: false, reason: `expected ${total} shard markers, found ${markers.length}` };
   }
+  if (markers.length === 0) return { ok: true, reason: 'no shard selected tests' };
   const seen = new Set();
   for (const marker of markers) {
-    if (!Number.isInteger(marker.shard) || marker.shard < 1 || marker.shard > total) {
-      return { ok: false, reason: `shard marker ${marker.shard} is outside 1..${total}` };
+    const problem = markerProblem(marker, total, seen);
+    if (problem !== null) return { ok: false, reason: problem };
+  }
+  const byShard = [...markers].sort((a, b) => a.shard - b.shard);
+  const [first, ...rest] = byShard;
+  for (const marker of rest) {
+    if (marker.planDigest !== first.planDigest) {
+      return {
+        ok: false,
+        reason: `shard ${marker.shard} plan digest differs from shard ${first.shard}: shards computed different plans`,
+      };
     }
-    if (!Number.isInteger(marker.selected) || marker.selected < 0) {
-      return { ok: false, reason: `shard ${marker.shard} has a bad selected count` };
+  }
+  const ranFiles = new Set();
+  for (const marker of byShard) {
+    const slice = new Set(first.plan[marker.shard - 1]);
+    const files = new Set(marker.files);
+    const missing = [...slice].filter((file) => !files.has(file)).sort();
+    const extra = [...files].filter((file) => !slice.has(file)).sort();
+    if (missing.length > 0 || extra.length > 0) {
+      const parts = [];
+      if (missing.length > 0) parts.push(`missing ${missing.join(', ')}`);
+      if (extra.length > 0) parts.push(`unexpected ${extra.join(', ')}`);
+      return { ok: false, reason: `shard ${marker.shard} files do not match the shared plan: ${parts.join('; ')}` };
     }
-    if (seen.has(marker.shard)) return { ok: false, reason: `duplicate marker for shard ${marker.shard}` };
-    seen.add(marker.shard);
+    for (const file of files) {
+      if (ranFiles.has(file)) return { ok: false, reason: `file ${file} ran in more than one shard` };
+      ranFiles.add(file);
+    }
+  }
+  const plannedFiles = new Set(first.plan.flat());
+  const missingFromRun = [...plannedFiles].filter((file) => !ranFiles.has(file)).sort();
+  if (missingFromRun.length > 0) {
+    return { ok: false, reason: `files in the shared plan ran in no shard: ${missingFromRun.join(', ')}` };
   }
   for (const marker of markers) {
     if (marker.selected > 0 && !coverageShards.includes(marker.shard)) {
@@ -77,7 +137,13 @@ async function main() {
     if (typeof row.shard !== 'number' || typeof row.selected !== 'number') {
       throw new Error(`marker ${file} is missing shard or selected`);
     }
-    markers.push({ shard: row.shard, selected: row.selected });
+    markers.push({
+      shard: row.shard,
+      selected: row.selected,
+      files: row.files,
+      plan: row.plan,
+      planDigest: row.planDigest,
+    });
   }
   const coverageFiles = (await filesUnder(coverageDir, () => null)).filter((file) => file.endsWith('cobertura-coverage.xml'));
   const coverageShards = [...new Set(coverageFiles.map((file) => shardFromDir(file, /coverage-vitest-shard-(\d+)/)).filter((id) => id !== null))];

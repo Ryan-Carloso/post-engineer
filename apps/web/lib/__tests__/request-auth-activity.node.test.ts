@@ -5,6 +5,10 @@ const onUserActivity = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('@/lib/dispatch/user-activity', () => ({ onUserActivity }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({})) }));
+vi.mock('@/lib/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/access')>()),
+  accountExists: vi.fn(async () => true),
+}));
 vi.mock('@/lib/mcp-tool-telemetry', () => ({ noteMcpToolCaller: vi.fn() }));
 
 import * as apiKeysModule from '../api-keys';

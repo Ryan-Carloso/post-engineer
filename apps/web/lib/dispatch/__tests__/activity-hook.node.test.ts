@@ -115,6 +115,7 @@ describe('runActivityHookWith', () => {
         { id: 'acct-2', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
         { id: 'acct-3', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'blogger' },
         { id: 'acct-4', expiresAt: '2030-01-06T00:00:00.000Z', provider: 'linkedin' },
+        { id: 'acct-5', expiresAt: '2030-01-06T00:00:00.000Z', provider: 'ghost' },
       ]),
     });
     const report = await runActivityHookWith(h.deps, USER);
@@ -122,8 +123,9 @@ describe('runActivityHookWith', () => {
     expect(h.deps.syncToken).toHaveBeenCalledWith('acct-1', '2030-02-01T00:00:00.000Z', 'instagram');
     expect(h.deps.syncToken).toHaveBeenCalledWith('acct-2', '2030-01-05T00:00:00.000Z', 'tumblr');
     expect(h.deps.syncToken).toHaveBeenCalledWith('acct-3', '2030-01-05T00:00:00.000Z', 'blogger');
-    expect(h.deps.syncToken).not.toHaveBeenCalledWith('acct-4', expect.anything(), expect.anything());
-    expect(report.tokens).toBe(3);
+    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-4', '2030-01-06T00:00:00.000Z', 'linkedin');
+    expect(h.deps.syncToken).not.toHaveBeenCalledWith('acct-5', expect.anything(), expect.anything());
+    expect(report.tokens).toBe(4);
   });
 
   it('skips a token account whose provider has no refresh window', async () => {

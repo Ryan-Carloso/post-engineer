@@ -16,6 +16,7 @@ import { refreshFanvueTokenFromPayload } from '@/lib/fanvue';
 import { refreshPinterestTokenFromPayload } from '@/lib/pinterest';
 import { refreshYoutubeTokenFromPayload } from '@/lib/youtube';
 import { refreshTumblrTokenFromPayload } from '@/lib/tumblr';
+import { refreshLinkedInTokenFromPayload } from '@/lib/linkedin';
 import { recordAccountBreakReason } from '@/lib/account-break-reason';
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 
@@ -39,6 +40,7 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
       fanvue: async (tokens) => refreshFanvueTokenFromPayload(tokens),
       blogger: async (tokens) => refreshBloggerTokenFromPayload(tokens),
       tumblr: async (tokens) => refreshTumblrTokenFromPayload(tokens),
+      linkedin: async (tokens) => refreshLinkedInTokenFromPayload(tokens),
     },
     isUnauthorized: isUnauthorizedError,
     reportBroken: async (candidate, error) => {
