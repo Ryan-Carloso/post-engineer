@@ -124,6 +124,15 @@ describe('POST /api/mastodon-connect/start', () => {
     expect(registerMastodonApp).not.toHaveBeenCalled();
   });
 
+  it('keeps the retry answer when the session could not be checked', async () => {
+    vi.mocked(requireSupabaseSession).mockResolvedValueOnce({
+      auth: null,
+      error: new Response(null, { status: 503 }),
+    } as never);
+    expect((await POST(startRequest({ instance: 'mastodon.example' }))).status).toBe(503);
+    expect(inspectMastodonInstance).not.toHaveBeenCalled();
+  });
+
   it('validates the body schema strictly and rejects malformed JSON', async () => {
     expect(() => MastodonStartConnectBodySchema.parse({ instance: 'mastodon.example' })).not.toThrow();
     expect(() => MastodonStartConnectBodySchema.parse({ instance: 'x', client_secret: 's' })).toThrow();

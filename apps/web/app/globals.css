@@ -19,6 +19,7 @@
   --muted: #eef3f7;
   --muted-foreground: #60758a;
   --destructive: #c2301e;
+  --destructive-solid: #c2301e;
   --destructive-foreground: #ffffff;
   --destructive-soft: #ffe1de;
   --destructive-hover: #a1250f;
@@ -124,10 +125,11 @@
   --secondary-foreground: #e6edf5;
   --muted: #1b2840;
   --muted-foreground: #9fb0c3;
-  --destructive: #ff8f80;
-  --destructive-foreground: #1a0a07;
+  --destructive: #ff453a;
+  --destructive-solid: #d92d20;
+  --destructive-foreground: #ffffff;
   --destructive-soft: #3b1a17;
-  --destructive-hover: #ffb3a8;
+  --destructive-hover: #b42318;
   --code: #070b14;
   --code-text: #9aa9bd;
   --code-foreground: #dbe4f6;
@@ -207,6 +209,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-solid: var(--destructive-solid);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-hover: var(--destructive-hover);

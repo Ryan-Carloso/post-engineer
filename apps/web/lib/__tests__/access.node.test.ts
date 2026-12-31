@@ -8,8 +8,9 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 
-import { assertAccessActive, assertMonthlyPostLimit } from '../access';
+import { accountExists, assertAccessActive, assertMonthlyPostLimit } from '../access';
 import { logger } from '@/lib/logger';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const NOW = new Date('2026-11-20T12:00:00.000Z');
 const WHATSAPP_GROUP = 'https://chat.whatsapp.com/IyQlA8LhnQbH3Sno4NI5uG';
@@ -53,6 +54,27 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe('accountExists', () => {
+  const check = (options: FakeOptions) => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeClient(options).client);
+    return accountExists('user-1');
+  };
+
+  it('knows an account with and without a profile', async () => {
+    await expect(check({})).resolves.toBe(true);
+    await expect(check({ profileMissing: true })).resolves.toBe(true);
+  });
+
+  it('answers false for a deleted account', async () => {
+    const authUser = { data: { user: null }, error: { message: 'User not found', status: 404 } };
+    await expect(check({ profileMissing: true, authUser })).resolves.toBe(false);
+  });
+
+  it('does not take a failed lookup for a deleted account', async () => {
+    await expect(check({ selectError: { message: 'down' } })).rejects.toThrow('access lookup failed: down');
+  });
 });
 
 describe('assertAccessActive', () => {

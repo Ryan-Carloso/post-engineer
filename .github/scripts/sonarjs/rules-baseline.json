@@ -184,7 +184,6 @@
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/lib/linkedin.ts": {
-    "sonarjs/no-nested-conditional": 1,
     "sonarjs/no-nested-template-literals": 1
   },
   "apps/web/lib/metrics/__tests__/metrics-dashboard.test.ts": {
