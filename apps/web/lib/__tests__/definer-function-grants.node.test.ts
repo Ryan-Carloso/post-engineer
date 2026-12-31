@@ -218,7 +218,7 @@ describe('definer-function-grants', () => {
         `${name} must grant EXECUTE to authenticated so row policies can call it`,
       ).toBe(true);
     }
-    const helperSql = readFileSync(join(MIGRATIONS_DIR, '183_signed-out-session-rls.sql'), 'utf8');
+    const helperSql = readFileSync(join(MIGRATIONS_DIR, '187_signed-out-session-rls.sql'), 'utf8');
     const definition = helperSql.match(
       /create\s+(?:or\s+replace\s+)?function\s+public\.has_active_auth_session[\s\S]*?as\s+\$\$/i,
     );
