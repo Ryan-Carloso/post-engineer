@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { UUID } from './metrics.js';
 import { COMMENT_PROVIDERS, SOCIAL_PROVIDERS } from './providers.js';
+import {
+  PUBLISH_BOARD_ID_MAX_LENGTH,
+  PUBLISH_CAPTION_MAX_LENGTH,
+  PUBLISH_DESCRIPTION_MAX_LENGTH,
+  PUBLISH_PRIVACY_STATUS_MAX_LENGTH,
+  PUBLISH_TITLE_MAX_LENGTH,
+  publishAccountIdsLimitError,
+  publishTagsLimitError,
+} from './publish-limits.js';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, PERSONA_PHOTO_CONTENT_TYPES, UPLOAD_CONTENT_TYPES, VIDEO_TOO_LARGE_MESSAGE, UPLOAD_CONTENT_TYPE_MESSAGE, isImageUploadContentType } from './upload-types.js';
 
 export const MAX_REPORTED_ISSUES = 20;
@@ -31,8 +40,12 @@ export const MintVideoUploadResponseSchema = z.object({
 
 export const CompleteVideoUploadResponseSchema = z.object({ success: z.literal(true), uploadId: z.string(), status: z.literal('ready'), contentType: z.enum([...UPLOAD_CONTENT_TYPES, ...PERSONA_PHOTO_CONTENT_TYPES]), sizeBytes: z.number() });
 
-function optionalContractString(field: string) {
-  return z.string({ error: () => `${field} must be a string.` }).optional();
+function optionalContractString(field: string, maxLength?: number) {
+  const schema = z.string({ error: () => `${field} must be a string.` }).optional();
+  if (maxLength === undefined) return schema;
+  return schema.refine((value) => value === undefined || value.length <= maxLength, {
+    message: `${field} must be at most ${maxLength} characters.`,
+  });
 }
 
 const PublishByIdBodySchema = z.object({
@@ -58,8 +71,21 @@ const PublishByIdBodySchema = z.object({
       }),
     )
     .min(1, 'At least one account ID is required.')
-    .refine((ids) => ids.every((id) => id.trim() !== ''), {
-      message: 'At least one account ID is required.',
+    .superRefine((ids, ctx) => {
+      if (ids.some((id) => id.trim() === '')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'At least one account ID is required.',
+        });
+        return;
+      }
+      const error = publishAccountIdsLimitError('accountIds', ids);
+      if (error !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error,
+        });
+      }
     }),
   tags: z
     .array(
@@ -70,12 +96,21 @@ const PublishByIdBodySchema = z.object({
         error: () => 'tags must be a list of strings.',
       },
     )
+    .superRefine((tags, ctx) => {
+      const error = publishTagsLimitError('tags', tags);
+      if (error !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error,
+        });
+      }
+    })
     .optional(),
-  title: optionalContractString('title'),
-  description: optionalContractString('description'),
-  privacyStatus: optionalContractString('privacyStatus'),
-  caption: optionalContractString('caption'),
-  boardId: optionalContractString('boardId'),
+  title: optionalContractString('title', PUBLISH_TITLE_MAX_LENGTH),
+  description: optionalContractString('description', PUBLISH_DESCRIPTION_MAX_LENGTH),
+  privacyStatus: optionalContractString('privacyStatus', PUBLISH_PRIVACY_STATUS_MAX_LENGTH),
+  caption: optionalContractString('caption', PUBLISH_CAPTION_MAX_LENGTH),
+  boardId: optionalContractString('boardId', PUBLISH_BOARD_ID_MAX_LENGTH),
   firstComment: optionalContractString('firstComment'),
 }).superRefine((body, ctx) => {
   if (

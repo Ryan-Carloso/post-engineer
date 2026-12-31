@@ -38,11 +38,36 @@ import { handleHashnodeUpload } from '@/lib/upload/hashnode-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
+import {
+  PUBLISH_ACCOUNT_ID_MAX_LENGTH,
+  PUBLISH_ACCOUNT_IDS_MAX,
+  PUBLISH_BOARD_ID_MAX_LENGTH,
+  PUBLISH_CAPTION_MAX_LENGTH,
+  PUBLISH_DESCRIPTION_MAX_LENGTH,
+  PUBLISH_PRIVACY_STATUS_MAX_LENGTH,
+  PUBLISH_TAGS_MAX_COUNT,
+  PUBLISH_TAGS_MAX_TOTAL_LENGTH,
+  PUBLISH_TITLE_MAX_LENGTH,
+  publishTagsTotalLength,
+} from '@/lib/contracts/publish-limits';
 import { dispatchPublish, parsePublishBody } from '../publish-uploaded';
 
 const UPLOAD_ID = '11111111-1111-4111-8111-111111111111';
 const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 const USER = 'user-uuid-1';
+
+function tagsAtTotalLengthLimit(): string[] {
+  const commas = PUBLISH_TAGS_MAX_COUNT - 1;
+  const lastTagLength = PUBLISH_TAGS_MAX_TOTAL_LENGTH - commas * 2;
+  return [...Array.from({ length: commas }, () => 'a'), 'b'.repeat(lastTagLength)];
+}
+
+function accountIdsAtLimit(): string[] {
+  return Array.from(
+    { length: PUBLISH_ACCOUNT_IDS_MAX },
+    (_, index) => `${'a'.repeat(PUBLISH_ACCOUNT_ID_MAX_LENGTH - 3)}${String(index).padStart(3, '0')}`,
+  );
+}
 
 const HANDLER_BY_PROVIDER = {
   youtube: handleYoutubeUpload,
@@ -119,6 +144,66 @@ describe('parsePublishBody', () => {
     const base = { personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['ig-1'], caption: 'c' };
     expect(() => parsePublishBody({ ...base, firstComment: 'x'.repeat(1001) })).toThrow(/firstComment/);
     expect(() => parsePublishBody({ ...base, firstComment: 3 })).toThrow(/firstComment/);
+  });
+
+  it('rejects an over-length title, description, tags, caption, privacyStatus, boardId and account list and accepts the limits', () => {
+    const youtube = {
+      personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'youtube', accountIds: ['chan-1'],
+      title: 'T', description: 'D', tags: ['a'], privacyStatus: 'public',
+    };
+    expect(() => parsePublishBody({ ...youtube, title: 't'.repeat(PUBLISH_TITLE_MAX_LENGTH + 1) })).toThrow(
+      new RegExp(`title must be at most ${PUBLISH_TITLE_MAX_LENGTH} characters`),
+    );
+    expect(parsePublishBody({ ...youtube, title: 't'.repeat(PUBLISH_TITLE_MAX_LENGTH) }).title).toHaveLength(PUBLISH_TITLE_MAX_LENGTH);
+    expect(() => parsePublishBody({ ...youtube, description: 'd'.repeat(PUBLISH_DESCRIPTION_MAX_LENGTH + 1) })).toThrow(
+      new RegExp(`description must be at most ${PUBLISH_DESCRIPTION_MAX_LENGTH} characters`),
+    );
+    expect(parsePublishBody({ ...youtube, description: 'd'.repeat(PUBLISH_DESCRIPTION_MAX_LENGTH) }).description).toHaveLength(PUBLISH_DESCRIPTION_MAX_LENGTH);
+    expect(() => parsePublishBody({ ...youtube, tags: Array.from({ length: PUBLISH_TAGS_MAX_COUNT + 1 }, () => 'a') })).toThrow(
+      new RegExp(`tags accepts at most ${PUBLISH_TAGS_MAX_COUNT} tags`),
+    );
+    expect(() => parsePublishBody({ ...youtube, tags: ['x'.repeat(PUBLISH_TAGS_MAX_TOTAL_LENGTH + 1)] })).toThrow(
+      new RegExp(`tags must be at most ${PUBLISH_TAGS_MAX_TOTAL_LENGTH} characters in total`),
+    );
+    const tagsAtLimit = tagsAtTotalLengthLimit();
+    expect(publishTagsTotalLength(tagsAtLimit)).toBe(PUBLISH_TAGS_MAX_TOTAL_LENGTH);
+    expect(parsePublishBody({ ...youtube, tags: tagsAtLimit }).tags).toHaveLength(PUBLISH_TAGS_MAX_COUNT);
+
+    const instagram = {
+      personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['ig-1'], caption: 'c',
+    };
+    expect(() => parsePublishBody({ ...instagram, caption: 'c'.repeat(PUBLISH_CAPTION_MAX_LENGTH + 1) })).toThrow(
+      new RegExp(`caption must be at most ${PUBLISH_CAPTION_MAX_LENGTH} characters`),
+    );
+    expect(parsePublishBody({ ...instagram, caption: 'c'.repeat(PUBLISH_CAPTION_MAX_LENGTH) }).caption).toHaveLength(PUBLISH_CAPTION_MAX_LENGTH);
+    expect(() => parsePublishBody({ ...instagram, privacyStatus: 'p'.repeat(PUBLISH_PRIVACY_STATUS_MAX_LENGTH + 1) })).toThrow(
+      new RegExp(`privacyStatus must be at most ${PUBLISH_PRIVACY_STATUS_MAX_LENGTH} characters`),
+    );
+    expect(parsePublishBody({ ...instagram, privacyStatus: 'p'.repeat(PUBLISH_PRIVACY_STATUS_MAX_LENGTH) }).privacyStatus).toHaveLength(PUBLISH_PRIVACY_STATUS_MAX_LENGTH);
+
+    const pinterest = {
+      personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['pin-1'], caption: 'c', boardId: 'b',
+    };
+    expect(() => parsePublishBody({ ...pinterest, boardId: 'b'.repeat(PUBLISH_BOARD_ID_MAX_LENGTH + 1) })).toThrow(
+      new RegExp(`boardId must be at most ${PUBLISH_BOARD_ID_MAX_LENGTH} characters`),
+    );
+    expect(parsePublishBody({ ...pinterest, boardId: 'b'.repeat(PUBLISH_BOARD_ID_MAX_LENGTH) }).boardId).toHaveLength(PUBLISH_BOARD_ID_MAX_LENGTH);
+
+    const limitAccountIds = accountIdsAtLimit();
+    expect(limitAccountIds.every((id) => id.length === PUBLISH_ACCOUNT_ID_MAX_LENGTH)).toBe(true);
+    expect(parsePublishBody({ ...instagram, accountIds: limitAccountIds }).accountIds).toHaveLength(PUBLISH_ACCOUNT_IDS_MAX);
+    expect(() => parsePublishBody({ ...instagram, accountIds: [...limitAccountIds, 'extra'] })).toThrow(
+      new RegExp(`accountIds accepts at most ${PUBLISH_ACCOUNT_IDS_MAX} accounts`),
+    );
+    expect(() => parsePublishBody({ ...instagram, accountIds: ['a'.repeat(PUBLISH_ACCOUNT_ID_MAX_LENGTH + 1)] })).toThrow(
+      new RegExp(`accountIds entries must be at most ${PUBLISH_ACCOUNT_ID_MAX_LENGTH} characters`),
+    );
+    expect(parsePublishBody({ ...instagram, accountIds: ['a'.repeat(PUBLISH_ACCOUNT_ID_MAX_LENGTH)] }).accountIds).toEqual([
+      'a'.repeat(PUBLISH_ACCOUNT_ID_MAX_LENGTH),
+    ]);
+    expect(() => parsePublishBody({ ...instagram, accountIds: ['ig-1', ' ig-1 '] })).toThrow(
+      /accountIds must not repeat an account id/,
+    );
   });
 
   it('rejects a non-object body, non-string fields and blank provider gaps', () => {

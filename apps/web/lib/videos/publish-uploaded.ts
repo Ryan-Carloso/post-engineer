@@ -5,6 +5,15 @@ import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
 import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
+import {
+  PUBLISH_BOARD_ID_MAX_LENGTH,
+  PUBLISH_CAPTION_MAX_LENGTH,
+  PUBLISH_DESCRIPTION_MAX_LENGTH,
+  PUBLISH_PRIVACY_STATUS_MAX_LENGTH,
+  PUBLISH_TITLE_MAX_LENGTH,
+  publishAccountIdsLimitError,
+  publishTagsLimitError,
+} from '@/lib/contracts/publish-limits';
 import { narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
 import { PUBLISH_HANDLERS } from '@/lib/upload/publish-handlers';
 import { parsePendingRemote } from '@/lib/upload/remote-work';
@@ -30,11 +39,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function optionalString(body: Record<string, unknown>, field: string): string | undefined {
+function optionalString(body: Record<string, unknown>, field: string, maxLength: number): string | undefined {
   const value = body[field];
   if (value === undefined) return undefined;
   if (typeof value !== 'string') {
     throw new ValidationError(`${field} must be a string.`, field);
+  }
+  if (value.length > maxLength) {
+    throw new ValidationError(`${field} must be at most ${maxLength} characters.`, field);
   }
   return value;
 }
@@ -59,9 +71,17 @@ export function parsePublishBody(body: unknown): PublishUploadedInput {
   ) {
     throw new ValidationError('At least one account ID is required.', 'accountIds');
   }
+  const accountIds = rawIds.map((id) => (id as string).trim());
+  const accountError = publishAccountIdsLimitError('accountIds', accountIds);
+  if (accountError !== null) throw new ValidationError(accountError, 'accountIds');
   const tags = body.tags;
   if (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))) {
     throw new ValidationError('tags must be a list of strings.', 'tags');
+  }
+  const tagList = tags as string[] | undefined;
+  if (tagList !== undefined) {
+    const tagError = publishTagsLimitError('tags', tagList);
+    if (tagError !== null) throw new ValidationError(tagError, 'tags');
   }
   const personaId = body.personaId;
   if (typeof personaId !== 'string' || !UUID_PATTERN.test(personaId.trim())) {
@@ -76,13 +96,13 @@ export function parsePublishBody(body: unknown): PublishUploadedInput {
     personaId: personaId.trim(),
     uploadId,
     provider,
-    accountIds: rawIds.map((id) => (id as string).trim()),
-    title: optionalString(body, 'title'),
-    description: optionalString(body, 'description'),
-    tags: tags as string[] | undefined,
-    privacyStatus: optionalString(body, 'privacyStatus'),
-    caption: optionalString(body, 'caption'),
-    boardId: optionalString(body, 'boardId'),
+    accountIds,
+    title: optionalString(body, 'title', PUBLISH_TITLE_MAX_LENGTH),
+    description: optionalString(body, 'description', PUBLISH_DESCRIPTION_MAX_LENGTH),
+    tags: tagList,
+    privacyStatus: optionalString(body, 'privacyStatus', PUBLISH_PRIVACY_STATUS_MAX_LENGTH),
+    caption: optionalString(body, 'caption', PUBLISH_CAPTION_MAX_LENGTH),
+    boardId: optionalString(body, 'boardId', PUBLISH_BOARD_ID_MAX_LENGTH),
     ...(firstComment.value === null ? {} : { firstComment: firstComment.value }),
   };
   validatePublishFields(input);

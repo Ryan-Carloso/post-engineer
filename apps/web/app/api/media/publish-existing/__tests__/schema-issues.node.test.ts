@@ -7,6 +7,17 @@ import {
   parsePublishExistingBody,
 } from '../schema';
 import { IMAGE_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import {
+  PUBLISH_ACCOUNT_ID_MAX_LENGTH,
+  PUBLISH_ACCOUNT_IDS_MAX,
+  PUBLISH_BOARD_ID_MAX_LENGTH,
+  PUBLISH_CAPTION_MAX_LENGTH,
+  PUBLISH_IDEMPOTENCY_KEY_MAX_LENGTH,
+  PUBLISH_PRIVACY_STATUS_MAX_LENGTH,
+  PUBLISH_TAGS_MAX_COUNT,
+  PUBLISH_TAGS_MAX_TOTAL_LENGTH,
+  publishTagsTotalLength,
+} from '@/lib/contracts/publish-limits';
 import { ERROR_CODES } from '@/lib/error-codes';
 
 const UPLOAD_ID = 'abcdef12-3333-4333-8333-abcdefabcdef';
@@ -42,6 +53,19 @@ function publishing(overrides: Partial<Input['publishing']> = {}): Input['publis
 function issuesOf(value: Input) {
   const checked = checkPublishExistingSemantics(value);
   return checked.ok ? [] : checked.issues;
+}
+
+function tagsAtTotalLengthLimit(): string[] {
+  const commas = PUBLISH_TAGS_MAX_COUNT - 1;
+  const lastTagLength = PUBLISH_TAGS_MAX_TOTAL_LENGTH - commas * 2;
+  return [...Array.from({ length: commas }, () => 'a'), 'b'.repeat(lastTagLength)];
+}
+
+function accountIdsAtLimit(): string[] {
+  return Array.from(
+    { length: PUBLISH_ACCOUNT_IDS_MAX },
+    (_, index) => `${'a'.repeat(PUBLISH_ACCOUNT_ID_MAX_LENGTH - 3)}${String(index).padStart(3, '0')}`,
+  );
 }
 
 describe('parsePublishExistingBody issues', () => {
@@ -93,6 +117,78 @@ describe('parsePublishExistingBody issues', () => {
 
   it('accepts a title and description at their limits', () => {
     expect(parsePublishExistingBody(body({ title: 't'.repeat(100), description: 'd'.repeat(5000) })).ok).toBe(true);
+  });
+
+  it('rejects tags above the count and total length limits and accepts tags at the limit', () => {
+    const tooMany = Array.from({ length: PUBLISH_TAGS_MAX_COUNT + 1 }, () => 'a');
+    expect(parsePublishExistingBody(body({ tags: tooMany }))).toEqual({
+      ok: false,
+      issues: [issue(`tags accepts at most ${PUBLISH_TAGS_MAX_COUNT} tags.`, 'tags')],
+    });
+    const tooLong = ['x'.repeat(PUBLISH_TAGS_MAX_TOTAL_LENGTH + 1)];
+    expect(parsePublishExistingBody(body({ tags: tooLong }))).toEqual({
+      ok: false,
+      issues: [issue(`tags must be at most ${PUBLISH_TAGS_MAX_TOTAL_LENGTH} characters in total.`, 'tags')],
+    });
+    const atLimit = tagsAtTotalLengthLimit();
+    expect(atLimit).toHaveLength(PUBLISH_TAGS_MAX_COUNT);
+    expect(publishTagsTotalLength(atLimit)).toBe(PUBLISH_TAGS_MAX_TOTAL_LENGTH);
+    expect(parsePublishExistingBody(body({ tags: atLimit })).ok).toBe(true);
+  });
+
+  it('limits caption, privacyStatus and idempotencyKey and accepts values at the limits', () => {
+    expect(parsePublishExistingBody(body({ caption: 'c'.repeat(PUBLISH_CAPTION_MAX_LENGTH + 1) }))).toEqual({
+      ok: false,
+      issues: [issue(`caption must be at most ${PUBLISH_CAPTION_MAX_LENGTH} characters.`, 'caption')],
+    });
+    expect(parsePublishExistingBody(body({ privacyStatus: 'p'.repeat(PUBLISH_PRIVACY_STATUS_MAX_LENGTH + 1) }))).toEqual({
+      ok: false,
+      issues: [issue(`privacyStatus must be at most ${PUBLISH_PRIVACY_STATUS_MAX_LENGTH} characters.`, 'privacyStatus')],
+    });
+    expect(parsePublishExistingBody(body({ idempotencyKey: 'k'.repeat(PUBLISH_IDEMPOTENCY_KEY_MAX_LENGTH + 1) }))).toEqual({
+      ok: false,
+      issues: [issue(`idempotencyKey must be at most ${PUBLISH_IDEMPOTENCY_KEY_MAX_LENGTH} characters.`, 'idempotencyKey')],
+    });
+    expect(
+      parsePublishExistingBody(
+        body({
+          caption: 'c'.repeat(PUBLISH_CAPTION_MAX_LENGTH),
+          privacyStatus: 'p'.repeat(PUBLISH_PRIVACY_STATUS_MAX_LENGTH),
+          idempotencyKey: 'k'.repeat(PUBLISH_IDEMPOTENCY_KEY_MAX_LENGTH),
+        }),
+      ).ok,
+    ).toBe(true);
+  });
+
+  it('limits the pinterest board id and accepts one at the limit', () => {
+    expect(parsePublishExistingBody(body({ publishing: publishing({ pinterestBoardId: 'b'.repeat(PUBLISH_BOARD_ID_MAX_LENGTH + 1) }) }))).toEqual({
+      ok: false,
+      issues: [issue(`publishing.pinterestBoardId must be at most ${PUBLISH_BOARD_ID_MAX_LENGTH} characters.`, 'publishing.pinterestBoardId')],
+    });
+    expect(parsePublishExistingBody(body({ publishing: publishing({ pinterestBoardId: 'b'.repeat(PUBLISH_BOARD_ID_MAX_LENGTH) }) })).ok).toBe(true);
+  });
+
+  it('limits each provider account list and rejects blank or repeated account ids', () => {
+    const accountsBody = (ids: string[]) => body({ publishing: publishing({ accounts: { youtube: ids } }) });
+    const tooMany = accountIdsAtLimit();
+    expect(parsePublishExistingBody(accountsBody([...tooMany, 'extra']))).toEqual({
+      ok: false,
+      issues: [issue(`publishing.accounts.youtube accepts at most ${PUBLISH_ACCOUNT_IDS_MAX} accounts.`, 'publishing.accounts.youtube')],
+    });
+    expect(parsePublishExistingBody(accountsBody(['a'.repeat(PUBLISH_ACCOUNT_ID_MAX_LENGTH + 1)]))).toEqual({
+      ok: false,
+      issues: [issue(`publishing.accounts.youtube entries must be at most ${PUBLISH_ACCOUNT_ID_MAX_LENGTH} characters.`, 'publishing.accounts.youtube')],
+    });
+    expect(parsePublishExistingBody(accountsBody(['UC1', ' UC1 ']))).toEqual({
+      ok: false,
+      issues: [issue('publishing.accounts.youtube must not repeat an account id.', 'publishing.accounts.youtube')],
+    });
+    expect(parsePublishExistingBody(accountsBody(['   ']))).toEqual({
+      ok: false,
+      issues: [issue('publishing.accounts.youtube entries must not be blank.', 'publishing.accounts.youtube')],
+    });
+    expect(tooMany.every((id) => id.length === PUBLISH_ACCOUNT_ID_MAX_LENGTH)).toBe(true);
+    expect(parsePublishExistingBody(accountsBody(tooMany)).ok).toBe(true);
   });
 });
 

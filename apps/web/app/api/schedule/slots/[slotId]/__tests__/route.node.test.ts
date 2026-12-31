@@ -588,6 +588,42 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
+  it('rejects a title over 100 characters and accepts a title at the limit', async () => {
+    const client = mockSlotsClient({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const tooLong = await patchSlot(SLOT_ID, { title: 't'.repeat(101) });
+    expect(tooLong.status).toBe(400);
+    expect(await tooLong.json()).toMatchObject({ field: 'title', error: 'title must be at most 100 characters.' });
+    expect(client.calls.some((call) => call.op === 'update')).toBe(false);
+
+    const atLimit = await patchSlot(SLOT_ID, { title: 't'.repeat(100) });
+    expect(atLimit.status).toBe(200);
+    expect(client.calls.find((call) => call.op === 'update')?.args?.[0]).toEqual({ title: 't'.repeat(100) });
+  });
+
+  it('rejects a description over 5000 characters and accepts one at the limit', async () => {
+    const client = mockSlotsClient({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const tooLong = await patchSlot(SLOT_ID, { description: 'd'.repeat(5001) });
+    expect(tooLong.status).toBe(400);
+    expect(await tooLong.json()).toMatchObject({ field: 'description', error: 'description must be at most 5000 characters.' });
+    expect(client.calls.some((call) => call.op === 'update')).toBe(false);
+
+    const atLimit = await patchSlot(SLOT_ID, { description: 'd'.repeat(5000) });
+    expect(atLimit.status).toBe(200);
+    expect(client.calls.find((call) => call.op === 'update')?.args?.[0]).toEqual({ description: 'd'.repeat(5000) });
+  });
+
   it.each([
     ['a punctuation-only youtube title', { title: '!!!' }, 'tags', 'at least one tag'],
     ['a legacy slot with no description', { firstComment: 'Hi' }, 'description', 'no video description'],
