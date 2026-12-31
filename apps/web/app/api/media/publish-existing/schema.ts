@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
 import { IMAGE_PROVIDERS, isCommentProvider, providerSupportsMedia, isTextOnlyProvider, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { CAPTION_MAX_CHARS, CAPTION_TOO_LONG_MESSAGE } from '@/lib/contracts/videos';
 import { ScheduleModeSchema, type ScheduleMode } from '@/lib/contracts/schedule';
 import { isPrivacyStatus } from '@/lib/types';
 import { PromptRefSchema } from '@/lib/contracts/prompt-ref';
@@ -74,7 +75,7 @@ const BodySchema = z
     publishing: PublishingSchema,
     tags: z.array(z.string()).optional(),
     privacyStatus: z.string().optional(),
-    caption: z.string().optional(),
+    caption: z.string().max(CAPTION_MAX_CHARS, CAPTION_TOO_LONG_MESSAGE).optional(),
     firstComment: z.string().nullable().optional(),
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
     promptRef: PromptRefSchema.optional(),
