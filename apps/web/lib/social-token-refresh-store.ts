@@ -65,6 +65,37 @@ function candidatesFromRows(
   return candidates;
 }
 
+async function listNullExpiryCandidates(
+  supabase: SupabaseClient<Database>,
+  providers: readonly TokenRefreshProvider[],
+  limit: number,
+  onlyId: string | undefined,
+): Promise<TokenRefreshCandidate[]> {
+  const nullCandidates: TokenRefreshCandidate[] = [];
+  let offset = 0;
+  while (nullCandidates.length < limit) {
+    const nullBase = supabase
+      .from('social_accounts')
+      .select(CANDIDATE_COLUMNS)
+      .in('provider', [...providers])
+      .is('token_expires_at', null);
+    const page = await (onlyId === undefined ? nullBase : nullBase.eq('id', onlyId))
+      .order('id', { ascending: true })
+      .range(offset, offset + limit - 1);
+    if (page.error) {
+      throw new Error(`Failed to list expiring social tokens: ${page.error.message}`);
+    }
+    const rows = page.data === null ? [] : page.data;
+    for (const candidate of candidatesFromRows(rows, providers)) {
+      if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) continue;
+      nullCandidates.push(candidate);
+    }
+    if (rows.length < limit) break;
+    offset += limit;
+  }
+  return nullCandidates;
+}
+
 export function createTokenRefreshStore(supabase: SupabaseClient<Database>): TokenRefreshStore {
   return {
     async listExpiring(providers, after, before, limit, onlyId) {
@@ -83,27 +114,7 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
       }
       const expiringCandidates = candidatesFromRows(data ?? [], providers);
       if (after !== null) return expiringCandidates;
-
-      const nullCandidates: TokenRefreshCandidate[] = [];
-      for (let offset = 0; nullCandidates.length < limit; offset += limit) {
-        const nullBase = supabase
-          .from('social_accounts')
-          .select(CANDIDATE_COLUMNS)
-          .in('provider', [...providers])
-          .is('token_expires_at', null);
-        const page = await (onlyId === undefined ? nullBase : nullBase.eq('id', onlyId))
-          .order('id', { ascending: true })
-          .range(offset, offset + limit - 1);
-        if (page.error) {
-          throw new Error(`Failed to list expiring social tokens: ${page.error.message}`);
-        }
-        const rows = page.data === null ? [] : page.data;
-        for (const candidate of candidatesFromRows(rows, providers)) {
-          if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) continue;
-          nullCandidates.push(candidate);
-        }
-        if (rows.length < limit) break;
-      }
+      const nullCandidates = await listNullExpiryCandidates(supabase, providers, limit, onlyId);
       return [...nullCandidates, ...expiringCandidates].slice(0, limit);
     },
 
