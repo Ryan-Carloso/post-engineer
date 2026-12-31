@@ -341,3 +341,52 @@ describe('GET /auth/callback — next redirect validation (open redirect)', () =
     expect(mockCreateServerClient).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /auth/callback — code relay to localhost in production', () => {
+  const origUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const origKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    if (origUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = origUrl;
+    if (origKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = origKey;
+  });
+
+  it.each(['localhost', '127.0.0.1', '[::1]'])(
+    'does NOT relay the code to %s when NODE_ENV is production',
+    async (hostname: string) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const exchangeCodeForSession = vi.fn().mockResolvedValue({ error: null });
+      mockCreateServerClient.mockReturnValue({ auth: { exchangeCodeForSession } });
+      const localUrl = `http://${hostname}:3434/auth/callback`;
+      const requestUrl = `https://post-engineer.com/auth/callback?code=abc123&next=${encodeURIComponent(localUrl)}`;
+
+      const res = await GET(makeRequest(requestUrl));
+      const location = res.headers.get('location') ?? '';
+      expect(res.status).toBe(307);
+      expect(location).toBe('/');
+      expect(location).not.toContain('abc123');
+      expect(location).not.toContain(hostname);
+      expect(exchangeCodeForSession).toHaveBeenCalledWith('abc123');
+    },
+  );
+
+  it('still relays the code to localhost outside production', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const localUrl = 'http://localhost:3434/auth/callback';
+    const res = await GET(
+      makeRequest(`${localUrl}?code=abc123&next=${encodeURIComponent(localUrl)}`),
+    );
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe(`${localUrl}?code=abc123`);
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+  });
+});

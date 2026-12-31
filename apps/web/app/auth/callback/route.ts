@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (code) {
-    if (isCodeRelayTarget(rawNext)) {
+    if (process.env.NODE_ENV !== 'production' && isCodeRelayTarget(rawNext)) {
       const relayUrl = new URL(rawNext)
       relayUrl.searchParams.set('code', code)
       return NextResponse.redirect(relayUrl.toString())
