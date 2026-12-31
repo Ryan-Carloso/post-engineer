@@ -34,6 +34,19 @@ export function tokenRefreshWindowMs(provider: string | null | undefined): numbe
   return (DEFAULT_REFRESH_WINDOW_BY_PROVIDER as Record<string, number>)[provider] ?? TOKEN_REFRESH_WINDOW_MS;
 }
 
+export function isArmedNeverExpires(
+  provider: string,
+  tokenExpiresAt: string | null | undefined,
+  tokens: SocialTokenPayload,
+): boolean {
+  return (
+    provider === 'facebook' &&
+    tokenExpiresAt === null &&
+    typeof tokens.refresh_token === 'string' &&
+    tokens.refresh_token !== ''
+  );
+}
+
 export const TOKEN_REFRESH_BATCH_LIMIT = 50;
 const TOKEN_REFRESH_LEASE_MS = 60_000;
 const TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS = 16;
@@ -177,6 +190,9 @@ async function refreshCandidateOnce(
   deps: TokenRefreshDeps,
   candidate: TokenRefreshCandidate,
 ): Promise<RefreshOutcome> {
+  if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) {
+    return outcome('skipped');
+  }
   const accessToken = candidate.tokens.access_token;
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {

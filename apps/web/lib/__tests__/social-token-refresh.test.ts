@@ -428,4 +428,32 @@ describe('refreshTokenIfNeededWith', () => {
     const empty = makeDeps([candidate({ tokens: { access_token: '' } })]);
     expect(await refreshTokenIfNeededWith(empty.deps, 'row-1')).toBe('skipped');
   });
+
+  it('skips an armed never-expires Facebook account without calling the refresher', async () => {
+    const armed = candidate({
+      provider: 'facebook',
+      providerAccountId: 'page-1',
+      tokenExpiresAt: null,
+      tokens: { access_token: 'page-token', refresh_token: 'user-token' },
+    });
+    const { deps, facebook, reportBroken } = makeDeps([armed]);
+    expect(await refreshTokenIfNeededWith(deps, 'row-1')).toBe('skipped');
+    expect(facebook).not.toHaveBeenCalled();
+    expect(reportBroken).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a legacy Facebook account with no refresh credential as unauthorized', async () => {
+    const legacy = candidate({
+      provider: 'facebook',
+      providerAccountId: 'page-1',
+      tokenExpiresAt: null,
+      tokens: { access_token: 'legacy-page-token' },
+    });
+    const { deps, facebook, reportBroken } = makeDeps([legacy]);
+    const error = Object.assign(new Error('FACEBOOK_TOKEN_FAILED: refresh token is missing. Reconnect the Page.'), { status: 401 });
+    facebook.mockRejectedValueOnce(error);
+    expect(await refreshTokenIfNeededWith(deps, 'row-1')).toBe('unauthorized');
+    expect(facebook).toHaveBeenCalledWith(legacy.tokens, legacy);
+    expect(reportBroken).toHaveBeenCalledWith(legacy, error);
+  });
 });

@@ -5,11 +5,12 @@ import type { Database } from '@/lib/supabase/database.gen';
 import { decryptTokens, encryptTokens } from '@/lib/token-crypto';
 import { logger } from '@/lib/logger';
 import { TOKEN_REFRESH_PROVIDERS } from '@/lib/contracts/providers';
-import type {
-  SaveRefreshedResult,
-  TokenRefreshCandidate,
-  TokenRefreshProvider,
-  TokenRefreshStore,
+import {
+  isArmedNeverExpires,
+  type SaveRefreshedResult,
+  type TokenRefreshCandidate,
+  type TokenRefreshProvider,
+  type TokenRefreshStore,
 } from '@/lib/social-token-refresh';
 
 const CANDIDATE_COLUMNS = 'id, user_id, provider, provider_account_id, encrypted_tokens, token_expires_at, updated_at';
@@ -51,17 +52,59 @@ function toCandidate(row: CandidateRow): TokenRefreshCandidate | null {
   }
 }
 
+function candidatesFromRows(
+  rows: CandidateRow[],
+  providers: readonly TokenRefreshProvider[],
+): TokenRefreshCandidate[] {
+  const candidates: TokenRefreshCandidate[] = [];
+  for (const row of rows) {
+    if (!isRefreshProvider(row.provider, providers)) continue;
+    const candidate = toCandidate(row);
+    if (candidate !== null) candidates.push(candidate);
+  }
+  return candidates;
+}
+
+async function listNullExpiryCandidates(
+  supabase: SupabaseClient<Database>,
+  providers: readonly TokenRefreshProvider[],
+  limit: number,
+  onlyId: string | undefined,
+): Promise<TokenRefreshCandidate[]> {
+  const nullCandidates: TokenRefreshCandidate[] = [];
+  let offset = 0;
+  while (nullCandidates.length < limit) {
+    const nullBase = supabase
+      .from('social_accounts')
+      .select(CANDIDATE_COLUMNS)
+      .in('provider', [...providers])
+      .is('token_expires_at', null);
+    const page = await (onlyId === undefined ? nullBase : nullBase.eq('id', onlyId))
+      .order('id', { ascending: true })
+      .range(offset, offset + limit - 1);
+    if (page.error) {
+      throw new Error(`Failed to list expiring social tokens: ${page.error.message}`);
+    }
+    const rows = page.data === null ? [] : page.data;
+    for (const candidate of candidatesFromRows(rows, providers)) {
+      if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) continue;
+      nullCandidates.push(candidate);
+    }
+    if (rows.length < limit) break;
+    offset += limit;
+  }
+  return nullCandidates;
+}
+
 export function createTokenRefreshStore(supabase: SupabaseClient<Database>): TokenRefreshStore {
   return {
     async listExpiring(providers, after, before, limit, onlyId) {
-      const beforeQuery = supabase
+      const expiringBase = supabase
         .from('social_accounts')
         .select(CANDIDATE_COLUMNS)
         .in('provider', [...providers])
         .lt('token_expires_at', before.toISOString());
-      const expiring = after === null
-        ? beforeQuery
-        : beforeQuery.gt('token_expires_at', after.toISOString());
+      const expiring = after === null ? expiringBase : expiringBase.gt('token_expires_at', after.toISOString());
       const { data, error } = await (onlyId === undefined ? expiring : expiring.eq('id', onlyId))
         .order('token_expires_at', { ascending: true })
         .order('id', { ascending: true })
@@ -69,13 +112,10 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
       if (error) {
         throw new Error(`Failed to list expiring social tokens: ${error.message}`);
       }
-      const candidates: TokenRefreshCandidate[] = [];
-      for (const row of data ?? []) {
-        if (!isRefreshProvider(row.provider, providers)) continue;
-        const candidate = toCandidate(row);
-        if (candidate !== null) candidates.push(candidate);
-      }
-      return candidates;
+      const expiringCandidates = candidatesFromRows(data ?? [], providers);
+      if (after !== null) return expiringCandidates;
+      const nullCandidates = await listNullExpiryCandidates(supabase, providers, limit, onlyId);
+      return [...nullCandidates, ...expiringCandidates].slice(0, limit);
     },
 
     async getCandidate(accountId): Promise<TokenRefreshCandidate | null> {
