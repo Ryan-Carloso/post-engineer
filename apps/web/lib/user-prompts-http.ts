@@ -3,14 +3,20 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { apiErrorResponse } from '@/lib/api-error';
-import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
+import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { UserPromptStoreError, type UserPromptRow, type UserPromptSummaryRow } from '@/lib/user-prompts';
+import {
+  UserPromptStoreError,
+  type PromptLimit,
+  type UserPromptRow,
+  type UserPromptSummaryRow,
+} from '@/lib/user-prompts';
 import {
   ListPromptsQuerySchema,
   PromptVisibilitySchema,
+  USER_PROMPT_LIMITS,
   USER_PROMPT_SLUG_PATTERN,
   legacyPromptKind,
   type PromptKind,
@@ -150,6 +156,21 @@ export function promptNotFound(route: string): NextResponse {
     route,
     code: ERROR_CODES.PROMPT_NOT_FOUND,
   });
+}
+
+export function promptLimitReached(route: string, limit: PromptLimit): NextResponse {
+  if (limit === 'total') {
+    return apiErrorResponse(
+      409,
+      formatErrorMessage(ERROR_CODES.PROMPT_LIMIT_REACHED, { limit: USER_PROMPT_LIMITS.maxPerUser }),
+      { route, code: ERROR_CODES.PROMPT_LIMIT_REACHED },
+    );
+  }
+  return apiErrorResponse(
+    409,
+    formatErrorMessage(ERROR_CODES.PROMPT_PUBLIC_LIMIT_REACHED, { limit: USER_PROMPT_LIMITS.maxPublicPerUser }),
+    { route, code: ERROR_CODES.PROMPT_PUBLIC_LIMIT_REACHED },
+  );
 }
 
 export function slugTaken(route: string): NextResponse {
