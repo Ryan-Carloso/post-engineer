@@ -69,8 +69,8 @@ self-hosted alike. Set both variables (plus the redirect URI) to enable it.
 | `BLOGGER_CLIENT_SECRET` | Per network: Blogger. Google OAuth client secret. |
 | `BLOGGER_REDIRECT_URI` | Per network: Blogger. Production OAuth callback URL (`/api/blogger-connect/callback`). |
 | `BLOGGER_REDIRECT_URI_LOCAL` | Per network: Blogger. Local OAuth callback URL (`/api/blogger-connect/callback`). |
-| `MASTODON_REDIRECT_URI_LOCAL` | Per network: Mastodon. Local OAuth callback URL for posting. |
-| `MASTODON_REDIRECT_URI` | Per network: Mastodon. Production OAuth callback URL for posting. |
+| `MASTODON_REDIRECT_URI_LOCAL` | Per network: Mastodon. Local OAuth callback URL for posting; each server gets its own address under it. |
+| `MASTODON_REDIRECT_URI` | Per network: Mastodon. Production OAuth callback URL for posting; each server gets its own address under it. |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional. Browser PostHog project key. Telemetry stays off when this is empty. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | Optional. PostHog ingest host, for example https://eu.i.posthog.com. |
 | `POSTHOG_API_KEY` | Optional. Server PostHog key. Falls back to NEXT_PUBLIC_POSTHOG_KEY when unset. |

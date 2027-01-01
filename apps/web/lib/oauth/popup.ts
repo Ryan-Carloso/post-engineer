@@ -68,21 +68,31 @@ export function toOAuthErrorMessage(
   return t('oauth.failed');
 }
 
-export function openOAuthPopup(
-  authUrl: string,
-  windowName: string
-): Window | null {
+function openCenteredWindow(url: string, windowName: string): Window | null {
   const width = 600;
   const height = 700;
   const left = (window.innerWidth - width) / 2;
   const top = (window.innerHeight - height) / 2;
 
-  const popup = window.open(
-    authUrl,
+  return window.open(
+    url,
     windowName,
     `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
   );
+}
 
+export function openOAuthPopup(
+  authUrl: string,
+  windowName: string
+): Window | null {
+  return openCenteredWindow(authUrl, windowName);
+}
+
+export function openIsolatedOAuthPopup(authUrl: string): Window | null {
+  const popup = openCenteredWindow('about:blank', '_blank');
+  if (popup === null) return null;
+  popup.opener = null;
+  popup.location.replace(authUrl);
   return popup;
 }
 
