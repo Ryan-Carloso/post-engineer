@@ -5,6 +5,7 @@ import { defineEndpoint } from './endpoint.js';
 import {
   PERSONA_BIBLE_AUTHORS,
   PERSONA_BIBLE_EVIDENCE_MAX_POSTS,
+  PERSONA_BIBLE_VERSION_ORIGINS,
   PERSONA_BIBLE_FIELD_LAYERS,
   PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE,
   PERSONA_BIBLE_ITEM_MAX_LENGTH,
@@ -130,9 +131,14 @@ const versionNumber = z.number().int().positive();
 export const PersonaBibleAuthorSchema = z.enum(PERSONA_BIBLE_AUTHORS);
 export type PersonaBibleAuthor = z.infer<typeof PersonaBibleAuthorSchema>;
 
+export const PersonaBibleVersionOriginSchema = z.enum(PERSONA_BIBLE_VERSION_ORIGINS);
+export type PersonaBibleVersionOrigin = z.infer<typeof PersonaBibleVersionOriginSchema>;
+
 const PersonaBibleVersionSchema = z.object({
   version: versionNumber,
   author: PersonaBibleAuthorSchema,
+  origin: PersonaBibleVersionOriginSchema,
+  proposalId: z.string().nullable(),
   reason: z.string().nullable(),
   evidencePostIds: z.array(z.string()).min(1).max(PERSONA_BIBLE_EVIDENCE_MAX_POSTS).nullable(),
   restoredFrom: versionNumber.nullable(),
