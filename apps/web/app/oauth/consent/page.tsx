@@ -4,7 +4,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyConsentRequest } from '@/lib/oauth/tokens';
 import { logger } from '@/lib/logger';
-import { resolveClient } from '@/lib/oauth/resolve-client';
+import { clientStillExists, resolveClient } from '@/lib/oauth/resolve-client';
 import { sanitizeClientName } from '@/lib/oauth/client-name';
 import { redirectDestination } from '@/lib/oauth/redirect-uri';
 import { OAuthConsentCard } from './consent-card';
@@ -40,9 +40,9 @@ export default async function OAuthConsentPage({
 
   const service = createSupabaseServiceClient();
   const client = await resolveClient(claims.clientId, service);
-  if (client === null) redirect('/landing');
+  if (client === null && !(await clientStillExists(claims.clientId, service))) redirect('/landing');
   const scopes = claims.scope.split(' ').filter((scope) => scope.length > 0);
-  const displayName = sanitizeClientName(client.clientName, 'o aplicativo');
+  const displayName = sanitizeClientName(client?.clientName, 'o aplicativo');
 
   return (
     <OAuthConsentCard

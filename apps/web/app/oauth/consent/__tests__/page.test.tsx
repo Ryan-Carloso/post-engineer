@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 const h = vi.hoisted(() => ({
   redirectUri: 'https://chatgpt.com/connector/oauth/callback',
   client: { clientName: 'ChatGPT' } as { clientName: string } | null,
+  clientStillExists: vi.fn(async () => true),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -32,6 +33,7 @@ vi.mock('@/lib/oauth/tokens', () => ({
 }));
 vi.mock('@/lib/oauth/resolve-client', () => ({
   resolveClient: async () => h.client,
+  clientStillExists: h.clientStillExists,
 }));
 
 import OAuthConsentPage from '../page';
@@ -74,9 +76,17 @@ describe('/oauth/consent', () => {
 
   it('does not offer approval for a client that no longer exists', async () => {
     h.client = null;
+    h.clientStillExists.mockResolvedValueOnce(false);
     await expect(
       OAuthConsentPage({ searchParams: Promise.resolve({ request: 'consent-token' }) }),
     ).rejects.toThrow('redirect:/landing');
+  });
+
+  it('still offers approval, with the fallback name, when only the details of the client cannot be loaded', async () => {
+    h.client = null;
+    render(await OAuthConsentPage({ searchParams: Promise.resolve({ request: 'consent-token' }) }));
+    expect(screen.getByRole('button', { name: 'Autorizar acesso' })).toBeInTheDocument();
+    expect(h.clientStillExists).toHaveBeenCalledWith('client-1', expect.anything());
   });
 
   it('tells the user, before approval, that the grant reaches every persona', async () => {
