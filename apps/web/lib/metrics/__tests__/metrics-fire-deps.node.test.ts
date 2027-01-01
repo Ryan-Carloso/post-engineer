@@ -29,6 +29,8 @@ const readBuilder = {
   },
 };
 
+const reportBrokenAccount = vi.fn(async () => undefined);
+vi.mock('@/lib/account-broken', () => ({ reportBrokenAccount: (...args: unknown[]) => reportBrokenAccount(...(args as [])) }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/posthog-server', () => ({ flushPostHog: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -76,6 +78,16 @@ beforeEach(() => {
 });
 
 describe('createMetricsFireDeps', () => {
+  it('marks the account and tells the owner when the network refuses its credential', async () => {
+    await createMetricsFireDeps().collect(USER);
+    const { reportDeadAccount } = collectPostMetrics.mock.calls[0]?.[0] as {
+      reportDeadAccount: (userId: string, target: unknown, error: unknown) => Promise<void>;
+    };
+    const error = new Error('refused');
+    await reportDeadAccount(USER, { provider: 'facebook', accountId: 'page-1', externalId: 'video-1' }, error);
+    expect(reportBrokenAccount).toHaveBeenCalledWith({ userId: USER, provider: 'facebook', accountId: 'page-1' }, error);
+  });
+
   it('claims by moving the version the fire carries, in one conditional update', async () => {
     claimRows.rows = [{ metrics_alarm_version: 5 }];
     await expect(createMetricsFireDeps().claim(USER, 4)).resolves.toEqual({ outcome: 'claimed' });
