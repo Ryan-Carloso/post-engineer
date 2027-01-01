@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { resolveClient } from '../resolve-client';
+import { clientStillExists, resolveClient } from '../resolve-client';
 import { fetchCimdDocument } from '../clients';
 
 vi.mock('../clients', async (importOriginal) => {
@@ -54,5 +54,27 @@ describe('resolveClient', () => {
       redirectUris: ['https://chatgpt.com/connector/callback'],
     });
     expect(from).not.toHaveBeenCalled();
+  });
+});
+
+describe('clientStillExists', () => {
+  type Service = Parameters<typeof clientStillExists>[1];
+  const answering = (result: unknown): Service =>
+    ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => result }) }) }) }) as unknown as Service;
+
+  it.each([
+    [{ client_id: 'mcp_client_abc' }, true],
+    [null, false],
+  ])('answers from the row %o', async (data, expected) => {
+    await expect(clientStillExists('mcp_client_abc', answering({ data, error: null }))).resolves.toBe(expected);
+  });
+
+  it('throws instead of calling the client removed when the lookup fails', async () => {
+    const error = { message: 'down' };
+    await expect(clientStillExists('mcp_client_abc', answering({ data: null, error }))).rejects.toBe(error);
+  });
+
+  it('accepts a client identified by a URL without a lookup', async () => {
+    await expect(clientStillExists('https://chatgpt.com/mcp-client.json', {} as Service)).resolves.toBe(true);
   });
 });
