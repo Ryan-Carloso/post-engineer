@@ -7,7 +7,7 @@ import { evaluateUserExperiments } from '../ab-run';
 vi.mock('server-only', () => ({}));
 
 const USER = 'user-1';
-const DEADLINE = new Date(Date.now() + 24 * 60 * 60 * 1000);
+const DEADLINE = new Date(Date.now() + 60_000);
 const TEST_ROW = {
   id: 'exp-1',
   persona_id: 'persona-1',
