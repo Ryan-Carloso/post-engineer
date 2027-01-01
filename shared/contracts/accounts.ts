@@ -262,6 +262,7 @@ export const ListSocialAccountsResponseSchema = z.object({
 
 export const DisconnectAccountResponseSchema = z.object({
   success: z.literal(true),
+  stillScheduled: z.array(z.string()).optional(),
 });
 
 export const ConnectUrlResponseSchema = z.object({

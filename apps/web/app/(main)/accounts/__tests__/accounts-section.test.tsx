@@ -541,6 +541,24 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(reportAccountDisconnectFailed).toHaveBeenCalledWith('youtube', 'rejected');
   });
 
+  it.each([
+    ['accounts.disconnectPostsRemain', { success: false, stillScheduled: ['slot-1', 'slot-2'] }, 1],
+    ['accounts.disconnectedPostsRemain', { success: true, stillScheduled: ['slot-1'] }, 0],
+  ])('says %s when the network keeps scheduled posts', async (message, result, reports) => {
+    const mutateAsync = vi.fn().mockResolvedValue(result);
+    vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
+    vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
+      data: { authenticated: true, accounts: [{ provider: 'youtube', recordId: 'r1', channelId: 'ch1', channelName: 'Ch1', connectedAt: 0, lastUsed: 0 }] },
+      isLoading: false,
+    });
+    render(<AccountsSection />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('youtube-disconnect-button'));
+    await screen.findByTestId('confirm-dialog');
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(screen.getByTestId('disconnect-error')).toHaveTextContent(message));
+    expect(reportAccountDisconnectFailed).toHaveBeenCalledTimes(reports);
+  });
+
   it('disconnects an Instagram account using its igUserId', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
     vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
@@ -36,7 +37,7 @@ vi.mock('@/lib/youtube-user-limits', () => ({
 }));
 
 vi.mock('@/lib/native/sync-actions', () => ({
-  cancelNativeOnAccountDisconnect: vi.fn(async () => undefined),
+  cancelNativeOnAccountDisconnect: vi.fn(async () => ({ refusal: null, stillScheduled: [] })),
 }));
 
 import { recordProfileSyncFailure } from '@/lib/account-profile-sync';
@@ -791,6 +792,7 @@ describe('DELETE /api/account', () => {
     let accountsWhenCancelled = -1;
     vi.mocked(cancelNativeOnAccountDisconnect).mockImplementationOnce(async () => {
       accountsWhenCancelled = vi.mocked(deleteSocialAccount).mock.calls.length;
+      return { refusal: null, stillScheduled: [] };
     });
 
     const res = await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'));
@@ -798,6 +800,31 @@ describe('DELETE /api/account', () => {
     expect(res.status).toBe(200);
     expect(cancelNativeOnAccountDisconnect).toHaveBeenCalledWith('DELETE /api/account', 'u1', 'youtube', 'chan-1');
     expect(accountsWhenCancelled).toBe(0);
+  });
+
+  it('keeps the account and its token when the network does not cancel a scheduled post', async () => {
+    mockSession('u1');
+    const refusal = NextResponse.json({ success: false, code: 'NATIVE_POSTS_REMAIN', stillScheduled: ['slot-1'] }, { status: 409 });
+    vi.mocked(cancelNativeOnAccountDisconnect).mockResolvedValueOnce({ refusal, stillScheduled: ['slot-1'] });
+
+    const res = await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'));
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'NATIVE_POSTS_REMAIN', stillScheduled: ['slot-1'] });
+    expect(deleteSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('names the posts that stay on the network when the account is disconnected without them', async () => {
+    mockSession('u1');
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+    vi.mocked(cancelNativeOnAccountDisconnect).mockResolvedValueOnce({ refusal: null, stillScheduled: ['slot-1'] });
+
+    const res = await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'));
+
+    expect(res.status).toBe(200);
+    const body = DisconnectAccountResponseSchema.parse(await res.json());
+    expect(body).toEqual({ success: true, stillScheduled: ['slot-1'] });
+    expect(deleteSocialAccount).toHaveBeenCalledTimes(1);
   });
 
   it('does not look for scheduled items on a network that has none', async () => {

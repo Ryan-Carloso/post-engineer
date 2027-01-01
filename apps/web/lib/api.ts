@@ -220,6 +220,7 @@ async function fetchSession(): Promise<SupabaseSessionUser | null> {
 export interface DisconnectAccountResult {
   success: boolean;
   error?: string;
+  stillScheduled?: string[];
 }
 
 export type DisconnectableProvider = AccountProvider;
