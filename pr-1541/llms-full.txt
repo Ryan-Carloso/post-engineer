@@ -189,6 +189,7 @@ GET    /api/metrics/publish-failures                          get publish failur
 GET    /api/scripts                                           list video scripts
 POST   /api/scripts                                           create a video script
 GET    /api/scripts/{id}                                      read a video script with its image prompt
+DELETE /api/scripts/{id}                                      delete a video script that no post uses
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next video script
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
@@ -270,7 +271,7 @@ The same API key works everywhere.
 - `posts` — Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics. Actions: `list`, `get`.
 - `insights` — Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category. Actions: `post_metrics`, `last_day`, `retention_curve`, `publish_failures`, `persona_summary`.
 - `scripts` — Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene. Actions: `list`, `get`.
-- `scripts_write` — Save a script for a persona with its outfit and sources, take the next one to make the video, or give it back. Actions: `create`, `next`, `release`.
+- `scripts_write` — Save a script for a persona with its outfit and sources, take the next one to make the video, give it back, or delete one that no post uses. Actions: `create`, `next`, `release`, `delete`.
 - `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Also lists the A/B tests of a persona with their results. Actions: `results`, `tests`.
 - `experiments_write` — Run A/B tests of a persona on one YouTube account: queue a test of one variable (hook, thumbnail or title), ask which variant the next post gets, or stop a test. Actions: `queue`, `next_variant`, `stop`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
