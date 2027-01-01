@@ -3,6 +3,7 @@ export const DCR_MAX_REDIRECT_URIS = 10;
 export const DCR_MAX_REDIRECT_URI_LENGTH = 2048;
 export const DCR_MAX_CLIENT_NAME_LENGTH = 128;
 
+export type BoundedBytes = { ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false };
 export type BoundedText = { ok: true; text: string } | { ok: false };
 
 function declaredLengthExceeds(request: Request, maxBytes: number): boolean {
@@ -11,9 +12,9 @@ function declaredLengthExceeds(request: Request, maxBytes: number): boolean {
   return Number(header) > maxBytes;
 }
 
-export async function readBoundedText(request: Request, maxBytes: number): Promise<BoundedText> {
+export async function readBoundedBytes(request: Request, maxBytes: number): Promise<BoundedBytes> {
   if (declaredLengthExceeds(request, maxBytes)) return { ok: false };
-  if (request.body === null) return { ok: true, text: '' };
+  if (request.body === null) return { ok: true, bytes: new Uint8Array(0) };
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -35,5 +36,10 @@ export async function readBoundedText(request: Request, maxBytes: number): Promi
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return { ok: true, text: new TextDecoder().decode(merged) };
+  return { ok: true, bytes: merged };
+}
+
+export async function readBoundedText(request: Request, maxBytes: number): Promise<BoundedText> {
+  const read = await readBoundedBytes(request, maxBytes);
+  return read.ok ? { ok: true, text: new TextDecoder().decode(read.bytes) } : read;
 }

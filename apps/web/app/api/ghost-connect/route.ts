@@ -8,7 +8,7 @@ import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { GhostError } from '@/lib/errors';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { parseConnectFields } from '@/lib/connect-fields';
+import { parseConnectFields, connectFieldsRefusal } from '@/lib/connect-fields';
 import { GhostConnectBodySchema } from '@/lib/contracts/accounts';
 import {
   fetchGhostSite,
@@ -28,10 +28,7 @@ async function readCredentials(request: Request): Promise<
   if (!read.ok) {
     return {
       ok: false,
-      response: routeErrorResponse(400, read.error, ROUTE, {
-        code: ERROR_CODES.VALIDATION_FAILED,
-        field: read.field,
-      }),
+      response: connectFieldsRefusal(read, ROUTE, ERROR_CODES.VALIDATION_FAILED),
     };
   }
   const parsed = GhostConnectBodySchema.safeParse(read.fields);

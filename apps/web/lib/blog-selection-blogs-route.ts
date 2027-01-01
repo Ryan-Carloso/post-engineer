@@ -7,6 +7,7 @@ import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
+import { readRequestJson } from '@/lib/request-body';
 
 export interface BlogSelectionBlogsConfig<Blog> {
   route: string;
@@ -70,9 +71,10 @@ export async function parseBlogSelectionBody<T>(
   request: NextRequest,
   route: string,
   schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false; error: { issues: { path: unknown[] }[] } } },
-  readBody: (request: NextRequest) => Promise<unknown>,
 ): Promise<T | NextResponse> {
-  const parsed = schema.safeParse(await readBody(request));
+  const read = await readRequestJson(request, route);
+  if (!read.ok) return read.response;
+  const parsed = schema.safeParse(read.value);
   if (parsed.success) return parsed.data;
   const issue = parsed.error.issues[0];
   const firstPath = issue === undefined ? undefined : issue.path[0];

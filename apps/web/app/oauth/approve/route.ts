@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { encodeAuthorizationCode, verifyConsentRequest, mintAuthorizationCode } from '@/lib/oauth/tokens';
 import { clientRedirectUrl, REDIRECT_URI_NOT_ALLOWED } from '@/lib/oauth/redirect-uri';
+import { JSON_BODY_MAX_BYTES, bodyTooLargeMessage, readBoundedForm } from '@/lib/request-body';
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -47,12 +48,14 @@ function redirectToClient(
 export async function POST(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.oauthApprove);
   if (limited) return limited;
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
+  const body = await readBoundedForm(request, JSON_BODY_MAX_BYTES);
+  if (body.kind === 'too_large') {
+    return NextResponse.json({ error: bodyTooLargeMessage(JSON_BODY_MAX_BYTES) }, { status: 413 });
+  }
+  if (body.kind === 'malformed') {
     return NextResponse.json({ error: 'Invalid form body.' }, { status: 400 });
   }
+  const form = body.value;
 
   const token = form.get('request');
   const decision = form.get('decision');

@@ -7,7 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, parseConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields, connectFieldsRefusal, type ConnectFieldsFailure } from '@/lib/connect-fields';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
 
@@ -53,7 +53,7 @@ async function resolveAccountMetadata(
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; username: string; postingKey: string }
-  | { ok: false; error: string; field: string }
+  | ConnectFieldsFailure
 > {
   const read = await parseConnectFields(request, ['username', 'postingKey']);
   if (!read.ok) return read;
@@ -73,9 +73,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const credentials = await readCredentials(request);
-  if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/threespeak-connect', { field: credentials.field });
-  }
+  if (!credentials.ok) return connectFieldsRefusal(credentials, 'POST /api/threespeak-connect');
   const { username, postingKey } = credentials;
 
   const supabase = createSupabaseServiceClient();

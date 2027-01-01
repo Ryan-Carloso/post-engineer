@@ -7,6 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
+import { POST_BODY_MAX_BYTES, readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/schedule/attention/dismiss-batch';
 const MAX_ITEMS = 200;
@@ -28,7 +29,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.attentionDismissBatch, auth.userId);
   if (limited) return limited;
 
-  const rawBody: unknown = await request.json().catch(() => null);
+  const read = await readRequestJson(request, ROUTE, { maxBytes: POST_BODY_MAX_BYTES });
+  if (!read.ok) return read.response;
+  const rawBody = read.value;
   const parsed = DismissBatchBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path.join('.') ?? 'items';

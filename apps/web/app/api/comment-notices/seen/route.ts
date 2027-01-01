@@ -6,6 +6,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/comment-notices/seen';
 
@@ -16,7 +17,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (authError || !auth) return authError;
   const limited = await applyRateLimit(request, RATE_LIMITS.commentNoticeSeen, auth.userId);
   if (limited) return limited;
-  const rawBody: unknown = await request.json().catch(() => null);
+  const read = await readRequestJson(request, ROUTE);
+  if (!read.ok) return read.response;
+  const rawBody = read.value;
   const parsed = SeenBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return apiErrorResponse(400, 'A comment notice id is required.', {

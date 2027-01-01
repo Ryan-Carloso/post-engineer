@@ -2,23 +2,31 @@ import { NextResponse } from 'next/server';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { extractWhopEvent, verifyWhopWebhookSignature } from '@/lib/whop/whop-core';
+import { readBoundedText } from '@/lib/oauth/dcr-limits';
+import { bodyTooLargeResponse } from '@/lib/request-body';
+import { extractWhopEvent, verifyWhopWebhookSignature, whopWebhookIsRecent } from '@/lib/whop/whop-core';
 import { whopConfig } from '@/lib/whop/whop-client';
 import { whopService } from '@/lib/whop/whop-route';
 import { WhopStore } from '@/lib/whop/whop-store';
 
 const ROUTE = 'POST /api/whop/webhook';
+const WEBHOOK_BODY_MAX_BYTES = 1024 * 1024;
+
+function invalidSignature(): NextResponse {
+  return NextResponse.json({ success: false, error: 'Invalid webhook signature.' }, { status: 401 });
+}
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.whopWebhook);
   if (limited) return limited;
-  const rawBody = await request.text();
   const webhookId = request.headers.get('webhook-id');
   const timestamp = request.headers.get('webhook-timestamp');
   const signature = request.headers.get('webhook-signature');
   if (webhookId === null || timestamp === null || signature === null) {
     return NextResponse.json({ success: false, error: 'Missing webhook signature headers.' }, { status: 400 });
   }
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (!whopWebhookIsRecent(timestamp, nowSeconds)) return invalidSignature();
   let secret: string;
   try {
     secret = whopConfig().webhookSecret;
@@ -26,17 +34,18 @@ async function postHandler(request: Request): Promise<NextResponse> {
     logger.error('[whop] webhook received but Whop is not configured', error);
     return NextResponse.json({ success: false, error: 'Webhook not configured.' }, { status: 503 });
   }
+  const body = await readBoundedText(request, WEBHOOK_BODY_MAX_BYTES);
+  if (!body.ok) return bodyTooLargeResponse(ROUTE, WEBHOOK_BODY_MAX_BYTES);
+  const rawBody = body.text;
   const valid = verifyWhopWebhookSignature({
     secret,
     webhookId,
     timestamp,
     signatureHeader: signature,
     rawBody,
-    nowSeconds: Math.floor(Date.now() / 1000),
+    nowSeconds,
   });
-  if (!valid) {
-    return NextResponse.json({ success: false, error: 'Invalid webhook signature.' }, { status: 401 });
-  }
+  if (!valid) return invalidSignature();
   let payload: unknown;
   try {
     payload = JSON.parse(rawBody) as unknown;

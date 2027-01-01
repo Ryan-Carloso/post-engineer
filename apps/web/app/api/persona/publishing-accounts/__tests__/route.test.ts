@@ -92,6 +92,16 @@ describe('PUT /api/persona/publishing-accounts', () => {
     expect(vi.mocked(setPersonaDefaultAccounts)).not.toHaveBeenCalled();
   });
 
+  it('accepts 200 accounts of one network and refuses 201', async () => {
+    const ids = Array.from({ length: 201 }, (_, index) => `acc-${index}`);
+    expect((await PUT(putRequest({ accounts: { youtube: ids.slice(1) } }))).status).toBe(200);
+    vi.mocked(setPersonaDefaultAccounts).mockClear();
+    const response = await PUT(putRequest({ accounts: { youtube: ids } }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'Accounts for youtube must have at most 200 account ids.', field: 'accounts' });
+    expect(vi.mocked(setPersonaDefaultAccounts)).not.toHaveBeenCalled();
+  });
+
   it('saves valid accounts and answers 200 with the defaults', async () => {
     vi.mocked(setPersonaDefaultAccounts).mockResolvedValue({ youtube: ['acc-1'] } as never);
     const response = await PUT(putRequest({ accounts: { youtube: ['acc-1'] } }));

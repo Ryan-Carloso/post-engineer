@@ -40,13 +40,7 @@ function blogNotAvailable(): NextResponse {
 }
 
 async function parsedSelection(request: NextRequest): Promise<{ state: string; blogIdentifier: string } | NextResponse> {
-  return parseBlogSelectionBody(request, ROUTE, selectSchema, async (req) => {
-    try {
-      return await req.json();
-    } catch {
-      return null;
-    }
-  });
+  return parseBlogSelectionBody(request, ROUTE, selectSchema);
 }
 
 interface ResolvedSelection {

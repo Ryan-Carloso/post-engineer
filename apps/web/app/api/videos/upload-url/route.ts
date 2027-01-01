@@ -18,6 +18,7 @@ import {
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { UPLOAD_CONTENT_TYPES, UPLOAD_CONTENT_TYPE_MESSAGE } from '@/lib/contracts/videos';
 import { z } from 'zod';
+import { readRequestJson } from '@/lib/request-body';
 
 const mintUploadBodySchema = z.object({
   contentType: z.enum(UPLOAD_CONTENT_TYPES),
@@ -64,16 +65,15 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'A JSON body with contentType and sizeBytes is required.', {
+  const read = await readRequestJson(request, ROUTE, {
+    malformed: () => apiErrorResponse(400, 'A JSON body with contentType and sizeBytes is required.', {
       route: ROUTE,
       code: 'VIDEO_UPLOAD_INVALID_BODY',
       field: 'contentType',
-    });
-  }
+    }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
 
   const validatedBody = parseMintUploadBody(body);
   if (validatedBody instanceof NextResponse) return validatedBody;

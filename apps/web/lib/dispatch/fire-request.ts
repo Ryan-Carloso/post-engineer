@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { readWakeupConfig } from '@/lib/dispatch/config';
 import { parseWakeupKey, type ParsedWakeupKey, type WakeupKind } from '@/lib/dispatch/keys';
-import { verifyWakeupSignature } from '@/lib/dispatch/signature';
+import { checkWakeupHeaders, verifyWakeupSignature } from '@/lib/dispatch/signature';
+import { readBoundedText } from '@/lib/oauth/dcr-limits';
+import { bodyTooLargeMessage } from '@/lib/request-body';
+
+const FIRE_BODY_MAX_BYTES = 4096;
 
 const FireBodySchema = z.object({
   key: z.string().min(1).max(200),
@@ -18,28 +22,30 @@ export interface WakeupFire {
 
 export type WakeupFireRead =
   | { ok: true; fire: WakeupFire }
-  | { ok: false; status: 400 | 401; error: string };
+  | { ok: false; status: 400 | 401 | 413; error: string };
+
+function unsigned(reason: string): WakeupFireRead {
+  return { ok: false, status: 401, error: `wake-up signature ${reason}` };
+}
 
 export async function readWakeupFire(
   request: Request,
   expectedKind: WakeupKind,
   options: { secret?: string; now?: Date } = {},
 ): Promise<WakeupFireRead> {
-  const rawBody = await request.text();
-  const secret = options.secret ?? readWakeupConfig().signingSecret;
-  const check = verifyWakeupSignature({
-    secret,
+  const headers = {
     timestamp: request.headers.get('x-wakeup-timestamp'),
     signature: request.headers.get('x-wakeup-signature'),
-    rawBody,
     now: options.now ?? new Date(),
-  });
-  if (!check.ok)
-    return {
-      ok: false,
-      status: 401,
-      error: `wake-up signature ${check.reason}`,
-    };
+  };
+  const early = checkWakeupHeaders(headers);
+  if (!early.ok) return unsigned(early.reason);
+  const body = await readBoundedText(request, FIRE_BODY_MAX_BYTES);
+  if (!body.ok) return { ok: false, status: 413, error: bodyTooLargeMessage(FIRE_BODY_MAX_BYTES) };
+  const rawBody = body.text;
+  const secret = options.secret ?? readWakeupConfig().signingSecret;
+  const check = verifyWakeupSignature({ ...headers, secret, rawBody });
+  if (!check.ok) return unsigned(check.reason);
   let json: unknown;
   try {
     json = JSON.parse(rawBody);

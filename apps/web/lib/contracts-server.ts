@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { apiErrorResponse } from './api-error';
+import { readRequestJson } from '@/lib/request-body';
 
 export type ReadBodyResult<Body> =
   | { ok: true; body: Body }
@@ -17,16 +18,11 @@ export async function readBody<Endpoint extends { method: string; path: string; 
   if (schema === undefined) {
     throw new Error(`readBody: contract ${route} has no body schema.`);
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return {
-      ok: false,
-      response: apiErrorResponse(400, 'Invalid JSON payload.', { route, code: 'VALIDATION_FAILED', field: 'body' }),
-    };
-  }
-  const parsed = schema.safeParse(body);
+  const read = await readRequestJson(request, route, {
+    malformed: () => apiErrorResponse(400, 'Invalid JSON payload.', { route, code: 'VALIDATION_FAILED', field: 'body' }),
+  });
+  if (!read.ok) return read;
+  const parsed = schema.safeParse(read.value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue.path.join('.');

@@ -7,6 +7,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { isUuid, serializeKey } from '../key-input';
 import { z } from 'zod';
+import { readRequestJson } from '@/lib/request-body';
 
 const patchApiKeyBodySchema = z.object({
   name: z.string().optional(),
@@ -85,12 +86,11 @@ async function patchHandler(
     return apiErrorResponse(400, 'Invalid key ID.', { route: 'PATCH /api/api-keys/[id]', field: 'id' });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'PATCH /api/api-keys/[id]', field: 'body' });
-  }
+  const read = await readRequestJson(request, 'PATCH /api/api-keys/[id]', {
+    malformed: () => apiErrorResponse(400, 'Body must be valid JSON.', { route: 'PATCH /api/api-keys/[id]', field: 'body' }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
   const parsedInput = parsePatchApiKeyBody(body);
   if (parsedInput instanceof NextResponse) return parsedInput;
   const input = parsedInput;

@@ -9,7 +9,7 @@ import { parsePersonaForm } from '@/lib/persona-schema';
 import { rollbackStoragePath } from '@/lib/persona-photo';
 import { removeMedia } from '@/lib/storage/media-store';
 import { logger } from '@/lib/logger';
-import { parsePatchBody } from './patch-body';
+import { parsePatchBody, type PersonaPatchBody } from './patch-body';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { collectPersonaStoragePaths } from './delete-storage-paths';
@@ -30,6 +30,9 @@ import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { idBatches, readAllIds } from '@/lib/supabase/id-batches';
 import { runAfterResponse } from '@/lib/after-response';
 import { releaseDeletedSlotMedia } from '@/lib/publisher/release-deleted-media';
+import { readRequestForm } from '@/lib/request-body';
+
+const PERSONA_FORM_MAX_BYTES = 256 * 1024;
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -41,13 +44,12 @@ async function postHandler(request: Request): Promise<NextResponse> {
     ? createSupabaseServiceClient()
     : await createSupabaseServerClient();
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return personaValidationError('Invalid multipart payload.', 'POST /api/persona', { field: 'body' });
-  }
-  const parsed = parsePersonaForm(formData);
+  const form = await readRequestForm(request, 'POST /api/persona', {
+    maxBytes: PERSONA_FORM_MAX_BYTES,
+    malformed: () => personaValidationError('Invalid multipart payload.', 'POST /api/persona', { field: 'body' }),
+  });
+  if (!form.ok) return form.response;
+  const parsed = parsePersonaForm(form.value);
   if (!parsed.ok) {
     return personaValidationError(parsed.error, 'POST /api/persona', { field: parsed.field });
   }
@@ -151,6 +153,22 @@ function patchPersonaId(request: Request): string | NextResponse {
   return personaId;
 }
 
+async function readPersonaPatch(request: Request): Promise<PersonaPatchBody | NextResponse> {
+  const form = await readRequestForm(request, 'PATCH /api/persona', {
+    maxBytes: PERSONA_FORM_MAX_BYTES,
+    malformed: () => personaValidationError('Invalid multipart payload.', 'PATCH /api/persona', { field: 'body' }),
+  });
+  if (!form.ok) return form.response;
+  const parsedPatch = parsePatchBody(form.value);
+  if (!parsedPatch.ok) {
+    return personaValidationError(parsedPatch.error, 'PATCH /api/persona', {
+      logMessage: parsedPatch.logMessage,
+      field: parsedPatch.field ?? 'body',
+    });
+  }
+  return parsedPatch.value;
+}
+
 async function patchHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -164,14 +182,8 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   const personaId = patchPersonaId(request);
   if (personaId instanceof NextResponse) return personaId;
 
-  const parsedPatch = await parsePatchBody(request);
-  if (!parsedPatch.ok) {
-    return personaValidationError(parsedPatch.error, 'PATCH /api/persona', {
-      logMessage: parsedPatch.logMessage,
-      field: parsedPatch.field ?? 'body',
-    });
-  }
-  const patch = parsedPatch.value;
+  const patch = await readPersonaPatch(request);
+  if (patch instanceof NextResponse) return patch;
 
   const persona = await loadPatchPersona(supabase, personaId, user.id);
   if (persona instanceof NextResponse) return persona;

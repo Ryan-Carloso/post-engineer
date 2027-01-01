@@ -8,6 +8,7 @@ import { MUTABLE_ATTENTION_CODES } from '@/lib/attention-mutes';
 import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/schedule/attention/mute';
 
@@ -34,7 +35,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.attentionMute, auth.userId);
   if (limited) return limited;
 
-  const rawBody: unknown = await request.json().catch(() => null);
+  const read = await readRequestJson(request, ROUTE);
+  if (!read.ok) return read.response;
+  const rawBody = read.value;
   const parsed = MuteBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     const path = parsed.error.issues[0]?.path.join('.');

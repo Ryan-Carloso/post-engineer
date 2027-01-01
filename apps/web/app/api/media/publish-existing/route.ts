@@ -41,6 +41,7 @@ import { warningsField } from './warnings-field';
 import { publishExistingContextFailureWithAccounts } from './plan-validation';
 import { resolvePublishAiLabel, withPinterestBoard, wordpressConstraintFailure } from './preflight';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
+import { POST_BODY_MAX_BYTES, readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -213,21 +214,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
   const userId = auth.userId;
+  const limited = await applyRateLimit(request, RATE_LIMITS.publishExisting, userId);
+  if (limited) return limited;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return rejectInvalidRequest([invalid('Invalid JSON payload.')]);
-  }
+  const read = await readRequestJson(request, ROUTE, {
+    maxBytes: POST_BODY_MAX_BYTES,
+    malformed: () => rejectInvalidRequest([invalid('Invalid JSON payload.')]),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
   const parsed = parsePublishExistingBody(body);
   if (!parsed.ok) return rejectInvalidRequest(parsed.issues);
   const checked = checkPublishExistingSemantics(parsed.value);
   if (!checked.ok) return rejectInvalidRequest(checked.issues);
   const requested = checked.value;
 
-  const limited = await applyRateLimit(request, RATE_LIMITS.publishExisting, userId);
-  if (limited) return limited;
   const blocked = await assertAccessActive(userId, { route: ROUTE });
   if (blocked) return blocked;
 

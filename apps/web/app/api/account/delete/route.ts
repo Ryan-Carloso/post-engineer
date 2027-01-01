@@ -8,6 +8,7 @@ import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireWebSession } from '@/lib/request-auth';
 import { isSameOriginJsonRequest } from '@/lib/same-origin-request';
+import { readRequestJson } from '@/lib/request-body';
 
 export const maxDuration = 300;
 
@@ -41,7 +42,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
   const limited = await applyRateLimit(request, RATE_LIMITS.accountDelete, auth.userId);
   if (limited) return limited;
-  const body = DeleteAccountBodySchema.safeParse(await request.json().catch(() => null));
+  const read = await readRequestJson(request, ROUTE);
+  if (!read.ok) return read.response;
+  const body = DeleteAccountBodySchema.safeParse(read.value);
   const claims = await readSignInClaims(auth);
   if (!body.success || claims === null || !sameEmail(body.data.email, claims.email)) {
     return apiErrorResponse(400, 'email must be the email of this account, and leaveScheduledOnNetworks a boolean.', {

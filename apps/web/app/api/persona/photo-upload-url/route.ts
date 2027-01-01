@@ -13,20 +13,12 @@ import {
   parsePersonaPhotoMintBody,
 } from '@/lib/videos/signed-upload';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/persona/photo-upload-url';
 
 function invalidBody(message: string, field: string, code: string): NextResponse {
   return apiErrorResponse(400, message, { route: ROUTE, code, field });
-}
-
-async function readJsonBody(request: Request): Promise<unknown> {
-  try {
-    const body: unknown = await request.json();
-    return body ?? undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -38,8 +30,10 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
 
-  const body = await readJsonBody(request);
-  if (body === undefined) {
+  const read = await readRequestJson(request, ROUTE);
+  if (!read.ok) return read.response;
+  const body = read.value;
+  if (body === null) {
     return invalidBody('A JSON body with contentType and sizeBytes is required.', 'contentType', 'VIDEO_UPLOAD_INVALID_BODY');
   }
   const parsed = MintPersonaPhotoUploadBodySchema.safeParse(body);

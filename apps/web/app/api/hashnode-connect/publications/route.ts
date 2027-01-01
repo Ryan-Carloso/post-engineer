@@ -4,7 +4,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, parseConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields, connectFieldsRefusal } from '@/lib/connect-fields';
 import { HashnodePublicationsBodySchema, type HashnodePublicationSummary } from '@/lib/contracts/accounts';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { listHashnodePublications, type HashnodePublication } from '@/lib/hashnode';
@@ -33,9 +33,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const read = await parseConnectFields(request, ['pat']);
-  if (!read.ok) {
-    return routeErrorResponse(400, read.error, ROUTE, { field: read.field });
-  }
+  if (!read.ok) return connectFieldsRefusal(read, ROUTE);
   const contentType = request.headers.get('content-type');
   const isJson = contentType !== null && contentType.includes('application/json');
   const fields = isJson

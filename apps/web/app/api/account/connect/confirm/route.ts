@@ -15,6 +15,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireWebSession } from '@/lib/request-auth';
 import { touchSocialAccount, upsertSocialAccount, type AccountProvider } from '@/lib/social-accounts';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE_GET = 'GET /api/account/connect/confirm';
 const ROUTE_POST = 'POST /api/account/connect/confirm';
@@ -81,16 +82,15 @@ type ServiceClient = ReturnType<typeof createSupabaseServiceClient>;
 type ClaimedConfirmation = NonNullable<Awaited<ReturnType<typeof claimPendingConfirmation>>>;
 
 async function parseConfirmBody(request: NextRequest): Promise<ConfirmBody | NextResponse> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, errorMessage(ERROR_CODES.VALIDATION_FAILED), {
+  const read = await readRequestJson(request, ROUTE_POST, {
+    malformed: () => apiErrorResponse(400, errorMessage(ERROR_CODES.VALIDATION_FAILED), {
       route: ROUTE_POST,
       code: ERROR_CODES.VALIDATION_FAILED,
       field: 'body',
-    });
-  }
+    }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
   const parsed = confirmBodySchema.safeParse(body);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path.join('.') ?? 'state';

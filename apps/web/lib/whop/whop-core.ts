@@ -135,6 +135,12 @@ export function disputeLedgerAmount(
   return sumDecimalStrings([target, ...entries.map((entry) => negateDecimalString(entry.amount))]);
 }
 
+export function whopWebhookIsRecent(timestamp: string, nowSeconds: number): boolean {
+  if (!/^\d+$/.test(timestamp)) return false;
+  const sentAt = Number(timestamp);
+  return Number.isInteger(sentAt) && Math.abs(nowSeconds - sentAt) <= 300;
+}
+
 export function verifyWhopWebhookSignature(input: {
   secret: string;
   webhookId: string;
@@ -143,9 +149,7 @@ export function verifyWhopWebhookSignature(input: {
   rawBody: string;
   nowSeconds: number;
 }): boolean {
-  if (!/^\d+$/.test(input.timestamp)) return false;
-  const timestamp = Number(input.timestamp);
-  if (!Number.isInteger(timestamp) || Math.abs(input.nowSeconds - timestamp) > 300) return false;
+  if (!whopWebhookIsRecent(input.timestamp, input.nowSeconds)) return false;
   const expected = crypto
     .createHmac('sha256', input.secret)
     .update(`${input.webhookId}.${input.timestamp}.${input.rawBody}`)

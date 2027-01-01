@@ -10,6 +10,7 @@ import { AccountNotFoundError, PinterestError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { CreatePinterestBoardBodySchema, parseListPinterestBoardsQuery, SetPinterestDefaultBoardBodySchema } from '@/lib/contracts/accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { readRequestJson } from '@/lib/request-body';
 
 type BoardsRoute = 'GET /api/pinterest/boards' | 'POST /api/pinterest/boards' | 'PUT /api/pinterest/boards';
 
@@ -60,7 +61,9 @@ async function putHandler(request: NextRequest) {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
 
-  const body: unknown = await request.json().catch(() => null);
+  const read = await readRequestJson(request, route);
+  if (!read.ok) return read.response;
+  const body = read.value;
   const parsed = SetPinterestDefaultBoardBodySchema.safeParse(body);
   if (!parsed.success) {
     const [issue] = parsed.error.issues;
@@ -95,7 +98,9 @@ async function postHandler(request: NextRequest) {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
 
-  const body: unknown = await request.json().catch(() => null);
+  const read = await readRequestJson(request, route);
+  if (!read.ok) return read.response;
+  const body = read.value;
   const parsed = CreatePinterestBoardBodySchema.safeParse(body);
   if (!parsed.success) {
     const [issue] = parsed.error.issues;

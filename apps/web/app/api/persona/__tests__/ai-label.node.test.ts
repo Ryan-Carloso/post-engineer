@@ -64,7 +64,7 @@ describe('persona PATCH aiLabel', () => {
     ['true', true],
     ['false', false],
   ])('writes ai_label=%s', async (raw, stored) => {
-    const parsed = await parsePatchBody(patchRequest({ aiLabel: raw }));
+    const parsed = parsePatchBody(await patchRequest({ aiLabel: raw }).formData());
     if (!parsed.ok) throw new Error(parsed.error);
     const updates: Record<string, unknown> = {};
     expect(applyPersonaPatchFields(parsed.value, updates, {})).toBeNull();
@@ -72,7 +72,7 @@ describe('persona PATCH aiLabel', () => {
   });
 
   it('leaves ai_label alone when the PATCH omits it', async () => {
-    const parsed = await parsePatchBody(patchRequest({ niche: 'travel' }));
+    const parsed = parsePatchBody(await patchRequest({ niche: 'travel' }).formData());
     if (!parsed.ok) throw new Error(parsed.error);
     const updates: Record<string, unknown> = {};
     applyPersonaPatchFields(parsed.value, updates, {});
@@ -80,7 +80,7 @@ describe('persona PATCH aiLabel', () => {
   });
 
   it('rejects an aiLabel that is not true or false', async () => {
-    expect(await parsePatchBody(patchRequest({ aiLabel: '1' }))).toEqual({
+    expect(parsePatchBody(await patchRequest({ aiLabel: '1' }).formData())).toEqual({
       ok: false,
       error: 'Invalid aiLabel: 1. Use true or false.',
       logMessage: 'Invalid aiLabel. Use true or false.',

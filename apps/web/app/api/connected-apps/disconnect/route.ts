@@ -7,6 +7,7 @@ import { disconnectApp } from '@/lib/oauth/connected-apps';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireWebSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/connected-apps/disconnect';
 
@@ -17,7 +18,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (error || !auth) return error;
   const limited = await applyRateLimit(request, RATE_LIMITS.connectedAppsDisconnect, auth.userId);
   if (limited) return limited;
-  const body = disconnectBodySchema.safeParse(await request.json().catch(() => null));
+  const read = await readRequestJson(request, ROUTE);
+  if (!read.ok) return read.response;
+  const body = disconnectBodySchema.safeParse(read.value);
   if (!body.success) {
     return apiErrorResponse(400, 'clientId is required.', { route: ROUTE, field: 'clientId' });
   }

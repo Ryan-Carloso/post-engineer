@@ -25,6 +25,9 @@ import {
 } from '@/lib/contracts/prompts';
 import type { PromptListFilter } from '@/lib/prompt-search';
 import type { PromptVersionRef } from '@/lib/prompt-versions';
+import { readRequestJson } from '@/lib/request-body';
+
+const PROMPT_BODY_MAX_BYTES = USER_PROMPT_LIMITS.prompt * 6 + 8192;
 
 type PromptAccess = 'manage' | 'public';
 
@@ -77,20 +80,17 @@ export async function readJsonBody<Schema extends z.ZodType>(
   schema: Schema,
   route: string,
 ): Promise<BodyOutcome<z.output<Schema>>> {
-  let raw: unknown;
-  try {
-    raw = await request.json();
-  } catch {
-    return {
-      ok: false,
-      response: apiErrorResponse(400, 'Request body must be valid JSON.', {
+  const read = await readRequestJson(request, route, {
+    maxBytes: PROMPT_BODY_MAX_BYTES,
+    malformed: () =>
+      apiErrorResponse(400, 'Request body must be valid JSON.', {
         route,
         code: ERROR_CODES.VALIDATION_FAILED,
         field: 'body',
       }),
-    };
-  }
-  const parsed = schema.safeParse(raw);
+  });
+  if (!read.ok) return read;
+  const parsed = schema.safeParse(read.value);
   if (parsed.success) return { ok: true, body: parsed.data };
   const issue = parsed.error.issues[0];
   const field = issue.path.length > 0 ? issue.path.join('.') : undefined;

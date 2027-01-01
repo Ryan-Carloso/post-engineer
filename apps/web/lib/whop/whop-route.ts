@@ -7,6 +7,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { personaRouteSession, type PersonaRouteAuth } from '@/lib/persona-route-auth';
 import { WhopServiceError } from './whop-errors';
 import { WhopService } from './whop-service';
+import { readRequestJson } from '@/lib/request-body';
 
 let whopServiceInstance: WhopService | null = null;
 
@@ -24,8 +25,9 @@ export async function parseWhopBody<T extends z.ZodType>(
   schema: T,
   route: string,
 ): Promise<z.infer<T> | NextResponse> {
-  const body: unknown = await request.json().catch(() => null);
-  const parsed = schema.safeParse(body);
+  const read = await readRequestJson(request, route);
+  if (!read.ok) return read.response;
+  const parsed = schema.safeParse(read.value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     return apiErrorResponse(400, issue === undefined ? 'Invalid request body.' : `${issue.path.join('.')}: ${issue.message}`, {
