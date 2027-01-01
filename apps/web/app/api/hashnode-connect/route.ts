@@ -4,7 +4,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { parseConnectFields } from '@/lib/connect-fields';
+import { parseConnectFields, connectFieldsRefusal } from '@/lib/connect-fields';
 import { HashnodeConnectBodySchema } from '@/lib/contracts/accounts';
 import { reportProfileFetchFailed, reportProfileFetched } from '@/lib/account-profile-telemetry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -70,9 +70,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const read = await parseConnectFields(request, ['pat', 'publication', 'publicationId', 'publicationHost']);
-  if (!read.ok) {
-    return routeErrorResponse(400, read.error, ROUTE, { field: read.field });
-  }
+  if (!read.ok) return connectFieldsRefusal(read, ROUTE);
   const contentType = request.headers.get('content-type');
   const isJson = contentType !== null && contentType.includes('application/json');
   const fields = isJson

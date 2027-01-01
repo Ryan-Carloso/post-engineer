@@ -5,6 +5,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/auth/reset-password';
 
@@ -14,7 +15,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.passwordReset);
   if (limited) return limited;
 
-  const rawBody: unknown = await request.json().catch(() => null);
+  const read = await readRequestJson(request, ROUTE);
+  if (!read.ok) return read.response;
+  const rawBody = read.value;
   const parsed = ResetBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return routeErrorResponse(400, 'A valid email is required.', ROUTE, {

@@ -22,6 +22,7 @@ import {
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { queueDirectPublish } from './direct-slot';
+import { POST_BODY_MAX_BYTES, readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/videos/publish-by-id';
 
@@ -37,16 +38,16 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'A JSON body with uploadId, provider and accountIds is required.', {
+  const read = await readRequestJson(request, ROUTE, {
+    maxBytes: POST_BODY_MAX_BYTES,
+    malformed: () => apiErrorResponse(400, 'A JSON body with uploadId, provider and accountIds is required.', {
       route: ROUTE,
       code: 'VIDEO_UPLOAD_INVALID_BODY',
       field: 'uploadId',
-    });
-  }
+    }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
 
   try {
     const requested = parsePublishBody(body);

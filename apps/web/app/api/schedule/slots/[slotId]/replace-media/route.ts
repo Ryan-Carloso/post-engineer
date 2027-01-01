@@ -20,17 +20,17 @@ import {
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 import { openSlotRequest } from '../slot-session';
 import { canStartOperation, reachableByOperation, type SlotOperationSources } from '@/lib/contracts/slot-lifecycle';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function readUploadId(request: Request): Promise<string | NextResponse> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE, field: 'body' });
-  }
+  const read = await readRequestJson(request, ROUTE, {
+    malformed: () => apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE, field: 'body' }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
   const uploadId = (body as { uploadId?: unknown } | null)?.uploadId;
   if (typeof uploadId !== 'string' || !UUID_PATTERN.test(uploadId)) {
     return apiErrorResponse(400, 'uploadId must be a UUID.', { route: ROUTE, field: 'uploadId' });

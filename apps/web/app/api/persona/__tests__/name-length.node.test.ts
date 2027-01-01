@@ -68,11 +68,11 @@ describe('persona name length — create', () => {
 
 describe('persona name length — edit', () => {
   it('accepts 100 characters and rejects 101', async () => {
-    const accepted = await parsePatchBody(patchRequest({ name: nameOfLength(PERSONA_NAME_MAX_LENGTH) }));
+    const accepted = parsePatchBody(await patchRequest({ name: nameOfLength(PERSONA_NAME_MAX_LENGTH) }).formData());
     expect(accepted.ok).toBe(true);
     if (accepted.ok) expect(accepted.value.name).toHaveLength(PERSONA_NAME_MAX_LENGTH);
 
-    expect(await parsePatchBody(patchRequest({ name: nameOfLength(PERSONA_NAME_MAX_LENGTH + 1) }))).toEqual({
+    expect(parsePatchBody(await patchRequest({ name: nameOfLength(PERSONA_NAME_MAX_LENGTH + 1) }).formData())).toEqual({
       ok: false,
       error: PERSONA_NAME_MAX_LENGTH_MESSAGE,
       field: 'name',
@@ -80,17 +80,17 @@ describe('persona name length — edit', () => {
   });
 
   it('measures the trimmed name and keeps rejecting over-long names beside other fields', async () => {
-    const accepted = await parsePatchBody(patchRequest({
+    const accepted = parsePatchBody(await patchRequest({
       name: `  ${nameOfLength(PERSONA_NAME_MAX_LENGTH)}  `,
       aiLabel: 'true',
-    }));
+    }).formData());
     expect(accepted.ok).toBe(true);
     if (accepted.ok) expect(accepted.value.name).toBe(nameOfLength(PERSONA_NAME_MAX_LENGTH));
 
-    expect(await parsePatchBody(patchRequest({
+    expect(parsePatchBody(await patchRequest({
       name: `  ${nameOfLength(PERSONA_NAME_MAX_LENGTH + 1)}  `,
       aiLabel: 'true',
-    }))).toEqual({
+    }).formData())).toEqual({
       ok: false,
       error: PERSONA_NAME_MAX_LENGTH_MESSAGE,
       field: 'name',

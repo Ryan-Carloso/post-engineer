@@ -15,13 +15,13 @@ import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage, type ErrorCode } from '@/lib/error-codes';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, parseConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields, connectFieldsRefusal, type ConnectFieldsFailure } from '@/lib/connect-fields';
 
 type ExpectedKind = 'channel' | 'group';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; botToken: string; chatId: string; expected: ExpectedKind }
-  | { ok: false; error: string; field: string }
+  | ConnectFieldsFailure
 > {
   const read = await parseConnectFields(request, ['botToken', 'chatId', 'chatType']);
   if (!read.ok) return read;
@@ -48,9 +48,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const credentials = await readCredentials(request);
-  if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/telegram-connect', { field: credentials.field });
-  }
+  if (!credentials.ok) return connectFieldsRefusal(credentials, 'POST /api/telegram-connect');
   const { botToken, chatId, expected } = credentials;
 
   if (!isValidTelegramBotToken(botToken)) {

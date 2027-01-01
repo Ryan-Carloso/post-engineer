@@ -9,7 +9,7 @@ import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { parseConnectFields } from '@/lib/connect-fields';
+import { parseConnectFields, connectFieldsRefusal } from '@/lib/connect-fields';
 import { DevtoConnectBodySchema } from '@/lib/contracts/accounts';
 
 const ROUTE = 'POST /api/devto-connect';
@@ -24,9 +24,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const read = await parseConnectFields(request, ['apiKey']);
-  if (!read.ok) {
-    return routeErrorResponse(400, read.error, ROUTE, { field: read.field });
-  }
+  if (!read.ok) return connectFieldsRefusal(read, ROUTE);
   const parsed = DevtoConnectBodySchema.safeParse(read.fields);
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? 'Dev.to API key is required.';

@@ -8,6 +8,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { z } from 'zod';
+import { readRequestJson } from '@/lib/request-body';
 
 interface CreateKeyBody {
   name?: unknown;
@@ -34,12 +35,11 @@ function parseCreateApiKeyBody(
 }
 
 async function readCreateApiKeyBody(request: Request): Promise<CreateKeyBody | NextResponse> {
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'POST /api/api-keys', field: 'body' });
-  }
+  const read = await readRequestJson(request, 'POST /api/api-keys', {
+    malformed: () => apiErrorResponse(400, 'Body must be valid JSON.', { route: 'POST /api/api-keys', field: 'body' }),
+  });
+  if (!read.ok) return read.response;
+  const rawBody = read.value;
   const parsedBody = parseCreateApiKeyBody(rawBody);
   if (!parsedBody.ok) {
     return apiErrorResponse(400, parsedBody.error, { route: 'POST /api/api-keys', field: parsedBody.field });
