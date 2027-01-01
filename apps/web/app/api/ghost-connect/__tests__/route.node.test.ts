@@ -159,11 +159,14 @@ describe('POST /api/ghost-connect', () => {
     });
 
     expect(fetchGhostSite).toHaveBeenCalledWith(NORMALIZED, { id: KEY_ID, secretHex: KEY_SECRET });
-    expect(encryptTokens).toHaveBeenCalledWith({
-      access_token: RAW_KEY,
-      token_type: 'ghost_admin_api_key',
-      admin_api_url: NORMALIZED,
-    });
+    expect(encryptTokens).toHaveBeenCalledWith(
+      {
+        access_token: RAW_KEY,
+        token_type: 'ghost_admin_api_key',
+        admin_api_url: NORMALIZED,
+      },
+      { purpose: 'social-account-tokens', userId: USER_ID, provider: 'ghost', accountId: NORMALIZED },
+    );
     expect(upserted).toHaveLength(1);
     expect(upsertOptions[0]).toEqual({ onConflict: 'user_id,provider,provider_account_id' });
     expect(upserted[0]).toMatchObject({

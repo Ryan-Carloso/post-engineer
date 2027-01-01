@@ -339,21 +339,40 @@ describe('cancelNativeOnAccountDisconnect', () => {
     const recording = harness();
     vi.mocked(loadNativeSyncSlotsOfAccount).mockResolvedValue([slotOf('slot-1'), slotOf('slot-2')]);
 
-    await cancelNativeOnAccountDisconnect('DELETE /api/account', 'user-1', 'youtube', 'acct-yt');
+    const result = await cancelNativeOnAccountDisconnect('DELETE /api/account', 'user-1', 'youtube', 'acct-yt');
 
+    expect(result).toEqual({ refusal: null, stillScheduled: [] });
     expect(recording.removes).toHaveLength(2);
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-2');
   });
 
-  it('leaves the account flagged out of sync and keeps going when a network refuses', async () => {
-    harness({ remove: { ok: false, code: 'unauthorized', message: 'the token is gone' } });
+  it.each(['transient', 'rejected', 'window'] as const)('keeps the account connected and names the posts after a %s refusal', async (code) => {
+    const recording = harness({ remove: { ok: false, code, message: 'try later' } });
     vi.mocked(loadNativeSyncSlotsOfAccount).mockResolvedValue([slotOf('slot-1'), slotOf('slot-2')]);
 
-    await cancelNativeOnAccountDisconnect('DELETE /api/account', 'user-1', 'youtube', 'acct-yt');
+    const { refusal, stillScheduled } = await cancelNativeOnAccountDisconnect('DELETE /api/account', 'user-1', 'youtube', 'acct-yt');
 
+    expect(recording.removes).toHaveLength(2);
+    expect(stillScheduled).toEqual(['slot-1', 'slot-2']);
+    expect(refusal?.status).toBe(409);
+    expect(await refusal?.json()).toMatchObject({
+      success: false,
+      code: 'NATIVE_POSTS_REMAIN',
+      error: 'YouTube did not cancel 2 of the scheduled posts, so the account stays connected. Try again, or delete them on YouTube first.',
+      stillScheduled: ['slot-1', 'slot-2'],
+    });
+  });
+
+  it.each(['unauthorized', 'unsupported'] as const)('lets the account go and names the posts after an %s refusal, which a new try cannot change', async (code) => {
+    harness({ remove: { ok: false, code, message: 'the token is gone' } });
+    vi.mocked(loadNativeSyncSlotsOfAccount).mockResolvedValue([slotOf('slot-1'), slotOf('slot-2')]);
+
+    const result = await cancelNativeOnAccountDisconnect('DELETE /api/account', 'user-1', 'youtube', 'acct-yt');
+
+    expect(result).toEqual({ refusal: null, stillScheduled: ['slot-1', 'slot-2'] });
     expect(logger.warn).toHaveBeenCalledWith(
-      '[native] a scheduled item stayed on the network after the account was disconnected',
+      '[native] a scheduled item stayed on the network when the account was to be disconnected',
       expect.objectContaining({ slotId: 'slot-1', provider: 'youtube', account_id: 'acct-yt' }),
     );
     expect(syncSlotDispatch).not.toHaveBeenCalled();

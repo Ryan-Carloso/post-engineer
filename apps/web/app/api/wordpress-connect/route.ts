@@ -132,11 +132,19 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const supabase = createSupabaseServiceClient();
   try {
-    const encrypted = encryptTokens({
-      access_token: credentials.applicationPassword,
-      token_type: 'wordpress_application_password',
-      username: info.username,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: credentials.applicationPassword,
+        token_type: 'wordpress_application_password',
+        username: info.username,
+      },
+      {
+        purpose: 'social-account-tokens',
+        userId: auth.userId,
+        provider: 'wordpress',
+        accountId: info.providerAccountId,
+      },
+    );
     const accountName = info.siteName ?? new URL(info.siteUrl).hostname;
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')

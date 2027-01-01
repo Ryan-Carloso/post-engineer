@@ -25,7 +25,7 @@ const PROPOSAL = {
 const VERSIONS = {
   success: true,
   versions: [
-    { version: 3, author: 'agent', reason: PROPOSAL.reason, evidencePostIds: ['p1'], restoredFrom: null, createdAt: '2026-12-11T00:00:00Z', bible: { version: 1, tone: 'Curious' } },
+    { version: 3, author: 'agent', origin: 'proposal_auto', proposalId: PROPOSAL.id, reason: PROPOSAL.reason, evidencePostIds: ['p1'], restoredFrom: null, createdAt: '2026-12-11T00:00:00Z', bible: { version: 1, tone: 'Curious' } },
   ],
   nextBefore: 3,
 };

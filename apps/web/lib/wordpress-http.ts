@@ -5,6 +5,7 @@ import {
   WORDPRESS_FRONT_MAX_BYTES,
   WORDPRESS_JSON_MAX_BYTES,
   WORDPRESS_MAX_REDIRECTS,
+  WORDPRESS_URL_MAX_LENGTH,
   WORDPRESS_USER_AGENT,
   endpointUrl,
   invalidUrl,
@@ -348,26 +349,37 @@ export function wordpressRestEndpoint(
   return endpointUrl(restRoot, path, query);
 }
 
+const MAX_WORDPRESS_DISPLAY_NAME_LENGTH = 200;
+const MAX_WORDPRESS_USER_ID_LENGTH = 20;
+
+function truncateWordpressText(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value !== '' ? Array.from(value).slice(0, max).join('') : null;
+}
+
+function httpsUrlOrUndefined(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '' || value.trim().length > WORDPRESS_URL_MAX_LENGTH) return undefined;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'https:' ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function avatarOf(value: unknown): string | undefined {
-  if (typeof value === 'string' && value !== '') return value;
+  if (typeof value === 'string') return httpsUrlOrUndefined(value);
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
-  for (const size of ['96', '48', '24', '64', '32']) {
-    const entry = record[size];
-    if (typeof entry === 'string' && entry !== '') return entry;
+  for (const entry of [...['96', '48', '24', '64', '32'].map((size) => record[size]), ...Object.values(record)]) {
+    const avatar = httpsUrlOrUndefined(entry);
+    if (avatar !== undefined) return avatar;
   }
-  const first = Object.values(record).find((entry): entry is string => typeof entry === 'string' && entry !== '');
-  return first;
+  return undefined;
 }
 
 function httpsUrlOrNull(value: unknown): string | null {
-  if (typeof value !== 'string' || value.trim() === '') return null;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' ? stripTrailingSlashes(parsed.toString()) : null;
-  } catch {
-    return null;
-  }
+  const url = httpsUrlOrUndefined(value);
+  return url === undefined ? null : stripTrailingSlashes(url);
 }
 
 export async function fetchWordpressSiteInfo(
@@ -389,7 +401,8 @@ export async function fetchWordpressSiteInfo(
     'site',
   );
   const body = await expectJsonObject(result, 'site');
-  const siteName = typeof body.name === 'string' && body.name.trim() !== '' ? body.name.trim() : null;
+  const trimmedSiteName = typeof body.name === 'string' ? body.name.trim() : '';
+  const siteName = truncateWordpressText(trimmedSiteName, MAX_WORDPRESS_DISPLAY_NAME_LENGTH);
   const home = httpsUrlOrNull(body.home) ?? restRoot.siteBase;
   return {
     siteBase: restRoot.siteBase,
@@ -442,15 +455,15 @@ export async function checkWordpressCredential(
   const body = await expectJsonObject(result, 'credential');
   assertWordpressCapabilities(body.capabilities);
   const id = stringIdOf(body.id);
-  if (id === '' || !/^\d+$/.test(id)) {
+  if (id === '' || id.length > MAX_WORDPRESS_USER_ID_LENGTH || !/^\d+$/.test(id)) {
     throw new WordpressError(
       'invalid_response',
       'WordPress returned an unexpected user profile for this Application Password.',
       { statusCode: 200 },
     );
   }
-  const slug = typeof body.slug === 'string' && body.slug !== '' ? body.slug : null;
-  const name = typeof body.name === 'string' && body.name !== '' ? body.name : null;
+  const slug = truncateWordpressText(body.slug, MAX_WORDPRESS_DISPLAY_NAME_LENGTH);
+  const name = truncateWordpressText(body.name, MAX_WORDPRESS_DISPLAY_NAME_LENGTH);
   const avatar = avatarOf(body.avatar_urls);
   return {
     id,

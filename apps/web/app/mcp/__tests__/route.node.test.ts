@@ -21,7 +21,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 });
 
 const APP_URL = 'https://post-engineer.test';
-const ENV_KEYS = ['MCP_OAUTH_PRIVATE_KEY_PEM', 'NEXT_PUBLIC_APP_URL'] as const;
+const ENV_KEYS = ['MCP_OAUTH_PRIVATE_KEY_PEM', 'NEXT_PUBLIC_APP_URL', 'TRUSTED_PROXY_HOPS'] as const;
 const previousEnv: Record<string, string | undefined> = {};
 
 let ipCounter = 0;
@@ -41,6 +41,7 @@ beforeAll(async () => {
   const { privateKey } = await generateKeyPair('ES256', { extractable: true });
   process.env.MCP_OAUTH_PRIVATE_KEY_PEM = await exportPKCS8(privateKey);
   process.env.NEXT_PUBLIC_APP_URL = APP_URL;
+  process.env.TRUSTED_PROXY_HOPS = '1';
   clearOAuthKeysCache();
 });
 

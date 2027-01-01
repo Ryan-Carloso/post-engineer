@@ -164,11 +164,14 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   try {
     const site = await fetchGhostSite(adminBase, key);
-    const encrypted = encryptTokens({
-      access_token: rawKey,
-      token_type: 'ghost_admin_api_key',
-      admin_api_url: adminBase,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: rawKey,
+        token_type: 'ghost_admin_api_key',
+        admin_api_url: adminBase,
+      },
+      { purpose: 'social-account-tokens', userId: auth.userId, provider: 'ghost', accountId: adminBase },
+    );
 
     const { data: existing, error: existingError } = await supabase
       .from('social_accounts')

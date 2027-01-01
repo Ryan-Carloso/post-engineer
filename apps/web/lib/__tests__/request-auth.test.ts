@@ -422,6 +422,7 @@ describe('requireWebSession', () => {
     auth: {
       getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: 'user-cookie-456' } }, error: null }),
       getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'cookie-session-token' } }, error: null }),
+      getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-cookie-456' } }, error: null }),
     },
   });
 
@@ -516,9 +517,28 @@ describe('confirmSession', () => {
     expect(result.error?.status).toBe(status);
   });
 
-  it('does not ask the auth server on routes that did not request it', async () => {
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('asks the auth server by itself on a %s', async (method) => {
+    const auth = cookieSession(async () => ({ data: { user: null }, error: { name: 'AuthApiError', status: 403 } }));
+    for (const check of [requireSupabaseSession, requireWebSession]) {
+      const result = await check(new Request('http://localhost:3434/api/persona', { method }));
+      expect(result.error?.status).toBe(401);
+    }
+    expect(auth.getUser).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['GET', 'HEAD', 'OPTIONS'])('does not ask the auth server on a %s', async (method) => {
     const auth = cookieSession(live);
-    await requireSupabaseSession(request());
+    for (const check of [requireSupabaseSession, requireWebSession]) {
+      const result = await check(new Request('http://localhost:3434/api/persona', { method }));
+      expect(result.auth?.userId).toBe('user-1');
+    }
+    expect(auth.getUser).not.toHaveBeenCalled();
+  });
+
+  it('does not ask the auth server without a request or when the route opts out', async () => {
+    const auth = cookieSession(live);
+    await requireSupabaseSession();
+    await requireSupabaseSession(request(), { confirmSession: false });
     expect(auth.getUser).not.toHaveBeenCalled();
   });
 });

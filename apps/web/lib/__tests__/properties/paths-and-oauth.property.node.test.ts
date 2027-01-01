@@ -95,6 +95,7 @@ describe('protected routes match whole segments', () => {
 describe('the trusted client ip is the last forwarded hop', () => {
   it('ignores a spoofed first address when the platform is not Vercel', () => {
     vi.stubEnv('VERCEL', undefined);
+    vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
     try {
       fc.assert(
         fc.property(fc.array(fc.ipV4(), { minLength: 1, maxLength: 5 }), fc.ipV4(), (spoofed, trusted) => {

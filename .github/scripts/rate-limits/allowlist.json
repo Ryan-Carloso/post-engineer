@@ -36,54 +36,6 @@
     "reason": "Supabase sign-in redirect exchanging a single-use code; throttling it would fail logins with no retry path."
   },
   {
-    "file": "apps/web/app/api/facebook-auth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/fanvue-auth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/kick-auth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/google-oauth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/instagram-auth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/linkedin-auth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/pinterest-auth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/threads-auth/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
     "file": "apps/web/app/api/internal/collect-metrics/route.ts",
     "method": "POST",
     "kind": "signed-webhook",
@@ -118,17 +70,5 @@
     "method": "GET",
     "kind": "test-only",
     "reason": "Returns the in-memory Istanbul coverage map for E2E runs; 204 in production builds and no service call."
-  },
-  {
-    "file": "apps/web/app/api/tumblr-connect/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
-  },
-  {
-    "file": "apps/web/app/api/blogger-connect/callback/route.ts",
-    "method": "GET",
-    "kind": "oauth-callback",
-    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
   }
 ]

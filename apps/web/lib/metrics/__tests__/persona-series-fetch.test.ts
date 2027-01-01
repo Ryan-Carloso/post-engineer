@@ -56,6 +56,23 @@ describe('fetchPersonaSeries Whop sales', () => {
     expect(result.whop.connected).toBe(true);
   });
 
+  it('bounds the sales read to the requested range, not every sale since its start', async () => {
+    salesRows.mockResolvedValue([sale(0)]);
+    await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: 'custom', from: '2026-01-05', to: '2026-01-11' });
+    expect(salesRows.mock.calls[0]?.[0]).toMatchObject({
+      sinceIso: '2026-01-05T00:00:00.000Z',
+      untilIso: '2026-01-12T00:00:00.000Z',
+    });
+  });
+
+  it('stops reading sales at the row maximum instead of paging without a limit', async () => {
+    salesRows.mockImplementation(async ({ offset }: { offset: number }) =>
+      offset < 50_000 ? Array.from({ length: 500 }, (_, index) => sale(index)) : []);
+    const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });
+    expect(salesRows).toHaveBeenCalledTimes(10);
+    expect(result.whop.totalSales).toBe(5000);
+  });
+
   it('reads a single page when fewer rows than the page size exist', async () => {
     salesRows.mockResolvedValue([sale(0)]);
     const result = await fetchPersonaSeries({} as never, 'user-1', { personaId: PERSONA, period: '7d' });

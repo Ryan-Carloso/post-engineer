@@ -37,7 +37,7 @@ vi.mock('@/lib/oauth/popup', () => ({
       this.providerCode = providerCode;
     }
   },
-  openOAuthPopup: (...args: unknown[]) => mockOpenOAuthPopup(...args),
+  openIsolatedOAuthPopup: (...args: unknown[]) => mockOpenOAuthPopup(...args),
   waitForOAuthPopup: (...args: unknown[]) => mockWaitForOAuthPopup(...args),
   oauthPopupFlowIdFromUrl: async () => 'flow-1',
   toOAuthErrorMessage: (...args: unknown[]) => mockToOAuthErrorMessage(...args),
@@ -95,10 +95,7 @@ describe('useMastodonOAuth', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ instance: 'mastodon.social' }),
     });
-    expect(mockOpenOAuthPopup).toHaveBeenCalledWith(
-      'https://mastodon.social/oauth/authorize?state=abc',
-      'Mastodon OAuth',
-    );
+    expect(mockOpenOAuthPopup).toHaveBeenCalledWith('https://mastodon.social/oauth/authorize?state=abc');
     expect(mockWaitForOAuthPopup).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({

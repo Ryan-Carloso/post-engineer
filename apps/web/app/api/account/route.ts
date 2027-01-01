@@ -240,18 +240,21 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     : await createSupabaseServerClient();
 
   try {
+    let stillScheduled: string[] = [];
     if (isNativeProvider(provider)) {
-      await cancelNativeOnAccountDisconnect(
+      const cancelled = await cancelNativeOnAccountDisconnect(
         'DELETE /api/account',
         auth.userId,
         provider,
         providerAccountId,
       );
+      if (cancelled.refusal !== null) return cancelled.refusal;
+      stillScheduled = cancelled.stillScheduled;
     }
     const liveProvider = LIVE_PROVIDERS.find((known) => known === provider);
     if (liveProvider !== undefined) await liveService().endForAccount({ userId: auth.userId }, liveProvider, providerAccountId);
     await deleteSocialAccount(supabase, auth.userId, provider as AccountProvider, providerAccountId);
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...(stillScheduled.length === 0 ? {} : { stillScheduled }) });
   } catch (error) {
     logger.error('[ACCOUNT] Failed to disconnect account', error);
     return NextResponse.json(

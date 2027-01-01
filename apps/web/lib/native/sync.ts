@@ -295,7 +295,7 @@ export async function syncNativeEdit(
   return { ok: true, outOfSync };
 }
 
-type RemovalAttempt = { ok: true } | { ok: false; refusal: NativeRefusal };
+type RemovalAttempt = { ok: true } | { ok: false; refusal: NativeRefusal; canRetry: boolean };
 
 async function removeOne(
   outcome: NativeOutcome,
@@ -307,10 +307,10 @@ async function removeOne(
   if (removed.ok || removed.code === 'not_found') return { ok: true };
   if (removed.code === 'unsupported') {
     markOutOfSync(outcome, network, removed.message, { remoteDeleteRefused: true });
-    return { ok: false, refusal: openOnNetworkRefusal(network, outcome.native.remoteUrl ?? null) };
+    return { ok: false, refusal: openOnNetworkRefusal(network, outcome.native.remoteUrl ?? null), canRetry: false };
   }
   markOutOfSync(outcome, network, removed.message);
-  return { ok: false, refusal: cancelRefusal(network, removed) };
+  return { ok: false, refusal: cancelRefusal(network, removed), canRetry: removed.code !== 'unauthorized' };
 }
 
 async function mayAlreadyBeLive(outcome: NativeOutcome, slot: NativeSyncSlot, deps: NativeSyncDeps): Promise<boolean> {
@@ -328,7 +328,7 @@ async function removeUnlessLive(
   deps: NativeSyncDeps,
 ): Promise<RemovalAttempt> {
   if (await mayAlreadyBeLive(outcome, slot, deps)) {
-    return { ok: false, refusal: openOnNetworkRefusal(outcome.native.network, outcome.native.remoteUrl ?? null) };
+    return { ok: false, refusal: openOnNetworkRefusal(outcome.native.network, outcome.native.remoteUrl ?? null), canRetry: false };
   }
   return removeOne(outcome, slot, deps);
 }
@@ -427,10 +427,12 @@ export async function resyncNativeAccount(
   return { ok: true, removed: [provider] };
 }
 
+type NativeAccountCancelResult = { ok: true; removed: NativeNetwork[] } | { ok: false; refusal: NativeRefusal; canRetry: boolean };
+
 export async function cancelNativeAccount(
   input: { slot: NativeSyncSlot; provider: NativeNetwork; accountId: string },
   deps: NativeSyncDeps,
-): Promise<NativeCancelResult> {
+): Promise<NativeAccountCancelResult> {
   const { slot, provider, accountId } = input;
   const outcome = findNativeOutcome(slot, provider, accountId);
   if (outcome === null || !CANCELLABLE_STATUSES.includes(outcome.native.status)) return { ok: true, removed: [] };
@@ -438,7 +440,7 @@ export async function cancelNativeAccount(
   const attempt = await removeOne(outcome, slot, deps);
   if (!attempt.ok) {
     await deps.saveOutcomes(slot.id, slot.outcomes);
-    return { ok: false, refusal: attempt.refusal };
+    return attempt;
   }
   markCancelled(outcome);
   failOutcome(outcome, `${PROVIDER_LABELS[provider]} was disconnected before this post published`, 'disconnected', deps.clock());

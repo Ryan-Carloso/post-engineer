@@ -190,6 +190,7 @@ describe('POST /api/bluesky-connect', () => {
 
     expect(encryptTokens).toHaveBeenCalledWith(
       expect.objectContaining({ access_token: 'app-pass-1', token_type: 'bluesky_app_password' }),
+      { purpose: 'social-account-tokens', userId: USER_ID, provider: 'bluesky', accountId: 'did:plc:abc' },
     );
     const blob = upserted[0]?.encrypted_tokens;
     expect(typeof blob).toBe('string');
