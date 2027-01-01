@@ -18,6 +18,7 @@ import {
   PERSONA_BIBLE_TEXT_FIELDS,
   PERSONA_BIBLE_TEXT_MAX_LENGTH,
   PERSONA_BIBLE_VERSION,
+  PERSONA_BIBLE_VERSION_ORIGINS,
   PERSONA_BIBLE_VERSIONS_MAX_LIMIT,
 } from '../../../shared/contracts/persona-bible-limits.ts';
 import { COMPARISON_LABELS } from '../../../shared/contracts/experiment-tests-limits.ts';
@@ -77,13 +78,15 @@ export function personaBibleOperationSchemas({ success, object, str }) {
             {
               version: { type: 'integer', minimum: 1 },
               author: { type: 'string', enum: [...PERSONA_BIBLE_AUTHORS] },
+              origin: { type: 'string', enum: [...PERSONA_BIBLE_VERSION_ORIGINS], description: 'Where this version came from, set by the server: direct (written straight to the bible), proposal_owner (a proposal the owner approved), proposal_auto (a proposal applied automatically from a test) or rollback (a restored older version).' },
+              proposalId: { type: 'string', format: 'uuid', nullable: true, description: 'The proposal this version came from; null unless origin is proposal_owner or proposal_auto.' },
               reason: { ...str, nullable: true },
               evidencePostIds: { type: 'array', items: str, maxItems: PERSONA_BIBLE_EVIDENCE_MAX_POSTS, nullable: true },
               restoredFrom: { type: 'integer', nullable: true },
               createdAt: str,
               bible: { ...bible, nullable: false, description: 'The bible saved at this version: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines).' },
             },
-            ['version', 'author', 'reason', 'evidencePostIds', 'restoredFrom', 'createdAt', 'bible'],
+            ['version', 'author', 'origin', 'proposalId', 'reason', 'evidencePostIds', 'restoredFrom', 'createdAt', 'bible'],
           ),
         },
         nextBefore: { type: 'integer', nullable: true, description: 'Pass as before for the next page; null on the last page.' },

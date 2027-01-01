@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
-import type { PersonaBibleAuthor, PersonaBibleVersion } from '@/lib/contracts/persona-bible';
+import type { PersonaBibleAuthor, PersonaBibleVersion, PersonaBibleVersionOrigin } from '@/lib/contracts/persona-bible';
 import { diffPersonaBibleFields, type PersonaBibleFieldDiff } from '@/lib/contracts/persona-personality-markdown';
 import { usePersonaBibleVersionsQuery, useRollbackPersonaBibleMutation } from '@/lib/persona-bible-versions-api';
 import { usePersonaBibleWriting } from '@/lib/persona-bible-api';
@@ -13,6 +13,13 @@ import { Badge } from '@/components/ui/badge';
 const AUTHOR_LABELS: Record<PersonaBibleAuthor, TranslationKey> = {
   owner: 'personaBible.historyAuthorOwner',
   agent: 'personaBible.historyAuthorAgent',
+};
+
+const ORIGIN_LABELS: Record<PersonaBibleVersionOrigin, TranslationKey> = {
+  direct: 'personaBible.historyOriginDirect',
+  proposal_owner: 'personaBible.historyOriginProposalOwner',
+  proposal_auto: 'personaBible.historyOriginProposalAuto',
+  rollback: 'personaBible.historyOriginRollback',
 };
 
 type HistoryStatus = { kind: 'idle' } | { kind: 'done'; restoredFrom: number; saved: number } | { kind: 'error' };
@@ -135,6 +142,7 @@ function PersonaBibleHistoryItem({ item, previous, current, confirming, busy, on
         <span className="text-sm font-semibold text-ink">{t('personaBible.historyVersion', { version })}</span>
         {current ? <Badge variant="success">{t('personaBible.historyCurrent')}</Badge> : null}
         <span className="text-xs text-muted-text">{t(AUTHOR_LABELS[item.author])}</span>
+        {item.origin !== 'rollback' ? <span className="text-xs text-muted-text">{t(ORIGIN_LABELS[item.origin])}</span> : null}
         <span className="text-xs text-muted-text">{date}</span>
       </div>
       <p className="mt-1 text-sm text-ink-soft">{reasonText(item)}</p>
