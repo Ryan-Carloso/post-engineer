@@ -168,7 +168,6 @@ describe('loadNativeSyncSlotsOfAccount', () => {
       from: () => {
         let found = rows;
         let limit = maxRows;
-        const filters: string[] = [];
         const builder = {
           select: () => builder,
           eq: (column: string, value: unknown) => {
@@ -179,10 +178,7 @@ describe('loadNativeSyncSlotsOfAccount', () => {
             found = found.filter((item) => values.includes(item[column]));
             return builder;
           },
-          or: (filter: string) => {
-            filters.push(filter);
-            return builder;
-          },
+          or: () => builder,
           gt: (column: string, value: string) => {
             found = found.filter((item) => String(item[column]) > value);
             return builder;
