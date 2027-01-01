@@ -890,6 +890,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-monthly-post-limit.sql
 
+      - name: Check only Facebook Pages proven to work lose the false reconnect flag
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-false-facebook-reconnect.sql
+
       - name: Check live multistream tables behaviour
         run: |
           set -euo pipefail

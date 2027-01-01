@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { reportBrokenAccount } from '@/lib/account-broken';
 import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -44,6 +45,8 @@ export function createMetricsFireDeps(): MetricsFireDeps {
       fetchCounters: fetchProviderCounters,
       resolveTarget: resolveYouTubeMetricsTarget,
       track: trackApiEvent,
+      reportDeadAccount: (ownerId, target, error) =>
+        reportBrokenAccount({ userId: ownerId, provider: target.provider, accountId: target.accountId }, error),
       now: () => new Date(),
       maxPosts: USER_METRICS_MAX_POSTS,
       budgetMs: USER_METRICS_BUDGET_MS,

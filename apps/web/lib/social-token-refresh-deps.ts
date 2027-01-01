@@ -5,7 +5,6 @@ import { trackApiEvent } from '@/lib/analytics';
 import { syncTokenAlarm } from '@/lib/dispatch/token-alarm';
 import { InstagramService } from '@/lib/instagram';
 import { logger } from '@/lib/logger';
-import { notifyAccountBreak } from '@/lib/owner-alert-mail';
 import { refreshAccountTokenNowWith, refreshTokenIfNeededWith, type TokenRefreshDeps, type TokenRefreshResult } from '@/lib/social-token-refresh';
 import { createTokenRefreshStore } from '@/lib/social-token-refresh-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -17,8 +16,7 @@ import { refreshPinterestTokenFromPayload } from '@/lib/pinterest';
 import { refreshYoutubeTokenFromPayload } from '@/lib/youtube';
 import { refreshTumblrTokenFromPayload } from '@/lib/tumblr';
 import { refreshLinkedInTokenFromPayload } from '@/lib/linkedin';
-import { recordAccountBreakReason } from '@/lib/account-break-reason';
-import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
+import { reportBrokenAccount } from '@/lib/account-broken';
 
 export function createTokenRefreshDeps(now: () => Date = () => new Date()): TokenRefreshDeps {
   return {
@@ -45,15 +43,10 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
     isUnauthorized: isUnauthorizedError,
     reportBroken: async (candidate, error) => {
       try {
-        await markAccountNeedsReconnect(candidate.userId, candidate.provider, candidate.providerAccountId);
-        await recordAccountBreakReason(candidate.userId, candidate.provider, candidate.providerAccountId, error);
-        await notifyAccountBreak({
-          userId: candidate.userId,
-          provider: candidate.provider,
-          accountId: candidate.providerAccountId,
-          socialAccountId: candidate.id,
+        await reportBrokenAccount(
+          { userId: candidate.userId, provider: candidate.provider, accountId: candidate.providerAccountId, socialAccountId: candidate.id },
           error,
-        });
+        );
       } catch (notifyError) {
         logger.error('[token-refresh] owner alert failed', notifyError);
       }

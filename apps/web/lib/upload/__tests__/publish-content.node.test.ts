@@ -24,6 +24,11 @@ vi.mock('@/lib/upload/publish-ledger-settle', () => ({
 vi.mock('@/lib/upload/publish-ledger-heartbeat', () => ({
   startLedgerHeartbeat: (...args: unknown[]) => startLedgerHeartbeat(...(args as [])),
 }));
+const reportPublished = vi.fn(async () => undefined);
+vi.mock('@/lib/upload/needs-reconnect-publish', () => ({
+  reportPublishedDespiteNeedsReconnect: (...args: unknown[]) => reportPublished(...(args as [])),
+}));
+vi.mock('@/lib/after-response', () => ({ runAfterResponse: (_label: string, work: () => Promise<unknown>) => work() }));
 
 import { AuthError, GhostError, InstagramApiError, ValidationError } from '@/lib/errors';
 import { publishContent } from '@/lib/upload/publish-content';
@@ -113,6 +118,24 @@ describe('publishContent', () => {
     });
     expect(startLedgerHeartbeat).toHaveBeenCalledTimes(1);
     expect(stopHeartbeat).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the reconnect flag only of accounts that this call published', async () => {
+    partitionPublishAccounts.mockResolvedValue(partition([{ accountId: 'a', claimToken: 't' }]));
+    handler.mockResolvedValue({
+      success: true,
+      results: [
+        { accountId: 'a', success: true },
+        { accountId: 'failed', success: false },
+        { accountId: 'parked', success: true },
+      ],
+      pending: [{ accountId: 'parked' }],
+    });
+    settlePartition.mockResolvedValue([{ accountId: 'a', success: true }, { accountId: 'replayed', success: true }]);
+    const request = input();
+    await publishContent(request);
+    expect(reportPublished).toHaveBeenCalledTimes(1);
+    expect(reportPublished).toHaveBeenCalledWith('user-1', 'youtube', ['a'], new Date(request.startTime));
   });
 
   it('releases the claims and reports a 400 rejection when the handler rejects the form', async () => {
