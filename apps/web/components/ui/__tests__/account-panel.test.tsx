@@ -287,6 +287,44 @@ describe('AccountPanel', () => {
     expect(screen.getByTestId('sign-out-all-cancel')).toBeEnabled();
   });
 
+  it('says that keys and apps stay active, and ends them before the sign-out only when asked', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('sign-out-all-button'));
+    expect(screen.getByText('account.revokeAccessHint')).toBeInTheDocument();
+    expect(screen.getByLabelText('account.revokeAccessOption')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('account.revokeAccessOption'));
+    fireEvent.click(screen.getByTestId('sign-out-all-confirm'));
+
+    await waitFor(() => expect(assignMock).toHaveBeenCalledWith('/login'));
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/account/revoke-access', { method: 'POST' });
+    expect(fetchMock.mock.invocationCallOrder[0]).toBeLessThan(signOutMock.mock.invocationCallOrder[0] ?? 0);
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the session when the keys and apps could not be ended, so the person can try again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('sign-out-all-button'));
+    fireEvent.click(screen.getByLabelText('account.revokeAccessOption'));
+    fireEvent.click(screen.getByTestId('sign-out-all-confirm'));
+
+    expect(await screen.findByTestId('sign-out-all-error')).toHaveTextContent('account.revokeAccessError');
+    expect(signOutMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('sign-out-all-confirm')).toBeEnabled();
+    vi.unstubAllGlobals();
+  });
+
+  it('starts unticked again after the dialog was cancelled', () => {
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('sign-out-all-button'));
+    fireEvent.click(screen.getByLabelText('account.revokeAccessOption'));
+    fireEvent.click(screen.getByTestId('sign-out-all-cancel'));
+    fireEvent.click(screen.getByTestId('sign-out-all-button'));
+    expect(screen.getByLabelText('account.revokeAccessOption')).not.toBeChecked();
+  });
+
   it('succeeds on retry after a failed global sign-out', async () => {
     signOutMock
       .mockResolvedValueOnce({ error: { message: 'network down' } })
@@ -373,7 +411,7 @@ describe('AccountPanel', () => {
     });
     window.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(screen.getByTestId('sign-out-all-cancel'));
+    expect(document.activeElement).toBe(screen.getByLabelText('account.revokeAccessOption'));
 
     fireEvent.click(screen.getByTestId('sign-out-all-cancel'));
     fireEvent.click(screen.getByTestId('sign-out-all-button'));

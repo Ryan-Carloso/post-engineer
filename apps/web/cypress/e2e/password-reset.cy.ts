@@ -72,6 +72,32 @@ describe('Password reset — signed in', () => {
       .should('eq', 'new-secret-1');
     cy.location('pathname').should('eq', '/');
   });
+
+  it('asks for the emailed code and offers the revoke again after it failed', () => {
+    let saves = 0;
+    cy.intercept('PUT', '**/auth/v1/user', (request) => {
+      saves += 1;
+      if (saves > 1) {
+        request.reply({ statusCode: 200, body: {} });
+        return;
+      }
+      request.reply({ statusCode: 400, body: { code: 'reauthentication_needed', error_code: 'reauthentication_needed', msg: 'x' } });
+    }).as('updateUser');
+    cy.intercept('GET', '**/auth/v1/reauthenticate', { statusCode: 200, body: {} }).as('sendCode');
+    cy.intercept('POST', '/api/account/revoke-access', { statusCode: 500, body: {} }).as('revokeAccess');
+
+    cy.visit('/reset-password');
+    cy.get('input[type="password"]').first().type('new-secret-1');
+    cy.get('input[type="password"]').last().type('new-secret-1');
+    cy.get('input[type="checkbox"]').check();
+    cy.contains('button', 'Salvar nova senha').click();
+    cy.wait('@sendCode');
+    cy.get('input[autocomplete="one-time-code"]').type('123456');
+    cy.contains('button', 'Salvar nova senha').click();
+    cy.wait('@revokeAccess');
+    cy.contains('A nova senha foi salva').should('be.visible');
+    cy.contains('button', 'Continuar sem revogar').should('be.visible');
+  });
 });
 
 export {};
