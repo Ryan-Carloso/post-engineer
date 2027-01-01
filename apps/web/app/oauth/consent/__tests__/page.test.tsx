@@ -2,7 +2,10 @@ import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-const h = vi.hoisted(() => ({ redirectUri: 'https://chatgpt.com/connector/oauth/callback' }));
+const h = vi.hoisted(() => ({
+  redirectUri: 'https://chatgpt.com/connector/oauth/callback',
+  client: { clientName: 'ChatGPT' } as { clientName: string } | null,
+}));
 
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
@@ -28,7 +31,7 @@ vi.mock('@/lib/oauth/tokens', () => ({
   },
 }));
 vi.mock('@/lib/oauth/resolve-client', () => ({
-  resolveClient: async () => ({ clientName: 'ChatGPT' }),
+  resolveClient: async () => h.client,
 }));
 
 import OAuthConsentPage from '../page';
@@ -36,6 +39,7 @@ import { OAUTH_PERSONA_NOTICE } from '@/lib/oauth/oauth-persona-notice';
 
 beforeEach(() => {
   h.redirectUri = 'https://chatgpt.com/connector/oauth/callback';
+  h.client = { clientName: 'ChatGPT' };
 });
 
 describe('/oauth/consent', () => {
@@ -63,6 +67,13 @@ describe('/oauth/consent', () => {
 
   it('does not offer approval when the destination is not allowed', async () => {
     h.redirectUri = 'http://app.example.net/callback';
+    await expect(
+      OAuthConsentPage({ searchParams: Promise.resolve({ request: 'consent-token' }) }),
+    ).rejects.toThrow('redirect:/landing');
+  });
+
+  it('does not offer approval for a client that no longer exists', async () => {
+    h.client = null;
     await expect(
       OAuthConsentPage({ searchParams: Promise.resolve({ request: 'consent-token' }) }),
     ).rejects.toThrow('redirect:/landing');

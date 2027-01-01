@@ -40,8 +40,9 @@ export default async function OAuthConsentPage({
 
   const service = createSupabaseServiceClient();
   const client = await resolveClient(claims.clientId, service);
+  if (client === null) redirect('/landing');
   const scopes = claims.scope.split(' ').filter((scope) => scope.length > 0);
-  const displayName = sanitizeClientName(client?.clientName, 'o aplicativo');
+  const displayName = sanitizeClientName(client.clientName, 'o aplicativo');
 
   return (
     <OAuthConsentCard
