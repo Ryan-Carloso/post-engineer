@@ -146,7 +146,7 @@ export class FakeBackend {
         Object.assign(profile, { access_paused_at: pausedAt, access_until: pausedAt });
         return { data: pausedAt, error };
       }
-      const resumed = paused && (args.p_paused_at === undefined || args.p_paused_at === profile.access_paused_at);
+      const resumed = paused && args.p_paused_at === profile.access_paused_at;
       if (resumed) {
         Object.assign(profile, { access_until: profile.access_before_pause, access_paused_at: null, access_before_pause: null });
       }

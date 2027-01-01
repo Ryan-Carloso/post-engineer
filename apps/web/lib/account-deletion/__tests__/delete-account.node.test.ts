@@ -368,6 +368,15 @@ describe('restoring access', () => {
     expect(profile()).toMatchObject({ access_until: minutes(1), access_before_pause: ACCESS_UNTIL });
   });
 
+  it('leaves a pause it never took alone when pausing fails', async () => {
+    const pausedAt = minutes(-20);
+    Object.assign(profile() ?? {}, { access_until: pausedAt, access_paused_at: pausedAt, access_before_pause: ACCESS_UNTIL });
+    backend.failures.set('rpc pause_access', { message: 'down' });
+    await expect(wipe()).rejects.toThrow('pause_access failed: down');
+    expect(restores()).toHaveLength(0);
+    expect(profile()).toMatchObject({ access_until: pausedAt, access_paused_at: pausedAt, access_before_pause: ACCESS_UNTIL });
+  });
+
   it('tries again after a failed write', async () => {
     backend.failures.set('rpc resume_access', { message: 'down' });
     await expect(wipe()).resolves.toEqual({ status: 'publishing' });

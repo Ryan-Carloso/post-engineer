@@ -39,11 +39,9 @@ async function pauseAccess(supabase: Service, userId: string): Promise<string | 
 }
 
 async function restoreAccess(supabase: Service, userId: string, pausedAt: string | null): Promise<void> {
+  if (pausedAt === null) return;
   for (let attempt = 1; ; attempt += 1) {
-    const { error } = await supabase.rpc('resume_access', {
-      p_user_id: userId,
-      ...(pausedAt === null ? {} : { p_paused_at: pausedAt }),
-    });
+    const { error } = await supabase.rpc('resume_access', { p_user_id: userId, p_paused_at: pausedAt });
     if (error === null) return;
     if (attempt === RESTORE_ATTEMPTS) {
       logger.error('[account-delete] publishing access could not be restored', error, { user_id: userId });

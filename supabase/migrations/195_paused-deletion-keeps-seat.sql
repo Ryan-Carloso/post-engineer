@@ -77,7 +77,7 @@ begin
       access_before_pause = null
   where id = p_user_id
     and access_paused_at = access_until
-    and (p_paused_at is null or access_paused_at = p_paused_at);
+    and access_paused_at = p_paused_at;
   return found;
 end;
 $$;

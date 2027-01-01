@@ -134,6 +134,9 @@ select pg_temp.expect_value(
   $$select public.resume_access('40404040-4040-4040-4040-404040404040', now() - interval '1 day')::text$$,
   'false', 'an older pause cannot resume an account that was paused again');
 select pg_temp.expect_value(
+  $$select public.resume_access('40404040-4040-4040-4040-404040404040')::text$$,
+  'false', 'a resume without the pause timestamp leaves the account paused');
+select pg_temp.expect_value(
   $$select public.resume_access('40404040-4040-4040-4040-404040404040',
     (select access_paused_at from public.user_profiles where id = '40404040-4040-4040-4040-404040404040'))::text$$,
   'true', 'the newest pause resumes the account');
