@@ -528,19 +528,17 @@ describe('DELETE /api/scripts/[id]', () => {
     expect(await json(response)).toMatchObject({ code: 'SCRIPT_STATE_CONFLICT', status: 'in_production' });
   });
 
-  it('answers 500 when a read or the delete fails', async () => {
-    const down = { data: null, error: { message: 'down' } };
-    const found = { data: row(), error: null };
-    const unused = { data: [], error: null };
-    for (const results of [
-      { video_scripts: [down] },
-      { video_scripts: [found], scheduled_posts: [down] },
-      { video_scripts: [found, down], scheduled_posts: [unused] },
-    ]) {
-      useSupabase({ results });
-      const response = await remove();
-      expect(response.status).toBe(500);
-      expect(await json(response)).toMatchObject({ error: 'Failed to process the script.' });
-    }
+  const down = { data: null, error: { message: 'down' } };
+  const found = { data: row(), error: null };
+
+  it.each([
+    ['the script read', { video_scripts: [down] }],
+    ['the post read', { video_scripts: [found], scheduled_posts: [down] }],
+    ['the delete', { video_scripts: [found, down], scheduled_posts: [{ data: [], error: null }] }],
+  ])('answers 500 when %s fails', async (_step, results) => {
+    useSupabase({ results });
+    const response = await remove();
+    expect(response.status).toBe(500);
+    expect(await json(response)).toMatchObject({ error: 'Failed to process the script.' });
   });
 });

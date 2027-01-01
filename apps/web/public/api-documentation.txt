@@ -137,6 +137,7 @@ GET    /api/metrics/publish-failures                          get publish failur
 GET    /api/scripts                                           list video scripts
 POST   /api/scripts                                           create a video script
 GET    /api/scripts/{id}                                      read a video script with its image prompt
+DELETE /api/scripts/{id}                                      delete a video script that no post uses
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next video script
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
