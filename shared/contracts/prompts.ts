@@ -32,6 +32,8 @@ export const USER_PROMPT_LIMITS = {
   slug: 64,
   title: 120,
   prompt: 20000,
+  maxPerUser: 200,
+  maxPublicPerUser: 50,
 } as const;
 
 export function promptSlugFromTitle(title: string): string | null {

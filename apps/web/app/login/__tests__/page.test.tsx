@@ -69,9 +69,9 @@ function createWrapper() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
   mockErrorParam = null;
   mockNextParam = null;
-  vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', '');
   mockSignInWithOAuth.mockResolvedValue({ error: null });
   mockSignInWithPassword.mockResolvedValue({ error: null });
   mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
@@ -199,57 +199,57 @@ describe('app/login/page — Login', () => {
 describe('app/login/page — resolveLoginRedirectUrl', () => {
   const PROD = 'https://post-engineer.com/auth/callback';
 
-  it('localhost without a relay goes straight to its own callback', async () => {
+  it('localhost goes straight to its own callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('localhost', 'http://localhost:9999', null)).toBe(
+    expect(resolveLoginRedirectUrl('http://localhost:9999', null)).toBe(
       'http://localhost:9999/auth/callback',
     );
   });
 
   it('127.0.0.1 keeps a safe next on its own origin callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('127.0.0.1', 'http://127.0.0.1:8787', '/dashboard')).toBe(
+    expect(resolveLoginRedirectUrl('http://127.0.0.1:8787', '/dashboard')).toBe(
       `http://127.0.0.1:8787/auth/callback?next=${encodeURIComponent('/dashboard')}`,
     );
   });
 
-  it('localhost relays through NEXT_PUBLIC_AUTH_RELAY_URL when that var is set', async () => {
+  it('localhost ignores NEXT_PUBLIC_AUTH_RELAY_URL and returns to its own callback (#1460)', async () => {
     vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', 'https://post-engineer.com/auth/callback');
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('localhost', 'http://localhost:9999', '/dashboard')).toBe(
-      `${PROD}?next=${encodeURIComponent('http://localhost:9999/auth/callback')}`,
+    expect(resolveLoginRedirectUrl('http://localhost:9999', '/dashboard')).toBe(
+      `http://localhost:9999/auth/callback?next=${encodeURIComponent('/dashboard')}`,
     );
   });
 
   it('hosted preview returns to its own callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
     const origin = 'https://post-engineer-git-fix-abc123-ryan-carlosos-projects.vercel.app';
-    expect(resolveLoginRedirectUrl(new URL(origin).hostname, origin, null)).toBe(`${origin}/auth/callback`);
+    expect(resolveLoginRedirectUrl(origin, null)).toBe(`${origin}/auth/callback`);
   });
 
   it('third-party vercel.app host uses its own callback instead of the preview relay', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('attacker-app.vercel.app', 'https://attacker-app.vercel.app', null)).toBe(
+    expect(resolveLoginRedirectUrl('https://attacker-app.vercel.app', null)).toBe(
       'https://attacker-app.vercel.app/auth/callback',
     );
   });
 
   it('opaque origin (hostname "", origin "null") falls through to the production callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('', 'null', null)).toBe(PROD);
-    expect(resolveLoginRedirectUrl('', 'null', '/oauth/authorize')).toBe(
+    expect(resolveLoginRedirectUrl('null', null)).toBe(PROD);
+    expect(resolveLoginRedirectUrl('null', '/oauth/authorize')).toBe(
       `${PROD}?next=${encodeURIComponent('/oauth/authorize')}`,
     );
   });
 
   it('production keeps the plain production callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('post-engineer.com', 'https://post-engineer.com', null)).toBe(PROD);
+    expect(resolveLoginRedirectUrl('https://post-engineer.com', null)).toBe(PROD);
   });
 
   it('production preserves a relative next param', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('post-engineer.com', 'https://post-engineer.com', '/oauth/authorize?x=1')).toBe(
+    expect(resolveLoginRedirectUrl('https://post-engineer.com', '/oauth/authorize?x=1')).toBe(
       `${PROD}?next=${encodeURIComponent('/oauth/authorize?x=1')}`,
     );
   });
@@ -269,14 +269,13 @@ describe('app/login/page — resolveLoginRedirectUrl', () => {
     expect(options.redirectTo).toBe(`${window.location.origin}/auth/callback`);
   });
 
-  it('clicking login on localhost relays when NEXT_PUBLIC_AUTH_RELAY_URL is set', async () => {
+  it('clicking login on localhost uses its own callback even when NEXT_PUBLIC_AUTH_RELAY_URL is set (#1460)', async () => {
     vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', 'https://post-engineer.com/auth/callback');
     render(<Login />, { wrapper: createWrapper() });
     fireEvent.click(screen.getByText('login.githubButton'));
     await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalled());
     const options = mockSignInWithOAuth.mock.calls[0][0].options as { redirectTo: string };
-    const localCallback = `${window.location.origin}/auth/callback`;
-    expect(options.redirectTo).toBe(`${PROD}?next=${encodeURIComponent(localCallback)}`);
+    expect(options.redirectTo).toBe(`${window.location.origin}/auth/callback`);
   });
 });
 

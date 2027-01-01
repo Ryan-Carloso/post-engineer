@@ -117,6 +117,58 @@ select pg_temp.expect_state(
     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'script-kind', 'T', 'B', 'script')$$,
   'ok', 'the script kind is accepted (141)');
 
+insert into public.user_prompts (owner_id, slug, title, body)
+select 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'cap-' || g, 'Cap ' || g, 'Body'
+from generate_series(1, 200) as g;
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body)
+    values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'cap-overflow', 'Overflow', 'Body')$$,
+  'PLM01', 'the 201st prompt of one owner is refused (188)');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'cap-overflow', 'Overflow', 'Body')$$,
+  'ok', 'the cap is per owner, so another owner can still create at 200 (188)');
+
+insert into public.user_prompts (owner_id, slug, title, body, visibility)
+select 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'pub-' || g, 'Pub ' || g, 'Body', 'public'
+from generate_series(1, 50) as g;
+insert into public.user_prompts (owner_id, slug, title, body)
+values ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'pub-candidate', 'Candidate', 'Body');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, visibility)
+    values ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'pub-overflow', 'Overflow', 'Body', 'public')$$,
+  'PLM02', 'the 51st public prompt of one owner is refused at insert (188)');
+select pg_temp.expect_state(
+  $$update public.user_prompts set visibility = 'public'
+    where owner_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff' and slug = 'pub-candidate'$$,
+  'PLM02', 'making the 51st prompt public is refused at the transition (188)');
+select pg_temp.expect_state(
+  $$update public.user_prompts set visibility = 'public', title = 'Renamed'
+    where owner_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff' and slug = 'pub-1'$$,
+  'ok', 'editing an already public prompt at the cap still works (188)');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, visibility, verified)
+    values ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'official-extra', 'Official', 'Body', 'public', true)$$,
+  'ok', 'a verified prompt never hits the public cap (188)');
+select pg_temp.expect_value(
+  $$select count(*)::text from pg_indexes where indexname = 'user_prompts_public_verified_created_idx'$$,
+  '1', 'the verified-first public index exists (188)');
+select pg_temp.expect_state(
+  $$update public.user_prompts
+      set owner_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+    where id = 'cccccccc-cccc-cccc-cccc-cccccccccc01'$$,
+  'PLM01', 'transferring a prompt to an owner at the 200 total cap is refused (188)');
+insert into public.user_prompts (owner_id, slug, title, body, verified)
+values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'cap-verified', 'Verified', 'Body', true);
+select pg_temp.expect_state(
+  $$update public.user_prompts set verified = false
+    where owner_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd' and slug = 'cap-verified'$$,
+  'PLM01', 'unverifying a prompt at the 200 total cap is refused (188)');
+select pg_temp.expect_state(
+  $$update public.user_prompts set verified = false
+    where owner_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff' and slug = 'official-extra'$$,
+  'PLM02', 'unverifying a public prompt at the 50 public cap is refused (188)');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
 select pg_temp.expect_state(
