@@ -198,6 +198,22 @@ describe('GET /api/persona/bible/versions', () => {
     expect(await json(res)).toMatchObject({ code: 'PERSONA_NOT_FOUND' });
   });
 
+  it('strips the legacy approved suffix only from an owner-approved proposal version', async () => {
+    setup({
+      rows: [
+        versionRow(3, { author: 'agent', origin: 'proposal_owner', proposal_id: POST_ID, reason: 'A/B test t3 won (clear), approved by owner', restored_from: null }),
+        versionRow(2, { author: 'agent', origin: 'proposal_auto', proposal_id: POST_ID, reason: 'A/B test t2 won (clear), approved by owner' }),
+        versionRow(1, { reason: 'initial, approved by owner' }),
+      ],
+    });
+    const body = await json(await GET(getRequest(`?personaId=${PERSONA_ID}`)));
+    expect(body.versions).toMatchObject([
+      { origin: 'proposal_owner', proposalId: POST_ID, reason: 'A/B test t3 won (clear)' },
+      { origin: 'proposal_auto', proposalId: POST_ID, reason: 'A/B test t2 won (clear), approved by owner' },
+      { origin: 'direct', proposalId: null, reason: 'initial, approved by owner' },
+    ]);
+  });
+
   it('answers 500 when the list fails or a stored version is invalid', async () => {
     setup({ listError: { code: 'XX000', message: 'boom' } });
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);

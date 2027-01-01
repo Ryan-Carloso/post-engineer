@@ -455,12 +455,12 @@ export interface Database {
         version: number;
         bible: Json;
         author: 'owner' | 'agent';
-        origin: 'direct' | 'proposal_auto' | 'proposal_owner' | 'rollback';
-        proposal_id: string | null;
         reason: string | null;
         evidence_post_ids: string[] | null;
         restored_from: number | null;
         created_at: string;
+        origin: 'proposal_owner' | 'proposal_auto';
+        proposal_id: string | null;
         };
         Insert: {
         id?: string;
@@ -469,12 +469,12 @@ export interface Database {
         version: number;
         bible: Json;
         author: 'owner' | 'agent';
-        origin?: 'direct' | 'proposal_auto' | 'proposal_owner' | 'rollback';
-        proposal_id?: string | null;
         reason?: string | null;
         evidence_post_ids?: string[] | null;
         restored_from?: number | null;
         created_at?: string;
+        origin?: 'proposal_owner' | 'proposal_auto';
+        proposal_id?: string | null;
         };
         Update: {
         id?: string;
@@ -483,12 +483,12 @@ export interface Database {
         version?: number;
         bible?: Json;
         author?: 'owner' | 'agent';
-        origin?: 'direct' | 'proposal_auto' | 'proposal_owner' | 'rollback';
-        proposal_id?: string | null;
         reason?: string | null;
         evidence_post_ids?: string[] | null;
         restored_from?: number | null;
         created_at?: string;
+        origin?: 'proposal_owner' | 'proposal_auto';
+        proposal_id?: string | null;
         };
         Relationships: [];
       };

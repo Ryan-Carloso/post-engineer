@@ -15,12 +15,11 @@ const AUTHOR_LABELS: Record<PersonaBibleAuthor, TranslationKey> = {
   agent: 'personaBible.historyAuthorAgent',
 };
 
-const ORIGIN_LABELS: Record<PersonaBibleVersionOrigin, TranslationKey> = {
-  direct: 'personaBible.historyOriginDirect',
-  proposal_owner: 'personaBible.historyOriginProposalOwner',
-  proposal_auto: 'personaBible.historyOriginProposalAuto',
-  rollback: 'personaBible.historyOriginRollback',
-};
+const ORIGIN_DIRECT: TranslationKey = 'personaBible.historyOriginDirect';
+const ORIGIN_PROPOSAL_OWNER: TranslationKey = 'personaBible.historyOriginProposalOwner';
+const ORIGIN_PROPOSAL_AUTO: TranslationKey = 'personaBible.historyOriginProposalAuto';
+const ORIGIN_ROLLBACK: TranslationKey = 'personaBible.historyOriginRollback';
+const ORIGIN_LABELS: Record<PersonaBibleVersionOrigin, TranslationKey> = { direct: ORIGIN_DIRECT, proposal_owner: ORIGIN_PROPOSAL_OWNER, proposal_auto: ORIGIN_PROPOSAL_AUTO, rollback: ORIGIN_ROLLBACK };
 
 type HistoryStatus = { kind: 'idle' } | { kind: 'done'; restoredFrom: number; saved: number } | { kind: 'error' };
 

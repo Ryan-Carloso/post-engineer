@@ -5,10 +5,10 @@ import { findRepoRoot } from '@/test/repo-root';
 import { PERSONA_BIBLE_VERSION_ORIGINS } from '@/lib/contracts/persona-bible';
 
 const root = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(root, 'supabase', 'migrations', '189_persona-bible-version-origin.sql'), 'utf8');
+const sql = readFileSync(join(root, 'supabase', 'migrations', '191_persona-bible-version-origin.sql'), 'utf8');
 const SIGNATURE = 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer, text, uuid)';
 
-describe('supabase/migrations/189_persona-bible-version-origin.sql', () => {
+describe('supabase/migrations/191_persona-bible-version-origin.sql', () => {
   it('adds the server-set origin columns and guards both constraints', () => {
     expect(sql).toContain('add column if not exists origin text;');
     expect(sql).toContain('add column if not exists proposal_id uuid;');
