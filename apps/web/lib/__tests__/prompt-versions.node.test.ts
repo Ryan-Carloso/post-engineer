@@ -55,14 +55,14 @@ describe('readPostPromptFacts', () => {
   it('resolves official and local promptRef values without a database lookup', async () => {
     const db = tableDb({ data: null, error: null });
     const hash = 'a'.repeat(64);
-    expect(await readPostPromptFacts(db.client, `official:post-engineer-publish@sha256:${hash}`)).toEqual({
+    expect(await readPostPromptFacts(db.client, `official:post-engineer-publish@sha256:${hash}`, 'user-1')).toEqual({
       slug: 'post-engineer-publish',
       title: 'post-engineer-publish',
       version: null,
       hash,
       source: 'official',
     });
-    expect(await readPostPromptFacts(db.client, `local:my-skill@sha256:${hash}`)).toEqual({
+    expect(await readPostPromptFacts(db.client, `local:my-skill@sha256:${hash}`, 'user-1')).toEqual({
       slug: 'my-skill',
       title: 'my-skill',
       version: null,
@@ -73,19 +73,19 @@ describe('readPostPromptFacts', () => {
   });
 
   it('reads legacy refs and raw UUIDs from prompt_versions', async () => {
-    const db = tableDb({ data: { slug: 'calm', title: 'Calm', version: 3, source: 'user', kind: 'script' }, error: null });
-    expect(await readPostPromptFacts(db.client, `legacy:${VERSION}`)).toEqual({ slug: 'calm', title: 'Calm', version: 3, hash: null, source: 'user' });
+    const db = tableDb({ data: { slug: 'calm', title: 'Calm', version: 3, source: 'user', owner_id: 'user-1', prompt_id: 'prompt-1' }, error: null });
+    expect(await readPostPromptFacts(db.client, `legacy:${VERSION}`, 'user-1')).toEqual({ slug: 'calm', title: 'Calm', version: 3, hash: null, source: 'user' });
     expect(db.calls).toEqual([
       ['from', 'prompt_versions'],
-      ['select', 'slug, title, version, source, kind'],
+      ['select', 'slug, title, version, source, owner_id, prompt_id'],
       ['eq', 'id', VERSION],
     ]);
   });
 
   it('returns null for malformed refs and looks up nothing', async () => {
     const db = tableDb({ data: null, error: null });
-    expect(await readPostPromptFacts(db.client, 'local:my-skill@0123456789abcdef')).toBeNull();
-    expect(await readPostPromptFacts(db.client, 'not-a-ref')).toBeNull();
+    expect(await readPostPromptFacts(db.client, 'local:my-skill@0123456789abcdef', 'user-1')).toBeNull();
+    expect(await readPostPromptFacts(db.client, 'not-a-ref', 'user-1')).toBeNull();
     expect(db.calls).toEqual([]);
   });
 });
