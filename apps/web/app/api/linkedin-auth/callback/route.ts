@@ -91,6 +91,7 @@ async function connectLinkedIn(request: NextRequest) {
   let expiresIn: number;
   let refreshToken: string | null;
   let refreshTokenExpiresIn: number | null;
+  let scopes: string[];
   try {
     const { exchangeLinkedInCodeForToken } = await import('@/lib/linkedin');
     const token = await exchangeLinkedInCodeForToken(code, callbackAuth.redirectUri);
@@ -98,6 +99,7 @@ async function connectLinkedIn(request: NextRequest) {
     expiresIn = token.expires_in;
     refreshToken = token.refresh_token;
     refreshTokenExpiresIn = token.refresh_token_expires_in;
+    scopes = token.scopes;
     trackApiEvent('linkedin_token_response_shape', {
       user_id: userId,
       has_refresh_credential: refreshToken !== null,
@@ -133,11 +135,10 @@ async function connectLinkedIn(request: NextRequest) {
 
   let organizations: Array<{ id: string; name: string | null }> = [];
   try {
-    const { fetchLinkedInAdminOrganizations } = await import('@/lib/linkedin');
-    organizations = await fetchLinkedInAdminOrganizations(accessToken);
+    const { canListLinkedInOrganizations, fetchLinkedInAdminOrganizations } = await import('@/lib/linkedin');
+    if (canListLinkedInOrganizations(scopes)) organizations = await fetchLinkedInAdminOrganizations(accessToken);
   } catch (orgsErr) {
-    const msg = orgsErr instanceof Error ? orgsErr.message : String(orgsErr);
-    logger.error('[linkedin-auth/callback] orgs fetch failed (non-blocking)', msg);
+    logger.error('[linkedin-auth/callback] orgs fetch failed (non-blocking)', orgsErr);
   }
 
   const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);

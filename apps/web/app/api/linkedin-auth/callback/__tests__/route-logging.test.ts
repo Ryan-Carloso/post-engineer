@@ -7,6 +7,7 @@ vi.mock('@/lib/oauth-connect', () => ({
 vi.mock('@/lib/linkedin', () => ({
   exchangeLinkedInCodeForToken: vi.fn(),
   fetchLinkedInMemberProfile: vi.fn(),
+  canListLinkedInOrganizations: (scopes: string[]) => scopes.includes('rw_organization_admin'),
   fetchLinkedInAdminOrganizations: vi.fn(),
 }));
 vi.mock('@/lib/supabase/server', () => ({
@@ -57,6 +58,7 @@ describe('/api/linkedin-auth/callback failure logging', () => {
     vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValue({
       access_token: 'tok',
       expires_in: 3600,
+      scopes: ['openid', 'rw_organization_admin'],
     } as never);
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValue({ id: 'm1', name: 'Member' } as never);
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValue([]);
@@ -81,6 +83,22 @@ describe('/api/linkedin-auth/callback failure logging', () => {
       expect.stringContaining('profile fetch failed'),
       expect.objectContaining({ message: 'profile down' }),
     );
+  });
+
+  it('logs the whole error, not only its text, when the page list fails, and still connects the member', async () => {
+    const failure = new Error('LINKEDIN_ORGS_FAILED: status 400: Invalid param');
+    vi.mocked(fetchLinkedInAdminOrganizations).mockRejectedValue(failure);
+    await GET(makeRequest());
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('orgs fetch failed'), failure);
+    expect(upsertSocialAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask for pages that LinkedIn gave no permission to list', async () => {
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValue({ access_token: 'tok', expires_in: 3600, scopes: ['w_member_social'] } as never);
+    await GET(makeRequest());
+    expect(fetchLinkedInAdminOrganizations).not.toHaveBeenCalled();
+    expect(upsertSocialAccount).toHaveBeenCalledTimes(1);
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('logs when persisting the account fails', async () => {
