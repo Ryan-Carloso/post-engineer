@@ -196,6 +196,17 @@ describe('createSupabaseVideoUploadStore', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 
+  it('asks the posts whether one still points at the upload', async () => {
+    const uploadId = '00000000-0000-4000-8000-0000000000a1';
+    const limit = vi.fn(async () => ({ data: [{ id: 'post-1' }], error: null }));
+    const or = vi.fn(() => ({ limit }));
+    const from = vi.fn(() => ({ select: () => ({ or }) }));
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({ from } as never);
+    await expect(createSupabaseVideoUploadStore().isReferencedByPost(uploadId)).resolves.toBe(true);
+    expect(from).toHaveBeenCalledWith('scheduled_posts');
+    expect(or).toHaveBeenCalledWith(expect.stringContaining(`media_ref.eq.${uploadId}`));
+  });
+
   it('updates only a row that still has the expiry it was read with', async () => {
     const client = installClient({ update: { data: [], error: null } });
     const store = createSupabaseVideoUploadStore();

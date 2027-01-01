@@ -34,6 +34,9 @@ function makeStore(
     async listLiveUploadIds(uploadIds) {
       return new Set([...liveUploads].filter((id) => uploadIds.includes(id)));
     },
+    async isReferencedByPost(id) {
+      return liveUploads.has(id);
+    },
     async insertUpload(row) {
       map.set(row.id, { ...row });
       return { ...row };
@@ -434,10 +437,10 @@ describe('expireVideoUpload', () => {
     expect([...store.rows.keys()]).toEqual(['other']);
   });
 
-  it('does nothing on an early fire, for a consumed upload or a missing row', async () => {
+  it('does nothing on an early fire, or for a missing row', async () => {
     const store = makeStore([
       row({ id: 'fresh', storage_path: 'u/fresh.mp4' }),
-      row({ id: 'used', status: 'consumed', storage_path: 'u/used.mp4', expires_at: past }),
+      row({ id: 'used', status: 'consumed', storage_path: 'u/used.mp4', expires_at: new Date(NOW.getTime() + 1_000).toISOString() }),
     ]);
     const storage = makeStorage();
     expect(await expireVideoUpload(store, storage, 'fresh', NOW)).toBe('not_expired');
@@ -445,6 +448,37 @@ describe('expireVideoUpload', () => {
     expect(await expireVideoUpload(store, storage, 'gone', NOW)).toBe('not_expired');
     expect(storage.removed).toEqual([]);
     expect(store.rows.size).toBe(2);
+  });
+
+  it('removes a file that arrived after the upload was used, and keeps the record of the use', async () => {
+    const store = makeStore();
+    const storage = makeStorage();
+    const minted = await mintVideoUpload(store, storage, USER, { contentType: 'video/mp4', sizeBytes: 16 }, NOW);
+    await completeVideoUpload(store, storage, USER, minted.uploadId, NOW);
+    const claimed = await claimUploadForPublish(store, storage, USER, minted.uploadId, NOW, ['youtube']);
+    await claimed.release();
+    await storage.remove([minted.storagePath]);
+    storage.removed.length = 0;
+
+    const rowExpiry = new Date(store.rows.get(minted.uploadId)?.expires_at ?? NaN);
+    expect(rowExpiry.getTime()).toBeGreaterThan(Date.parse(minted.expiresAt));
+    expect(await expireVideoUpload(store, storage, minted.uploadId, rowExpiry)).toBe('removed');
+    expect(storage.removed).toEqual([[minted.storagePath]]);
+    expect(store.rows.get(minted.uploadId)?.status).toBe('consumed');
+  });
+
+  it('leaves the file of a used upload to the post that still points at it', async () => {
+    const store = makeStore([row({ id: 'used', status: 'consumed', expires_at: past })], new Set(['used']));
+    const storage = makeStorage();
+    expect(await expireVideoUpload(store, storage, 'used', NOW)).toBe('kept');
+    expect(storage.removed).toEqual([]);
+  });
+
+  it('reports a late file that could not be removed', async () => {
+    const store = makeStore([row({ id: 'used', status: 'consumed', expires_at: past })]);
+    const storage = makeStorage();
+    storage.remove = async () => ({ error: { message: 'storage down' } });
+    expect(await expireVideoUpload(store, storage, 'used', NOW)).toBe('failed');
   });
 
   it('keeps an upload a live post still uses and holds it like the sweep', async () => {
