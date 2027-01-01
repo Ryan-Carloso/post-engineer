@@ -6,6 +6,7 @@ export const REQUIRED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   mcp_oauth_clients: ['approved_at'],
   mcp_oauth_refresh_tokens: ['client_id', 'consumed_at', 'created_at', 'expires_at', 'family_id', 'resource', 'scope', 'user_id'],
   oauth_states: ['code_verifier', 'encrypted_context', 'pending_blogs', 'pending_tokens'],
+  persona_bible_versions: ['origin', 'proposal_id'],
   personas: ['ai_label', 'bible', 'bible_updated_at', 'identity_card'],
   post_metrics: ['age_seconds', 'analytics_end_date', 'analytics_start_date', 'analytics_status', 'analytics_views', 'average_view_duration_seconds', 'average_view_percentage', 'content_type', 'engaged_views', 'persona_id', 'prompt_ref', 'prompt_version_id'],
   prompt_versions: ['kind'],

@@ -244,4 +244,19 @@ describe('Main Layout — nome da conta', () => {
   });
 });
 
+describe('Main Layout — visitante sem sessão', () => {
+  it('redirige um caminho protegido com extensão estática para /landing, sem sessão', () => {
+    cy.clearCookies();
+    cy.visit('/posts/probe.txt', { failOnStatusCode: false });
+    cy.location('pathname', { timeout: 15_000 }).should('eq', '/landing');
+    cy.get('[data-testid=nav-brand]').should('not.exist');
+  });
+
+  it('redirige uma página protegida para /landing, sem sessão', () => {
+    cy.clearCookies();
+    cy.visit('/posts', { failOnStatusCode: false });
+    cy.location('pathname', { timeout: 15_000 }).should('eq', '/landing');
+  });
+});
+
 export {};

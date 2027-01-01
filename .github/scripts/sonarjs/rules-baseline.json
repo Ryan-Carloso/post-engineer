@@ -161,9 +161,6 @@
   "apps/web/lib/__tests__/social-token-refresh-store.test.ts": {
     "sonarjs/no-nested-assignment": 1
   },
-  "apps/web/lib/__tests__/token-crypto.test.ts": {
-    "sonarjs/prefer-specific-assertions": 1
-  },
   "apps/web/lib/api-error-reporting.ts": {
     "sonarjs/no-nested-template-literals": 1
   },

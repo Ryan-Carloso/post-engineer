@@ -440,6 +440,30 @@ describe('Dev.to client', () => {
       expect((error as Error).message).not.toContain(API_KEY);
     });
 
+    it.each([
+      ['the error text', jsonResponse({ error: 'Validation failed: Title is too long', status: 422 }, 422), 'Dev.to rejected the article (422). Validation failed: Title is too long'],
+      ['the message text', jsonResponse({ message: 'Canonical url has already been taken' }, 422), 'Dev.to rejected the article (422). Canonical url has already been taken'],
+      ['a list of errors', jsonResponse({ errors: ['Title is too long', 7, 'Tag is invalid'] }, 400), 'Dev.to rejected the article (400). Title is too long; Tag is invalid'],
+      ['only the status for an HTML page', new Response('<html>blocked</html>', { status: 422 }), 'Dev.to rejected the article (422).'],
+      ['only the status for an empty body', new Response(null, { status: 422 }), 'Dev.to rejected the article (422).'],
+      ['only the status for an unknown JSON shape', jsonResponse(['x'], 422), 'Dev.to rejected the article (422).'],
+    ])('keeps %s of a rejection as the error detail', async (_name, response, detail) => {
+      vi.mocked(outboundFetch).mockResolvedValueOnce(response);
+      await expect(createDevtoArticle({ apiKey: API_KEY, title: 'T', description: 'Body' })).rejects.toMatchObject({
+        code: 'content_rejected',
+        detail,
+      });
+    });
+
+    it.each([
+      ['keeps only the status when the text repeats the API key', `bad ${API_KEY}`, 'Dev.to rejected the article (422).'],
+      ['hides other secrets in the text', 'bad token=abc123456', 'Dev.to rejected the article (422). bad token=[redacted]'],
+      ['limits the size of the text', 'x'.repeat(900), `Dev.to rejected the article (422). ${'x'.repeat(265)}`],
+    ])('%s', async (_name, text, detail) => {
+      vi.mocked(outboundFetch).mockResolvedValueOnce(jsonResponse({ error: text }, 422));
+      await expect(createDevtoArticle({ apiKey: API_KEY, title: 'T', description: 'Body' })).rejects.toMatchObject({ detail });
+    });
+
     it('maps an article timeout or abort to publish_unknown instead of transient', async () => {
       vi.mocked(outboundFetch).mockRejectedValueOnce(new TimeoutError('timed out', 30_000));
       await expect(createDevtoArticle({ apiKey: API_KEY, title: 'T', description: 'Body' })).rejects.toMatchObject({

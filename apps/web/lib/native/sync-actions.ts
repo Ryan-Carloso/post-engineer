@@ -3,6 +3,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { logger } from '@/lib/logger';
 import { checkNativeRemoval } from '@/lib/native/removal-check';
@@ -190,18 +191,40 @@ export async function resyncNativeOnSlot(
   return null;
 }
 
+interface AccountDisconnectCancel {
+  refusal: NextResponse | null;
+  stillScheduled: string[];
+}
+
+function postsRemainResponse(route: string, provider: NativeNetwork, stillScheduled: readonly string[]): NextResponse {
+  const message = formatErrorMessage(ERROR_CODES.NATIVE_POSTS_REMAIN, {
+    network: PROVIDER_LABELS[provider],
+    count: stillScheduled.length,
+  });
+  return apiErrorResponse(409, message, {
+    route,
+    code: ERROR_CODES.NATIVE_POSTS_REMAIN,
+    field: 'providerAccountId',
+    extra: { stillScheduled },
+  });
+}
+
 export async function cancelNativeOnAccountDisconnect(
   route: string,
   userId: string,
   provider: NativeNetwork,
   accountId: string,
-): Promise<void> {
+): Promise<AccountDisconnectCancel> {
   const slots = await loadNativeSyncSlotsOfAccount(createSupabaseServiceClient(), userId, provider, accountId);
   const deps = nativeSyncDeps();
+  const stillScheduled: string[] = [];
+  let canRetry = false;
   for (const slot of slots) {
     const result = await cancelNativeAccount({ slot, provider, accountId }, deps);
     if (!result.ok) {
-      logger.warn('[native] a scheduled item stayed on the network after the account was disconnected', {
+      stillScheduled.push(slot.id);
+      canRetry ||= result.canRetry;
+      logger.warn('[native] a scheduled item stayed on the network when the account was to be disconnected', {
         route,
         slotId: slot.id,
         provider,
@@ -212,4 +235,5 @@ export async function cancelNativeOnAccountDisconnect(
     }
     await dispatchAfterSync(slot.id);
   }
+  return { refusal: canRetry ? postsRemainResponse(route, provider, stillScheduled) : null, stillScheduled };
 }

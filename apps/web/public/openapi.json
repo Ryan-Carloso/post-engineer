@@ -263,6 +263,14 @@
                       "enum": [
                         true
                       ]
+                    },
+                    "stillScheduled": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "description": "Posts that the network refused to cancel because the account access no longer works. They go public unless the owner deletes them there."
                     }
                   },
                   "required": [
@@ -294,6 +302,16 @@
           },
           "404": {
             "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The network did not cancel a scheduled post, so the account stays connected (NATIVE_POSTS_REMAIN). stillScheduled lists the posts.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11523,6 +11541,22 @@
                               "agent"
                             ]
                           },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "direct",
+                              "proposal_owner",
+                              "proposal_auto",
+                              "rollback"
+                            ],
+                            "description": "Where this version came from, set by the server: direct (written straight to the bible), proposal_owner (a proposal the owner approved), proposal_auto (a proposal applied automatically from a test) or rollback (a restored older version)."
+                          },
+                          "proposalId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true,
+                            "description": "The proposal this version came from; null unless origin is proposal_owner or proposal_auto."
+                          },
                           "reason": {
                             "type": "string",
                             "nullable": true
@@ -11638,6 +11672,8 @@
                         "required": [
                           "version",
                           "author",
+                          "origin",
+                          "proposalId",
                           "reason",
                           "evidencePostIds",
                           "restoredFrom",

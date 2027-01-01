@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
-import { decryptJson, encryptJson } from '@/lib/token-crypto';
+import { decryptJson, encryptJson, type TokenEncryptionContext } from '@/lib/token-crypto';
 import { hashOAuthState } from '@/lib/oauth-connect';
 import { clearOAuthFlowCookies } from '@/lib/oauth-utils';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
@@ -84,11 +84,12 @@ function parseAccount(value: unknown): PendingConfirmationAccount | null {
 function parsePendingBlob(
   ciphertext: unknown,
   rowProvider: string,
+  context: TokenEncryptionContext,
 ): { provider: string; accounts: PendingConfirmationAccount[] } | null {
   if (typeof ciphertext !== 'string' || ciphertext === '') return null;
   let blob: Record<string, unknown>;
   try {
-    blob = decryptJson(ciphertext);
+    blob = decryptJson(ciphertext, context);
   } catch {
     return null;
   }
@@ -124,11 +125,14 @@ export async function storePendingConfirmation(
     nonce: PENDING_CONFIRMATION_NONCE,
     redirect_uri: '',
     expires_at: expiresAt,
-    encrypted_context: encryptJson({
-      kind: PENDING_CONFIRMATION_KIND,
-      provider: input.provider,
-      accounts: input.accounts.map(serializeAccount),
-    }),
+    encrypted_context: encryptJson(
+      {
+        kind: PENDING_CONFIRMATION_KIND,
+        provider: input.provider,
+        accounts: input.accounts.map(serializeAccount),
+      },
+      { purpose: 'oauth-pending-confirmation', userId: input.userId, provider: input.provider },
+    ),
   });
   if (error) {
     throw new Error(
@@ -156,7 +160,11 @@ export async function readPendingConfirmation(
   }
   if (data === null || data === undefined) return null;
   const rowProvider = typeof data.provider === 'string' ? data.provider : '';
-  return parsePendingBlob(data.encrypted_context, rowProvider);
+  return parsePendingBlob(data.encrypted_context, rowProvider, {
+    purpose: 'oauth-pending-confirmation',
+    userId,
+    provider: rowProvider,
+  });
 }
 
 export async function claimPendingConfirmation(
@@ -178,7 +186,11 @@ export async function claimPendingConfirmation(
   }
   if (!Array.isArray(data) || data.length === 0) return null;
   const row = data[0] as PendingConfirmationStateRow;
-  const parsed = parsePendingBlob(row.encrypted_context, row.provider);
+  const parsed = parsePendingBlob(row.encrypted_context, row.provider, {
+    purpose: 'oauth-pending-confirmation',
+    userId: row.user_id,
+    provider: row.provider,
+  });
   if (parsed === null) return null;
   return { row, provider: parsed.provider, accounts: parsed.accounts };
 }

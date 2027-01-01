@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
-import { decryptTokens, encryptTokens } from '@/lib/token-crypto';
+import { decryptTokens, encryptTokens, type AccountTokenEncryptionContext } from '@/lib/token-crypto';
 import { logger } from '@/lib/logger';
 import { TOKEN_REFRESH_PROVIDERS } from '@/lib/contracts/providers';
 import {
@@ -32,6 +32,15 @@ type CandidateRow = {
   updated_at: string;
 };
 
+function accountTokenContext(row: CandidateRow): AccountTokenEncryptionContext {
+  return {
+    purpose: 'social-account-tokens',
+    userId: row.user_id,
+    provider: row.provider,
+    accountId: row.provider_account_id,
+  };
+}
+
 function toCandidate(row: CandidateRow): TokenRefreshCandidate | null {
   try {
     return {
@@ -39,7 +48,7 @@ function toCandidate(row: CandidateRow): TokenRefreshCandidate | null {
       userId: row.user_id,
       provider: row.provider as TokenRefreshProvider,
       providerAccountId: row.provider_account_id,
-      tokens: decryptTokens(row.encrypted_tokens),
+      tokens: decryptTokens(row.encrypted_tokens, accountTokenContext(row)),
       tokenExpiresAt: row.token_expires_at,
       updatedAt: row.updated_at,
     };
@@ -176,7 +185,12 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
       const { data, error } = await supabase
         .from('social_accounts')
         .update({
-          encrypted_tokens: encryptTokens(tokens),
+          encrypted_tokens: encryptTokens(tokens, {
+            purpose: 'social-account-tokens',
+            userId: candidate.userId,
+            provider: candidate.provider,
+            accountId: candidate.providerAccountId,
+          }),
           token_expires_at: expiresAt === null ? null : expiresAt.toISOString(),
           updated_at: new Date().toISOString(),
         })

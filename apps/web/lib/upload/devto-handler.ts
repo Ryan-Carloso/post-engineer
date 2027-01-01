@@ -9,7 +9,7 @@ import {
   uploadDevtoImage,
   validateDevtoImage,
 } from '@/lib/devto';
-import { accountFailure } from '@/lib/upload/account-error';
+import { accountFailure, providerAccountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { sniffPublishMedia } from '@/lib/upload/publish-media-file';
@@ -186,11 +186,7 @@ async function publishDevtoAccount(input: PublishDevtoAccountInput): Promise<Dev
     };
   } catch (error) {
     reportAccountUnauthorized('devto', accountId, ownerUserId, error);
-    const failure = accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error'));
-    if (error instanceof DevtoError && error.retryAfterSeconds !== undefined) {
-      return { ...failure, retryAfterSeconds: error.retryAfterSeconds };
-    }
-    return failure;
+    return providerAccountFailure(accountId, error instanceof Error ? error : new Error('Unknown error'), DevtoError);
   }
 }
 

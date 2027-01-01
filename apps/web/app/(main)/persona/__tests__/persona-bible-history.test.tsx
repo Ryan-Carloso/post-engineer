@@ -25,10 +25,19 @@ function bible(tone: string) {
   return { version: 1, tone };
 }
 
-function version(number: number, author: 'owner' | 'agent', reason: string | null, restoredFrom: number | null = null) {
+function version(
+  number: number,
+  author: 'owner' | 'agent',
+  reason: string | null,
+  restoredFrom: number | null = null,
+  origin: 'direct' | 'proposal_owner' | 'proposal_auto' | 'rollback' = 'direct',
+  proposalId: string | null = null,
+) {
   return {
     version: number,
     author,
+    origin,
+    proposalId,
     reason,
     evidencePostIds: null,
     restoredFrom,
@@ -126,7 +135,7 @@ describe('PersonaBibleHistory', () => {
       versions: () =>
         Response.json({
           success: true,
-          versions: [version(3, 'owner', null, 1), version(2, 'agent', 'rollback to v1'), version(1, 'owner', 'initial')],
+          versions: [version(3, 'owner', null, 1, 'rollback'), version(2, 'agent', 'rollback to v1'), version(1, 'owner', 'initial')],
           nextBefore: null,
         }),
     });
@@ -134,6 +143,30 @@ describe('PersonaBibleHistory', () => {
     expect(await screen.findByTestId('persona-bible-version-3')).toHaveTextContent('Restored v1');
     expect(screen.getByTestId('persona-bible-version-2')).toHaveTextContent('rollback to v1');
     expect(screen.getByTestId('persona-bible-version-2')).not.toHaveTextContent('Restored');
+  });
+
+  it('shows where a version came from from its origin, never from its reason text', async () => {
+    stubFetch({
+      versions: () =>
+        Response.json({
+          success: true,
+          versions: [
+            version(4, 'agent', 'shipped, approved by owner'),
+            version(3, 'agent', 'A/B test t3 won (clear)', null, 'proposal_auto', 'prop-3'),
+            version(2, 'agent', 'A/B test t2 won (clear)', null, 'proposal_owner', 'prop-2'),
+            version(1, 'owner', 'initial'),
+          ],
+          nextBefore: null,
+        }),
+    });
+    renderSection();
+    const direct = await screen.findByTestId('persona-bible-version-4');
+    expect(direct).toHaveTextContent(copy.historyOriginDirect);
+    expect(direct).not.toHaveTextContent(copy.historyOriginProposalOwner);
+    expect(direct).not.toHaveTextContent(copy.historyOriginProposalAuto);
+    expect(screen.getByTestId('persona-bible-version-3')).toHaveTextContent(copy.historyOriginProposalAuto);
+    expect(screen.getByTestId('persona-bible-version-2')).toHaveTextContent(copy.historyOriginProposalOwner);
+    expect(screen.getByTestId('persona-bible-version-2')).not.toHaveTextContent(copy.historyOriginDirect);
   });
 
   it('shows an empty history and offers every version once the bible was cleared', async () => {
@@ -196,7 +229,7 @@ describe('PersonaBibleHistory', () => {
       body: { personaId: PERSONA_ID, version: 2 },
     });
 
-    listed = [version(4, 'owner', null, 2), ...THREE];
+    listed = [version(4, 'owner', null, 2, 'rollback'), ...THREE];
     expect(resolvers).toHaveLength(1);
     resolvers[0](Response.json({ success: true, bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 4, restoredFrom: 2 }));
     expect(await screen.findByTestId('persona-bible-rollback-done')).toHaveTextContent('Done: v2 is back, saved as v4.');

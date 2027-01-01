@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { NextResponse } from 'next/server';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
-import { clientBucket } from '@/lib/contracts/rate-limit-ip';
+import { clientBucket, isIpAddress } from '@/lib/contracts/rate-limit-ip';
 import { rateLimitedResponse } from '@/lib/rate-limit-response';
 import { sharedRateLimitHit, type RateLimitDecision } from '@/lib/rate-limit-shared';
 
@@ -84,6 +84,7 @@ export const RATE_LIMITS = {
   bloggerBlogs: { name: 'blogger-blogs', limit: 60, windowMs: 60_000 },
   bloggerSelect: { name: 'blogger-select', limit: 10, windowMs: 60_000 },
   oauthPendingConfirm: { name: 'oauth-pending-confirm', limit: 30, windowMs: 60_000 },
+  socialCallback: { name: 'social-callback', limit: 30, windowMs: 60_000 },
   mastodonCallback: { name: 'mastodon-callback', limit: 30, windowMs: 60_000 },
   mastodonConnect: { name: 'mastodon-connect', limit: 10, windowMs: 60_000 },
   whopConnect: { name: 'whop-connect', limit: 10, windowMs: 60_000 },
@@ -187,6 +188,23 @@ function isRunningOnVercel(): boolean {
   return process.env.VERCEL === '1';
 }
 
+function trimmedEnv(env: NodeJS.ProcessEnv, name: string): string | null {
+  const value = env[name]?.trim();
+  return value === undefined || value === '' ? null : value;
+}
+
+export function trustedProxyHops(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = trimmedEnv(env, 'TRUSTED_PROXY_HOPS');
+  if (raw === null || !/^\d+$/.test(raw)) return 0;
+  return Number.parseInt(raw, 10);
+}
+
+export function trustedProxyHopsProblem(env: NodeJS.ProcessEnv = process.env): string | null {
+  const raw = trimmedEnv(env, 'TRUSTED_PROXY_HOPS');
+  if (raw === null || /^\d+$/.test(raw)) return null;
+  return `TRUSTED_PROXY_HOPS must be a non-negative integer, got "${raw}"`;
+}
+
 export function getClientIp(request: Request): string {
   if (isRunningOnVercel()) {
     const vercelForwarded = request.headers.get('x-vercel-forwarded-for');
@@ -195,16 +213,20 @@ export function getClientIp(request: Request): string {
       if (clientIp) return clientIp;
     }
   }
+  const hops = trustedProxyHops();
+  if (hops <= 0) return 'unknown';
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const entries = forwarded
       .split(',')
       .map((entry) => entry.trim())
       .filter((entry) => entry.length > 0);
-    const trusted = entries[entries.length - 1];
-    if (trusted) return trusted;
+    if (entries.length < hops) return 'unknown';
+    const candidate = entries[entries.length - hops];
+    return candidate !== undefined && isIpAddress(candidate) ? candidate : 'unknown';
   }
-  return request.headers.get('x-real-ip') ?? 'unknown';
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  return realIp !== undefined && realIp !== '' && isIpAddress(realIp) ? realIp : 'unknown';
 }
 
 export async function applyRateLimit(
