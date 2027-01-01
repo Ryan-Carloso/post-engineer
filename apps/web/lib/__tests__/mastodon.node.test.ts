@@ -30,6 +30,7 @@ import {
   mastodonMediaKind,
   mastodonMediaProblem,
   mastodonTextFits,
+  parseSupportedMimeTypes,
 } from '@/lib/mastodon-text';
 import { fetchMastodonStatus } from '@/lib/mastodon-media';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/videos';
@@ -573,6 +574,54 @@ describe('Mastodon dynamic app registration and OAuth', () => {
     const htmlAuth = harness(() => htmlResponse(200));
     await expectMastodonError(verifyMastodonCredentials('mastodon.example', 'tok', htmlAuth.deps), 'endpoint_unavailable');
   });
+
+  it('refuses a profile whose id, username or acct exceeds its maximum (#1419)', async () => {
+    const longId = harness(() =>
+      jsonResponse({ id: '1'.repeat(65), username: 'alice', acct: 'alice' }),
+    );
+    await expectMastodonError(verifyMastodonCredentials('mastodon.example', 'tok', longId.deps), 'invalid_response');
+
+    const longUsername = harness(() =>
+      jsonResponse({ id: '42', username: 'u'.repeat(101), acct: 'alice' }),
+    );
+    await expectMastodonError(verifyMastodonCredentials('mastodon.example', 'tok', longUsername.deps), 'invalid_response');
+
+    const longAcct = harness(() =>
+      jsonResponse({ id: '42', username: 'alice', acct: `${'a'.repeat(300)}@${'b'.repeat(300)}` }),
+    );
+    await expectMastodonError(verifyMastodonCredentials('mastodon.example', 'tok', longAcct.deps), 'invalid_response');
+  });
+
+  it('accepts profile identity fields exactly at their maximum (#1419)', async () => {
+    const { deps } = harness(() =>
+      jsonResponse({ id: '1'.repeat(64), username: 'u'.repeat(100), acct: 'alice', display_name: 'Alice' }),
+    );
+    const profile = await verifyMastodonCredentials('mastodon.example', 'tok', deps);
+    expect(profile.id).toBe('1'.repeat(64));
+    expect(profile.username).toBe('u'.repeat(100));
+  });
+
+  it('truncates an over-long display name instead of storing it whole (#1419)', async () => {
+    const { deps } = harness(() =>
+      jsonResponse({ id: '42', username: 'alice', acct: 'alice', display_name: 'd'.repeat(500) }),
+    );
+    const profile = await verifyMastodonCredentials('mastodon.example', 'tok', deps);
+    expect(profile.displayName).toBe('d'.repeat(200));
+  });
+
+  it('keeps only https avatars of at most 2048 characters (#1419)', async () => {
+    const base = { id: '42', username: 'alice', acct: 'alice' };
+    const httpAvatar = harness(() => jsonResponse({ ...base, avatar: 'http://files.example/alice.png' }));
+    expect((await verifyMastodonCredentials('mastodon.example', 'tok', httpAvatar.deps)).avatar).toBeNull();
+
+    const longAvatar = `https://files.example/${'a'.repeat(2100)}`;
+    const overLong = harness(() => jsonResponse({ ...base, avatar: longAvatar }));
+    expect((await verifyMastodonCredentials('mastodon.example', 'tok', overLong.deps)).avatar).toBeNull();
+
+    const atLimit = `https://files.example/${'a'.repeat(2048 - 'https://files.example/'.length)}`;
+    const kept = harness(() => jsonResponse({ ...base, avatar: atLimit }));
+    expect((await verifyMastodonCredentials('mastodon.example', 'tok', kept.deps)).avatar).toBe(atLimit);
+  });
 });
 
 describe('Mastodon account identity, metadata and media contract', () => {
@@ -653,6 +702,16 @@ describe('Mastodon account identity, metadata and media contract', () => {
     expect(zeroed.imageSizeLimit).toBe(0);
     expect(zeroed.videoSizeLimit).toBe(0);
     expect(zeroed.descriptionLimit).toBe(0);
+  });
+
+  it('caps the number and length of instance media types (#1419)', () => {
+    const many = Array.from({ length: 65 }, (_, index) => `image/type-${index}`);
+    expect(parseSupportedMimeTypes(many)).toHaveLength(64);
+    expect(parseSupportedMimeTypes(Array.from({ length: 64 }, (_, index) => `image/type-${index}`))).toHaveLength(64);
+
+    expect(parseSupportedMimeTypes(['image/png', 'x'.repeat(101)])).toEqual(['image/png']);
+    expect(parseSupportedMimeTypes(['x'.repeat(100)])).toEqual(['x'.repeat(100)]);
+    expect(parseSupportedMimeTypes(['x'.repeat(500)])).toEqual(defaultMastodonLimits().supportedMimeTypes);
   });
 
   it('counts URLs with the instance reserved length and unicode code points', () => {

@@ -186,6 +186,57 @@ select pg_temp.expect_state(
     (select id from public.persona_bible_proposals), 'owner', null, null, null, null)$$,
   'PT409', 'a decided proposal cannot be decided again');
 
+select pg_temp.expect_value(
+  $$select origin || ':' || (proposal_id = (select id from public.persona_bible_proposals))::text from public.persona_bible_versions
+    where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd61'$$,
+  'proposal_auto:true', 'an automatically applied proposal records its origin and proposal');
+
+select pg_temp.expect_value(
+  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd61', 'UC-ana', 'ana-three')$$,
+  'running', 'a third test starts');
+
+select pg_temp.finish('ana-three', 'clear');
+
+select pg_temp.expect_value(
+  $$select status from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
+    pg_temp.id_of('ana-three'), '{"tone": "calm"}', 'style', 'test ana-three')$$,
+  'pending', 'the third clear test backs a proposal');
+
+select pg_temp.expect_value(
+  $$select status || ':' || decided_by || ':' || applied_version from public.decide_persona_bible_proposal('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    (select id from public.persona_bible_proposals where experiment_id = pg_temp.id_of('ana-three')), 'owner',
+    '{"version": 1, "tone": "calm"}',
+    (select bible_updated_at from public.personas where id = 'dddddddd-dddd-dddd-dddd-dddddddddd61'), 'test ana-three', null)$$,
+  'applied:owner:2', 'the owner approval applies the proposal as version 2');
+
+select pg_temp.expect_value(
+  $$select origin || ':' || (proposal_id = (select id from public.persona_bible_proposals where experiment_id = pg_temp.id_of('ana-three')))::text from public.persona_bible_versions
+    where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd61' and version = 2$$,
+  'proposal_owner:true', 'an owner-approved proposal records its origin whatever the reason says');
+
+select pg_temp.expect_value(
+  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd61', 'UC-ana', 'ana-four')$$,
+  'running', 'a fourth test starts');
+
+select pg_temp.finish('ana-four', 'clear');
+
+select pg_temp.expect_value(
+  $$select status from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
+    pg_temp.id_of('ana-four'), '{"tone": "calm"}', 'style', 'test ana-four')$$,
+  'pending', 'the fourth clear test backs a proposal');
+
+select pg_temp.expect_value(
+  $$select status || ':' || decided_by || ':' || applied_version from public.decide_persona_bible_proposal('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    (select id from public.persona_bible_proposals where experiment_id = pg_temp.id_of('ana-four')), 'owner',
+    '{"version": 1, "tone": "calm"}',
+    (select bible_updated_at from public.personas where id = 'dddddddd-dddd-dddd-dddd-dddddddddd61'), null, null)$$,
+  'applied:owner:3', 'applying a proposal whose bible matches the newest version still saves its own version');
+
+select pg_temp.expect_value(
+  $$select origin || ':' || (proposal_id = (select id from public.persona_bible_proposals where experiment_id = pg_temp.id_of('ana-four')))::text from public.persona_bible_versions
+    where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd61' and version = 3$$,
+  'proposal_owner:true', 'the unchanged-bible proposal version records its origin and proposal');
+
 select pg_temp.expect_state(
   $$update public.persona_bible_proposals set decided_by = 'auto', layer = 'core'$$,
   '23514', 'a core change is never applied automatically');
@@ -211,7 +262,7 @@ select set_config('request.jwt.claim.session_id', 'bbbbbbbb-0000-0000-0000-00000
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_proposals$$,
-  '1', 'the owner sees the proposal');
+  '3', 'the owner sees the proposals');
 
 select pg_temp.expect_state(
   $$update public.persona_bible_proposals set reason = 'x'$$,

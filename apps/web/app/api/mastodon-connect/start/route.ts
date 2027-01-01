@@ -13,6 +13,7 @@ import {
   normalizeMastodonHost,
   registerMastodonApp,
 } from '@/lib/mastodon';
+import { mastodonRedirectUri } from '@/lib/oauth/mastodon-callback-server';
 import { storeOAuthState } from '@/lib/oauth-connect';
 import { oauthRedirectEnvName, resolveOAuthRedirectUri } from '@/lib/oauth-utils';
 import { requireSupabaseSession } from '@/lib/request-auth';
@@ -132,7 +133,10 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
 
   let redirectUri: string;
   try {
-    redirectUri = resolveOAuthRedirectUri(request, 'MASTODON_REDIRECT_URI_LOCAL', 'MASTODON_REDIRECT_URI');
+    redirectUri = mastodonRedirectUri(
+      resolveOAuthRedirectUri(request, 'MASTODON_REDIRECT_URI_LOCAL', 'MASTODON_REDIRECT_URI'),
+      host,
+    );
   } catch {
     const missingEnvVars = [oauthRedirectEnvName(request, 'MASTODON_REDIRECT_URI_LOCAL', 'MASTODON_REDIRECT_URI')];
     return routeErrorResponse(409, formatErrorMessage(ERROR_CODES.PROVIDER_NOT_CONFIGURED, { provider: 'Mastodon' }), ROUTE, {

@@ -63,12 +63,15 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const { did, handle: resolvedHandle } = await loginToBluesky(handle, appPassword);
     const accountMetadata = await readBlueskyProfileMetadata(did);
 
-    const encrypted = encryptTokens({
-      access_token: appPassword,
-      token_type: 'bluesky_app_password',
-      handle: resolvedHandle,
-      did,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: appPassword,
+        token_type: 'bluesky_app_password',
+        handle: resolvedHandle,
+        did,
+      },
+      { purpose: 'social-account-tokens', userId: auth.userId, provider: 'bluesky', accountId: did },
+    );
 
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')

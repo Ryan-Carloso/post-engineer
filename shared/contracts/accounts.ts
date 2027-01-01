@@ -146,10 +146,11 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
-function nonBlank(message: string) {
+function nonBlank(message: string, max: number, maxMessage: string) {
   return z
     .string()
     .min(1, message)
+    .max(max, maxMessage)
     .refine((value) => value.trim().length > 0, { message });
 }
 
@@ -158,33 +159,37 @@ const ConnectUrlBodySchema = z.object({
 });
 
 export const GhostConnectBodySchema = z.object({
-  adminApiUrl: nonBlank('Ghost Admin API URL is required.'),
-  adminApiKey: nonBlank('Ghost Admin API key is required.'),
+  adminApiUrl: nonBlank('Ghost Admin API URL is required.', 2048, 'Ghost Admin API URL must be at most 2048 characters.'),
+  adminApiKey: nonBlank('Ghost Admin API key is required.', 512, 'Ghost Admin API key must be at most 512 characters.'),
 });
 
 export const WordpressConnectBodySchema = z.object({
-  siteUrl: nonBlank('WordPress site URL is required.'),
-  username: nonBlank('WordPress username is required.'),
-  applicationPassword: nonBlank('WordPress application password is required.'),
+  siteUrl: nonBlank('WordPress site URL is required.', 2048, 'WordPress site URL must be at most 2048 characters.'),
+  username: nonBlank('WordPress username is required.', 200, 'WordPress username must be at most 200 characters.'),
+  applicationPassword: nonBlank(
+    'WordPress application password is required.',
+    512,
+    'WordPress application password must be at most 512 characters.',
+  ),
 });
 
 export const HashnodePublicationsBodySchema = z.strictObject({
-  pat: nonBlank('Hashnode Personal Access Token is required.'),
+  pat: nonBlank('Hashnode Personal Access Token is required.', 512, 'Hashnode Personal Access Token must be at most 512 characters.'),
 });
 
 export const HashnodeConnectBodySchema = z.strictObject({
-  pat: nonBlank('Hashnode Personal Access Token is required.'),
-  publication: nonBlank('Hashnode publication ID or host is required.').optional(),
-  publicationId: nonBlank('Hashnode publication ID is required.').optional(),
-  publicationHost: nonBlank('Hashnode publication host is required.').optional(),
+  pat: nonBlank('Hashnode Personal Access Token is required.', 512, 'Hashnode Personal Access Token must be at most 512 characters.'),
+  publication: nonBlank('Hashnode publication ID or host is required.', 512, 'Hashnode publication must be at most 512 characters.').optional(),
+  publicationId: nonBlank('Hashnode publication ID is required.', 200, 'Hashnode publication ID must be at most 200 characters.').optional(),
+  publicationHost: nonBlank('Hashnode publication host is required.', 253, 'Hashnode publication host must be at most 253 characters.').optional(),
 });
 
 export const DevtoConnectBodySchema = z.object({
-  apiKey: nonBlank('Dev.to API key is required.'),
+  apiKey: nonBlank('Dev.to API key is required.', 512, 'Dev.to API key must be at most 512 characters.'),
 });
 
 export const MastodonStartConnectBodySchema = z.strictObject({
-  instance: nonBlank('Mastodon instance is required.'),
+  instance: nonBlank('Mastodon instance is required.', 253, 'Mastodon instance must be at most 253 characters.'),
 });
 
 export const MastodonConnectResponseSchema = z.object({
@@ -262,6 +267,7 @@ export const ListSocialAccountsResponseSchema = z.object({
 
 export const DisconnectAccountResponseSchema = z.object({
   success: z.literal(true),
+  stillScheduled: z.array(z.string()).optional(),
 });
 
 export const ConnectUrlResponseSchema = z.object({
@@ -350,8 +356,8 @@ export const ListPinterestBoardsResponseSchema = z.object({
 });
 
 export const SetPinterestDefaultBoardBodySchema = z.strictObject({
-  accountId: nonBlank('accountId is required.'),
-  boardId: nonBlank('boardId is required.'),
+  accountId: nonBlank('accountId is required.', 200, 'accountId must be at most 200 characters.'),
+  boardId: nonBlank('boardId is required.', 200, 'boardId must be at most 200 characters.'),
 });
 
 export const SetPinterestDefaultBoardResponseSchema = z.object({
@@ -360,8 +366,8 @@ export const SetPinterestDefaultBoardResponseSchema = z.object({
 });
 
 export const CreatePinterestBoardBodySchema = z.strictObject({
-  accountId: nonBlank('accountId is required.'),
-  name: nonBlank('name is required.').refine((value) => value.trim().length <= 100, {
+  accountId: nonBlank('accountId is required.', 200, 'accountId must be at most 200 characters.'),
+  name: nonBlank('name is required.', 512, 'name must be at most 512 characters.').refine((value) => value.trim().length <= 100, {
     message: 'name must be at most 100 characters.',
   }),
 });

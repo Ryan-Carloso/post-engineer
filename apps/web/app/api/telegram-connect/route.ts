@@ -77,12 +77,15 @@ async function postHandler(request: Request): Promise<NextResponse> {
     }
     await assertBotCanPost(botToken, chat, bot.botId);
 
-    const encrypted = encryptTokens({
-      access_token: botToken,
-      token_type: 'telegram_bot_token',
-      bot_id: String(bot.botId),
-      bot_username: bot.botUsername,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: botToken,
+        token_type: 'telegram_bot_token',
+        bot_id: String(bot.botId),
+        bot_username: bot.botUsername,
+      },
+      { purpose: 'social-account-tokens', userId: auth.userId, provider: 'telegram', accountId: chat.chatId },
+    );
 
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')

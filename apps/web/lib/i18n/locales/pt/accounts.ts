@@ -148,6 +148,8 @@ export const accountsI18nPt = {
   disconnectCancel: 'Cancelar',
   disconnectConfirm: 'Desconectar',
   disconnectError: 'Não foi possível desconectar a conta. Tenta de novo.',
+  disconnectPostsRemain: 'A conta continua conectada. Posts agendados que o {network} não cancelou: {count}. Tente de novo ou apague os posts no {network} antes.',
+  disconnectedPostsRemain: 'Conta desconectada. Posts ainda agendados no {network}: {count}. Eles vão ao ar se você não apagar lá.',
   instagram: 'Instagram:',
   subscribers: '{count} inscritos',
   views: '{count} visualizações',

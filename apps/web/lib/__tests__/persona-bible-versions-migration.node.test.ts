@@ -92,6 +92,8 @@ describe('supabase/migrations/147_persona-bible-versions.sql', () => {
       'evidence_post_ids',
       'restored_from',
       'created_at',
+      'origin',
+      'proposal_id',
     ]);
     expect(table?.columns.find((column) => column.name === 'evidence_post_ids')).toMatchObject({ type: 'uuid[]', notNull: false });
     expect(table?.policies.persona_bible_versions_select_own).toMatchObject({ cmd: 'r', qual: '(auth.uid() = user_id)' });
