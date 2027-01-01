@@ -30,7 +30,7 @@ describe('token-crypto', () => {
     it('returns string with v2 prefix and 4 dot-separated parts', () => {
       const result = encryptTokens({ access_token: 'tok' }, ACCOUNT_CTX);
       const parts = result.split('.');
-      expect(parts.length).toBe(4);
+      expect(parts).toHaveLength(4);
       expect(parts[0]).toBe('v2');
     });
 
@@ -177,9 +177,9 @@ describe('token-crypto', () => {
     it('roundtrips under its context with the v2 prefix and a 16-byte tag', () => {
       const encrypted = encryptTokens({ access_token: 'tok' }, ACCOUNT_CTX);
       const parts = encrypted.split('.');
-      expect(parts.length).toBe(4);
+      expect(parts).toHaveLength(4);
       expect(parts[0]).toBe('v2');
-      expect(Buffer.from(parts[2], 'base64url').length).toBe(16);
+      expect(Buffer.from(parts[2], 'base64url')).toHaveLength(16);
       expect(decryptTokens(encrypted, ACCOUNT_CTX)).toEqual({ access_token: 'tok' });
     });
 
