@@ -1,4 +1,4 @@
-import { withApiErrorReporting } from '@/lib/api-error-reporting';
+import { attachApiErrorProperties, withApiErrorReporting } from '@/lib/api-error-reporting';
 import { after, NextResponse } from 'next/server';
 import { readWakeupFire } from '@/lib/dispatch/fire-request';
 import { apiErrorResponse } from '@/lib/api-error';
@@ -18,7 +18,9 @@ export const POST = withApiErrorReporting(
     try {
       const answer = await answerMetricsFire(createMetricsFireDeps(), fire.target.id, fire.version);
       if (answer.status === 202) after(answer.work);
-      return NextResponse.json({ outcome: answer.outcome }, { status: answer.status });
+      const response = NextResponse.json({ outcome: answer.outcome }, { status: answer.status });
+      attachApiErrorProperties(response, { outcome: answer.outcome });
+      return response;
     } catch (error) {
       return apiErrorResponse(500, 'metrics wake-up failed', {
         route: 'POST /api/internal/collect-metrics',
