@@ -168,6 +168,15 @@ describe('mergeProfileMetadata', () => {
     );
     expect(merged).toEqual({ profilePictureUrl: 'old', profileSyncedAt: NOW.toISOString() });
   });
+
+  it('keeps the unverified email notice, which a profile read cannot disprove', () => {
+    const merged = mergeProfileMetadata(
+      { avatar: 'old', profileSyncFailedAt: TEN_MINUTES_AGO, profileSyncFailedReason: 'email_not_verified' },
+      { accountName: null, pictureUrl: null, metadata: {} },
+      NOW,
+    );
+    expect(merged).toEqual({ avatar: 'old', profileSyncedAt: NOW.toISOString(), profileSyncFailedReason: 'email_not_verified' });
+  });
 });
 
 describe('syncAccountProfile', () => {
@@ -785,6 +794,20 @@ describe('profileSyncPending', () => {
     const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
     expect(metadata.profileSyncFailedReason).toBe('Error');
     expect(profileSyncPending({ ...rec, accountMetadata: metadata }, NOW)).toBe(false);
+  });
+
+  it.each([
+    ['a passing failure keeps the unverified email notice', new Error('provider 500'), 'email_not_verified'],
+    ['a dead credential replaces it', new Error('Unauthorized'), 'unauthorized'],
+  ])('%s', async (_label, failure, reason) => {
+    vi.mocked(updateSocialAccountMetadata).mockReset();
+    sources.instagram.fetch.mockRejectedValue(failure);
+    const rec = record({}, { profileSyncedAt: STALE, profileSyncFailedReason: 'email_not_verified' });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(metadata.profileSyncFailedReason).toBe(reason);
   });
 });
 

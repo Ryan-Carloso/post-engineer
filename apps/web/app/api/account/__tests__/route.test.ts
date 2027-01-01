@@ -385,16 +385,19 @@ describe('GET /api/account', () => {
       row('unclassified', true, 'TimeoutError'),
       row('no-reason', true),
       row('healthy', false, 'unauthorized'),
+      row('email', false, 'email_not_verified'),
     ] as never);
 
     const res = await GET(new Request('http://localhost/api/account'));
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; statusReason?: string }> };
+    const body = (await res.json()) as { accounts: Array<{ recordId: string; status: string; statusReason?: string }> };
+    expect(body.accounts.find((account) => account.recordId === 'email')?.status).toBe('error');
     expect(Object.fromEntries(body.accounts.map((account) => [account.recordId, account.statusReason]))).toEqual({
       revoked: 'unauthorized',
       unreadable: 'token_undecryptable',
       unclassified: undefined,
       'no-reason': undefined,
       healthy: undefined,
+      email: 'email_not_verified',
     });
   });
 
