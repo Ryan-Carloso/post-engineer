@@ -28,6 +28,7 @@ export const ERROR_CODES = {
   MEDIA_EXPIRED: 'MEDIA_EXPIRED',
   BLUESKY_CREDENTIAL_REJECTED: 'BLUESKY_CREDENTIAL_REJECTED',
   THREESPEAK_CREDENTIAL_REJECTED: 'THREESPEAK_CREDENTIAL_REJECTED',
+  THREESPEAK_UNAVAILABLE: 'THREESPEAK_UNAVAILABLE',
   TELEGRAM_TOKEN_REJECTED: 'TELEGRAM_TOKEN_REJECTED',
   TELEGRAM_CHAT_NOT_FOUND: 'TELEGRAM_CHAT_NOT_FOUND',
   TELEGRAM_CHAT_KIND_MISMATCH: 'TELEGRAM_CHAT_KIND_MISMATCH',
@@ -160,6 +161,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   MEDIA_EXPIRED: 'The media of this post expired. Schedule the post again.',
   BLUESKY_CREDENTIAL_REJECTED: 'Invalid Bluesky handle or app password.',
   THREESPEAK_CREDENTIAL_REJECTED: 'Invalid Hive username or posting key.',
+  THREESPEAK_UNAVAILABLE:
+    'Could not reach Hive right now. Your username and posting key were not checked. Try again in a few minutes.',
   TELEGRAM_TOKEN_REJECTED: 'Telegram rejected the bot token. Copy a fresh token from @BotFather and try again.',
   TELEGRAM_CHAT_NOT_FOUND: 'Telegram could not find that chat. Check the chat ID or @username and that the bot was added to it.',
   TELEGRAM_CHAT_KIND_MISMATCH: 'That chat is a {actual}, not a {expected}. Pick {actual} in the setup and try again.',

@@ -101,6 +101,7 @@ export const accountsI18nEn = {
   threespeakConnect: 'Connect with 3Speak',
   threespeakConnectError: 'Could not connect: check the username and the posting key.',
   threespeakCredentialRejected: '3Speak rejected this username or posting key — check both and try again.',
+  threespeakUnavailable: 'Could not reach Hive right now. Your username and posting key were not checked. Try again in a few minutes.',
   threespeakSecurityHint:
       'Your posting key is stored encrypted. Never paste your owner, active, or master password — only the posting key.',
   threespeakDisconnect: 'Disconnect',

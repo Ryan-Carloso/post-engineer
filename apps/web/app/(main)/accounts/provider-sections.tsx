@@ -240,6 +240,12 @@ export function BlueskyAccountsSection(): ReactNode {
   );
 }
 
+function threespeakConnectErrorKey(code: unknown): TranslationKey {
+  if (code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED) return 'accounts.threespeakCredentialRejected';
+  if (code === ERROR_CODES.THREESPEAK_UNAVAILABLE) return 'accounts.threespeakUnavailable';
+  return 'accounts.threespeakConnectError';
+}
+
 export function ThreespeakAccountsSection(): ReactNode {
   const { t } = useI18n();
   return (
@@ -251,9 +257,7 @@ export function ThreespeakAccountsSection(): ReactNode {
       fields={(username, postingKey) => ({ username, postingKey })}
       handleLabelKey="accounts.threespeakHandleLabel"
       passwordLabelKey="accounts.threespeakPasswordLabel"
-      rejectedMessage={(code) => code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED
-        ? t('accounts.threespeakCredentialRejected')
-        : t('accounts.threespeakConnectError')}
+      rejectedMessage={(code) => t(threespeakConnectErrorKey(code))}
       renderAccount={(account, onDisconnect, show) => (
         <AccountCard key={account.recordId} type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} notice={account.pausedReason === 'rc_quota' ? t('accounts.threespeakRcQuotaPaused') : undefined} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />
       )}

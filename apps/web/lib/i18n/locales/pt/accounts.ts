@@ -100,6 +100,7 @@ export const accountsI18nPt = {
   threespeakConnect: 'Conectar com o 3Speak',
   threespeakConnectError: 'Não foi possível conectar: verifique o usuário e a posting key.',
   threespeakCredentialRejected: 'O 3Speak rejeitou este usuário ou posting key — confira os dois e tente novamente.',
+  threespeakUnavailable: 'Não foi possível falar com a Hive agora. Seu usuário e sua posting key não foram conferidos. Tente novamente em alguns minutos.',
   threespeakSecurityHint:
       'Sua posting key é armazenada criptografada. Nunca cole sua senha owner, active ou master — só a posting key.',
   threespeakDisconnect: 'Desconectar',
