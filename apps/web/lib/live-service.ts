@@ -370,7 +370,7 @@ export class LiveService {
     if (!streamable.ok) return streamable;
     const connections: ExchangePairingResponse['connections'] = [];
     for (const destination of streamable.value) {
-      if (destination.encrypted_connection === null) continue;
+      if (destination.status !== 'ready' || destination.encrypted_connection === null) continue;
       try {
         const connection = this.decrypt(destination.encrypted_connection);
         const provider = destination.provider;

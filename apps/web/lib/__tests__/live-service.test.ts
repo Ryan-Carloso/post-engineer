@@ -1227,6 +1227,14 @@ describe('LiveService after an account is disconnected or the access ends', () =
     expect(await service.exchange(pairingCode)).toMatchObject({ ok: false, status: 401 });
   });
 
+  it('hands out only the connections of ready destinations', async () => {
+    const { store, service, pairingCode } = await createdLive();
+    Object.assign(store.destinations[0] ?? {}, { status: 'failed' });
+    const exchanged = await service.exchange(pairingCode);
+    if (!exchanged.ok) throw new Error('exchange failed');
+    expect(exchanged.value.connections.map((connection) => connection.provider)).toEqual(['facebook']);
+  });
+
   it('touches nothing for an account that has no live', async () => {
     const { store, service } = await createdLive();
     await service.endForAccount(caller, 'youtube', 'channel-2');
