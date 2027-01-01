@@ -8,7 +8,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 
-import { accountExists, assertAccessActive, assertMonthlyPostLimit } from '../access';
+import { accessWindowActive, accountExists, assertAccessActive, assertMonthlyPostLimit } from '../access';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
@@ -74,6 +74,30 @@ describe('accountExists', () => {
 
   it('does not take a failed lookup for a deleted account', async () => {
     await expect(check({ selectError: { message: 'down' } })).rejects.toThrow('access lookup failed: down');
+  });
+});
+
+describe('accessWindowActive', () => {
+  const check = (options: FakeOptions, now: string) => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeClient(options).client);
+    return accessWindowActive('user-1', new Date(now));
+  };
+  const accessUntil = '2026-11-25T12:00:00.000Z';
+
+  it('answers from the access window of the user', async () => {
+    await expect(check({ accessUntil }, '2026-11-25T11:59:00.000Z')).resolves.toBe(true);
+    await expect(check({ accessUntil }, '2026-11-25T12:01:00.000Z')).resolves.toBe(false);
+  });
+
+  it('is always active on a self-hosted install, and never for a deleted account', async () => {
+    const authUser = { data: { user: null }, error: { message: 'User not found', status: 404 } };
+    await expect(check({ profileMissing: true, authUser }, '2026-11-25T11:59:00.000Z')).resolves.toBe(false);
+    vi.stubEnv('SELF_HOSTED', 'true');
+    await expect(check({ accessUntil }, '2026-11-25T12:01:00.000Z')).resolves.toBe(true);
+  });
+
+  it('does not take a failed lookup for an ended access', async () => {
+    await expect(check({ selectError: { message: 'down' } }, '2026-11-25T11:59:00.000Z')).rejects.toThrow('down');
   });
 });
 
