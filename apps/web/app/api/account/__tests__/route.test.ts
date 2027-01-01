@@ -826,7 +826,7 @@ describe('DELETE /api/account', () => {
   }
 
   it('keeps the account and its token when the network does not cancel a scheduled post', async () => {
-    mockSession('u1');
+    mockSession('u-native-posts');
     const refusal = NextResponse.json({ success: false, code: 'NATIVE_POSTS_REMAIN', stillScheduled: ['slot-1'] }, { status: 409 });
     vi.mocked(cancelNativeOnAccountDisconnect).mockResolvedValueOnce({ refusal, stillScheduled: ['slot-1'] });
 
@@ -838,7 +838,7 @@ describe('DELETE /api/account', () => {
   });
 
   it('names the posts that stay on the network when the account is disconnected without them', async () => {
-    mockSession('u1');
+    mockSession('u-native-posts');
     vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
     vi.mocked(cancelNativeOnAccountDisconnect).mockResolvedValueOnce({ refusal: null, stillScheduled: ['slot-1'] });
 
