@@ -20,6 +20,7 @@ import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { cancelNativeOnSlot, syncNativeOnEdit, type NativeEditRequest } from '@/lib/native/sync-actions';
 import { loadOwnedSlot, validateOwnedSlotPlan, type OwnedSlot, type SlotRouteContext } from './owned-slot';
 import { openSlotRequest } from './slot-session';
+import { POST_BODY_MAX_BYTES, readRequestJson } from '@/lib/request-body';
 
 function notDeletable(status: string): NextResponse {
   return apiErrorResponse(
@@ -375,15 +376,15 @@ async function patchHandler(
   if ('error' in opened) return opened.error;
   const { auth, supabase, slotId: resolvedSlotId } = opened;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', {
+  const read = await readRequestJson(request, 'PATCH /api/schedule/slots', {
+    maxBytes: POST_BODY_MAX_BYTES,
+    malformed: () => apiErrorResponse(400, 'Request body must be valid JSON.', {
       route: 'PATCH /api/schedule/slots',
       field: 'body',
-    });
-  }
+    }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
 
   const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId);
   if ('error' in owned) return owned.error;

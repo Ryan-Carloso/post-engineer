@@ -15,6 +15,19 @@ function sameHex(expected: string, received: string): boolean {
   return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(received.toLowerCase(), 'hex'));
 }
 
+export function checkWakeupHeaders(input: {
+  timestamp: string | null;
+  signature: string | null;
+  now: Date;
+}): { ok: true; timestamp: string; signature: string } | { ok: false; reason: 'missing' | 'stale' } {
+  const { timestamp, signature } = input;
+  if (timestamp === null || signature === null) return { ok: false, reason: 'missing' };
+  if (!/^\d{1,12}$/.test(timestamp)) return { ok: false, reason: 'missing' };
+  const ageSeconds = Math.abs(input.now.getTime() / 1000 - Number(timestamp));
+  if (ageSeconds > WAKEUP_MAX_AGE_SECONDS) return { ok: false, reason: 'stale' };
+  return { ok: true, timestamp, signature };
+}
+
 export function verifyWakeupSignature(input: {
   secret: string;
   timestamp: string | null;
@@ -22,10 +35,8 @@ export function verifyWakeupSignature(input: {
   rawBody: string;
   now: Date;
 }): WakeupSignatureCheck {
-  if (input.timestamp === null || input.signature === null) return { ok: false, reason: 'missing' };
-  if (!/^\d{1,12}$/.test(input.timestamp)) return { ok: false, reason: 'missing' };
-  const ageSeconds = Math.abs(input.now.getTime() / 1000 - Number(input.timestamp));
-  if (ageSeconds > WAKEUP_MAX_AGE_SECONDS) return { ok: false, reason: 'stale' };
-  const expected = signWakeupBody(input.secret, input.timestamp, input.rawBody);
-  return sameHex(expected, input.signature) ? { ok: true } : { ok: false, reason: 'mismatch' };
+  const headers = checkWakeupHeaders(input);
+  if (!headers.ok) return headers;
+  const expected = signWakeupBody(input.secret, headers.timestamp, input.rawBody);
+  return sameHex(expected, headers.signature) ? { ok: true } : { ok: false, reason: 'mismatch' };
 }

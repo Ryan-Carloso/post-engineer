@@ -14,14 +14,7 @@ type ParsePatchResult =
   | { ok: true; value: PersonaPatchBody }
   | { ok: false; error: string; field?: string; logMessage?: string };
 
-export async function parsePatchBody(request: Request): Promise<ParsePatchResult> {
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return { ok: false, error: 'Invalid multipart payload.' };
-  }
-
+export function parsePatchBody(formData: FormData): ParsePatchResult {
   const rawName = formData.get('name');
   if (typeof rawName === 'string' && rawName.trim().length > PERSONA_NAME_MAX_LENGTH) {
     return { ok: false, error: PERSONA_NAME_MAX_LENGTH_MESSAGE, field: 'name' };

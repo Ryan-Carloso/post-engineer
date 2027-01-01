@@ -170,6 +170,7 @@ describe('definer-function-grants', () => {
         'record_owner_alert_suppressed',
         'record_publish_ledger',
         'redeem_mcp_authorization_code',
+        'register_mcp_client',
         'register_mcp_refresh_token',
         'release_owner_alert',
         'release_social_token_refresh_lease',

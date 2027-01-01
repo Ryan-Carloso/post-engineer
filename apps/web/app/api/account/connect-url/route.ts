@@ -22,6 +22,7 @@ import {
   type DirectConnectProvider,
 } from '@/lib/contracts/providers';
 import { z } from 'zod';
+import { readRequestJson } from '@/lib/request-body';
 
 const connectUrlBodySchema = z.object({ provider: z.string() });
 
@@ -160,13 +161,12 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       return errorResponse(401, CONNECT_URL_ERRORS.AUTHENTICATION_REQUIRED, 'POST /api/account/connect-url');
     }
 
-    let provider: unknown;
-    try {
-      const parsedBody = connectUrlBodySchema.safeParse(await request.json());
-      provider = parsedBody.success ? parsedBody.data.provider : undefined;
-    } catch {
-      return errorResponse(400, CONNECT_URL_ERRORS.INVALID_JSON_BODY, 'POST /api/account/connect-url');
-    }
+    const read = await readRequestJson(request, 'POST /api/account/connect-url', {
+      malformed: () => errorResponse(400, CONNECT_URL_ERRORS.INVALID_JSON_BODY, 'POST /api/account/connect-url'),
+    });
+    if (!read.ok) return read.response;
+    const parsedBody = connectUrlBodySchema.safeParse(read.value);
+    const provider: unknown = parsedBody.success ? parsedBody.data.provider : undefined;
 
     if (isDirectConnectProvider(provider)) {
       return errorResponse(400, DIRECT_CONNECT_ERRORS[provider], 'POST /api/account/connect-url');
