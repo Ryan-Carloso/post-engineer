@@ -2,6 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { accessWindowActive } from '@/lib/access';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { LiveService, type LiveCaller, type LiveOutcome } from '@/lib/live-service';
@@ -18,6 +19,7 @@ export function liveService(): LiveService {
   return new LiveService({
     store: createLiveStore(createSupabaseServiceClient()),
     accessToken: liveAccessToken,
+    accessActive: accessWindowActive,
     callYouTube: callYouTubeForUser,
   });
 }
@@ -32,6 +34,8 @@ export function liveOutcomeResponse<T>(route: string, outcome: LiveOutcome<T>, s
   switch (outcome.status) {
     case 401:
       return apiErrorResponse(401, outcome.message, { route, code });
+    case 402:
+      return apiErrorResponse(402, outcome.message, { route, code });
     case 403:
       return apiErrorResponse(403, outcome.message, { route, code });
     case 404:

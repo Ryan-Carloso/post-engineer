@@ -60,6 +60,16 @@ export async function accountExists(userId: string): Promise<boolean> {
   }
 }
 
+export async function accessWindowActive(userId: string, now: Date): Promise<boolean> {
+  try {
+    const window = await readAccessWindow(createSupabaseServiceClient(), userId);
+    return isSelfHosted() || computeAccessStatus(window, now).active;
+  } catch (error) {
+    if (error instanceof AccountGoneError) return false;
+    throw error;
+  }
+}
+
 export async function readMonthlyPublishedPosts(supabase: SupabaseClient<Database>, userId: string): Promise<number> {
   const { data, error } = await supabase.rpc('monthly_published_posts', { p_user_id: userId });
   if (error) throw new Error(`monthly post count failed: ${error.message}`);

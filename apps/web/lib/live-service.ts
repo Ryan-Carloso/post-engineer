@@ -6,7 +6,6 @@ import type {
   ExchangePairingResponse,
   LiveProvider,
   LiveSessionResponse,
-  LiveSessionView,
   PairingCodeResponse,
 } from '@/lib/contracts/live';
 import {
@@ -19,7 +18,9 @@ import {
   type LiveFetch,
 } from '@/lib/live-providers';
 import { liveErrorMessage } from '@/lib/live-scrub';
+import { sessionView } from '@/lib/live-session-view';
 import type { LiveDestinationRow, LiveSessionRow, LiveSessionWithDestinations, LiveStore } from '@/lib/live-store';
+import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { decryptJson, encryptJson } from '@/lib/token-crypto';
 import type { YouTubeLiveCall } from '@/lib/youtube-user-limits';
 
@@ -41,6 +42,7 @@ type LiveFailureCode =
   | 'LIVE_DESTINATION_NOT_READY'
   | 'LIVE_ACCOUNT_NOT_FOUND'
   | 'PERSONA_NOT_FOUND'
+  | 'BETA_ACCESS_REQUIRED'
   | 'INTERNAL_ERROR';
 
 export type LiveOutcome<T> =
@@ -50,6 +52,7 @@ export type LiveOutcome<T> =
 export interface LiveServiceDeps {
   store: LiveStore;
   accessToken: (userId: string, provider: LiveProvider, accountId: string) => Promise<string>;
+  accessActive: (userId: string, now: Date) => Promise<boolean>;
   callYouTube: <T>(request: YouTubeLiveCall, run: () => Promise<T>, now: Date) => Promise<T>;
   fetchFn?: LiveFetch;
   now?: () => Date;
@@ -59,27 +62,6 @@ export interface LiveServiceDeps {
 
 function failure<T>(status: number, message: string, code: LiveFailureCode): LiveOutcome<T> {
   return { ok: false, status, message, code };
-}
-
-function sessionView(found: LiveSessionWithDestinations): LiveSessionView {
-  const session = found.session;
-  const destinations = found.destinations.map((destination) => {
-    const provider = destination.provider;
-    const accountId = destination.provider_account_id;
-    const status = destination.status;
-    const permalink = destination.permalink;
-    const error = destination.error;
-    return { provider, accountId, status, permalink, error };
-  });
-  const id = session.id;
-  const title = session.title;
-  const description = session.description;
-  const personaId = session.persona_id;
-  const status = session.status;
-  const createdAt = session.created_at;
-  const startedAt = session.started_at;
-  const endedAt = session.ended_at;
-  return { id, title, description, personaId, status, createdAt, startedAt, endedAt, destinations };
 }
 
 function hashPairingCode(code: string): string {
@@ -336,6 +318,24 @@ export class LiveService {
     return { ok: true, value: { success: true, session: sessionView(found) } };
   }
 
+  private async streamableDestinations(
+    found: LiveSessionWithDestinations,
+  ): Promise<LiveOutcome<LiveDestinationRow[]>> {
+    const userId = found.session.user_id;
+    if (!(await this.deps.accessActive(userId, this.now()))) {
+      return failure(402, errorMessage(ERROR_CODES.BETA_ACCESS_REQUIRED), 'BETA_ACCESS_REQUIRED');
+    }
+    const streamable: LiveDestinationRow[] = [];
+    for (const destination of found.destinations.filter((item) => hasStoredConnection(item))) {
+      const { provider, provider_account_id: accountId } = destination;
+      if (await this.deps.store.accountExists(userId, provider, accountId)) streamable.push(destination);
+    }
+    if (streamable.length === 0) {
+      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_DESTINATION_NOT_READY');
+    }
+    return { ok: true, value: streamable };
+  }
+
   async mintPairing(caller: LiveCaller, id: string): Promise<LiveOutcome<PairingCodeResponse>> {
     const found = await this.deps.store.getSession(caller.userId, id);
     if (found === null) {
@@ -344,9 +344,8 @@ export class LiveService {
     if (found.session.status !== 'created' && found.session.status !== 'live') {
       return failure(409, 'This live session has ended. Create a new live to get a pairing code.', 'LIVE_SESSION_ENDED');
     }
-    if (!found.destinations.some((destination) => hasStoredConnection(destination))) {
-      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_DESTINATION_NOT_READY');
-    }
+    const streamable = await this.streamableDestinations(found);
+    if (!streamable.ok) return streamable;
     const pairing = await this.issuePairingCode(caller.userId, id);
     return {
       ok: true,
@@ -367,9 +366,11 @@ export class LiveService {
     if (found.session.status !== 'created' && found.session.status !== 'live') {
       return failure(409, 'This live session has ended. Create a new live.', 'LIVE_SESSION_ENDED');
     }
+    const streamable = await this.streamableDestinations(found);
+    if (!streamable.ok) return streamable;
     const connections: ExchangePairingResponse['connections'] = [];
-    for (const destination of found.destinations) {
-      if (destination.status !== 'ready' || destination.encrypted_connection === null) continue;
+    for (const destination of streamable.value) {
+      if (destination.encrypted_connection === null) continue;
       try {
         const connection = this.decrypt(destination.encrypted_connection);
         const provider = destination.provider;
@@ -395,6 +396,33 @@ export class LiveService {
     const sessionId = found.session.id;
     const title = found.session.title;
     return { ok: true, value: { success: true, sessionId, title, connections } };
+  }
+
+  async endForAccount(caller: LiveCaller, provider: LiveProvider, accountId: string): Promise<void> {
+    const { store } = this.deps;
+    for (const destination of await store.readyDestinationsOfAccount(caller.userId, provider, accountId)) {
+      await store.updateSession(destination.session_id, caller.userId, {
+        pairing_code_hash: null,
+        pairing_expires_at: null,
+        pairing_used_at: null,
+      });
+      if (!(await this.endDestination(caller.userId, destination))) {
+        const label = LIVE_PROVIDER_LABEL[provider];
+        await store.updateDestination(destination.id, caller.userId, {
+          status: 'failed',
+          encrypted_connection: null,
+          error: `The ${label} account was disconnected and its live could not be ended here. End it on ${label}.`,
+        });
+      }
+      await this.closeSessionWithoutDestinations(caller.userId, destination.session_id);
+    }
+  }
+
+  private async closeSessionWithoutDestinations(userId: string, sessionId: string): Promise<void> {
+    const found = await this.deps.store.getSession(userId, sessionId);
+    if (found === null || (found.session.status !== 'created' && found.session.status !== 'live')) return;
+    if (found.destinations.some((item) => item.status === 'ready' || item.status === 'pending')) return;
+    await this.deps.store.updateSession(sessionId, userId, { status: 'ended', ended_at: this.now().toISOString() });
   }
 
   async end(caller: LiveCaller, id: string): Promise<LiveOutcome<LiveSessionResponse>> {

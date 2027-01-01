@@ -38,6 +38,17 @@ describe('liveOutcomeResponse', () => {
     expect(defaulted.status).toBe(200);
   });
 
+  it('answers 402 when the access of the owner ended', async () => {
+    const response = liveOutcomeResponse('POST /api/live/pairing/exchange', {
+      ok: false,
+      status: 402,
+      message: 'No access.',
+      code: 'BETA_ACCESS_REQUIRED',
+    });
+    expect(response.status).toBe(402);
+    expect(JSON.stringify(await response.json())).toContain('BETA_ACCESS_REQUIRED');
+  });
+
   it('returns the failure status, message and code', async () => {
     const response = liveOutcomeResponse('POST /api/live/pairing/exchange', {
       ok: false,
