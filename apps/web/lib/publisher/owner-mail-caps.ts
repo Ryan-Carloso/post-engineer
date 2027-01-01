@@ -16,6 +16,7 @@ const ACTIONABLE_CODES: ReadonlySet<string> = new Set([
   'permission_denied',
   'content_rejected',
   'provider_plan_required',
+  'provider_app_trial',
   'publication_permission_denied',
   'publication_not_found',
   'invalid_site_url',

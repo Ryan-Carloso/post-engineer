@@ -35,6 +35,24 @@ describe('PublishAccountNotices', () => {
     expect(screen.queryByText('fallback notice')).not.toBeInTheDocument();
   });
 
+  it('says who can lift the test access of the Pinterest app', () => {
+    render(
+      <I18nProvider>
+        <PublishAccountNotices
+          userNotices={[
+            { provider: 'pinterest', accountId: 'p1', code: 'provider_app_trial', requiresUser: true, notice: 'fallback notice' },
+          ]}
+        />
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByText(
+        'The app connected to Pinterest only has test access, which cannot create posts. Whoever manages the app must request Standard access in the Pinterest developer portal. Reconnecting the account does not help.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('fallback notice')).not.toBeInTheDocument();
+  });
+
   it('tells the owner to check the site URL and REST API when WordPress is unreachable', () => {
     render(
       <I18nProvider>

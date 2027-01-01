@@ -132,6 +132,13 @@ function providerUnavailableNotice(provider: string, label: string): string {
   );
 }
 
+function appTrialNotice(label: string): string {
+  return (
+    `${label} did not publish this post because the app connected to ${label} only has Trial access, which cannot create posts. ` +
+    `Whoever manages the app must request Standard access in the ${label} developer portal. Reconnecting the account does not help.`
+  );
+}
+
 function publicationNotice(label: string, code: string): string | null {
   if (code === 'provider_plan_required') {
     return (
@@ -209,6 +216,7 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
     );
   }
   if (code === 'provider_unavailable') return providerUnavailableNotice(provider, label);
+  if (code === 'provider_app_trial') return appTrialNotice(label);
   const publication = publicationNotice(label, code);
   if (publication !== null) return publication;
   return `${label} did not publish.`;
@@ -232,6 +240,7 @@ function presentedRequiresUser(code: string, stored: unknown, status: unknown): 
     code === 'account_suspended' ||
     code === 'insufficient_scopes' ||
     code === 'provider_plan_required' ||
+    code === 'provider_app_trial' ||
     code === 'publication_permission_denied' ||
     code === 'publication_not_found'
   ) {
