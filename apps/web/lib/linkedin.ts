@@ -169,10 +169,8 @@ export function canListLinkedInOrganizations(scopes: readonly string[]): boolean
 async function organizationReadError(response: Response): Promise<LinkedinError> {
   const body = await response.text().catch(() => '');
   const detail = scrubErrorText(body, 300);
-  return new LinkedinError(
-    `LINKEDIN_ORGS_FAILED: status ${response.status}${detail === '' ? '' : `: ${detail}`}`,
-    response.status,
-  );
+  const summary = `LINKEDIN_ORGS_FAILED: status ${response.status}`;
+  return new LinkedinError(detail === '' ? summary : `${summary}: ${detail}`, response.status);
 }
 
 async function fetchLinkedInOrganizationName(accessToken: string, organizationUrn: string): Promise<string | null> {

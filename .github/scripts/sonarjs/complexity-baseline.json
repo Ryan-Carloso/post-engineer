@@ -6,7 +6,6 @@
   "apps/web/app/(main)/posts/new/post-composer.tsx": 20,
   "apps/web/app/api/api-keys/[id]/route.ts": 17,
   "apps/web/app/api/instagram-auth/callback/route.ts": 21,
-  "apps/web/app/api/linkedin-auth/callback/route.ts": 16,
   "apps/web/app/api/media/publish-existing/asap.ts": 17,
   "apps/web/app/api/media/publish-existing/route.ts": 26,
   "apps/web/app/api/media/publish-existing/schema.ts": 18,
