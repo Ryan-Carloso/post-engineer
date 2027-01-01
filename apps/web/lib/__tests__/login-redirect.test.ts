@@ -7,67 +7,51 @@ const PREVIEW = 'post-engineer-git-fix-abc123-ryan-carlosos-projects.vercel.app'
 describe('resolveLoginRedirectUrl', () => {
   it('returns a hosted preview to its own callback', () => {
     const origin = `https://${PREVIEW}`;
-    expect(resolveLoginRedirectUrl(PREVIEW, origin, null, null)).toBe(`${origin}/auth/callback`);
-    expect(resolveLoginRedirectUrl(PREVIEW, origin, '/posts', 'https://relay.example/auth/callback')).toBe(
+    expect(resolveLoginRedirectUrl(origin, null)).toBe(`${origin}/auth/callback`);
+    expect(resolveLoginRedirectUrl(origin, '/posts')).toBe(
       `${origin}/auth/callback?next=${encodeURIComponent('/posts')}`,
     );
   });
 
-  it('sends localhost through the relay only when one is set, using the request origin', () => {
+  it('returns localhost to its own callback by default (#1460)', () => {
     const origin = 'http://localhost:9999';
     const callback = `${origin}/auth/callback`;
-    expect(resolveLoginRedirectUrl('localhost', origin, '/posts', null)).toBe(
+    expect(resolveLoginRedirectUrl(origin, '/posts')).toBe(
       `${callback}?next=${encodeURIComponent('/posts')}`,
     );
-    expect(resolveLoginRedirectUrl('localhost', origin, null, 'https://post-engineer.com/auth/callback/')).toBe(
-      `${PROD}?next=${encodeURIComponent(callback)}`,
-    );
+    expect(resolveLoginRedirectUrl(origin, null)).toBe(callback);
   });
 
   it('derives the 127.0.0.1 callback from that origin instead of a fixed port', () => {
     const origin = 'http://127.0.0.1:8787';
     const callback = `${origin}/auth/callback`;
-    expect(resolveLoginRedirectUrl('127.0.0.1', origin, null, null)).toBe(callback);
-    expect(resolveLoginRedirectUrl('127.0.0.1', origin, null, 'https://post-engineer.com/auth/callback')).toBe(
-      `${PROD}?next=${encodeURIComponent(callback)}`,
-    );
-    expect(resolveLoginRedirectUrl('127.0.0.1', origin, null, 'https://post-engineer.com/auth/callback')).not.toContain(
-      'localhost:3434',
-    );
+    expect(resolveLoginRedirectUrl(origin, null)).toBe(callback);
+    expect(resolveLoginRedirectUrl(origin, null)).not.toContain('localhost:3434');
   });
 
   it('uses the request origin for every other host and keeps a safe next path', () => {
-    expect(resolveLoginRedirectUrl('posts.example.com', 'https://posts.example.com', null, null)).toBe(
+    expect(resolveLoginRedirectUrl('https://posts.example.com', null)).toBe(
       'https://posts.example.com/auth/callback',
     );
-    expect(resolveLoginRedirectUrl('posts.example.com', 'https://posts.example.com', '/oauth/authorize?x=1', null)).toBe(
+    expect(resolveLoginRedirectUrl('https://posts.example.com', '/oauth/authorize?x=1')).toBe(
       `https://posts.example.com/auth/callback?next=${encodeURIComponent('/oauth/authorize?x=1')}`,
     );
-    expect(resolveLoginRedirectUrl('attacker-app.vercel.app', 'https://attacker-app.vercel.app', null, null)).toBe(
+    expect(resolveLoginRedirectUrl('https://attacker-app.vercel.app', null)).toBe(
       'https://attacker-app.vercel.app/auth/callback',
     );
   });
 
   it('matches the production callback exactly on post-engineer.com', () => {
-    expect(resolveLoginRedirectUrl('post-engineer.com', 'https://post-engineer.com', null, 'https://evil.example')).toBe(PROD);
-    expect(resolveLoginRedirectUrl('post-engineer.com', 'https://post-engineer.com', '/oauth/authorize?x=1', null)).toBe(
+    expect(resolveLoginRedirectUrl('https://post-engineer.com', null)).toBe(PROD);
+    expect(resolveLoginRedirectUrl('https://post-engineer.com', '/oauth/authorize?x=1')).toBe(
       `${PROD}?next=${encodeURIComponent('/oauth/authorize?x=1')}`,
     );
   });
 
   it('falls back to the production callback when the origin is not a URL', () => {
-    expect(resolveLoginRedirectUrl('', 'null', null, null)).toBe(PROD);
-    expect(resolveLoginRedirectUrl('', 'null', '/oauth/authorize', null)).toBe(
+    expect(resolveLoginRedirectUrl('null', null)).toBe(PROD);
+    expect(resolveLoginRedirectUrl('null', '/oauth/authorize')).toBe(
       `${PROD}?next=${encodeURIComponent('/oauth/authorize')}`,
-    );
-  });
-
-  it('ignores a relay that is not an http(s) URL', () => {
-    expect(resolveLoginRedirectUrl('localhost', 'http://localhost:3000', null, 'javascript:alert(1)')).toBe(
-      'http://localhost:3000/auth/callback',
-    );
-    expect(resolveLoginRedirectUrl('localhost', 'http://localhost:3000', null, '   ')).toBe(
-      'http://localhost:3000/auth/callback',
     );
   });
 });
