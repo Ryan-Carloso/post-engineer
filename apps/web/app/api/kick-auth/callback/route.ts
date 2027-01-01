@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server';
 import { oauthPopupResponse } from '@/lib/oauth-utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { readSocialCallback } from '@/lib/oauth/social-callback';
+import { limitSocialCallback, readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -96,4 +97,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/kick-auth/callback', getHandler);
+export const GET = withApiErrorReporting('GET /api/kick-auth/callback', limitSocialCallback('kick-oauth-error', RATE_LIMITS.socialCallback, getHandler));

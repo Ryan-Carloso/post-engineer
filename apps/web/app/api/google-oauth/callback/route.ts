@@ -11,6 +11,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
+import { limitSocialCallback } from '@/lib/oauth/social-callback';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { YOUTUBE_CHANNEL_NAME_FALLBACK } from '@/lib/providers/registry';
@@ -215,4 +217,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/google-oauth/callback', getHandler);
+export const GET = withApiErrorReporting('GET /api/google-oauth/callback', limitSocialCallback('youtube-oauth-error', RATE_LIMITS.socialCallback, getHandler));

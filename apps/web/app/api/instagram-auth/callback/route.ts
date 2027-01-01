@@ -6,6 +6,8 @@ import {
 import { oauthPopupResponse } from '@/lib/oauth-utils';
 import { resolveOAuthCallbackAuth, oauthStateRef } from '@/lib/oauth-connect';
 import { logger } from '@/lib/logger';
+import { limitSocialCallback } from '@/lib/oauth/social-callback';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -274,4 +276,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/instagram-auth/callback', getHandler);
+export const GET = withApiErrorReporting('GET /api/instagram-auth/callback', limitSocialCallback('instagram-oauth-error', RATE_LIMITS.socialCallback, getHandler));

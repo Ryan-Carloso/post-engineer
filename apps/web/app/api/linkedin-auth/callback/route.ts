@@ -5,6 +5,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
+import { limitSocialCallback } from '@/lib/oauth/social-callback';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import {
@@ -204,4 +206,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/linkedin-auth/callback', getHandler);
+export const GET = withApiErrorReporting('GET /api/linkedin-auth/callback', limitSocialCallback('linkedin-oauth-error', RATE_LIMITS.socialCallback, getHandler));

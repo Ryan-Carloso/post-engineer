@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clearOAuthNonceCookie, oauthPopupResponse } from '@/lib/oauth-utils';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { readSocialCallback } from '@/lib/oauth/social-callback';
+import { limitSocialCallback, readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { resolveReportingUserId, withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { hashOAuthState } from '@/lib/oauth-connect';
@@ -72,4 +73,4 @@ async function getHandler(request: NextRequest) {
   return response;
 }
 
-export const GET = withApiErrorReporting('GET /api/tumblr-connect/callback', getHandler, { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/tumblr-connect/callback', limitSocialCallback('tumblr-oauth-error', RATE_LIMITS.socialCallback, getHandler), { getUserId: resolveReportingUserId });

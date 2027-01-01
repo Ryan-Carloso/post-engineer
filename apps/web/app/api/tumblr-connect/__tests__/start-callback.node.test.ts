@@ -21,7 +21,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/oauth/session-user', () => ({ sessionUserId: h.sessionUserId }));
-vi.mock('@/lib/oauth/social-callback', () => ({ readSocialCallback: h.readSocialCallback }));
+vi.mock('@/lib/oauth/social-callback', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/oauth/social-callback')>()),
+  readSocialCallback: h.readSocialCallback,
+}));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: h.applyRateLimit };

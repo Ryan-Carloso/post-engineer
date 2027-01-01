@@ -83,6 +83,7 @@ export const RATE_LIMITS = {
   bloggerBlogs: { name: 'blogger-blogs', limit: 60, windowMs: 60_000 },
   bloggerSelect: { name: 'blogger-select', limit: 10, windowMs: 60_000 },
   oauthPendingConfirm: { name: 'oauth-pending-confirm', limit: 30, windowMs: 60_000 },
+  socialCallback: { name: 'social-callback', limit: 30, windowMs: 60_000 },
   mastodonCallback: { name: 'mastodon-callback', limit: 30, windowMs: 60_000 },
   mastodonConnect: { name: 'mastodon-connect', limit: 10, windowMs: 60_000 },
   whopConnect: { name: 'whop-connect', limit: 10, windowMs: 60_000 },
