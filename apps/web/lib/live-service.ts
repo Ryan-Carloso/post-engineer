@@ -17,6 +17,7 @@ import {
   type LiveConnection,
   type LiveFetch,
 } from '@/lib/live-providers';
+import { endLiveForDisconnectedAccount } from '@/lib/live-disconnect';
 import { liveErrorMessage } from '@/lib/live-scrub';
 import { sessionView } from '@/lib/live-session-view';
 import type { LiveDestinationRow, LiveSessionRow, LiveSessionWithDestinations, LiveStore } from '@/lib/live-store';
@@ -409,36 +410,16 @@ export class LiveService {
   }
 
   async endForAccount(caller: LiveCaller, provider: LiveProvider, accountId: string): Promise<void> {
-    const { store } = this.deps;
-    for (const destination of await store.openDestinationsOfAccount(caller.userId, provider, accountId)) {
-      await store.updateSession(destination.session_id, caller.userId, {
-        pairing_code_hash: null,
-        pairing_expires_at: null,
-        pairing_used_at: null,
-      });
-      const label = LIVE_PROVIDER_LABEL[provider];
-      if (destination.status === 'pending') {
-        await store.updateDestination(destination.id, caller.userId, {
-          status: 'failed',
-          encrypted_connection: null,
-          error: `The ${label} account was disconnected before its live started.`,
-        });
-      } else if (!(await this.endDestination(caller.userId, destination))) {
-        await store.updateDestination(destination.id, caller.userId, {
-          status: 'failed',
-          encrypted_connection: null,
-          error: `The ${label} account was disconnected and its live could not be ended here. End it on ${label}.`,
-        });
-      }
-      await this.closeSessionWithoutDestinations(caller.userId, destination.session_id);
-    }
-  }
-
-  private async closeSessionWithoutDestinations(userId: string, sessionId: string): Promise<void> {
-    const found = await this.deps.store.getSession(userId, sessionId);
-    if (found === null || (found.session.status !== 'created' && found.session.status !== 'live')) return;
-    if (found.destinations.some((item) => item.status === 'ready' || item.status === 'pending')) return;
-    await this.deps.store.updateSession(sessionId, userId, { status: 'ended', ended_at: this.now().toISOString() });
+    await endLiveForDisconnectedAccount(
+      {
+        store: this.deps.store,
+        now: () => this.now(),
+        endDestination: (userId, destination) => this.endDestination(userId, destination),
+      },
+      caller.userId,
+      provider,
+      accountId,
+    );
   }
 
   async end(caller: LiveCaller, id: string): Promise<LiveOutcome<LiveSessionResponse>> {
