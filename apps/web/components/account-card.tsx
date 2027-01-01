@@ -136,6 +136,7 @@ function CompactAccountCard({ name, handle, thumbnail, selected, onSelect }: {
   selected: boolean;
   onSelect?: () => void;
 }) {
+  const avatar = <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} />;
   return (
     <label
       data-testid="account-card"
@@ -149,7 +150,7 @@ function CompactAccountCard({ name, handle, thumbnail, selected, onSelect }: {
           : 'border-line hover:border-muted-text',
       )}
     >
-      <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} />
+      {avatar}
     </label>
   );
 }
