@@ -51,6 +51,11 @@ function isIpv4Mapped(groups: number[]): boolean {
   return groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
 }
 
+export function isIpAddress(value: string): boolean {
+  if (!value.includes(':')) return ipv4Octets(value) !== null;
+  return parseIpv6(stripDecorations(value)) !== null;
+}
+
 export function clientBucket(address: string): string {
   if (!address.includes(':')) return address;
   const groups = parseIpv6(stripDecorations(address));

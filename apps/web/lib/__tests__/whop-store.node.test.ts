@@ -12,10 +12,10 @@ function fakeSupabase(results: Result[]) {
     const result = results[index];
     index += 1;
     const builder: Record<string, unknown> = {};
-    for (const op of ['select', 'eq', 'is', 'in', 'gte', 'order', 'limit', 'insert', 'update', 'delete', 'upsert']) {
+    for (const op of ['select', 'eq', 'is', 'in', 'gte', 'lt', 'order', 'limit', 'insert', 'update', 'delete', 'upsert']) {
       builder[op] = (...args: unknown[]) => {
         record.ops.push(op);
-        if (op === 'eq' || op === 'is') record.filters.push(args);
+        if (op === 'eq' || op === 'is' || op === 'gte' || op === 'lt') record.filters.push(args);
         return builder;
       };
     }
@@ -132,6 +132,21 @@ describe('whop store', () => {
     await expect(store.recordWebhookEvent('wh_1', 'payment.succeeded', 'biz_1')).resolves.toBe(false);
     await expect(store.recordWebhookEvent('wh_2', 'payment.succeeded', 'biz_1')).resolves.toBe(true);
     await store.markWebhookProcessed('wh_2');
+  });
+
+  it('bounds sales rows above by untilIso when given', async () => {
+    const { client, calls } = fakeSupabase([ok([{ id: 'ledger-1' }])]);
+    const store = new WhopStore(client);
+    await expect(
+      store.salesRows({
+        personaIds: ['persona-1'],
+        sinceIso: '2026-01-05T00:00:00.000Z',
+        untilIso: '2026-01-12T00:00:00.000Z',
+        limit: 10,
+      }),
+    ).resolves.toHaveLength(1);
+    expect(calls[0]?.ops).toContain('lt');
+    expect(calls[0]?.filters).toContainEqual(['created_at', '2026-01-12T00:00:00.000Z']);
   });
 
   it('throws supabase errors instead of masking them', async () => {

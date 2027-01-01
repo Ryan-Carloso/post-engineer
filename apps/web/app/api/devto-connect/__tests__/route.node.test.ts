@@ -174,12 +174,15 @@ describe('POST /api/devto-connect', () => {
       accountName: 'alice',
       pictureUrl: 'https://media2.dev.to/alice.png',
     });
-    expect(encryptTokens).toHaveBeenCalledWith({
-      access_token: API_KEY,
-      token_type: 'devto_api_key',
-      username: 'alice',
-      devto_user_id: '42',
-    });
+    expect(encryptTokens).toHaveBeenCalledWith(
+      {
+        access_token: API_KEY,
+        token_type: 'devto_api_key',
+        username: 'alice',
+        devto_user_id: '42',
+      },
+      { purpose: 'social-account-tokens', userId: USER_ID, provider: 'devto', accountId: '42' },
+    );
     expect(upserted[0]).toMatchObject({
       user_id: USER_ID,
       provider: 'devto',

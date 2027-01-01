@@ -33,7 +33,7 @@ vi.mock('@/lib/mastodon', async (importOriginal) => {
 });
 
 import { NextRequest, NextResponse } from 'next/server';
-import { GET } from '@/app/api/mastodon-connect/callback/route';
+import { GET } from '@/app/api/mastodon-connect/callback/[[...server]]/route';
 import {
   reportProfileFetched,
   reportProfileFetchFailed,
@@ -49,6 +49,7 @@ import {
   type MastodonProfile,
 } from '@/lib/mastodon';
 import { defaultMastodonLimits } from '@/lib/mastodon-text';
+import { mastodonRedirectUri } from '@/lib/oauth/mastodon-callback-server';
 import { consumeOAuthState, type StoredOAuthState } from '@/lib/oauth-connect';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -56,7 +57,12 @@ import { upsertSocialAccount } from '@/lib/social-accounts';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const USER_ID = 'user-1';
-const REDIRECT_URI = 'https://app.example/api/mastodon-connect/callback';
+function redirectFor(host: string): string {
+  return mastodonRedirectUri('https://app.example/api/mastodon-connect/callback', host);
+}
+
+const REDIRECT_URI = redirectFor('mastodon.example');
+const CALLBACK_PATH = new URL(REDIRECT_URI).pathname;
 const CLIENT_SECRET = 'client-secret-do-not-leak';
 
 const STORED: StoredOAuthState = {
@@ -84,8 +90,8 @@ function instance(host: string): MastodonInstanceInfo {
   return { host, title: 'Example', version: '4.3.0', limits: defaultMastodonLimits() };
 }
 
-function callbackRequest(query: string): NextRequest {
-  return new NextRequest(`http://localhost/api/mastodon-connect/callback?${query}`);
+function callbackRequest(query: string, path = CALLBACK_PATH): NextRequest {
+  return new NextRequest(`http://localhost${path}?${query}`);
 }
 
 async function popupPayload(response: Response): Promise<Record<string, unknown>> {
@@ -204,10 +210,12 @@ describe('GET /api/mastodon-connect/callback — success', () => {
   it('keeps accounts with the same Mastodon account id on different instances distinct', async () => {
     const storedA: StoredOAuthState = {
       ...STORED,
+      redirectUri: redirectFor('a.example'),
       context: { instance: 'a.example', client_id: 'cid-a', client_secret: 'sec-a', startedVia: 'web' },
     };
     const storedB: StoredOAuthState = {
       ...STORED,
+      redirectUri: redirectFor('b.example'),
       context: { instance: 'b.example', client_id: 'cid-b', client_secret: 'sec-b', startedVia: 'web' },
     };
     vi.mocked(consumeOAuthState).mockImplementation(async (_supabase, state) => {
@@ -228,8 +236,8 @@ describe('GET /api/mastodon-connect/callback — success', () => {
       .mockResolvedValueOnce({ id: 'row-a' } as never)
       .mockResolvedValueOnce({ id: 'row-b' } as never);
 
-    const first = await GET(callbackRequest('state=state-a&code=code-a'));
-    const second = await GET(callbackRequest('state=state-b&code=code-b'));
+    const first = await GET(callbackRequest('state=state-a&code=code-a', new URL(redirectFor('a.example')).pathname));
+    const second = await GET(callbackRequest('state=state-b&code=code-b', new URL(redirectFor('b.example')).pathname));
     const firstPayload = await popupPayload(first);
     const secondPayload = await popupPayload(second);
 
@@ -446,5 +454,52 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
     });
     expect(upsertSocialAccount).not.toHaveBeenCalled();
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('mastodon', 'connect', expect.any(Error), USER_ID);
+  });
+});
+
+describe('GET /api/mastodon-connect/callback — the server the flow started with', () => {
+  async function expectRefused(response: Response): Promise<void> {
+    expect(await popupPayload(response)).toMatchObject({
+      type: 'mastodon-oauth-error',
+      code: ERROR_CODES.MASTODON_OAUTH_FAILED,
+    });
+    expect(exchangeMastodonCode).not.toHaveBeenCalled();
+    expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
+  }
+
+  it('refuses a code that arrives at the address of another server', async () => {
+    const other = new URL(redirectFor('other.example'));
+    await expectRefused(await GET(callbackRequest('state=state-1&code=code-1', other.pathname)));
+  });
+
+  it('refuses a code that arrives at the address without a server', async () => {
+    await expectRefused(await GET(callbackRequest('state=state-1&code=code-1', '/api/mastodon-connect/callback')));
+  });
+
+  it.each([
+    ['another server', 'https://other.example'],
+    ['a server without https', 'http://mastodon.example'],
+    ['a text that is not an address', 'mastodon.example'],
+    ['an empty value', ''],
+  ])('refuses a code whose issuer is %s', async (_label, issuer) => {
+    await expectRefused(await GET(callbackRequest(`state=state-1&code=code-1&iss=${encodeURIComponent(issuer)}`)));
+  });
+
+  it.each(['https://mastodon.example', 'https://mastodon.example/', 'https://MASTODON.example'])(
+    'accepts a code whose issuer is the same server, written as %s',
+    async (issuer) => {
+      const response = await GET(callbackRequest(`state=state-1&code=code-1&iss=${encodeURIComponent(issuer)}`));
+      expect(await popupPayload(response)).toMatchObject({ type: 'mastodon-oauth-success' });
+    },
+  );
+
+  it('finishes a flow that started before each server had its own address', async () => {
+    vi.mocked(consumeOAuthState).mockResolvedValueOnce({
+      ...STORED,
+      redirectUri: 'https://app.example/api/mastodon-connect/callback',
+    });
+    const response = await GET(callbackRequest('state=state-1&code=code-1', '/api/mastodon-connect/callback'));
+    expect(await popupPayload(response)).toMatchObject({ type: 'mastodon-oauth-success' });
   });
 });

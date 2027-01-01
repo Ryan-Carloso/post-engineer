@@ -282,9 +282,12 @@ describe('whop token payload guard', () => {
     process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     const { encryptJson } = await import('@/lib/token-crypto');
     const { decryptWhopTokens, encryptWhopTokens } = await import('@/lib/whop/whop-tokens');
-    expect(() => decryptWhopTokens(encryptJson({ access_token: 42 } as never))).toThrow('needs reconnect');
+    const ctx = { ownerId: 'owner-1', businessId: 'biz_1' };
+    const jsonCtx = { purpose: 'whop-tokens', userId: 'owner-1', provider: 'whop', accountId: 'biz_1' } as const;
+    expect(() => decryptWhopTokens(encryptJson({ access_token: 42 } as never, jsonCtx), ctx)).toThrow('needs reconnect');
     const roundTrip = decryptWhopTokens(
-      encryptWhopTokens({ accessToken: 'a', refreshToken: 'r', expiresAt: 123 }),
+      encryptWhopTokens({ accessToken: 'a', refreshToken: 'r', expiresAt: 123 }, ctx),
+      ctx,
     );
     expect(roundTrip).toEqual({ accessToken: 'a', refreshToken: 'r', expiresAt: 123 });
   });

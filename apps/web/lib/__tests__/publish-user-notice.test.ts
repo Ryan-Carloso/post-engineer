@@ -134,6 +134,36 @@ describe('noticesFromOutcomes', () => {
     expect(providerFailures[0]?.detail).toContain('has_mana');
   });
 
+  it('presents a finished RC quota failure as needs-the-owner with done copy and no retry time', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: '3speak',
+        accountId: 'projeto-europa',
+        status: 'failed',
+        code: 'rc_quota',
+        requiresUser: true,
+        notice: 'stored sentence that must not be trusted',
+        retryAt: '2026-12-20T12:00:00.000Z',
+        detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
+      },
+    ]);
+    expect(userNotices).toEqual([]);
+    expect(providerFailures).toHaveLength(1);
+    expect(providerFailures[0]).toMatchObject({
+      provider: '3speak',
+      accountId: 'projeto-europa',
+      code: 'rc_quota',
+      status: 'failed',
+      requiresUser: true,
+    });
+    expect(providerFailures[0]?.notice).toContain('Automatic retries are finished');
+    expect(providerFailures[0]?.notice).toContain('power up HIVE');
+    expect(providerFailures[0]?.notice).not.toContain('will resume automatically');
+    expect(providerFailures[0]?.notice).not.toContain('stored sentence');
+    expect(providerFailures[0]?.nextRetryAt).toBeUndefined();
+    expect(providerFailures[0]?.detail).toContain('has_mana');
+  });
+
   it('forces requiresUser for publish_unknown even on legacy rows without the stored flag', () => {
     const notice = 'Fanvue may already have published this video, but the publish record was lost.';
     const { userNotices, providerFailures } = noticesFromOutcomes([

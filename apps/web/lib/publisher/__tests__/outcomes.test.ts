@@ -183,6 +183,7 @@ describe('failOutcome', () => {
     expect(waitMs).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
     expect(waitMs).toBeLessThanOrEqual(26 * 60 * 60 * 1000);
     expect(item.nextEventAt).toBe(item.retryAt);
+    expect(item.rcQuotaFirstFailedAt).toBe(NOW.toISOString());
     expect(isDue(item, NOW)).toBe(false);
     const again = outcome({ provider: '3speak', accountId: 'projeto-europa', attempts: 3 });
     failOutcome(again, 'Hive RC mana is insufficient for this post.', 'rc_quota', NOW);
@@ -191,8 +192,67 @@ describe('failOutcome', () => {
     expect(rcQuotaJitterSeconds('projeto-europa', 'clip.mp4')).toBeGreaterThanOrEqual(0);
     expect(rcQuotaJitterSeconds('projeto-europa', 'clip.mp4')).toBeLessThanOrEqual(2 * 60 * 60);
     exhaustOutcome(item);
-    expect(item).toMatchObject({ status: 'retrying', code: 'rc_quota', requiresUser: false });
+    expect(item).toMatchObject({ status: 'failed', code: 'rc_quota', requiresUser: true, retryAt: null });
+    expect(item.notice).toContain('Automatic retries are finished');
+    expect(item).not.toHaveProperty('rcQuotaFirstFailedAt');
+    expect(item).not.toHaveProperty('nextEventAt');
     expect(classifyFailure('rc_quota')).toEqual({ code: 'rc_quota', requiresUser: false });
+  });
+
+  it('keeps parking an RC quota failure before the bound and fails it terminally after', () => {
+    const waiting = outcome({
+      provider: '3speak',
+      accountId: 'projeto-europa',
+      attempts: 3,
+      rcQuotaFirstFailedAt: new Date(NOW.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    failOutcome(waiting, 'Hive RC mana is insufficient for this post.', 'rc_quota', NOW, 'has_mana: needs more RC');
+    expect(waiting).toMatchObject({
+      status: 'retrying',
+      code: 'rc_quota',
+      requiresUser: false,
+      notice: null,
+      attempts: 2,
+      rcQuotaFirstFailedAt: new Date(NOW.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+
+    const spent = outcome({
+      provider: '3speak',
+      accountId: 'projeto-europa',
+      attempts: 3,
+      rcQuotaFirstFailedAt: new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    failOutcome(spent, 'Hive RC mana is insufficient for this post.', 'rc_quota', NOW, 'has_mana: needs more RC');
+    expect(spent).toMatchObject({
+      status: 'failed',
+      code: 'rc_quota',
+      requiresUser: true,
+      retryAt: null,
+      detail: 'has_mana: needs more RC',
+    });
+    expect(spent.notice).toContain('does not have enough RC mana');
+    expect(spent.notice).toContain('Automatic retries are finished');
+    expect(spent.notice).toContain('power up HIVE');
+    expect(spent.notice).not.toContain('will resume automatically');
+    expect(spent).not.toHaveProperty('rcQuotaFirstFailedAt');
+    expect(spent).not.toHaveProperty('nextEventAt');
+    expect(spent).not.toHaveProperty('pendingRemote');
+    expect(isTerminal(spent)).toBe(true);
+  });
+
+  it('restarts the RC quota bound when a later failure is not RC quota', () => {
+    const item = outcome({
+      provider: '3speak',
+      accountId: 'projeto-europa',
+      attempts: 1,
+      rcQuotaFirstFailedAt: new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    failOutcome(item, 'upstream 503', 'transient', NOW);
+    expect(item).toMatchObject({ status: 'retrying', code: 'transient' });
+    expect(item).not.toHaveProperty('rcQuotaFirstFailedAt');
+    failOutcome(item, 'Hive RC mana is insufficient for this post.', 'rc_quota', NOW);
+    expect(item).toMatchObject({ status: 'retrying', code: 'rc_quota', requiresUser: false });
+    expect(item.rcQuotaFirstFailedAt).toBe(NOW.toISOString());
   });
 
   it('stores and honors a provider Retry-After on an upload limit wait', () => {
@@ -386,10 +446,11 @@ describe('failOutcome', () => {
   });
 
   it('publish clears the detail and Retry-After of an earlier failure', () => {
-    const item = outcome({ detail: 'old', retryAfterSeconds: 60 });
+    const item = outcome({ detail: 'old', retryAfterSeconds: 60, rcQuotaFirstFailedAt: NOW.toISOString() });
     publishOutcome(item, { videoUrl: 'https://mastodon.example/@u/1' });
     expect(item).not.toHaveProperty('detail');
     expect(item).not.toHaveProperty('retryAfterSeconds');
+    expect(item).not.toHaveProperty('rcQuotaFirstFailedAt');
   });
 });
 

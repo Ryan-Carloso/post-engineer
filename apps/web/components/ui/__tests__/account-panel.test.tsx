@@ -25,7 +25,9 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/image', () => ({
-  default: ({ alt, ...props }: React.ComponentProps<'img'>) => <img alt={alt} {...props} />,
+  default: ({ alt, unoptimized, ...props }: React.ComponentProps<'img'> & { unoptimized?: boolean }) => (
+    <img alt={alt} data-unoptimized={unoptimized === true ? 'true' : undefined} {...props} />
+  ),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -118,6 +120,13 @@ describe('AccountPanel', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByText('T')).toBeInTheDocument();
+  });
+
+  it('shows the signed-in avatar straight from its host, without the optimizer', () => {
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    const avatar = screen.getByRole('img', { name: 'Test User' });
+    expect(avatar).toHaveAttribute('src', 'https://example.com/avatar.png');
+    expect(avatar).toHaveAttribute('data-unoptimized', 'true');
   });
 
   it('shows who is signed in without linking to the page it is on', () => {

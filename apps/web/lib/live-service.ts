@@ -20,7 +20,7 @@ import {
 } from '@/lib/live-providers';
 import { liveErrorMessage } from '@/lib/live-scrub';
 import type { LiveDestinationRow, LiveSessionRow, LiveSessionWithDestinations, LiveStore } from '@/lib/live-store';
-import { decryptJson, encryptJson } from '@/lib/token-crypto';
+import { decryptJson, encryptJson, type TokenEncryptionContext } from '@/lib/token-crypto';
 import type { YouTubeLiveCall } from '@/lib/youtube-user-limits';
 
 const PAIRING_CODE_TTL_MS = 15 * 60_000;
@@ -53,8 +53,8 @@ export interface LiveServiceDeps {
   callYouTube: <T>(request: YouTubeLiveCall, run: () => Promise<T>, now: Date) => Promise<T>;
   fetchFn?: LiveFetch;
   now?: () => Date;
-  encryptConnection?: (connection: LiveConnection) => string;
-  decryptConnection?: (encrypted: string) => LiveConnection;
+  encryptConnection?: (connection: LiveConnection, context: TokenEncryptionContext) => string;
+  decryptConnection?: (encrypted: string, context: TokenEncryptionContext) => LiveConnection;
 }
 
 function failure<T>(status: number, message: string, code: LiveFailureCode): LiveOutcome<T> {
@@ -90,12 +90,12 @@ function mintPairingCode(): string {
   return `pe-live-${crypto.randomBytes(24).toString('base64url')}`;
 }
 
-function defaultEncrypt(connection: LiveConnection): string {
-  return encryptJson({ streamUrl: connection.streamUrl, streamKey: connection.streamKey });
+function defaultEncrypt(connection: LiveConnection, context: TokenEncryptionContext): string {
+  return encryptJson({ streamUrl: connection.streamUrl, streamKey: connection.streamKey }, context);
 }
 
-function defaultDecrypt(encrypted: string): LiveConnection {
-  const parsed = decryptJson(encrypted);
+function defaultDecrypt(encrypted: string, context: TokenEncryptionContext): LiveConnection {
+  const parsed = decryptJson(encrypted, context);
   const streamUrl = parsed.streamUrl;
   const streamKey = parsed.streamKey;
   if (typeof streamUrl !== 'string' || streamUrl === '' || typeof streamKey !== 'string' || streamKey === '') {
@@ -115,16 +115,16 @@ export class LiveService {
     return this.deps.now === undefined ? new Date() : this.deps.now();
   }
 
-  private encrypt(connection: LiveConnection): string {
+  private encrypt(connection: LiveConnection, context: TokenEncryptionContext): string {
     return this.deps.encryptConnection === undefined
-      ? defaultEncrypt(connection)
-      : this.deps.encryptConnection(connection);
+      ? defaultEncrypt(connection, context)
+      : this.deps.encryptConnection(connection, context);
   }
 
-  private decrypt(encrypted: string): LiveConnection {
+  private decrypt(encrypted: string, context: TokenEncryptionContext): LiveConnection {
     return this.deps.decryptConnection === undefined
-      ? defaultDecrypt(encrypted)
-      : this.deps.decryptConnection(encrypted);
+      ? defaultDecrypt(encrypted, context)
+      : this.deps.decryptConnection(encrypted, context);
   }
 
   private async checkCreatePersona(
@@ -253,7 +253,12 @@ export class LiveService {
         external_id: created.externalId,
         external_stream_id: created.externalStreamId,
         status: 'ready' as const,
-        encrypted_connection: this.encrypt(created.connection),
+        encrypted_connection: this.encrypt(created.connection, {
+          purpose: 'live-connection',
+          userId,
+          provider: destination.provider,
+          accountId: destination.provider_account_id,
+        }),
         permalink: created.permalink,
         error: null,
       };
@@ -371,7 +376,12 @@ export class LiveService {
     for (const destination of found.destinations) {
       if (destination.status !== 'ready' || destination.encrypted_connection === null) continue;
       try {
-        const connection = this.decrypt(destination.encrypted_connection);
+        const connection = this.decrypt(destination.encrypted_connection, {
+          purpose: 'live-connection',
+          userId: found.session.user_id,
+          provider: destination.provider,
+          accountId: destination.provider_account_id,
+        });
         const provider = destination.provider;
         const streamUrl = connection.streamUrl;
         const streamKey = connection.streamKey;

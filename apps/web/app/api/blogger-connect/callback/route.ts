@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clearOAuthNonceCookie, oauthPopupResponse } from '@/lib/oauth-utils';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { readSocialCallback } from '@/lib/oauth/social-callback';
+import { limitSocialCallback, readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { resolveReportingUserId, withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { hashOAuthState } from '@/lib/oauth-connect';
@@ -41,6 +42,9 @@ async function overlayAvatar(accessToken: string, blogs: BloggerBlog[]): Promise
 }
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'blogger-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const callbackAuth = await readSocialCallback(
     request,
     'blogger',

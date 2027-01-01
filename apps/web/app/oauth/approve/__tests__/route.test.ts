@@ -9,6 +9,14 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
 }));
 
+const clientRow = vi.hoisted(() => ({ result: { data: { client_id: 'mcp_client_abc' }, error: null } as unknown }));
+
+vi.mock('@/lib/supabase/service', () => ({
+  createSupabaseServiceClient: () => ({
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => clientRow.result }) }) }),
+  }),
+}));
+
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const ENV_KEYS = ['MCP_OAUTH_PRIVATE_KEY_PEM', 'NEXT_PUBLIC_APP_URL'] as const;
@@ -89,6 +97,25 @@ describe('POST /oauth/approve', () => {
     expect(await denied.text()).toContain(
       '<meta http-equiv="refresh" content="0;url=https://chatgpt.com/connector/callback?error=access_denied',
     );
+  });
+
+  it('does not issue a code for a client that was removed, and still lets the user deny', async () => {
+    sessionWith({ id: 'user-1' });
+    const registered = clientRow.result;
+    try {
+      clientRow.result = { data: null, error: null };
+      const removed = await POST(approveForm(await consentToken(), 'approve'));
+      expect(removed.status).toBe(400);
+      expect(await removed.json()).toEqual({ error: 'Unknown client.' });
+      expect((await POST(approveForm(await consentToken(), 'deny'))).status).toBe(200);
+
+      clientRow.result = { data: null, error: { message: 'client store down' } };
+      const failed = await POST(approveForm(await consentToken(), 'approve'));
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toEqual({ error: 'server_error' });
+    } finally {
+      clientRow.result = registered;
+    }
   });
 
   it('escapes the callback URL it renders', async () => {

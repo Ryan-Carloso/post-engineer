@@ -40,10 +40,19 @@ export interface AccountProfileSyncOptions {
   tokensById?: ReadonlyMap<string, string>;
 }
 
-function preloadedAccessToken(encrypted: string | undefined): string | undefined {
+function preloadedAccessToken(
+  encrypted: string | undefined,
+  userId: string,
+  record: SocialAccountRecord,
+): string | undefined {
   if (encrypted === undefined) return undefined;
   try {
-    const token = decryptTokens(encrypted).access_token;
+    const token = decryptTokens(encrypted, {
+      purpose: 'social-account-tokens',
+      userId,
+      provider: record.provider,
+      accountId: record.providerAccountId,
+    }).access_token;
     return typeof token === 'string' && token !== '' ? token : undefined;
   } catch {
     return undefined;
@@ -181,7 +190,12 @@ async function probeStoredCredential(
     if (options.encryptedTokens === undefined) {
       await getSocialAccountTokens(supabase, userId, record.provider, record.providerAccountId);
     } else {
-      decryptTokens(options.encryptedTokens);
+      decryptTokens(options.encryptedTokens, {
+        purpose: 'social-account-tokens',
+        userId,
+        provider: record.provider,
+        accountId: record.providerAccountId,
+      });
     }
   } catch (error) {
     reportProfileFetchFailed(record.provider, 'sync', error);
@@ -247,7 +261,7 @@ async function fetchProfile(
   source: ProfileSource,
 ): Promise<FetchedProfile> {
   try {
-    const preloaded = preloadedAccessToken(options.tokensById?.get(record.id));
+    const preloaded = preloadedAccessToken(options.tokensById?.get(record.id), userId, record);
     return preloaded === undefined
       ? await source.fetch(supabase, userId, record)
       : await source.fetch(supabase, userId, record, preloaded);
