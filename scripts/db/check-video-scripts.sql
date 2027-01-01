@@ -115,4 +115,44 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.video_scripts where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2'$$,
   '0', 'deleting a persona deletes its scripts');
 
+insert into public.video_scripts (user_id, persona_id, title, hook, body, scene, status)
+select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1', 'fill ' || n, 'h', 'b', '{}', 'ready'
+from generate_series(1, 500 - (
+  select count(*)::integer from public.video_scripts where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+)) as n;
+select pg_temp.expect_value(
+  $$select count(*)::text from public.video_scripts where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  '500', 'a user can have 500 scripts');
+
+create function pg_temp.add_script(p_user uuid, p_persona uuid)
+returns text
+language sql
+as $$
+  select format(
+    'insert into public.video_scripts (user_id, persona_id, title, hook, body, scene) values (%L, %L, %L, %L, %L, %L)',
+    p_user, p_persona, 't', 'h', 'b', '{}');
+$$;
+select pg_temp.expect_state(
+  pg_temp.add_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1'),
+  'VSL01', 'one more script than the maximum is refused');
+select pg_temp.expect_state(
+  pg_temp.add_script('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee3'),
+  'ok', 'the scripts of another user do not count');
+
+insert into public.schedules (id, user_id, providers, youtube_account_ids, instagram_account_ids, times, linkedin_account_ids, bluesky_account_ids)
+values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', array['youtube'], array[]::text[], array[]::text[], array[]::text[], array[]::text[], array[]::text[]);
+insert into public.scheduled_posts (schedule_id, user_id, slot_at, script_id)
+values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now(), '11111111-1111-1111-1111-111111111105');
+select pg_temp.expect_state(
+  pg_temp.add_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1'),
+  'ok', 'a script that a post uses does not count');
+select pg_temp.expect_state(
+  pg_temp.add_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1'),
+  'VSL01', 'the maximum holds again after that');
+
+delete from public.video_scripts where id = '11111111-1111-1111-1111-111111111101';
+select pg_temp.expect_state(
+  pg_temp.add_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1'),
+  'ok', 'a deleted script no longer counts');
+
 rollback;

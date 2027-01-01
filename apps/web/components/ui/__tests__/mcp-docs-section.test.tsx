@@ -132,7 +132,7 @@ describe('McpDocsSection', () => {
       posts: 'list, get',
       insights: 'post_metrics, last_day, retention_curve, publish_failures, persona_summary',
       scripts: 'list, get',
-      scripts_write: 'create, next, release',
+      scripts_write: 'create, next, release, delete',
       experiments: 'results, tests',
       experiments_write: 'queue, next_variant, stop',
       live: 'get',

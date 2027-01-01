@@ -13,6 +13,7 @@ const DEFINER_TRIGGER_FUNCTIONS = new Set([
   'post_metrics_set_prompt_version',
   'user_prompts_enforce_limit',
   'user_prompts_record_version',
+  'video_scripts_enforce_limit',
 ]);
 
 const POLICY_HELPER_FUNCTIONS = new Set(['has_active_auth_session']);

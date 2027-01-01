@@ -2,6 +2,7 @@ import {
   VIDEO_SCRIPT_BODY_MAX,
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_LIST_LIMIT,
+  VIDEO_SCRIPT_MAX_PER_USER,
   VIDEO_SCRIPT_NOTE_MAX,
   VIDEO_SCRIPT_SOURCE_EXCERPT_MAX,
   VIDEO_SCRIPT_SOURCE_EXCERPT_MIN,
@@ -85,12 +86,20 @@ export function videoScriptOperationSchemas({ success, object, str }) {
         additionalProperties: false,
       },
       response: success({ script }),
-      extraResponses: { 201: 'Script saved.', 400: 'promptVersionId and promptRef sent together.', 404: 'Unknown persona or promptVersionId.' },
+      extraResponses: { 201: 'Script saved.', 400: 'promptVersionId and promptRef sent together.', 404: 'Unknown persona or promptVersionId.', 409: `The account already has ${VIDEO_SCRIPT_MAX_PER_USER} scripts that no post uses (SCRIPT_LIMIT_REACHED).` },
     },
     'GET /api/scripts/[id]': {
       description: 'Reads one script with its image prompt.',
       response: success({ script: detail }),
       extraResponses: notFound,
+    },
+    'DELETE /api/scripts/[id]': {
+      description: 'Deletes one script for good. A script in production or used by a post stays.',
+      response: success({}),
+      extraResponses: {
+        ...notFound,
+        409: 'The script is in production (SCRIPT_STATE_CONFLICT) or a post uses it (SCRIPT_IN_USE).',
+      },
     },
     'POST /api/scripts/[id]/release': {
       description: 'Gives an in-production script back: it is ready again and the next agent can take it.',

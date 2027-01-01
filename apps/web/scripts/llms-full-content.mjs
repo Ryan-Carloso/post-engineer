@@ -15,7 +15,7 @@ export const TOOL_DESCRIPTIONS = [
   ['posts', 'Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics.'],
   ['insights', 'Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category.'],
   ['scripts', 'Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene.'],
-  ['scripts_write', 'Save a script for a persona with its outfit and sources, take the next one to make the video, or give it back.'],
+  ['scripts_write', 'Save a script for a persona with its outfit and sources, take the next one to make the video, give it back, or delete one that no post uses.'],
   ['experiments', 'Compare your prompts inside each publishing account: per account, each prompt version with its results. Also lists the A/B tests of a persona with their results.'],
   ['experiments_write', 'Run A/B tests of a persona on one YouTube account: queue a test of one variable (hook, thumbnail or title), ask which variant the next post gets, or stop a test.'],
   ['publish_video', 'Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time.'],

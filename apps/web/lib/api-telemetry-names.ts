@@ -84,6 +84,7 @@ table['DELETE /api/persona/memory/[id]'] = 'persona_memory_deleted';
 table['PUT /api/posts/[id]/thumbnail-tags'] = 'post_thumbnail_tags_saved';
 table['PATCH /api/prompts/[slug]'] = 'prompt_updated';
 table['PATCH /api/schedule/slots/[slotId]'] = 'schedule_slot_updated';
+table['DELETE /api/scripts/[id]'] = 'script_deleted';
 table['GET /api/scripts'] = 'scripts_listed';
 table['GET /api/scripts/[id]'] = 'script_read';
 table['POST /api/scripts'] = 'script_created';

@@ -97,6 +97,10 @@ const VideoScriptResponseSchema = z.object({
   script: VideoScriptSchema,
 });
 
+const DeleteVideoScriptResponseSchema = z.object({
+  success: z.literal(true),
+});
+
 const ListVideoScriptsResponseSchema = z.object({
   success: z.literal(true),
   scripts: z.array(VideoScriptSchema),
@@ -125,6 +129,12 @@ export const createVideoScript = defineEndpoint({
   path: '/api/scripts',
   body: CreateVideoScriptBodySchema,
   response: VideoScriptResponseSchema,
+});
+
+export const deleteVideoScript = defineEndpoint({
+  method: 'DELETE',
+  path: '/api/scripts/:id',
+  response: DeleteVideoScriptResponseSchema,
 });
 
 export const getVideoScript = defineEndpoint({

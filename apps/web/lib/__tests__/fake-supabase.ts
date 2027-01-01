@@ -4,7 +4,7 @@ type Call = [string, ...unknown[]];
 
 export interface QueryResult {
   data: unknown;
-  error: { message: string } | null;
+  error: { code?: string; message: string } | null;
 }
 
 interface TableCalls {
@@ -32,7 +32,7 @@ export function fakeSupabase(options: {
     queries.push(record);
     const next = (): QueryResult => remaining[table]?.shift() ?? { data: null, error: { message: `no result queued for ${table}` } };
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'update', 'insert', 'limit']) {
+    for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'update', 'insert', 'delete', 'limit']) {
       builder[method] = (...args: unknown[]) => {
         record.calls.push([method, ...args]);
         return builder;

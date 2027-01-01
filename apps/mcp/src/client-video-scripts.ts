@@ -5,6 +5,7 @@ import type { ResponseOf } from './contracts/endpoint.js';
 import {
   claimVideoScript as claimContract,
   createVideoScript as createContract,
+  deleteVideoScript as deleteContract,
   getVideoScript as getContract,
   listVideoScripts as listContract,
   releaseVideoScript as releaseContract,
@@ -35,6 +36,11 @@ export async function listVideoScripts(
 export async function getVideoScript(client: PostEngineerClient, id: string): Promise<ResponseOf<typeof getContract>> {
   const raw = await client.request(`/api/scripts/${encodeURIComponent(id)}`, { method: 'GET', headers: client.getHeaders() }, 'get script');
   return parseContractResponse(getContract, raw);
+}
+
+export async function deleteVideoScript(client: PostEngineerClient, id: string): Promise<ResponseOf<typeof deleteContract>> {
+  const raw = await client.request(`/api/scripts/${encodeURIComponent(id)}`, { method: 'DELETE', headers: client.getHeaders() }, 'delete script');
+  return parseContractResponse(deleteContract, raw);
 }
 
 export async function releaseVideoScript(

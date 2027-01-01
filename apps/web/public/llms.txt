@@ -79,7 +79,8 @@
   prompts. User skills live only on the local machine as `SKILL.md` directories. Experiments attribute
   posts with `promptRef` (`official:<slug>@sha256:<64hex>` or `local:<slug>@sha256:<64hex>`, hashing the
   full skill directory).
-- Scripts: `scripts` (`list`, `get`), `scripts_write` (`create`, `next`, `release`). A skill
+- Scripts: `scripts` (`list`, `get`), `scripts_write` (`create`, `next`, `release`,
+  `delete`). A skill
   writes a video script for a persona and its outfit, and the agent that makes the video takes the next
   one in the queue.
 - Tool configuration: `tool_config` (`get`), `tool_config_write` (`save`). The saved search tool and

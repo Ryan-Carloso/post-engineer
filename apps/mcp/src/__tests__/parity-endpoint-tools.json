@@ -229,6 +229,12 @@
       "action": "get"
     }
   ],
+  "DELETE /api/scripts/[id]": [
+    {
+      "tool": "scripts_write",
+      "action": "delete"
+    }
+  ],
   "POST /api/scripts/[id]/release": [
     {
       "tool": "scripts_write",
