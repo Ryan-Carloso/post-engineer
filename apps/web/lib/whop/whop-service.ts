@@ -57,7 +57,7 @@ export class WhopService {
       state_hash: crypto.createHash('sha256').update(state).digest('hex'),
       owner_id: ownerId,
       persona_id: personaId,
-      encrypted_code_verifier: encryptJson({ verifier: codeVerifier, business_id: businessId }),
+      encrypted_code_verifier: encryptJson({ verifier: codeVerifier, business_id: businessId }, { purpose: 'whop-code-verifier', userId: ownerId, provider: 'whop', accountId: personaId }),
       expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     });
     return buildWhopAuthorizeUrl({ businessId, state, codeVerifier });
@@ -69,7 +69,7 @@ export class WhopService {
     if (row === null || new Date(row.expires_at).getTime() < Date.now()) {
       throw new WhopServiceError('WHOP_OAUTH_STATE_INVALID', 'Whop connect state is invalid or expired.', 400);
     }
-    const payload = decryptJson(row.encrypted_code_verifier);
+    const payload = decryptJson(row.encrypted_code_verifier, { purpose: 'whop-code-verifier', userId: row.owner_id, provider: 'whop', accountId: row.persona_id });
     const verifier = payload.verifier;
     const businessId = payload.business_id;
     if (typeof verifier !== 'string' || typeof businessId !== 'string') {
@@ -90,7 +90,7 @@ export class WhopService {
       persona_id: row.persona_id,
       business_id: businessId,
       business_name: whopAccountName(account),
-      encrypted_tokens: encryptWhopTokens(tokens),
+      encrypted_tokens: encryptWhopTokens(tokens, { ownerId, businessId }),
       status: 'connected',
       picked_variant_id: previous?.business_id === businessId ? previous.picked_variant_id : null,
       picked_product_id: previous?.business_id === businessId ? previous.picked_product_id : null,
@@ -103,7 +103,7 @@ export class WhopService {
     const connection = await this.requireConnection(ownerId, personaId);
     if (connection.encrypted_tokens !== null) {
       try {
-        await revokeWhopToken(decryptWhopTokens(connection.encrypted_tokens).refreshToken);
+        await revokeWhopToken(decryptWhopTokens(connection.encrypted_tokens, { ownerId: connection.owner_id, businessId: connection.business_id }).refreshToken);
       } catch (error) {
         logger.warn('[whop] revoke failed during disconnect; local tokens deleted anyway', {
           persona_id: personaId,
@@ -143,7 +143,7 @@ export class WhopService {
     if (connection.encrypted_tokens === null || connection.status === 'needs_reconnect') {
       throw new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409);
     }
-    const tokens = decryptWhopTokens(connection.encrypted_tokens);
+    const tokens = decryptWhopTokens(connection.encrypted_tokens, { ownerId: connection.owner_id, businessId: connection.business_id });
     if (tokens.expiresAt > Date.now() + 60_000) return tokens.accessToken;
     const inFlight = refreshInFlight.get(connection.persona_id);
     if (inFlight !== undefined) return inFlight;
@@ -151,10 +151,10 @@ export class WhopService {
     const refresh = (async () => {
       try {
         const next = await refreshWhopTokens(tokens.refreshToken, connection.business_id);
-        const rotated = await this.store.rotateTokensCas(connection.persona_id, encryptedBefore, encryptWhopTokens(next));
+        const rotated = await this.store.rotateTokensCas(connection.persona_id, encryptedBefore, encryptWhopTokens(next, { ownerId: connection.owner_id, businessId: connection.business_id }));
         if (!rotated) {
           const current = await this.store.connectionForPersona(connection.persona_id);
-          if (current?.encrypted_tokens) return decryptWhopTokens(current.encrypted_tokens).accessToken;
+          if (current?.encrypted_tokens) return decryptWhopTokens(current.encrypted_tokens, { ownerId: current.owner_id, businessId: current.business_id }).accessToken;
           throw new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409);
         }
         return next.accessToken;

@@ -24,6 +24,7 @@ export const ERROR_CODES = {
   NATIVE_CANCEL_FAILED: 'NATIVE_CANCEL_FAILED',
   NATIVE_OPEN_ON_NETWORK: 'NATIVE_OPEN_ON_NETWORK',
   NATIVE_NOT_SCHEDULED: 'NATIVE_NOT_SCHEDULED',
+  NATIVE_POSTS_REMAIN: 'NATIVE_POSTS_REMAIN',
   MEDIA_EXPIRED: 'MEDIA_EXPIRED',
   BLUESKY_CREDENTIAL_REJECTED: 'BLUESKY_CREDENTIAL_REJECTED',
   THREESPEAK_CREDENTIAL_REJECTED: 'THREESPEAK_CREDENTIAL_REJECTED',
@@ -154,6 +155,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   NATIVE_OPEN_ON_NETWORK:
     '{network} will not let this app remove the scheduled post. Open it on {network} to remove it there.',
   NATIVE_NOT_SCHEDULED: 'This account has no post scheduled on {network}.',
+  NATIVE_POSTS_REMAIN:
+    '{network} did not cancel {count} of the scheduled posts, so the account stays connected. Try again, or delete them on {network} first.',
   MEDIA_EXPIRED: 'The media of this post expired. Schedule the post again.',
   BLUESKY_CREDENTIAL_REJECTED: 'Invalid Bluesky handle or app password.',
   THREESPEAK_CREDENTIAL_REJECTED: 'Invalid Hive username or posting key.',

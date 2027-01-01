@@ -35,6 +35,7 @@ import {
 } from '@/lib/mastodon';
 import { defaultMastodonLimits } from '@/lib/mastodon-text';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { mastodonRedirectUri } from '@/lib/oauth/mastodon-callback-server';
 import { hashOAuthState } from '@/lib/oauth-connect';
 import { logger } from '@/lib/logger';
 import { requireSupabaseSession } from '@/lib/request-auth';
@@ -43,6 +44,7 @@ import { decryptJson } from '@/lib/token-crypto';
 
 const USER_ID = 'user-1';
 const REDIRECT_URI = 'https://app.example/api/mastodon-connect/callback';
+const SERVER_REDIRECT_URI = mastodonRedirectUri(REDIRECT_URI, 'mastodon.example');
 const ENCRYPTION_KEY = Buffer.alloc(32, 5).toString('base64');
 const previousKey = process.env.TOKEN_ENCRYPTION_KEY;
 const previousRedirectUri = process.env.MASTODON_REDIRECT_URI;
@@ -178,19 +180,26 @@ describe('POST /api/mastodon-connect/start', () => {
     expect(logged).not.toContain('s3cret-pw');
   });
 
+  it('gives each server a callback address of its own', () => {
+    const other = mastodonRedirectUri(REDIRECT_URI, 'other.example');
+    expect(SERVER_REDIRECT_URI).toMatch(/^https:\/\/app\.example\/api\/mastodon-connect\/callback\/[0-9a-f]{32}$/);
+    expect(other).not.toBe(SERVER_REDIRECT_URI);
+    expect(mastodonRedirectUri(`${REDIRECT_URI}/`, 'mastodon.example')).toBe(SERVER_REDIRECT_URI);
+  });
+
   it('stores encrypted app credentials in oauth state and returns the authorize URL', async () => {
     const response = await POST(startRequest({ instance: 'https://Mastodon.Example/' }));
     expect(response.status).toBe(200);
     const body = MastodonConnectResponseSchema.parse(await response.json());
     expect(body.success).toBe(true);
     expect(inspectMastodonInstance).toHaveBeenCalledWith('mastodon.example');
-    expect(registerMastodonApp).toHaveBeenCalledWith('mastodon.example', REDIRECT_URI);
+    expect(registerMastodonApp).toHaveBeenCalledWith('mastodon.example', SERVER_REDIRECT_URI);
 
     const authUrl = new URL(body.auth_url);
     expect(`${authUrl.origin}${authUrl.pathname}`).toBe('https://mastodon.example/oauth/authorize');
     expect(authUrl.searchParams.get('response_type')).toBe('code');
     expect(authUrl.searchParams.get('client_id')).toBe('cid-1');
-    expect(authUrl.searchParams.get('redirect_uri')).toBe(REDIRECT_URI);
+    expect(authUrl.searchParams.get('redirect_uri')).toBe(SERVER_REDIRECT_URI);
     expect(authUrl.searchParams.get('scope')).toBe('read:accounts write:statuses write:media');
     const state = authUrl.searchParams.get('state');
     expect(state).toBeTruthy();
@@ -201,7 +210,7 @@ describe('POST /api/mastodon-connect/start', () => {
       user_id: USER_ID,
       provider: 'mastodon',
       state_hash: hashOAuthState(String(state)),
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: SERVER_REDIRECT_URI,
     });
     expect(typeof row.nonce).toBe('string');
     expect(String(row.nonce).length).toBeGreaterThan(0);
@@ -209,7 +218,13 @@ describe('POST /api/mastodon-connect/start', () => {
     expect(typeof row.encrypted_context).toBe('string');
     expect(String(row.encrypted_context)).not.toContain('client-secret-1');
     expect(String(row.encrypted_context)).not.toContain('cid-1');
-    expect(decryptJson(String(row.encrypted_context))).toEqual({
+    expect(
+      decryptJson(String(row.encrypted_context), {
+        purpose: 'oauth-state-context',
+        userId: USER_ID,
+        provider: 'mastodon',
+      }),
+    ).toEqual({
       instance: 'mastodon.example',
       client_id: 'cid-1',
       client_secret: 'client-secret-1',

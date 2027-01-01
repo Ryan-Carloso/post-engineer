@@ -166,7 +166,12 @@ describe('Blogger pending selection storage', () => {
     expect(row.pending_tokens).not.toContain('secret-refresh-token');
     expect(JSON.stringify(row.pending_blogs)).not.toContain('secret-access-token');
 
-    const decrypted = decryptTokens(row.pending_tokens!);
+    const decrypted = decryptTokens(row.pending_tokens!, {
+      purpose: 'pending-blog-selection',
+      userId: 'user-1',
+      provider: 'blogger',
+      accountId: state,
+    });
     expect(decrypted).toMatchObject({
       access_token: 'secret-access-token',
       refresh_token: 'secret-refresh-token',
@@ -255,7 +260,12 @@ describe('Blogger pending selection storage', () => {
 });
 
 function rows0Encrypted(): string {
-  return encryptTokens({ access_token: 'a', refresh_token: 'r' });
+  return encryptTokens({ access_token: 'a', refresh_token: 'r' }, {
+    purpose: 'pending-blog-selection',
+    userId: 'user-1',
+    provider: 'blogger',
+    accountId: 'bad-blogs',
+  });
 }
 
 describe('storeBloggerPendingSelection errors', () => {

@@ -46,12 +46,15 @@ async function postHandler(request: Request): Promise<NextResponse> {
       pictureUrl: user.profileImage === '' ? null : user.profileImage,
     });
 
-    const encrypted = encryptTokens({
-      access_token: apiKey,
-      token_type: 'devto_api_key',
-      username: user.username,
-      devto_user_id: user.id,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: apiKey,
+        token_type: 'devto_api_key',
+        username: user.username,
+        devto_user_id: user.id,
+      },
+      { purpose: 'social-account-tokens', userId: auth.userId, provider: 'devto', accountId: user.id },
+    );
 
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')

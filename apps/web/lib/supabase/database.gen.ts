@@ -459,6 +459,8 @@ export interface Database {
         evidence_post_ids: string[] | null;
         restored_from: number | null;
         created_at: string;
+        origin: 'proposal_owner' | 'proposal_auto';
+        proposal_id: string | null;
         };
         Insert: {
         id?: string;
@@ -471,6 +473,8 @@ export interface Database {
         evidence_post_ids?: string[] | null;
         restored_from?: number | null;
         created_at?: string;
+        origin?: 'proposal_owner' | 'proposal_auto';
+        proposal_id?: string | null;
         };
         Update: {
         id?: string;
@@ -483,6 +487,8 @@ export interface Database {
         evidence_post_ids?: string[] | null;
         restored_from?: number | null;
         created_at?: string;
+        origin?: 'proposal_owner' | 'proposal_auto';
+        proposal_id?: string | null;
         };
         Relationships: [];
       };

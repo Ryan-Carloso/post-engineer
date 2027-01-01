@@ -11,6 +11,7 @@ import {
   type RefreshTokenClaims,
 } from '@/lib/oauth/tokens';
 import { verifyPkceChallenge } from '@/lib/oauth/pkce';
+import { clientStillExists } from '@/lib/oauth/resolve-client';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -81,6 +82,16 @@ function invalidGrant(description: string): NextResponse {
   );
 }
 
+async function removedClientError(clientId: string): Promise<NextResponse | null> {
+  try {
+    if (await clientStillExists(clientId, createSupabaseServiceClient())) return null;
+  } catch (error) {
+    logStoreError('client lookup', error);
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
+  }
+  return invalidGrant('The client is no longer registered.');
+}
+
 async function parseBody(request: Request): Promise<Map<string, string> | null> {
   const contentType = request.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {
@@ -134,6 +145,8 @@ async function exchangeAuthorizationCode(
   if (!verifyPkceChallenge(verifier, claims.codeChallenge, 'S256')) {
     return invalidGrant('PKCE verification failed.');
   }
+  const removed = await removedClientError(claims.clientId);
+  if (removed !== null) return removed;
 
   let refreshToken: string | null = null;
   let refreshClaims: RefreshTokenClaims | null = null;
@@ -176,6 +189,59 @@ async function exchangeAuthorizationCode(
   });
 }
 
+async function exchangeRefreshToken(
+  keys: OAuthKeyMaterial,
+  body: Map<string, string>,
+): Promise<NextResponse> {
+  const token = body.get('refresh_token');
+  const clientId = body.get('client_id');
+  if (typeof token !== 'string') {
+    return invalidGrant('refresh_token is required.');
+  }
+  const claims = await verifyRefreshToken(keys, token).catch(() => null);
+  if (!claims || (typeof clientId === 'string' && claims.clientId !== clientId)) {
+    return invalidGrant('Refresh token is invalid.');
+  }
+  const removed = await removedClientError(claims.clientId);
+  if (removed !== null) return removed;
+
+  const rotated = await mintRefreshToken(keys, {
+    sub: claims.sub,
+    clientId: claims.clientId,
+    scope: claims.scope,
+    resource: claims.resource,
+  });
+  const rotatedClaims = await verifyRefreshToken(keys, rotated).catch(() => null);
+  if (!rotatedClaims) {
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
+  }
+
+  let rotationAccepted: boolean;
+  try {
+    rotationAccepted = await rotateRefreshToken(claims, rotatedClaims);
+  } catch (error) {
+    logStoreError('rotation', error);
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
+  }
+  if (!rotationAccepted) {
+    return invalidGrant('Refresh token has already been used or expired.');
+  }
+
+  const access = await mintAccessToken(keys, {
+    sub: claims.sub,
+    clientId: claims.clientId,
+    scope: claims.scope,
+    resource: claims.resource,
+  });
+  return NextResponse.json({
+    access_token: access,
+    token_type: 'Bearer',
+    expires_in: ACCESS_TTL_SECONDS,
+    scope: claims.scope,
+    refresh_token: rotated,
+  });
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.oauthToken);
   if (limited) return limited;
@@ -194,53 +260,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   if (grantType === 'authorization_code') return exchangeAuthorizationCode(keys, body);
 
-  if (grantType === 'refresh_token') {
-    const token = body.get('refresh_token');
-    const clientId = body.get('client_id');
-    if (typeof token !== 'string') {
-      return invalidGrant('refresh_token is required.');
-    }
-    const claims = await verifyRefreshToken(keys, token).catch(() => null);
-    if (!claims || (typeof clientId === 'string' && claims.clientId !== clientId)) {
-      return invalidGrant('Refresh token is invalid.');
-    }
-
-    const rotated = await mintRefreshToken(keys, {
-      sub: claims.sub,
-      clientId: claims.clientId,
-      scope: claims.scope,
-      resource: claims.resource,
-    });
-    const rotatedClaims = await verifyRefreshToken(keys, rotated).catch(() => null);
-    if (!rotatedClaims) {
-      return NextResponse.json({ error: 'server_error' }, { status: 500 });
-    }
-
-    let rotationAccepted: boolean;
-    try {
-      rotationAccepted = await rotateRefreshToken(claims, rotatedClaims);
-    } catch (error) {
-      logStoreError('rotation', error);
-      return NextResponse.json({ error: 'server_error' }, { status: 500 });
-    }
-    if (!rotationAccepted) {
-      return invalidGrant('Refresh token has already been used or expired.');
-    }
-
-    const access = await mintAccessToken(keys, {
-      sub: claims.sub,
-      clientId: claims.clientId,
-      scope: claims.scope,
-      resource: claims.resource,
-    });
-    return NextResponse.json({
-      access_token: access,
-      token_type: 'Bearer',
-      expires_in: ACCESS_TTL_SECONDS,
-      scope: claims.scope,
-      refresh_token: rotated,
-    });
-  }
+  if (grantType === 'refresh_token') return exchangeRefreshToken(keys, body);
 
   return NextResponse.json({ error: 'unsupported_grant_type' }, { status: 400 });
 }

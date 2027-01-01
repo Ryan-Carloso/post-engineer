@@ -2,6 +2,7 @@ import 'server-only';
 
 import { DevtoError, TimeoutError, ValidationError } from '@/lib/errors';
 import { OUTBOUND_UPLOAD_TIMEOUT_MS, outboundFetch } from '@/lib/outbound-fetch';
+import { scrubSecretValues } from '@/lib/scrub-error-text';
 
 const DEVTO_API_BASE = 'https://dev.to/api';
 export const DEVTO_API_VERSION = 'application/vnd.forem.api-v1+json';
@@ -10,6 +11,7 @@ export const DEVTO_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 
 const DEVTO_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 5;
+const DEVTO_DETAIL_MAX_CHARS = 300;
 
 const DEVTO_IMAGE_CONTENT_TYPES = [
   'image/jpeg',
@@ -219,15 +221,38 @@ async function fetchDevto(input: DevtoRequest): Promise<Response> {
   }
 }
 
+function upstreamReason(text: string): string | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(body)) return null;
+  const errors = Array.isArray(body.errors) ? body.errors : [];
+  const listed = errors.filter((item): item is string => typeof item === 'string').join('; ');
+  for (const candidate of [body.error, body.message, listed]) {
+    if (typeof candidate === 'string' && candidate.trim() !== '') return candidate.trim();
+  }
+  return null;
+}
+
+async function failureDetail(response: Response, message: string, apiKey: string): Promise<string> {
+  const reason = upstreamReason(await response.text().catch(() => ''));
+  if (reason === null || reason.includes(apiKey)) return message;
+  return `${message} ${scrubSecretValues(reason)}`.slice(0, DEVTO_DETAIL_MAX_CHARS);
+}
+
 async function parseDevtoResponse(
   response: Response,
   kind: DevtoRequestKind,
+  apiKey: string,
 ): Promise<{ status: number; data: unknown }> {
   if (!response.ok) {
     const retryAfter = response.status === 429 ? parseRetryAfter(response.headers.get('retry-after')) : undefined;
     const code = statusErrorCode(response.status, kind);
     const message = statusMessage(response.status, kind);
-    throw new DevtoError(code, message, response.status, retryAfter);
+    throw new DevtoError(code, message, response.status, retryAfter, await failureDetail(response, message, apiKey));
   }
 
   try {
@@ -247,7 +272,7 @@ async function parseDevtoResponse(
 
 async function requestDevto(input: DevtoRequest): Promise<{ status: number; data: unknown }> {
   const response = await fetchDevto(input);
-  return parseDevtoResponse(response, input.kind);
+  return parseDevtoResponse(response, input.kind, input.apiKey);
 }
 
 export async function getDevtoUser(apiKey: string, signal?: AbortSignal): Promise<DevtoUser> {

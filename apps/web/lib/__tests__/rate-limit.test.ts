@@ -5,7 +5,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
-import { applyRateLimit, getClientIp, MAX_TRACKED_KEYS, RATE_LIMITS } from '@/lib/rate-limit';
+import { applyRateLimit, getClientIp, MAX_TRACKED_KEYS, RATE_LIMITS, trustedProxyHops, trustedProxyHopsProblem } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 function makeRequest(headers: Record<string, string> = {}): NextRequest {
@@ -38,6 +38,7 @@ describe('rate-limit', () => {
 
     it('ignores x-vercel-forwarded-for off Vercel (client-controlled header)', () => {
       vi.stubEnv('VERCEL', '');
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
       const req = makeRequest({
         'x-vercel-forwarded-for': '1.2.3.4',
         'x-forwarded-for': '9.9.9.9, 5.6.7.8',
@@ -46,6 +47,8 @@ describe('rate-limit', () => {
     });
 
     it('ignores x-vercel-forwarded-for when VERCEL is unset', () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
       const req = makeRequest({
         'x-vercel-forwarded-for': 'random-fresh-ip',
         'x-forwarded-for': '10.20.30.40',
@@ -53,18 +56,102 @@ describe('rate-limit', () => {
       expect(getClientIp(req)).toBe('10.20.30.40');
     });
 
-    it('uses the last x-forwarded-for entry (trusted proxy side), never the first', () => {
+    it('uses the last x-forwarded-for entry with one trusted hop, never the first', () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
       const req = makeRequest({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' });
       expect(getClientIp(req)).toBe('5.6.7.8');
     });
 
-    it('falls back to x-real-ip', () => {
+    it('falls back to x-real-ip when a proxy is trusted', () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
       const req = makeRequest({ 'x-real-ip': '9.9.9.9' });
       expect(getClientIp(req)).toBe('9.9.9.9');
     });
 
     it('returns unknown when no headers', () => {
       expect(getClientIp(makeRequest())).toBe('unknown');
+    });
+  });
+
+  describe('trusted proxy hops (#1426)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('ignores forwarded headers when TRUSTED_PROXY_HOPS is unset', () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', undefined);
+      expect(getClientIp(makeRequest({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }))).toBe('unknown');
+      expect(getClientIp(makeRequest({ 'x-real-ip': '9.9.9.9' }))).toBe('unknown');
+    });
+
+    it('does not mint a new bucket from a changed header without the setting', async () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', undefined);
+      const profile = { name: 'test-untrusted-spoof', limit: 1, windowMs: 60_000 };
+      expect(await applyRateLimit(makeRequest({ 'x-forwarded-for': '10.0.0.1' }), profile)).toBeNull();
+      const second = await applyRateLimit(makeRequest({ 'x-forwarded-for': '10.0.0.2' }), profile);
+      expect(second?.status).toBe(429);
+    });
+
+    it('uses the rightmost entry with one trusted hop and ignores everything left of it', async () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
+      const profile = { name: 'test-one-hop', limit: 1, windowMs: 60_000 };
+      expect(await applyRateLimit(makeRequest({ 'x-forwarded-for': 'spoofed-1, 10.20.30.40' }), profile)).toBeNull();
+      const spoofedAgain = await applyRateLimit(makeRequest({ 'x-forwarded-for': 'spoofed-2, 10.20.30.40' }), profile);
+      expect(spoofedAgain?.status).toBe(429);
+      expect(await applyRateLimit(makeRequest({ 'x-forwarded-for': 'spoofed-3, 10.20.30.41' }), profile)).toBeNull();
+    });
+
+    it('uses the entry at the configured hop counting from the right', () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '2');
+      expect(getClientIp(makeRequest({ 'x-forwarded-for': '1.1.1.1, 2.2.2.2, 3.3.3.3' }))).toBe('2.2.2.2');
+    });
+
+    it('returns unknown when the chain is shorter than the configured hops', () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '3');
+      expect(getClientIp(makeRequest({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }))).toBe('unknown');
+    });
+
+    it('refuses a non-IP value at the configured hop', async () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
+      expect(getClientIp(makeRequest({ 'x-forwarded-for': '8.8.8.8, not-an-ip' }))).toBe('unknown');
+      expect(getClientIp(makeRequest({ 'x-real-ip': 'also-not-an-ip' }))).toBe('unknown');
+      const profile = { name: 'test-non-ip', limit: 1, windowMs: 60_000 };
+      expect(await applyRateLimit(makeRequest({ 'x-forwarded-for': '8.8.8.8, garbage-one' }), profile)).toBeNull();
+      const second = await applyRateLimit(makeRequest({ 'x-forwarded-for': '8.8.8.8, garbage-two' }), profile);
+      expect(second?.status).toBe(429);
+    });
+
+    it('falls back to a valid x-real-ip only when a proxy is trusted', () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
+      expect(getClientIp(makeRequest({ 'x-real-ip': '9.9.9.9' }))).toBe('9.9.9.9');
+    });
+
+    it('parses TRUSTED_PROXY_HOPS as an optional non-negative integer', () => {
+      const env = (value: string | undefined): NodeJS.ProcessEnv =>
+        (value === undefined ? {} : { TRUSTED_PROXY_HOPS: value }) as NodeJS.ProcessEnv;
+      expect(trustedProxyHops(env(undefined))).toBe(0);
+      expect(trustedProxyHops(env(''))).toBe(0);
+      expect(trustedProxyHops(env('0'))).toBe(0);
+      expect(trustedProxyHops(env('2'))).toBe(2);
+      expect(trustedProxyHops(env(' 3 '))).toBe(3);
+      expect(trustedProxyHops(env('abc'))).toBe(0);
+      expect(trustedProxyHops(env('-1'))).toBe(0);
+      expect(trustedProxyHops(env('1.5'))).toBe(0);
+      expect(trustedProxyHopsProblem(env(undefined))).toBeNull();
+      expect(trustedProxyHopsProblem(env('0'))).toBeNull();
+      expect(trustedProxyHopsProblem(env('2'))).toBeNull();
+      expect(trustedProxyHopsProblem(env('abc'))).toContain('TRUSTED_PROXY_HOPS');
+      expect(trustedProxyHopsProblem(env('-1'))).toContain('TRUSTED_PROXY_HOPS');
+      expect(trustedProxyHopsProblem(env('1.5'))).toContain('TRUSTED_PROXY_HOPS');
     });
   });
 
@@ -159,6 +246,8 @@ describe('rate-limit', () => {
     });
 
     it('spoofing the first x-forwarded-for entry cannot reset the bucket', async () => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
       const profile = { name: 'test-spoof', limit: 1, windowMs: 60_000 };
       const first = await applyRateLimit(
         makeRequest({ 'x-forwarded-for': 'spoofed-1, 10.20.30.40' }),
@@ -262,6 +351,15 @@ describe('rate-limit', () => {
   });
 
   describe('client address buckets', () => {
+    beforeEach(() => {
+      vi.stubEnv('VERCEL', undefined);
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '1');
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
     it('shares one bucket between two IPv6 addresses of one /64', async () => {
       const profile = { name: 'test-v6', limit: 1, windowMs: 60_000 };
       expect(await applyRateLimit(makeRequest({ 'x-forwarded-for': '2001:db8:1:2::1' }), profile)).toBeNull();

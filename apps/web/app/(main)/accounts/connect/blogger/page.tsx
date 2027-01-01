@@ -154,7 +154,7 @@ function BloggerBlogSelector(): ReactNode {
               onChange={() => setSelected(blog.blogId)}
             />
             {blog.profilePictureUrl ? (
-              <Image src={blog.profilePictureUrl} alt={blog.blogName} width={40} height={40} className="size-10 rounded-full object-cover" />
+              <Image src={blog.profilePictureUrl} alt={blog.blogName} width={40} height={40} unoptimized className="size-10 rounded-full object-cover" />
             ) : null}
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-semibold">{blog.blogName}</span>
