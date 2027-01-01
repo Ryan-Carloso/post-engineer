@@ -15,7 +15,8 @@ const PUBLIC_MCP_PATH = '/mcp';
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname === PUBLIC_SITEMAP_PATH || PUBLIC_STATIC_ASSET_PATH.test(pathname) || pathname === PUBLIC_OPENAPI_SPEC_PATH || pathname === PUBLIC_MCP_PATH) {
+  const protectedPath = isProtectedPath(pathname);
+  if (pathname === PUBLIC_SITEMAP_PATH || pathname === PUBLIC_OPENAPI_SPEC_PATH || pathname === PUBLIC_MCP_PATH || (!protectedPath && PUBLIC_STATIC_ASSET_PATH.test(pathname))) {
     return NextResponse.next({
       request: {
         headers: request.headers,
@@ -34,7 +35,7 @@ export async function middleware(request: NextRequest) {
   const { data, error } = await supabase.auth.getClaims()
   const signedIn = hasSubjectClaim(data?.claims)
 
-  if (!signedIn && isProtectedPath(pathname)) {
+  if (!signedIn && protectedPath) {
     if (!isTransientAuthError(error)) {
       return NextResponse.redirect(new URL('/landing', request.url))
     }
@@ -50,5 +51,12 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpe?g|gif|webp|svg|ico|txt|mp3|woff2?|ttf)$|sitemap\\.xml$|openapi\\.json$|mcp$|api/|auth/|.well-known/|oauth/|(?:login|landing|privacy|terms|recipes|docs|help|en/help)(?:/|$)).*)',
+    '/account',
+    '/account/:path*',
+    '/accounts/:path*',
+    '/persona',
+    '/persona/:path*',
+    '/personas/:path*',
+    '/posts/:path*',
   ],
 }
