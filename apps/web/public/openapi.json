@@ -263,6 +263,14 @@
                       "enum": [
                         true
                       ]
+                    },
+                    "stillScheduled": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "description": "Posts that the network refused to cancel because the account access no longer works. They go public unless the owner deletes them there."
                     }
                   },
                   "required": [
@@ -294,6 +302,16 @@
           },
           "404": {
             "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The network did not cancel a scheduled post, so the account stays connected (NATIVE_POSTS_REMAIN). stillScheduled lists the posts.",
             "content": {
               "application/json": {
                 "schema": {

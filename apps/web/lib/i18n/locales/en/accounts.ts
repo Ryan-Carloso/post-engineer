@@ -149,6 +149,8 @@ export const accountsI18nEn = {
   disconnectCancel: 'Cancel',
   disconnectConfirm: 'Disconnect',
   disconnectError: 'Could not disconnect the account. Try again.',
+  disconnectPostsRemain: 'The account stays connected. Scheduled posts that {network} did not cancel: {count}. Try again, or delete them on {network} first.',
+  disconnectedPostsRemain: 'Account disconnected. Posts still scheduled on {network}: {count}. They go public unless you delete them there.',
   instagram: 'Instagram:',
   subscribers: '{count} subscribers',
   views: '{count} views',

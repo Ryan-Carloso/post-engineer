@@ -367,12 +367,15 @@ export async function handleDisconnectAccount(
   args: z.infer<typeof DisconnectAccountSchema>
 ): Promise<McpToolResponse> {
   try {
-    await client.disconnectAccount(args.provider, args.providerAccountId);
+    const { stillScheduled } = await client.disconnectAccount(args.provider, args.providerAccountId);
+    const remaining = stillScheduled === undefined
+      ? ''
+      : ` ${args.provider} did not cancel these scheduled posts, and they go public unless the user deletes them there: ${stillScheduled.join(', ')}.`;
     return {
       content: [
         {
           type: 'text',
-          text: `Account ${args.providerAccountId} (${args.provider}) disconnected.`,
+          text: `Account ${args.providerAccountId} (${args.provider}) disconnected.${remaining}`,
         },
       ],
     };
