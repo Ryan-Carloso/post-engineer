@@ -941,6 +941,10 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-mcp-oauth-grants.sql
+      - name: Check unused OAuth client registrations expire
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-mcp-oauth-clients.sql
 
       - name: Check videos bucket server-only writes
         run: |
