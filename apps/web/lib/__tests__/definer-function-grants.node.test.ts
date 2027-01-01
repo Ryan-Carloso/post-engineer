@@ -11,8 +11,10 @@ const DEFINER_TRIGGER_FUNCTIONS = new Set([
   'post_metrics_set_persona',
   'post_metrics_set_prompt_ref',
   'post_metrics_set_prompt_version',
+  'prompt_versions_trim',
   'user_prompts_enforce_limit',
   'user_prompts_record_version',
+  'user_prompts_remove_versions',
 ]);
 
 const POLICY_HELPER_FUNCTIONS = new Set(['has_active_auth_session']);

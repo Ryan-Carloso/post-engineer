@@ -126,7 +126,11 @@ function mockSlotsClient(options: {
   const boundAccountsChain = {
     select: () => ({ eq: async () => ({ data: options.boundAccounts ?? [], error: null }) }),
   };
+  const userPromptsChain = {
+    select: () => ({ eq: () => ({ in: async () => ({ data: [{ id: 'prompt-9', title: 'Community hook' }], error: null }) }) }),
+  };
   const chains: Record<string, unknown> = {
+    user_prompts: userPromptsChain,
     persona_default_accounts: boundAccountsChain,
     post_thumbnail_tags: thumbnailTagsChain,
     prompt_versions: promptVersionsChain,
@@ -1240,7 +1244,7 @@ describe('GET /api/schedule/slots/[slotId]', () => {
         promptVersionError: SESSION_PROMPT_DENIED,
       },
       {
-        promptVersion: { slug: 'community-hook', title: 'Community hook', version: 2, source: 'user', owner_id: 'other-user' },
+        promptVersion: { slug: 'community-hook', title: 'Private first title', version: 2, source: 'user', owner_id: 'other-user', prompt_id: 'prompt-9' },
       },
     );
 
@@ -1285,7 +1289,7 @@ describe('GET /api/schedule/slots/[slotId]', () => {
       slot: { ...SLOT_DETAIL_ROW, prompt_version_id: PROMPT_VERSION_ID },
       schedule: SCHEDULE_ROW,
       persona: { id: 'p1', name: 'Viva Leve' },
-      promptVersion: { slug: 'community-hook', title: 'Community hook', version: 2, source: 'user' },
+      promptVersion: { slug: 'community-hook', title: 'Private first title', version: 2, source: 'user', owner_id: 'other-user', prompt_id: 'prompt-9' },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);

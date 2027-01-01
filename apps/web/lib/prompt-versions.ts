@@ -5,6 +5,7 @@ import type { Database } from '@/lib/supabase/database.gen';
 import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
 import { parsePromptRef } from '@/lib/contracts/prompt-ref';
 import { logger } from '@/lib/logger';
+import { versionTitlesFor, type VersionTitleRow } from '@/lib/prompt-version-title';
 import type { PostPromptFacts } from '@/lib/slot-detail';
 import { UserPromptStoreError } from '@/lib/user-prompts';
 
@@ -34,7 +35,7 @@ const LEGACY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 type PromptFactsDb = SupabaseClient | { legacyOnly: () => SupabaseClient };
 
-export async function readPostPromptFacts(db: PromptFactsDb, promptRef: string): Promise<PostPromptFacts | null> {
+export async function readPostPromptFacts(db: PromptFactsDb, promptRef: string, viewerId: string): Promise<PostPromptFacts | null> {
   const parsed = parsePromptRef(promptRef);
   if (parsed !== null && parsed.kind !== 'legacy' && parsed.slug !== null && parsed.hash !== null) {
     return {
@@ -52,7 +53,7 @@ export async function readPostPromptFacts(db: PromptFactsDb, promptRef: string):
   const client = 'legacyOnly' in db ? db.legacyOnly() : db;
   const { data, error } = await client
     .from('prompt_versions')
-    .select('slug, title, version, source, kind')
+    .select('slug, title, version, source, owner_id, prompt_id')
     .eq('id', versionId)
     .maybeSingle();
   if (error !== null) {
@@ -63,7 +64,8 @@ export async function readPostPromptFacts(db: PromptFactsDb, promptRef: string):
     logger.error('[prompt-versions] post prompt version missing', new Error(`prompt version ${versionId} not found`), { versionId });
     return null;
   }
-  const row = data as { slug: string; title: string; version: number; source: string };
+  const row = data as VersionTitleRow & { version: number };
   if (row.source !== 'official' && row.source !== 'user') return null;
-  return { slug: row.slug, title: row.title, version: row.version, hash: null, source: row.source };
+  const title = (await versionTitlesFor(client, [row], viewerId)).get(row);
+  return { slug: row.slug, title: title === undefined ? row.slug : title, version: row.version, hash: null, source: row.source };
 }

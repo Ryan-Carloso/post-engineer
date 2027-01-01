@@ -34,8 +34,8 @@ function chain(result: { data: unknown; error: unknown }) {
   const maybeSingle = vi.fn(async () => result);
   const limit = vi.fn(async () => result);
   const order = vi.fn(() => ({ limit, order }));
-  const eq = vi.fn(() => ({ single, maybeSingle, eq, order, limit }));
   const inFilter = vi.fn(async () => result);
+  const eq = vi.fn(() => ({ single, maybeSingle, eq, order, limit, in: inFilter }));
   const select = vi.fn(() => ({ eq, order, in: inFilter }));
   return { select, eq, single, maybeSingle, order, limit, in: inFilter };
 }
@@ -636,10 +636,11 @@ describe('getSlotPost prompt facts', () => {
   const PERMISSION_DENIED = { code: '42501', message: 'permission denied for table prompt_versions' };
   const PUBLIC_PROMPT_OF_ANOTHER_USER = {
     slug: 'community-hook',
-    title: 'Community hook',
+    title: 'Private first title',
     version: 2,
     source: 'user',
     owner_id: 'other-user',
+    prompt_id: 'prompt-9',
   };
 
   function sessionTables(overrides: Record<string, { data: unknown; error: unknown }> = {}) {
@@ -652,8 +653,11 @@ describe('getSlotPost prompt facts', () => {
     };
   }
 
-  function useServiceClient(outcome: { data: unknown; error: unknown }) {
-    const service = mockSupabase({ prompt_versions: outcome });
+  function useServiceClient(
+    outcome: { data: unknown; error: unknown },
+    prompts: { data: unknown; error: unknown } = { data: [], error: null },
+  ) {
+    const service = mockSupabase({ prompt_versions: outcome, user_prompts: prompts });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(service.supabase);
     return service;
   }
@@ -664,7 +668,10 @@ describe('getSlotPost prompt facts', () => {
 
   it('reads the prompt version with the service client for a cookie-session caller, even when another user owns the public prompt', async () => {
     const session = mockSupabase(sessionTables());
-    const service = useServiceClient({ data: PUBLIC_PROMPT_OF_ANOTHER_USER, error: null });
+    const service = useServiceClient(
+      { data: PUBLIC_PROMPT_OF_ANOTHER_USER, error: null },
+      { data: [{ id: 'prompt-9', title: 'Community hook' }], error: null },
+    );
     const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1');
     expect(detail?.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, hash: null, source: 'user' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');

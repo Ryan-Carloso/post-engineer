@@ -79,19 +79,13 @@ select pg_temp.expect_state(
     where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'$$,
   '55000', 'a version cannot move to another prompt');
 
-delete from public.user_prompts where id = 'dddddddd-dddd-dddd-dddd-dddddddddd01';
-select pg_temp.expect_value(
-  $$select count(*)::text from public.prompt_versions
-    where slug = 'versioned' and owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and prompt_id is null$$,
-  '3', 'deleting a prompt keeps its versions, unlinked');
-
 select pg_temp.expect_value(
   $$select (to_regprocedure('public.ensure_official_prompt_version(text, text, text)') is null)::text$$,
   'true', 'prompts live only in user_prompts: nothing records an official version');
 
 create temporary table kept_version on commit drop as
 select pv.id from public.prompt_versions pv
-where pv.slug = 'versioned' and pv.owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+where pv.prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'
 order by pv.version desc limit 1;
 
 insert into public.schedules (id, user_id, providers, youtube_account_ids, instagram_account_ids, times, linkedin_account_ids, bluesky_account_ids)
@@ -105,6 +99,55 @@ select pg_temp.expect_value(
   $$select (pm.prompt_version_id = (select id from kept_version))::text
     from public.post_metrics pm where pm.post_id = 'dddddddd-dddd-dddd-dddd-dddddddddd02'$$,
   'true', 'a metrics snapshot copies the prompt version of its post');
+
+update public.post_metrics set prompt_version_id = (select id from public.prompt_versions
+    where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01' and version = 1), prompt_ref = null
+  where post_id = 'dddddddd-dddd-dddd-dddd-dddddddddd02';
+insert into public.personas (id, user_id, name)
+values ('dddddddd-dddd-dddd-dddd-dddddddddd04', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Version reader');
+insert into public.video_scripts (user_id, persona_id, title, hook, body, scene, prompt_ref)
+select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'dddddddd-dddd-dddd-dddd-dddddddddd04', 't', 'h', 'b', '{}', 'legacy:' || upper(id::text)
+from public.prompt_versions
+where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01' and version = 2;
+
+do $$
+begin
+  for n in 4..50 loop
+    update public.user_prompts set body = 'Body ' || n where id = 'dddddddd-dddd-dddd-dddd-dddddddddd01';
+  end loop;
+end;
+$$;
+select pg_temp.expect_value(
+  $$select count(*) || ':' || min(version) || ':' || max(version) from public.prompt_versions
+    where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'$$,
+  '50:1:50', 'up to 50 versions of a prompt are kept');
+
+do $$
+begin
+  for n in 51..56 loop
+    update public.user_prompts set body = 'Body ' || n where id = 'dddddddd-dddd-dddd-dddd-dddddddddd01';
+  end loop;
+end;
+$$;
+select pg_temp.expect_value(
+  $$select string_agg(version::text, ',' order by version) filter (where version < 9) || ':' || count(*) || ':' || max(version)
+    from public.prompt_versions where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'$$,
+  '1,2,3,7,8:53:56', 'past 50 versions, the old ones that no post, script or metric uses are removed');
+select pg_temp.expect_value(
+  $$select (sp.prompt_version_id = (select id from kept_version))::text
+    from public.scheduled_posts sp where sp.id = 'dddddddd-dddd-dddd-dddd-dddddddddd02'$$,
+  'true', 'a post keeps the version it was made with');
+
+insert into public.user_prompts (id, owner_id, slug, title, body)
+values ('dddddddd-dddd-dddd-dddd-dddddddddd05', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'neighbour', 'Neighbour', 'Neighbour body');
+delete from public.user_prompts where id = 'dddddddd-dddd-dddd-dddd-dddddddddd01';
+select pg_temp.expect_value(
+  $$select string_agg(version::text, ',' order by version) || ':' || count(prompt_id) from public.prompt_versions
+    where slug = 'versioned' and owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  '1,2,3:0', 'deleting a prompt keeps only the versions in use, unlinked');
+select pg_temp.expect_value(
+  $$select count(*)::text from public.prompt_versions where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd05'$$,
+  '1', 'the versions of another prompt are not touched');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
