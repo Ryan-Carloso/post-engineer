@@ -270,6 +270,13 @@ function synonymConflict(
   return `"${previous.key}" and "${key}" name the same field but carry different values`;
 }
 
+function namedFailure(tool: string, action: string, response: McpToolResponse): McpToolResponse {
+  const [first, ...others] = response.content;
+  if (response.isError !== true || first?.type !== 'text') return response;
+  if (first.text.startsWith('Error in ') || first.text.startsWith('{')) return response;
+  return { ...response, content: [{ ...first, text: `Error in ${tool} · ${action}: ${first.text}` }, ...others] };
+}
+
 export function byAction<TSpecs extends ActionSpecs>(
   handlers: ActionHandlers<TSpecs>,
   allSpecs: TSpecs,
@@ -330,7 +337,7 @@ export function byAction<TSpecs extends ActionSpecs>(
       return errorResponse(`Error in ${tool} · ${action}: ${describeIssues(parsed.error.issues, action, spec, ownersOf)}`);
     }
     try {
-      return await withToolCall(tool, action, () => handler(parsed.data as never));
+      return namedFailure(tool, action, await withToolCall(tool, action, () => handler(parsed.data as never)));
     } catch (error) {
       return errorResponse(
         `Error in ${tool} · ${action}: ${sanitizeEngineError(getErrorMessage(error))}`,
