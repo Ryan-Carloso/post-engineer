@@ -779,6 +779,7 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
+          bash scripts/db/check-video-scripts-cap-race.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
       - name: Check user prompts kind behaviour
         run: |

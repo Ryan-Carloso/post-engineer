@@ -6,6 +6,7 @@ import { createPostEngineerMcpServer } from '../index.js';
 import {
   claimVideoScript,
   createVideoScript,
+  deleteVideoScript,
   getVideoScript,
   listVideoScripts,
   releaseVideoScript,
@@ -15,6 +16,7 @@ import {
   NEXT_SCRIPT_TAKEN,
   NO_SCRIPT_WAITING,
   handleCreateScript,
+  handleDeleteScript,
   handleListScripts,
   handleNextScript,
   handleReleaseScript,
@@ -161,6 +163,20 @@ describe('scripts tool handlers', () => {
     const response = await handleNextScript(fakeClient(request), {});
     expect(textOf(response).startsWith(NO_SCRIPT_WAITING)).toBe(true);
     expect(response.isError).toBeUndefined();
+  });
+
+  it('delete removes the script by its encoded id and says so', async () => {
+    const request = vi.fn().mockResolvedValue({ success: true });
+    await deleteVideoScript(fakeClient(request), 'a/b');
+    expect(request).toHaveBeenCalledWith('/api/scripts/a%2Fb', { method: 'DELETE', headers: HEADERS }, 'delete script');
+    expect(textOf(await handleDeleteScript(fakeClient(request), { id: SCRIPT_ID }))).toContain('Script deleted for good');
+  });
+
+  it('delete surfaces a script in use as an error', async () => {
+    const request = vi.fn().mockRejectedValue(new Error('A post uses this script, so it stays.'));
+    const response = await handleDeleteScript(fakeClient(request), { id: SCRIPT_ID });
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('Error in scripts_write · delete: A post uses this script');
   });
 
   it('release surfaces a state conflict as an error', async () => {

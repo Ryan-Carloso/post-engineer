@@ -3,7 +3,7 @@ import { buildLegacyPromptRef } from '@/lib/contracts/prompt-ref';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
-import { ERROR_CODES } from '@/lib/error-codes';
+import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
@@ -12,6 +12,7 @@ import {
   CreateVideoScriptBodySchema,
   ListVideoScriptsQuerySchema,
   VIDEO_SCRIPT_LIST_LIMIT,
+  VIDEO_SCRIPT_MAX_PER_USER,
   type VideoScript,
 } from '@/lib/contracts/video-scripts';
 import { VIDEO_SCRIPT_COLUMNS, presentVideoScript } from '@/lib/video-scripts/present';
@@ -25,6 +26,7 @@ import {
 
 const GET_ROUTE = 'GET /api/scripts';
 const POST_ROUTE = 'POST /api/scripts';
+const SCRIPT_LIMIT_SQLSTATE = 'VSL01';
 
 const SOURCE_FAILURE_MESSAGES: Record<SourceFailureReason, string> = {
   not_public: 'the URL must point to a public https site on port 443',
@@ -162,6 +164,12 @@ async function postHandler(request: Request): Promise<NextResponse> {
     })
     .select(VIDEO_SCRIPT_COLUMNS)
     .single();
+  if (error?.code === SCRIPT_LIMIT_SQLSTATE) {
+    return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.SCRIPT_LIMIT_REACHED, { limit: VIDEO_SCRIPT_MAX_PER_USER }), {
+      route: POST_ROUTE,
+      code: ERROR_CODES.SCRIPT_LIMIT_REACHED,
+    });
+  }
   if (error !== null) return scriptInternalError(POST_ROUTE, error);
   const script = presentVideoScript(data);
   if (script === null) return scriptInternalError(POST_ROUTE, new Error('insert returned an unreadable video_scripts row'));
