@@ -15,6 +15,7 @@ const DEFINER_TRIGGER_FUNCTIONS = new Set([
   'user_prompts_enforce_limit',
   'user_prompts_record_version',
   'user_prompts_remove_versions',
+  'video_scripts_enforce_limit',
 ]);
 
 const POLICY_HELPER_FUNCTIONS = new Set(['has_active_auth_session']);
