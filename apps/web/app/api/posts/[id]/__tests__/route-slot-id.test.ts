@@ -119,6 +119,10 @@ function mockDb(rows: DbRows) {
       record('order', args);
       return Promise.resolve({ data: [], error: null });
     };
+    api.in = async (...args: unknown[]) => {
+      record('in', args);
+      return { data: table === 'user_prompts' ? [{ id: 'prompt-9', title: 'Community hook' }] : [], error: null };
+    };
     const finish = () => {
       const uuidColumns = UUID_COLUMNS[table] ?? [];
       const invalidUuid = filters.some(
@@ -240,7 +244,7 @@ describe('GET /api/posts/[id] slot id normalization', () => {
       },
       {
         promptVersion: {
-          data: { slug: 'community-hook', title: 'Community hook', version: 2, source: 'user', owner_id: 'other-user' },
+          data: { slug: 'community-hook', title: 'Private first title', version: 2, source: 'user', owner_id: 'other-user', prompt_id: 'prompt-9' },
           error: null,
         },
       },
@@ -261,7 +265,7 @@ describe('GET /api/posts/[id] slot id normalization', () => {
     const slotRow = { ...SLOT_ROW, prompt_version_id: versionId };
     const permissionDenied = { code: '42501', message: 'permission denied for table prompt_versions' };
     const publicPrompt = {
-      data: { slug: 'community-hook', title: 'Community hook', version: 2, source: 'user', owner_id: 'other-user' },
+      data: { slug: 'community-hook', title: 'Private first title', version: 2, source: 'user', owner_id: 'other-user', prompt_id: 'prompt-9' },
       error: null,
     };
 
