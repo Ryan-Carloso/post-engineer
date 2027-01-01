@@ -8,9 +8,8 @@ import { isSelfHosted } from '@/lib/self-hosted';
 import { isWhopConfigured } from '@/lib/whop/whop-client';
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
-  if (!(await serverSignedIn('[main-layout]'))) {
-    redirect('/landing');
-  }
+  const signedIn = await serverSignedIn('[main-layout]');
+  if (!signedIn) redirect('/landing');
   const selfHosted = isSelfHosted();
   return (
     <OAuthConfiguredProvider configured={oauthProviderConfig(selfHosted)} whopConfigured={isWhopConfigured()}>
