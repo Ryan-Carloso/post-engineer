@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 
 vi.mock('@/lib/request-auth', () => ({
@@ -27,7 +27,12 @@ describe('POST /api/account/connect-url session check', () => {
 });
 
 describe('POST /api/account/connect-url rate limiting', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('returns 429 after the connectUrl profile limit is exhausted', async () => {
+    vi.stubEnv('VERCEL', '1');
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: null,
       error: NextResponse.json({ success: false }, { status: 401 }),

@@ -33,6 +33,7 @@ self-hosted alike. Set both variables (plus the redirect URI) to enable it.
 | `OPENAI_APPS_CHALLENGE` | Optional. Token the OpenAI app directory fetches from /.well-known/openai-apps-challenge. Unset answers 404. |
 | `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. The signed-in layout reads this flag and whether each network's `*_CLIENT_ID` and `*_CLIENT_SECRET` are set per request, after checking the session. |
 | `SCHEDULER_ENABLED` | Optional. true or false. When unset, the scheduler runs only when NODE_ENV is production. |
+| `TRUSTED_PROXY_HOPS` | Optional. Number of trusted reverse-proxy hops in front of the app, as a non-negative integer (a malformed value refuses to boot). Forwarded headers (`X-Forwarded-For`, `X-Real-IP`) are read only when this is set above 0: the client address is the entry that many hops from the right of `X-Forwarded-For`, used only when it is a valid IP address, otherwise one shared bucket. Leave unset when no proxy is in front of the app — the headers are client-controlled then, so unauthenticated rate limits share one bucket. Ignored on Vercel, which sets the client address itself. |
 | `LINKEDIN_CLIENT_ID` | Per network: LinkedIn. Required to publish there. |
 | `LINKEDIN_CLIENT_SECRET` | Per network: LinkedIn. Required to publish there. |
 | `LINKEDIN_REDIRECT_URI` | Per network: LinkedIn. Production OAuth callback URL. |
