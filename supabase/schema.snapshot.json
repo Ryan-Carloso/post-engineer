@@ -1251,6 +1251,18 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "access_paused_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "access_before_pause",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {

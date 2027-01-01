@@ -135,14 +135,22 @@ export class FakeBackend {
 
   readonly client = {
     from: (table: string) => this.query(table),
-    rpc: async (name: string, args: { p_user_id: string }) => {
+    rpc: async (name: string, args: { p_user_id: string; p_paused_at?: string }) => {
       const error = this.record(`rpc ${name}`);
-      if (error === null) {
-        for (const profile of this.rows.user_profiles.filter((row) => row.id === args.p_user_id)) {
-          profile.access_until = new Date().toISOString();
-        }
+      const profile = this.rows.user_profiles.find((row) => row.id === args.p_user_id);
+      if (error !== null || profile === undefined) return { data: null, error };
+      const paused = typeof profile.access_paused_at === 'string' && profile.access_paused_at === profile.access_until;
+      if (name === 'pause_access') {
+        const pausedAt = new Date().toISOString();
+        if (!paused) profile.access_before_pause = profile.access_until;
+        Object.assign(profile, { access_paused_at: pausedAt, access_until: pausedAt });
+        return { data: pausedAt, error };
       }
-      return { data: null, error };
+      const resumed = paused && (args.p_paused_at === undefined || args.p_paused_at === profile.access_paused_at);
+      if (resumed) {
+        Object.assign(profile, { access_until: profile.access_before_pause, access_paused_at: null, access_before_pause: null });
+      }
+      return { data: resumed, error };
     },
     storage: { from: (bucket: string) => this.bucket(bucket) },
     auth: {
