@@ -163,7 +163,7 @@ describe('deleteAccount', () => {
     backend.failures.set('r2 list', { message: 'down' });
     await expect(wipe()).rejects.toThrow('R2 list failed: HTTP 500');
     expect(writes()).toEqual([]);
-    expect(backend.calls).not.toContain('rpc revoke_access');
+    expect(backend.calls).not.toContain('rpc pause_access');
   });
 
   it('deletes more files than one listing page holds', async () => {
@@ -205,7 +205,7 @@ describe('a post in flight', () => {
   it.each([[1], [30]])('refuses while a publishing lease ends in %i minutes', async (lease) => {
     Object.assign(post() ?? {}, { status: 'publishing', publish_not_before: minutes(lease) });
     await expect(wipe()).resolves.toEqual({ status: 'publishing' });
-    expect(backend.calls).not.toContain('rpc revoke_access');
+    expect(backend.calls).not.toContain('rpc pause_access');
     expect(writes()).toEqual([]);
   });
 
@@ -216,11 +216,11 @@ describe('a post in flight', () => {
 
   it('restores access when a post starts between the check and the revoke', async () => {
     backend.beforeCall = (call) => {
-      if (call === 'rpc revoke_access') Object.assign(post() ?? {}, { status: 'publishing', publish_not_before: minutes(5) });
+      if (call === 'rpc pause_access') Object.assign(post() ?? {}, { status: 'publishing', publish_not_before: minutes(5) });
     };
     await expect(wipe()).resolves.toEqual({ status: 'publishing' });
-    expect(profile()?.access_until).toBe(ACCESS_UNTIL);
-    expect(writes()).toEqual(['update user_profiles']);
+    expect(profile()).toMatchObject({ access_until: ACCESS_UNTIL, access_paused_at: null, access_before_pause: null });
+    expect(writes()).toEqual([]);
   });
 
   it('never deletes a post claimed after the checks', async () => {
@@ -281,7 +281,7 @@ describe('posts scheduled on a network', () => {
 
   it('cancels a post that was scheduled there between the first pass and the revoke', async () => {
     backend.beforeCall = (call) => {
-      if (call === 'rpc revoke_access') nativePost(['late']);
+      if (call === 'rpc pause_access') nativePost(['late']);
     };
     await expect(wipe()).resolves.toEqual({ status: 'deleted' });
     expect(h.removeNative).toHaveBeenCalledTimes(1);
@@ -301,7 +301,7 @@ describe('posts scheduled on a network', () => {
     expect(profile()?.access_until).toBe(ACCESS_UNTIL);
     expect(rowsLeft(ANA)).toHaveLength(accountTables().length);
     expect(filesOf(ANA)).toHaveLength(6);
-    expect(backend.calls).not.toContain('rpc revoke_access');
+    expect(backend.calls).not.toContain('rpc pause_access');
     expect(writes().filter((call) => !call.startsWith('update'))).toEqual([]);
   });
 
@@ -328,40 +328,57 @@ describe('posts scheduled on a network', () => {
 });
 
 describe('restoring access', () => {
-  const restores = () => backend.calls.filter((call) => call === 'update user_profiles');
+  const restores = () => backend.calls.filter((call) => call === 'rpc resume_access');
 
   beforeEach(() => {
     backend.beforeCall = (call) => {
-      if (call === 'rpc revoke_access') Object.assign(post() ?? {}, { status: 'publishing', publish_not_before: minutes(5) });
-      if (call === 'update user_profiles' && restores().length === 2) backend.failures.delete(call);
+      if (call === 'rpc pause_access') Object.assign(post() ?? {}, { status: 'publishing', publish_not_before: minutes(5) });
+      if (call === 'rpc resume_access' && restores().length === 2) backend.failures.delete(call);
     };
   });
 
   it('keeps access that was changed while the deletion had it paused', async () => {
     const start = backend.beforeCall;
     const operatorRevoked = minutes(-60);
-    let selects = 0;
+    let paused = false;
     backend.beforeCall = (call) => {
       start(call);
-      if (call === 'select user_profiles') selects += 1;
-      if (call === 'select scheduled_posts' && selects === 2) Object.assign(profile() ?? {}, { access_until: operatorRevoked });
+      if (call === 'select scheduled_posts' && paused) Object.assign(profile() ?? {}, { access_until: operatorRevoked });
+      if (call === 'rpc pause_access') paused = true;
     };
     await expect(wipe()).resolves.toEqual({ status: 'publishing' });
     expect(profile()?.access_until).toBe(operatorRevoked);
   });
 
-  it('gives access back when the pause could not be read', async () => {
-    let revoked = false;
-    backend.beforeCall = (call) => {
-      if (call === 'rpc revoke_access') revoked = true;
-      if (call === 'select user_profiles' && revoked) backend.failures.set(call, { message: 'down' });
-    };
-    await expect(wipe()).rejects.toThrow('access read failed: down');
+  it('gives back the first access when an earlier deletion stopped half way', async () => {
+    Object.assign(profile() ?? {}, { access_until: minutes(-20), access_paused_at: minutes(-20), access_before_pause: ACCESS_UNTIL });
+    await expect(wipe()).resolves.toEqual({ status: 'publishing' });
     expect(profile()?.access_until).toBe(ACCESS_UNTIL);
   });
 
+  it('leaves the account paused by a newer deletion alone', async () => {
+    const start = backend.beforeCall;
+    let paused = false;
+    backend.beforeCall = (call) => {
+      start(call);
+      if (call === 'select scheduled_posts' && paused) Object.assign(profile() ?? {}, { access_until: minutes(1), access_paused_at: minutes(1) });
+      if (call === 'rpc pause_access') paused = true;
+    };
+    await expect(wipe()).resolves.toEqual({ status: 'publishing' });
+    expect(profile()).toMatchObject({ access_until: minutes(1), access_before_pause: ACCESS_UNTIL });
+  });
+
+  it('leaves a pause it never took alone when pausing fails', async () => {
+    const pausedAt = minutes(-20);
+    Object.assign(profile() ?? {}, { access_until: pausedAt, access_paused_at: pausedAt, access_before_pause: ACCESS_UNTIL });
+    backend.failures.set('rpc pause_access', { message: 'down' });
+    await expect(wipe()).rejects.toThrow('pause_access failed: down');
+    expect(restores()).toHaveLength(0);
+    expect(profile()).toMatchObject({ access_until: pausedAt, access_paused_at: pausedAt, access_before_pause: ACCESS_UNTIL });
+  });
+
   it('tries again after a failed write', async () => {
-    backend.failures.set('update user_profiles', { message: 'down' });
+    backend.failures.set('rpc resume_access', { message: 'down' });
     await expect(wipe()).resolves.toEqual({ status: 'publishing' });
     expect(restores()).toHaveLength(3);
     expect(profile()?.access_until).toBe(ACCESS_UNTIL);
@@ -370,15 +387,15 @@ describe('restoring access', () => {
   it('fails instead of answering "publishing" when access stays revoked', async () => {
     const start = backend.beforeCall;
     backend.beforeCall = (call) => {
-      if (call !== 'update user_profiles') start(call);
+      if (call !== 'rpc resume_access') start(call);
     };
-    backend.failures.set('update user_profiles', { message: 'down' });
+    backend.failures.set('rpc resume_access', { message: 'down' });
     await expect(wipe()).rejects.toThrow('access restore failed: down');
     expect(restores()).toHaveLength(3);
     expect(logger.error).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('could not be restored'),
       expect.anything(),
-      { user_id: ANA, access_until: ACCESS_UNTIL },
+      { user_id: ANA },
     );
   });
 });
@@ -394,7 +411,7 @@ describe('a token that outlives the account', () => {
 
 describe('failures and reruns', () => {
   const steps = [
-    'rpc revoke_access',
+    'rpc pause_access',
     'delete user_api_keys',
     'delete mcp_oauth_refresh_tokens',
     'select whop_connections',
@@ -468,7 +485,7 @@ describe('failures and reruns', () => {
 
   it('restores access when time runs out before anything was deleted', async () => {
     backend.beforeCall = (call) => {
-      if (call !== 'rpc revoke_access') return;
+      if (call !== 'rpc pause_access') return;
       nativePost(['a']);
       vi.setSystemTime(NOW.getTime() + 240_000);
     };

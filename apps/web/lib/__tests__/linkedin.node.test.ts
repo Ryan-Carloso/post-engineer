@@ -17,6 +17,7 @@ import {
   exchangeLinkedInCodeForToken,
   refreshLinkedInTokenFromPayload,
   fetchLinkedInMemberProfile,
+  canListLinkedInOrganizations,
   fetchLinkedInAdminOrganizations,
   initializeLinkedInVideoUpload,
   createLinkedInMemberPost,
@@ -180,18 +181,65 @@ describe('fetchLinkedInMemberProfile / fetchLinkedInAdminOrganizations', () => {
     expect((await fetchLinkedInMemberProfile('at-1')).picture).toBeNull();
   });
 
-  it('admin organizations return a list of {id, name}', async () => {
-    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({
-      elements: [
-        { organizationalEntity: 'urn:li:organization:111', organizationName: { localized: { pt_BR: 'Minha Page' } } },
-        { organizationalEntity: 'urn:li:organization:222' },
-      ],
-    }), { status: 200 }));
-    const orgs = await fetchLinkedInAdminOrganizations('at-1');
-    expect(orgs).toEqual([
+  const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+
+  it('lists the pages the member administers in the format LinkedIn documents, with their names', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json({
+        elements: [
+          { role: 'ADMINISTRATOR', organization: 'urn:li:organization:111', roleAssignee: 'urn:li:person:x', state: 'APPROVED' },
+          { role: 'ADMINISTRATOR', organizationTarget: 'urn:li:organization:222', state: 'APPROVED' },
+          { role: 'ADMINISTRATOR', organization: 'urn:li:organization:111', state: 'APPROVED' },
+          { role: 'ADMINISTRATOR', organization: 'urn:li:organizationBrand:9', state: 'APPROVED' },
+        ],
+      }))
+      .mockResolvedValueOnce(json({ localizedName: 'Minha Page' }))
+      .mockResolvedValueOnce(json({ localizedName: '' }));
+    await expect(fetchLinkedInAdminOrganizations('at-1')).resolves.toEqual([
       { id: 'urn:li:organization:111', name: 'Minha Page' },
       { id: 'urn:li:organization:222', name: null },
     ]);
+    expect(mockFetch.mock.calls.map(([url]) => String(url))).toEqual([
+      'https://api.linkedin.com/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED',
+      'https://api.linkedin.com/rest/organizations/111',
+      'https://api.linkedin.com/rest/organizations/222',
+    ]);
+  });
+
+  it('keeps a page whose name could not be read', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json({ elements: [{ organization: 'urn:li:organization:111' }] }))
+      .mockResolvedValueOnce(json({ message: 'no' }, 500));
+    await expect(fetchLinkedInAdminOrganizations('at-1')).resolves.toEqual([{ id: 'urn:li:organization:111', name: null }]);
+  });
+
+  it.each([
+    ['the answer of LinkedIn', JSON.stringify({ message: 'Invalid param', access_token: 'abc123secret' }), /^LINKEDIN_ORGS_FAILED: status 400: .*Invalid param/],
+    ['nothing more for an empty answer', '', /^LINKEDIN_ORGS_FAILED: status 400$/],
+  ])('says %s when the page list fails, without secrets', async (_label, body, message) => {
+    mockFetch.mockResolvedValueOnce(new Response(body, { status: 400 }));
+    const error = await fetchLinkedInAdminOrganizations('at-1').catch((failure: unknown) => failure);
+    expect(error).toMatchObject({ name: 'LinkedInError', statusCode: 400, message: expect.stringMatching(message) });
+    expect(String(error)).not.toContain('abc123secret');
+  });
+
+  it.each([
+    [['openid', 'profile', 'w_member_social'], false],
+    [[], false],
+    [['w_member_social', 'rw_organization_admin'], true],
+    [['r_organization_admin'], true],
+  ])('reads pages with the scopes %j: %s', (scopes, allowed) => {
+    expect(canListLinkedInOrganizations(scopes)).toBe(allowed);
+  });
+
+  it.each([
+    ['openid,profile,w_member_social', ['openid', 'profile', 'w_member_social']],
+    ['openid profile', ['openid', 'profile']],
+    [undefined, []],
+  ])('reads the granted scopes from %j', async (scope, scopes) => {
+    Object.assign(process.env, ENV);
+    mockFetch.mockResolvedValueOnce(json({ access_token: 'at-1', expires_in: 60, scope }));
+    await expect(exchangeLinkedInCodeForToken('c')).resolves.toMatchObject({ scopes });
   });
 });
 

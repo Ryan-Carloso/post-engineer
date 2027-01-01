@@ -905,6 +905,11 @@ describe('Facebook Pages accounts section', () => {
     expect(screen.getByTestId('threespeak-connect-error')).toHaveTextContent('accounts.threespeakConnectError');
   });
 
+  it('3speak connect dialog does not blame the credential when Hive does not answer', async () => {
+    await submitThreespeakConnect(502, { success: false, code: 'THREESPEAK_UNAVAILABLE' });
+    expect(screen.getByTestId('threespeak-connect-error')).toHaveTextContent('accounts.threespeakUnavailable');
+  });
+
   it('3speak connect dialog closes and refetches on success', async () => {
     const refetch = vi.fn();
     vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue({

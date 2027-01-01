@@ -185,11 +185,21 @@ describe('POST /api/threespeak-connect', () => {
     const generic = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
     expect(generic.status).toBe(500);
     expect(((await generic.json()) as { error?: string }).error).toBe('Could not connect the 3Speak account.');
+  });
+
+  it('answers 502 + THREESPEAK_UNAVAILABLE when Hive does not answer, and saves nothing', async () => {
+    const { upserted } = mockSupabase();
     vi.mocked(loginToThreespeak).mockRejectedValueOnce(
-      new ThreespeakError('login_failed', 'Studio is down.'),
+      new ThreespeakError('login_failed', 'Hive credential check failed.', { status: 522 }),
     );
-    const otherCode = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
-    expect(otherCode.status).toBe(500);
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({
+      success: false,
+      code: 'THREESPEAK_UNAVAILABLE',
+      error: 'Could not reach Hive right now. Your username and posting key were not checked. Try again in a few minutes.',
+    });
+    expect(upserted).toEqual([]);
   });
 
   it('rejects invalid credentials with 422 + THREESPEAK_CREDENTIAL_REJECTED (not 401) and saves nothing', async () => {

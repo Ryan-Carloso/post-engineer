@@ -364,6 +364,24 @@ describe('Mastodon instance inspection', () => {
     const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'endpoint_unavailable');
     expect(error.message).toContain('/api/v2/instance');
     expect(error.message).not.toContain('<html');
+    expect(error.detail).toBe('/api/v2/instance: HTTP 200, text/html');
+  });
+
+  it.each([
+    ['a JSON 404', () => jsonResponse({ error: 'Not   <b>Found</b>' }, 404), 'HTTP 404, application/json: Not Found'],
+    ['a plain text 405', () => textResponse('no such method', 405, { 'content-type': 'Text/Plain;charset=utf-8' }), 'HTTP 405, text/plain: no such method'],
+    ['an empty 404', () => new Response(null, { status: 404 }), 'HTTP 404, no content type'],
+    ['an HTML page with no content type', () => new Response(new TextEncoder().encode('<html>x</html>'), { status: 200 }), 'HTTP 200, no content type'],
+  ])('says what the instance answered for %s', async (_label, answer, detail) => {
+    const { deps } = harness(answer);
+    const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'endpoint_unavailable');
+    expect(error.detail).toBe(`/api/v2/instance: ${detail}`);
+  });
+
+  it('never keeps a long content type whole', async () => {
+    const { deps } = harness(() => textResponse('', 404, { 'content-type': `text/${'x'.repeat(500)}` }));
+    const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'endpoint_unavailable');
+    expect(error.detail?.length).toBeLessThan(150);
   });
 
   it.each([502, 503])('maps an HTML maintenance page with %i to transient, not endpoint_unavailable', async (status) => {
@@ -376,7 +394,7 @@ describe('Mastodon instance inspection', () => {
   it('maps an HTML error page with 403 to endpoint_unavailable rather than parsing HTML', async () => {
     const { deps } = harness(() => htmlResponse(403));
     const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'endpoint_unavailable');
-    expect(error.detail).toBeUndefined();
+    expect(error.detail).toBe('/api/v2/instance: HTTP 403, text/html');
   });
 
   it('returns endpoint_unavailable for an HTML error page with 404', async () => {
@@ -928,6 +946,7 @@ describe('Mastodon media upload, polling and status publishing', () => {
       'endpoint_unavailable',
     );
     expect(unavailable.message).toContain('/api/v2/media');
+    expect(unavailable.detail).toBe('/api/v2/media: HTTP 200, text/html');
   });
 
   it('retries a 404 during media polling until the media is ready', async () => {

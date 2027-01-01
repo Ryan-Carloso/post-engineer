@@ -32,31 +32,19 @@ type Blocked = { status: 'publishing' } | { status: 'scheduled_on_networks'; net
 
 export type AccountDeletionResult = { status: 'deleted' } | { status: 'in_progress' } | Blocked;
 
-async function readAccessUntil(supabase: Service, userId: string): Promise<string | null> {
-  const { data, error } = await supabase.from('user_profiles').select('access_until').eq('id', userId).maybeSingle();
-  if (error !== null) throw new Error(`access read failed: ${error.message}`);
-  return data === null ? null : data.access_until;
-}
-
 async function pauseAccess(supabase: Service, userId: string): Promise<string | null> {
-  const { error } = await supabase.rpc('revoke_access', { p_user_id: userId });
-  if (error !== null) throw new Error(`revoke_access failed: ${error.message}`);
-  return readAccessUntil(supabase, userId);
+  const { data, error } = await supabase.rpc('pause_access', { p_user_id: userId });
+  if (error !== null) throw new Error(`pause_access failed: ${error.message}`);
+  return typeof data === 'string' ? data : null;
 }
 
-async function restoreAccess(
-  supabase: Service,
-  userId: string,
-  accessUntil: string,
-  pausedAt: string | null,
-): Promise<void> {
-  if (Date.parse(accessUntil) <= Date.now()) return;
+async function restoreAccess(supabase: Service, userId: string, pausedAt: string | null): Promise<void> {
+  if (pausedAt === null) return;
   for (let attempt = 1; ; attempt += 1) {
-    const restore = supabase.from('user_profiles').update({ access_until: accessUntil }).eq('id', userId);
-    const { error } = await (pausedAt === null ? restore : restore.eq('access_until', pausedAt));
+    const { error } = await supabase.rpc('resume_access', { p_user_id: userId, p_paused_at: pausedAt });
     if (error === null) return;
     if (attempt === RESTORE_ATTEMPTS) {
-      logger.error('[account-delete] publishing access could not be restored', error, { user_id: userId, access_until: accessUntil });
+      logger.error('[account-delete] publishing access could not be restored', error, { user_id: userId });
       throw new Error(`access restore failed: ${error.message}`);
     }
     await sleep(RESTORE_DELAY_MS * attempt);
@@ -90,8 +78,6 @@ async function stopPublishing(
   };
   const early = await findBlock();
   if (early !== null) return early;
-  const accessUntil = await readAccessUntil(supabase, userId);
-  if (accessUntil === null) return findBlock();
   let stopped = false;
   let pausedAt: string | null = null;
   try {
@@ -100,7 +86,7 @@ async function stopPublishing(
     stopped = block === null;
     return block;
   } finally {
-    if (!stopped) await restoreAccess(supabase, userId, accessUntil, pausedAt);
+    if (!stopped) await restoreAccess(supabase, userId, pausedAt);
   }
 }
 

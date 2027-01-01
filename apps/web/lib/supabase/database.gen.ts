@@ -1500,6 +1500,8 @@ export interface Database {
         metrics_alarm_version: number;
         metrics_alarm_set_at: string | null;
         comments_checked_at: string | null;
+        access_paused_at: string | null;
+        access_before_pause: string | null;
         };
         Insert: {
         id: string;
@@ -1512,6 +1514,8 @@ export interface Database {
         metrics_alarm_version?: number;
         metrics_alarm_set_at?: string | null;
         comments_checked_at?: string | null;
+        access_paused_at?: string | null;
+        access_before_pause?: string | null;
         };
         Update: {
         id?: string;
@@ -1524,6 +1528,8 @@ export interface Database {
         metrics_alarm_version?: number;
         metrics_alarm_set_at?: string | null;
         comments_checked_at?: string | null;
+        access_paused_at?: string | null;
+        access_before_pause?: string | null;
         };
         Relationships: [];
       };

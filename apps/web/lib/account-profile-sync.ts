@@ -3,7 +3,7 @@ import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccount
 import { decryptTokens } from './token-crypto';
 import { PROFILE_SOURCES, type FetchedProfile, type ProfileSource } from './account-profile-sources';
 import { pictureUrlExpiresAt } from './account-display-diagnostics';
-import { classifyAccountBreak } from './account-break';
+import { classifyAccountBreak, isEmailNotVerified } from './account-break';
 import { reportProfileFetched, reportProfileFetchFailed } from './account-profile-telemetry';
 import { logger } from './logger';
 import { notifyAccountBreak } from './owner-alert-mail';
@@ -125,7 +125,7 @@ function pictureIsDead(record: SocialAccountRecord, pictureKey: string, now: Dat
 function verifiedMetadata(stored: Record<string, unknown>, now: Date): Record<string, unknown> {
   const metadata: Record<string, unknown> = { ...stored, profileSyncedAt: now.toISOString() };
   delete metadata.profileSyncFailedAt;
-  delete metadata.profileSyncFailedReason;
+  if (!isEmailNotVerified(stored)) delete metadata.profileSyncFailedReason;
   return metadata;
 }
 
@@ -150,10 +150,11 @@ async function writeFailureMarker(
   signal?: AbortSignal,
 ): Promise<void> {
   if (signal?.aborted) return;
+  const unclassified = isEmailNotVerified(record.accountMetadata) ? 'email_not_verified' : errorName(error);
   const metadata = {
     ...record.accountMetadata,
     profileSyncFailedAt: now.toISOString(),
-    profileSyncFailedReason: classifyAccountBreak(error) ?? errorName(error),
+    profileSyncFailedReason: classifyAccountBreak(error) ?? unclassified,
   };
   try {
     await updateSocialAccountMetadata(supabase, userId, record.provider, record.providerAccountId, metadata);

@@ -4,7 +4,7 @@ import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
 import { LIVE_PROVIDERS, isNativeProvider } from '@/lib/contracts/providers';
 import { liveService } from '@/lib/live-route';
 import { toPublicAccountSafe, type AccountProvider, type PublicAccountItem } from '@/lib/providers/registry';
-import { classifyAccountBreak, storedBreakReason, type AccountBreakClass } from '@/lib/account-break';
+import { classifyAccountBreak, isEmailNotVerified, storedBreakReason, type AccountBreakClass } from '@/lib/account-break';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -70,7 +70,11 @@ async function markRcQuotaPaused(
 type FailedRecords = ReadonlyMap<string, AccountBreakClass>;
 
 function accountStatus(record: SocialAccountRecord, now: Date, failedRecords: FailedRecords): 'ok' | 'error' {
-  const broken = failedRecords.has(record.id) || credentialFailureHeld(record, now) || record.needsReconnect === true;
+  const broken =
+    failedRecords.has(record.id) ||
+    credentialFailureHeld(record, now) ||
+    record.needsReconnect === true ||
+    isEmailNotVerified(record.accountMetadata);
   return broken ? 'error' : 'ok';
 }
 

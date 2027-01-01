@@ -110,4 +110,67 @@ select pg_temp.expect_state(
   '42501', 'anon cannot count posts');
 reset role;
 
+delete from public.user_profiles;
+insert into public.user_profiles (id)
+select gen_random_uuid() from generate_series(1, 29);
+insert into public.user_profiles (id) values ('40404040-4040-4040-4040-404040404040');
+update public.user_profiles set access_until = '2098-03-04T05:06:07Z' where id = '40404040-4040-4040-4040-404040404040';
+
+set local role service_role;
+select public.pause_access('40404040-4040-4040-4040-404040404040');
+select pg_temp.expect_value(
+  $$select (access_until < clock_timestamp())::text from public.user_profiles where id = '40404040-4040-4040-4040-404040404040'$$,
+  'true', 'a paused account has no access');
+select pg_temp.expect_value(
+  $$select public.beta_seats_taken()::text$$,
+  '30', 'a paused account keeps its seat');
+insert into public.user_profiles (id) values ('41414141-4141-4141-4141-414141414141');
+select pg_temp.expect_value(
+  $$select (access_until <= now())::text from public.user_profiles where id = '41414141-4141-4141-4141-414141414141'$$,
+  'true', 'nobody takes the seat of a paused account');
+
+select public.pause_access('40404040-4040-4040-4040-404040404040');
+select pg_temp.expect_value(
+  $$select public.resume_access('40404040-4040-4040-4040-404040404040', now() - interval '1 day')::text$$,
+  'false', 'an older pause cannot resume an account that was paused again');
+select pg_temp.expect_value(
+  $$select public.resume_access('40404040-4040-4040-4040-404040404040')::text$$,
+  'false', 'a resume without the pause timestamp leaves the account paused');
+select pg_temp.expect_value(
+  $$select public.resume_access('40404040-4040-4040-4040-404040404040',
+    (select access_paused_at from public.user_profiles where id = '40404040-4040-4040-4040-404040404040'))::text$$,
+  'true', 'the newest pause resumes the account');
+select pg_temp.expect_value(
+  $$select (access_until = '2098-03-04T05:06:07Z' and access_paused_at is null and access_before_pause is null)::text
+    from public.user_profiles where id = '40404040-4040-4040-4040-404040404040'$$,
+  'true', 'an account paused twice gets its first access back');
+
+select public.pause_access('40404040-4040-4040-4040-404040404040');
+select public.revoke_access('40404040-4040-4040-4040-404040404040');
+select pg_temp.expect_value(
+  $$select public.beta_seats_taken()::text$$,
+  '29', 'an operator who ends the access of a paused account frees the seat');
+select pg_temp.expect_value(
+  $$select public.resume_access('40404040-4040-4040-4040-404040404040')::text$$,
+  'false', 'a deletion that stops cannot undo the decision of the operator');
+select pg_temp.expect_value(
+  $$select (public.pause_access('42424242-4242-4242-4242-424242424242') is null)::text$$,
+  'true', 'an account with no profile has nothing to pause');
+
+update public.user_profiles set access_until = now() - interval '1 day' where id = '40404040-4040-4040-4040-404040404040';
+select public.pause_access('40404040-4040-4040-4040-404040404040');
+select pg_temp.expect_value(
+  $$select public.beta_seats_taken()::text$$,
+  '29', 'pausing an account without access takes no seat');
+reset role;
+
+set local role authenticated;
+select pg_temp.expect_state(
+  $$select public.pause_access('40404040-4040-4040-4040-404040404040')$$,
+  '42501', 'authenticated cannot pause access');
+select pg_temp.expect_state(
+  $$select public.resume_access('40404040-4040-4040-4040-404040404040')$$,
+  '42501', 'authenticated cannot resume access');
+reset role;
+
 rollback;

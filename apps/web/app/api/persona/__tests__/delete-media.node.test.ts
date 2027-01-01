@@ -62,7 +62,7 @@ const STRANGER = 'user-2';
 const PERSONA = '33333333-3333-4333-8333-333333333333';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Row = Record<string, string | null>;
+type Row = Record<string, string | string[] | null>;
 
 function uuid(index: number): string {
   return `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
@@ -89,6 +89,7 @@ function upload(id: string, fields: Row = {}): Row {
 }
 
 function post(id: string, fields: Row = {}): Row {
+  const ref = fields.media_ref;
   return {
     id,
     schedule_id: 'schedule-1',
@@ -96,6 +97,7 @@ function post(id: string, fields: Row = {}): Row {
     status: 'published',
     media_kind: null,
     media_ref: null,
+    media_refs: typeof ref === 'string' ? [ref] : [],
     thumbnail_upload_id: null,
     ...fields,
   };
@@ -112,6 +114,7 @@ function inList(value: string): string[] {
 function holds(row: Row, column: string, condition: string): boolean {
   const actual = row[column];
   if (actual === null || actual === undefined) return false;
+  if (Array.isArray(actual)) return condition.startsWith('ov.') && condition.slice(4, -1).split(',').some((ref) => actual.includes(ref));
   if (condition.startsWith('eq.')) return actual === condition.slice(3);
   if (condition.startsWith('gt.')) return actual > condition.slice(3);
   if (condition.startsWith('lte.')) return actual <= condition.slice(4);
@@ -430,7 +433,11 @@ describe('stored files a persona delete must keep', () => {
     expect(requests).not.toContain('PATCH video_uploads');
   });
 
-  it.each<Row>([{ media_kind: 'upload', media_ref: VIDEO }, { thumbnail_upload_id: VIDEO }])(
+  it.each<Row>([
+    { media_kind: 'upload', media_ref: VIDEO },
+    { thumbnail_upload_id: VIDEO },
+    { media_kind: 'upload', media_ref: uuid(3), media_refs: [uuid(3), VIDEO] },
+  ])(
     'keeps an upload attached to a new post after the delete',
     async (fields) => {
       const { tables } = setup({ posts: [videoPost('a')], uploads: [upload(VIDEO)] });
