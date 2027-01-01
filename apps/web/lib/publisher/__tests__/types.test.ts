@@ -138,6 +138,17 @@ describe('loadOutcomes', () => {
     expect(loadOutcomes(undefined)).toEqual([]);
   });
 
+  it('preserves a valid RC quota first-failure date and drops an invalid one', () => {
+    const [valid] = loadOutcomes([
+      { provider: '3speak', accountId: 'a', video: 'v', status: 'retrying', attempts: 0, code: 'rc_quota', requiresUser: false, notice: null, error: null, retryAt: null, rcQuotaFirstFailedAt: '2026-11-27T12:00:00.000Z' },
+    ]);
+    expect(valid?.rcQuotaFirstFailedAt).toBe('2026-11-27T12:00:00.000Z');
+    const [invalid] = loadOutcomes([
+      { provider: '3speak', accountId: 'a', video: 'v', status: 'retrying', attempts: 0, code: 'rc_quota', requiresUser: false, notice: null, error: null, retryAt: null, rcQuotaFirstFailedAt: 'not-a-date' },
+    ]);
+    expect(invalid).not.toHaveProperty('rcQuotaFirstFailedAt');
+  });
+
   it('preserves the detail, idempotency key and Retry-After of an outcome', () => {
     const [outcome] = loadOutcomes([
       {
