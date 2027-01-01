@@ -8,6 +8,10 @@ export function storedBreakReason(value: unknown): AccountBreakClass | null {
   return ACCOUNT_BREAK_REASONS.find((reason) => reason === value) ?? null;
 }
 
+export function isEmailNotVerified(metadata: Record<string, unknown>): boolean {
+  return metadata.profileSyncFailedReason === 'email_not_verified';
+}
+
 const ACCOUNT_SUSPENDED = /account.*\bsuspended\b|\bsuspended\b.*account/i;
 
 const INSUFFICIENT_SCOPES = /insufficient (authentication )?scopes?|insufficient.*permission/i;

@@ -1,3 +1,5 @@
+import { clearEmailNotVerified } from '@/lib/account-break-reason';
+import { runAfterResponse } from '@/lib/after-response';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
 import { touchSocialAccountAfterPublish } from '@/lib/upload/touch-social-account';
@@ -174,6 +176,7 @@ async function publishAccount(input: BlueskyAccountInput): Promise<BlueskyAccoun
       'bluesky',
       did,
     );
+    void runAfterResponse('clear unverified email notice', () => clearEmailNotVerified(ownerUserId, did));
     return {
       accountId: did,
       success: true,
