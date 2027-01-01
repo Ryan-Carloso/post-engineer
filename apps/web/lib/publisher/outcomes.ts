@@ -23,7 +23,7 @@ const USER_CODES: readonly string[] = [
   'publication_not_found',
   'invalid_site_url',
 ];
-const UPLOAD_PENDING_CODE = 'upload_pending';
+export const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const NATIVE_SCHEDULED_STATUS = 'scheduled';
 const LINK_FIELDS = ['videoUrl', 'permalink', 'postId'] as const;
