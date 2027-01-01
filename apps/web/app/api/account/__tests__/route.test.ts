@@ -802,6 +802,29 @@ describe('DELETE /api/account', () => {
     expect(accountsWhenCancelled).toBe(0);
   });
 
+  it('does not look for scheduled items on a network that has none', async () => {
+    mockSession('u1');
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+    vi.mocked(cancelNativeOnAccountDisconnect).mockClear();
+
+    const res = await DELETE(deleteRequest('provider=instagram&providerAccountId=ig1'));
+
+    expect(res.status).toBe(200);
+    expect(cancelNativeOnAccountDisconnect).not.toHaveBeenCalled();
+  });
+
+  function mockApiKey(userId = 'u1'): void {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({} as never);
+    vi.mocked(resolveApiKey).mockResolvedValue({ userId, keyId: 'key-1' });
+  }
+
+  function apiKeyDeleteRequest(params: string): Request {
+    return new Request(`http://localhost/api/account?${params}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${'post-engineer_'}testkey1234567890` },
+    });
+  }
+
   it('keeps the account and its token when the network does not cancel a scheduled post', async () => {
     mockSession('u1');
     const refusal = NextResponse.json({ success: false, code: 'NATIVE_POSTS_REMAIN', stillScheduled: ['slot-1'] }, { status: 409 });
@@ -826,29 +849,6 @@ describe('DELETE /api/account', () => {
     expect(body).toEqual({ success: true, stillScheduled: ['slot-1'] });
     expect(deleteSocialAccount).toHaveBeenCalledTimes(1);
   });
-
-  it('does not look for scheduled items on a network that has none', async () => {
-    mockSession('u1');
-    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
-    vi.mocked(cancelNativeOnAccountDisconnect).mockClear();
-
-    const res = await DELETE(deleteRequest('provider=instagram&providerAccountId=ig1'));
-
-    expect(res.status).toBe(200);
-    expect(cancelNativeOnAccountDisconnect).not.toHaveBeenCalled();
-  });
-
-  function mockApiKey(userId = 'u1'): void {
-    vi.mocked(createSupabaseServiceClient).mockReturnValue({} as never);
-    vi.mocked(resolveApiKey).mockResolvedValue({ userId, keyId: 'key-1' });
-  }
-
-  function apiKeyDeleteRequest(params: string): Request {
-    return new Request(`http://localhost/api/account?${params}`, {
-      method: 'DELETE',
-      headers: { authorization: `Bearer ${'post-engineer_'}testkey1234567890` },
-    });
-  }
 
   it('allows an API key to disconnect any account of its owner', async () => {
     mockApiKey('u-api-key');
