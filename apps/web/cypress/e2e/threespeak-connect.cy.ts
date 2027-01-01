@@ -92,6 +92,24 @@ describe('3Speak — conectar conta na página de contas', () => {
     cy.get('[data-testid="threespeak-connect-error"]').should('contain', 'rejeitou');
     cy.get('[data-testid="threespeak-password-input"]').should('have.value', '');
   });
+
+  it('avisa que a Hive não respondeu, sem culpar a posting key', () => {
+    cy.intercept('POST', '/api/threespeak-connect', {
+      statusCode: 502,
+      body: { success: false, error: 'Could not reach Hive right now.', code: 'THREESPEAK_UNAVAILABLE' },
+    }).as('threespeakConnectUnavailable');
+
+    cy.visit('/accounts');
+    cy.wait('@getAccounts');
+
+    missingNetwork('3Speak').click();
+    cy.get('[data-testid="threespeak-handle-input"]').type('alice');
+    cy.get('[data-testid="threespeak-password-input"]').type('5K-posting-key');
+    cy.get('[data-testid="threespeak-connect-button"]').click();
+    cy.wait('@threespeakConnectUnavailable');
+
+    cy.get('[data-testid="threespeak-connect-error"]').should('contain', 'Não foi possível falar com a Hive agora');
+  });
 });
 
 export {};

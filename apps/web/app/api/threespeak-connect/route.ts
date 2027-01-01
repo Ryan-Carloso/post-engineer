@@ -132,6 +132,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
         code: ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED,
       });
     }
+    if (error instanceof ThreespeakError && error.code === 'login_failed') {
+      return routeErrorResponse(502, errorMessage(ERROR_CODES.THREESPEAK_UNAVAILABLE), 'POST /api/threespeak-connect', {
+        code: ERROR_CODES.THREESPEAK_UNAVAILABLE,
+        cause: error,
+        metadata: { user_id: auth.userId },
+      });
+    }
     return routeErrorResponse(500, 'Could not connect the 3Speak account.', 'POST /api/threespeak-connect', {
       cause: error,
       metadata: { user_id: auth.userId },
