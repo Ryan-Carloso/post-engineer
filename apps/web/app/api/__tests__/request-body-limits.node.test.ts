@@ -25,6 +25,10 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), generateLogId: () => 'log-1' },
 }));
+vi.mock('@/lib/oauth/keys', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/oauth/keys')>()),
+  getOAuthKeys: vi.fn(async () => ({})),
+}));
 vi.mock('@/lib/whop/whop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/whop/whop-client')>()),
   whopConfig: vi.fn(() => ({ webhookSecret: 'secret' })),
@@ -92,6 +96,66 @@ function endlessRequest(
   return { request, sentChunks: () => sent };
 }
 
+const MALFORMED: ReadonlyArray<[method: string, file: string, error: string, field: string | undefined]> = [
+  ['POST', 'api/account/connect-url/route.ts', 'invalid_json_body', undefined],
+  ['POST', 'api/account/connect/confirm/route.ts', 'Request validation failed.', 'body'],
+  ['PATCH', 'api/api-keys/[id]/route.ts', 'Body must be valid JSON.', 'body'],
+  ['POST', 'api/api-keys/route.ts', 'Body must be valid JSON.', 'body'],
+  ['POST', 'api/auth/reset-password/route.ts', 'A valid email is required.', 'email'],
+  ['POST', 'api/blogger-connect/select/route.ts', 'Request validation failed.', 'body'],
+  ['POST', 'api/bluesky-connect/route.ts', 'Invalid JSON payload.', 'body'],
+  ['POST', 'api/comment-notices/seen/route.ts', 'A comment notice id is required.', 'noticeId'],
+  ['POST', 'api/connected-apps/disconnect/route.ts', 'clientId is required.', 'clientId'],
+  ['POST', 'api/devto-connect/route.ts', 'Invalid JSON payload.', 'body'],
+  ['POST', 'api/ghost-connect/route.ts', 'Invalid JSON payload.', 'body'],
+  ['POST', 'api/hashnode-connect/publications/route.ts', 'Invalid JSON payload.', 'body'],
+  ['POST', 'api/hashnode-connect/route.ts', 'Invalid JSON payload.', 'body'],
+  ['POST', 'api/mastodon-connect/start/route.ts', 'Request body must be valid JSON.', 'instance'],
+  ['POST', 'api/media/publish-existing/route.ts', 'Invalid JSON payload.', undefined],
+  ['POST', 'api/persona/photo-upload-url/route.ts', 'A JSON body with contentType and sizeBytes is required.', 'contentType'],
+  ['PUT', 'api/persona/publishing-accounts/route.ts', 'Request body must be valid JSON.', 'accounts'],
+  ['POST', 'api/persona/route.ts', 'Invalid multipart payload.', 'body'],
+  ['PATCH', 'api/persona/route.ts', 'Invalid multipart payload.', 'body'],
+  ['POST', 'api/pinterest/boards/route.ts', 'Invalid input: expected object, received null', ''],
+  ['PUT', 'api/pinterest/boards/route.ts', 'Invalid input: expected object, received null', ''],
+  ['PUT', 'api/prompts/[slug]/personas/route.ts', 'Request body must be valid JSON.', 'body'],
+  ['PATCH', 'api/prompts/[slug]/route.ts', 'Request body must be valid JSON.', 'body'],
+  ['POST', 'api/prompts/[slug]/versions/[version]/restore/route.ts', 'Request body must be valid JSON.', 'body'],
+  ['POST', 'api/prompts/route.ts', 'Request body must be valid JSON.', 'body'],
+  ['POST', 'api/schedule/attention/dismiss-batch/route.ts', 'A list of slot, provider, account and failure code items is required.', 'items'],
+  ['POST', 'api/schedule/attention/mute/route.ts', 'A network, an account, a failure code that clears on its own and the muted state are required.', 'body'],
+  ['POST', 'api/schedule/slots/[slotId]/native/resync/route.ts', 'Request body must be valid JSON.', 'body'],
+  ['POST', 'api/schedule/slots/[slotId]/replace-media/route.ts', 'Request body must be valid JSON.', 'body'],
+  ['PATCH', 'api/schedule/slots/[slotId]/route.ts', 'Request body must be valid JSON.', 'body'],
+  ['POST', 'api/telegram-connect/route.ts', 'Invalid JSON payload.', 'body'],
+  ['POST', 'api/threespeak-connect/route.ts', 'Invalid JSON payload.', 'body'],
+  ['PUT', 'api/tool-config/route.ts', 'Request body must be valid JSON.', 'config'],
+  ['POST', 'api/tumblr-connect/select/route.ts', 'Request validation failed.', 'body'],
+  ['POST', 'api/videos/publish-by-id/route.ts', 'A JSON body with uploadId, provider and accountIds is required.', 'uploadId'],
+  ['POST', 'api/videos/upload-url/route.ts', 'A JSON body with contentType and sizeBytes is required.', 'contentType'],
+  ['POST', 'api/whop/checkout-links/route.ts', ': Invalid input: expected object, received null', 'body'],
+  ['POST', 'api/whop/connect/route.ts', ': Invalid input: expected object, received null', 'body'],
+  ['POST', 'api/whop/disconnect/route.ts', ': Invalid input: expected object, received null', 'body'],
+  ['POST', 'api/whop/pick-variant/route.ts', ': Invalid input: expected object, received null', 'body'],
+  ['POST', 'api/whop/products/route.ts', ': Invalid input: expected object, received null', 'body'],
+  ['POST', 'api/wordpress-connect/route.ts', 'Invalid JSON payload.', 'body'],
+  ['POST', 'oauth/approve/route.ts', 'Invalid form body.', undefined],
+  ['POST', 'oauth/register/route.ts', 'Request body must be JSON.', undefined],
+  ['POST', 'oauth/token/route.ts', 'invalid_request', undefined],
+];
+
+async function call(method: string, file: string, request: NextRequest): Promise<Response> {
+  const route = (await import(join(APP_ROOT, file))) as Record<string, unknown>;
+  return (route[method] as Handler)(request, { params: Promise.resolve(PARAMS) });
+}
+
+function requestWith(method: string, file: string, body: BodyInit, contentType: string | null): NextRequest {
+  const path = file.replace(/\/route\.ts$/, '').replace(/\[(\w+)\]/g, ID);
+  const headers = new Headers({ origin: 'https://app.example' });
+  if (contentType !== null) headers.set('content-type', contentType);
+  return new NextRequest(`https://app.example/${path}?personaId=${ID}`, { method, headers, body });
+}
+
 describe('the size of a request body', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -132,5 +196,37 @@ describe('the size of a request body', () => {
     const { POST } = await import('@/app/api/media/publish-existing/route');
     expect((await POST(request)).status).toBe(429);
     expect(sentChunks()).toBe(0);
+  });
+
+  it.each(MALFORMED)('%s %s answers 400 and says what it needs when the body cannot be read', async (method, file, error, field) => {
+    const response = await call(method, file, requestWith(method, file, '{', 'application/json'));
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string; field?: string };
+    expect({ error: body.error, field: body.field }).toEqual({ error, field });
+  });
+
+  it('says how many bytes a body may have', async () => {
+    const { request } = endlessRequest('PATCH', 'api/schedule/slots/[slotId]/route.ts');
+    const response = await call('PATCH', 'api/schedule/slots/[slotId]/route.ts', request);
+    expect(await response.json()).toMatchObject({ error: 'Request body must be at most 524288 bytes.', field: 'body' });
+  });
+
+  it.each(['null', '[]', '"text"', '{'])('refuses the token request %s as invalid_request', async (body) => {
+    const response = await call('POST', 'oauth/token/route.ts', requestWith('POST', 'oauth/token/route.ts', body, 'application/json'));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_request' });
+  });
+
+  it('reads the same fields of a token request from JSON and from a form, and only the text ones', async () => {
+    const file = 'oauth/token/route.ts';
+    const fields = { grant_type: 'refresh_token' };
+    const requests = [
+      requestWith('POST', file, JSON.stringify({ ...fields, refresh_token: 1 }), 'application/json'),
+      requestWith('POST', file, new URLSearchParams(fields).toString(), 'application/x-www-form-urlencoded'),
+      requestWith('POST', file, new URLSearchParams({ grant_type: 'password' }).toString(), 'application/x-www-form-urlencoded'),
+    ];
+    const answers = await Promise.all(requests.map(async (request) => (await call('POST', file, request)).json()));
+    const missingToken = { error: 'invalid_grant', error_description: 'refresh_token is required.' };
+    expect(answers).toEqual([missingToken, missingToken, { error: 'unsupported_grant_type' }]);
   });
 });
