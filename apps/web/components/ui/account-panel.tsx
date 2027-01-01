@@ -73,6 +73,7 @@ export function AvatarCircle({
           src={avatarUrl}
           alt={userName || 'User'}
           fill
+          unoptimized
           sizes="48px"
           className="object-cover"
         />
