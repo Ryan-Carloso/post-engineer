@@ -433,7 +433,9 @@ describe('stored files a persona delete must keep', () => {
     expect(requests).not.toContain('PATCH video_uploads');
   });
 
-  it.each<Row>([{ media_kind: 'upload', media_ref: VIDEO }, { thumbnail_upload_id: VIDEO }
+  it.each<Row>([
+    { media_kind: 'upload', media_ref: VIDEO },
+    { thumbnail_upload_id: VIDEO },
     { media_kind: 'upload', media_ref: uuid(3), media_refs: [uuid(3), VIDEO] },
   ])(
     'keeps an upload attached to a new post after the delete',
