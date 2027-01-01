@@ -252,6 +252,17 @@ export function rcQuotaJitterSeconds(accountId: string, video: string): number {
   return (hash >>> 0) % (2 * 60 * 60 + 1);
 }
 
+function stampRcQuotaFailure(outcome: AccountOutcome, code: string, now: Date): void {
+  if (code !== 'rc_quota') {
+    delete outcome.rcQuotaFirstFailedAt;
+    return;
+  }
+  outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
+  if (outcome.rcQuotaFirstFailedAt === undefined || Number.isNaN(Date.parse(outcome.rcQuotaFirstFailedAt))) {
+    outcome.rcQuotaFirstFailedAt = now.toISOString();
+  }
+}
+
 export function failOutcome(
   outcome: AccountOutcome,
   message: string,
@@ -318,14 +329,7 @@ export function failOutcome(
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  if (decision.code === 'rc_quota') {
-    outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
-    if (outcome.rcQuotaFirstFailedAt === undefined || Number.isNaN(Date.parse(outcome.rcQuotaFirstFailedAt))) {
-      outcome.rcQuotaFirstFailedAt = now.toISOString();
-    }
-  } else {
-    delete outcome.rcQuotaFirstFailedAt;
-  }
+  stampRcQuotaFailure(outcome, decision.code, now);
   const jitterSeconds = decision.code === 'rc_quota' ? rcQuotaJitterSeconds(outcome.accountId, outcome.video) : 0;
   const retryAt = new Date(now.getTime() + (decision.delaySeconds + jitterSeconds) * 1000).toISOString();
   outcome.retryAt = retryAt;
