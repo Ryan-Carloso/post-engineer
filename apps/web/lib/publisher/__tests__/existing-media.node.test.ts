@@ -216,7 +216,7 @@ describe('resolveExistingMedia', () => {
   it('fails permanently without querying when media_ref is a legacy storage path', async () => {
     const store = makeStore();
     expect(await resolveExistingMedia(store, fail, makeSlot({ mediaRef: 'review-demo/1.mp4' }), NOW)).toBeNull();
-    expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
+    expect(fail).toHaveBeenCalledWith('scheduled video upload id is not valid (media: review-demo/1.mp4)');
     expect(store.getVideoUpload).not.toHaveBeenCalled();
   });
 
@@ -252,7 +252,7 @@ describe('resolveExistingMedia', () => {
     });
     const slot = makeSlot({ mediaRefs: [UPLOAD_ID, secondId] });
     expect(await resolveExistingMedia(store, fail, slot, NOW)).toBeNull();
-    expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
+    expect(fail).toHaveBeenCalledWith(`scheduled video upload not found (upload: ${secondId})`);
   });
 
   it('claims the remaining carousel uploads with the existing slot stamp on resume', async () => {
@@ -335,7 +335,7 @@ describe('resolveExistingMedia', () => {
   it('treats a loaded null as a missing row, and an absent row as one still to read', async () => {
     const store = makeStore();
     expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, null)).toBeNull();
-    expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
+    expect(fail).toHaveBeenCalledWith(`scheduled video upload not found (upload: ${UPLOAD_ID})`);
     expect(store.getVideoUpload).not.toHaveBeenCalled();
 
     expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, undefined)).not.toBeNull();
@@ -356,11 +356,11 @@ describe('resolveExistingMedia', () => {
 
   it('fails permanently for a missing row and for a row of another user', async () => {
     expect(await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW)).toBeNull();
-    expect(fail).toHaveBeenLastCalledWith('scheduled video upload not found');
+    expect(fail).toHaveBeenLastCalledWith(`scheduled video upload not found (upload: ${UPLOAD_ID})`);
     expect(
       await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ user_id: 'other' })) }), fail, makeSlot(), NOW),
     ).toBeNull();
-    expect(fail).toHaveBeenLastCalledWith('scheduled video upload not found');
+    expect(fail).toHaveBeenLastCalledWith(`scheduled video upload belongs to another user (upload: ${UPLOAD_ID})`);
   });
 
   it('fails permanently for a consumed row without the slot own claim and for a foreign claim', async () => {

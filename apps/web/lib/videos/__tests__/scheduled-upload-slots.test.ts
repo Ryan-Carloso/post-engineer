@@ -4,58 +4,72 @@ import { LIVE_UPLOAD_SLOT_STATUSES, listLiveUploadIds } from '../scheduled-uploa
 
 type QueryResult = { data: unknown; error: { message: string } | null };
 
+const U1 = '00000000-0000-4000-8000-000000000001';
+const U2 = '00000000-0000-4000-8000-000000000002';
+const U3 = '00000000-0000-4000-8000-000000000003';
+const T1 = '00000000-0000-4000-8000-0000000000f1';
+
 function fakeClient(media: QueryResult, thumbnail: QueryResult = { data: [], error: null }) {
   const inStatus = vi.fn(async () => media);
-  const inRef = vi.fn(() => ({ in: inStatus }));
-  const eq = vi.fn(() => ({ in: inRef }));
+  const overlaps = vi.fn(() => ({ in: inStatus }));
+  const eq = vi.fn(() => ({ overlaps }));
   const thumbnailInStatus = vi.fn(async () => thumbnail);
   const thumbnailInRef = vi.fn(() => ({ in: thumbnailInStatus }));
   const select = vi.fn((columns: string) => (columns.startsWith('thumbnail_upload_id') ? { in: thumbnailInRef } : { eq }));
   const from = vi.fn(() => ({ select }));
   const client = { from } as unknown as SupabaseClient;
-  return { client, from, select, eq, inRef, inStatus, thumbnailInRef, thumbnailInStatus };
+  return { client, from, select, eq, overlaps, inStatus, thumbnailInRef, thumbnailInStatus };
 }
 
 describe('listLiveUploadIds', () => {
   it('answers the uploads a post that has not finished yet still needs', async () => {
     const fake = fakeClient({
       data: [
-        { media_ref: 'u1' },
-        { media_ref: 'u1' },
-        { media_ref: 'u2' },
-        { media_ref: null },
+        { media_refs: [U1] },
+        { media_refs: [U1] },
+        { media_refs: [U2] },
+        { media_refs: [] },
       ],
       error: null,
     });
 
-    const live = await listLiveUploadIds(fake.client, ['u1', 'u2', 'u3']);
+    const live = await listLiveUploadIds(fake.client, [U1, U2, U3]);
 
     expect(fake.from).toHaveBeenCalledWith('scheduled_posts');
     expect(fake.eq).toHaveBeenCalledWith('media_kind', 'upload');
-    expect(fake.inRef).toHaveBeenCalledWith('media_ref', ['u1', 'u2', 'u3']);
+    expect(fake.overlaps).toHaveBeenCalledWith('media_refs', [U1, U2, U3]);
     expect(fake.inStatus).toHaveBeenCalledWith('status', [
       'pending',
       'generating',
       'ready',
       'publishing',
     ]);
-    expect([...live]).toEqual(['u1', 'u2']);
+    expect([...live]).toEqual([U1, U2]);
+  });
+
+  it('keeps every image of a waiting carousel, not only the first one', async () => {
+    const fake = fakeClient({ data: [{ media_refs: [U1, U2, U3] }], error: null });
+
+    const live = await listLiveUploadIds(fake.client, [U2, U3]);
+
+    expect(live.has(U2)).toBe(true);
+    expect(live.has(U3)).toBe(true);
   });
 
   it('keeps an upload live while a waiting post uses it as its thumbnail', async () => {
     const fake = fakeClient(
-      { data: [{ media_ref: 'u1' }], error: null },
+      { data: [{ media_refs: [U1] }], error: null },
       {
-        data: [{ thumbnail_upload_id: 't1' }, { thumbnail_upload_id: 'u1' }, { thumbnail_upload_id: null }],
+        data: [{ thumbnail_upload_id: T1 }, { thumbnail_upload_id: U1 }, { thumbnail_upload_id: null }],
         error: null,
       },
     );
 
-    const live = await listLiveUploadIds(fake.client, ['u1', 't1']);
+    const live = await listLiveUploadIds(fake.client, [U1, T1]);
 
-    expect(fake.thumbnailInRef).toHaveBeenCalledWith('thumbnail_upload_id', ['u1', 't1']);
+    expect(fake.thumbnailInRef).toHaveBeenCalledWith('thumbnail_upload_id', [U1, T1]);
     expect(fake.thumbnailInStatus).toHaveBeenCalledWith('status', [...LIVE_UPLOAD_SLOT_STATUSES]);
-    expect([...live].sort()).toEqual(['t1', 'u1']);
+    expect([...live].sort()).toEqual([U1, T1]);
   });
 
   it('never counts a finished post as live', () => {
@@ -75,7 +89,7 @@ describe('listLiveUploadIds', () => {
   it('throws on a database error so the sweep removes nothing', async () => {
     const fake = fakeClient({ data: null, error: { message: 'timeout' } });
 
-    await expect(listLiveUploadIds(fake.client, ['u1'])).rejects.toThrow(
+    await expect(listLiveUploadIds(fake.client, [U1])).rejects.toThrow(
       'Failed to list scheduled upload slots: timeout',
     );
   });
@@ -83,7 +97,7 @@ describe('listLiveUploadIds', () => {
   it('throws on a thumbnail lookup error so the sweep removes nothing', async () => {
     const fake = fakeClient({ data: [], error: null }, { data: null, error: { message: 'thumbnail timeout' } });
 
-    await expect(listLiveUploadIds(fake.client, ['u1'])).rejects.toThrow(
+    await expect(listLiveUploadIds(fake.client, [U1])).rejects.toThrow(
       'Failed to list scheduled upload slots: thumbnail timeout',
     );
   });
