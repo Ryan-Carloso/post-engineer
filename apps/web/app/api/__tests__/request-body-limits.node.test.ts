@@ -34,6 +34,7 @@ vi.mock('@/lib/whop/whop-client', async (importOriginal) => ({
   whopConfig: vi.fn(() => ({ webhookSecret: 'secret' })),
 }));
 
+const MODULES = import.meta.glob<Record<string, unknown>>(['/app/api/**/route.ts', '/app/oauth/**/route.ts']);
 const APP_ROOT = join(findRepoRoot(import.meta.url), 'apps/web/app');
 const BODY_EXPORT = /export (?:const|async function) (POST|PUT|PATCH)\b/g;
 const BODY_READ = /\b(?:readRequest(?:Json|Form)|readBounded(?:Json|Form|Text)|parseConnectFields|parseWhopBody|parseBlogSelectionBody|readJsonBody|readWakeupFire|answerWakeupFire)\(/;
@@ -145,7 +146,7 @@ const MALFORMED: ReadonlyArray<[method: string, file: string, error: string, fie
 ];
 
 async function call(method: string, file: string, request: NextRequest): Promise<Response> {
-  const route = (await import(join(APP_ROOT, file))) as Record<string, unknown>;
+  const route = await MODULES[`/app/${file}`]();
   return (route[method] as Handler)(request, { params: Promise.resolve(PARAMS) });
 }
 
@@ -170,9 +171,8 @@ describe('the size of a request body', () => {
   });
 
   it.each(ROUTES)('%s %s stops reading above its limit and answers 413', async (method, file) => {
-    const route = (await import(join(APP_ROOT, file))) as Record<string, unknown>;
     const { request, sentChunks } = endlessRequest(method, file);
-    const response = await (route[method] as Handler)(request, { params: Promise.resolve(PARAMS) });
+    const response = await call(method, file, request);
     expect(response.status).toBe(413);
     expect(sentChunks()).toBeLessThan(CHUNKS / 2);
   });
@@ -184,9 +184,8 @@ describe('the size of a request body', () => {
     ['api/internal/publish-slot/route.ts', { 'x-wakeup-signature': 'not-hex', 'x-wakeup-timestamp': 'x' }, 401],
     ['api/whop/webhook/route.ts', { 'webhook-timestamp': OLD }, 401],
   ])('%s reads nothing when the signature headers are old or broken', async (file, headers, status) => {
-    const route = (await import(join(APP_ROOT, file))) as { POST: Handler };
     const { request, sentChunks } = endlessRequest('POST', file, headers);
-    expect((await route.POST(request, { params: Promise.resolve(PARAMS) })).status).toBe(status);
+    expect((await call('POST', file, request)).status).toBe(status);
     expect(sentChunks()).toBe(0);
   });
 
