@@ -755,7 +755,7 @@ describe('publishSlot', () => {
     const { deps, store } = build(publishedOk(), { getVideoUpload: vi.fn(async () => null) });
     expect(await publishSlot(deps, makeSlot())).toBe(false);
     expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
-    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload not found' });
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: `scheduled video upload not found (upload: ${UPLOAD_ID})` });
   });
 
   it('fails the plan when the upload facts exceed an account media limit', async () => {
@@ -808,7 +808,7 @@ describe('publishSlot', () => {
       slotId: SLOT_ID,
       mediaRef: 'review-demo/1.mp4',
     });
-    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload not found' });
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload id is not valid (media: review-demo/1.mp4)' });
   });
 
   it('defers the slot for the next tick when the upload facts cannot be read', async () => {
