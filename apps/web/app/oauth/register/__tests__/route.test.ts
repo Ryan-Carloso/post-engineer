@@ -19,8 +19,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 
 function serviceClient(insertResult: { error: unknown }) {
-  const insert = vi.fn().mockResolvedValue(insertResult);
-  return { from: vi.fn().mockReturnValue({ insert }), __insert: insert };
+  const rpc = vi.fn().mockResolvedValue(insertResult);
+  return { rpc };
 }
 
 beforeEach(() => {
@@ -48,7 +48,11 @@ describe('POST /oauth/register', () => {
     expect(typeof body.client_id).toBe('string');
     expect((body.client_id as string).startsWith('mcp_client_')).toBe(true);
     expect(body.token_endpoint_auth_method).toBe('none');
-    expect(supabase.__insert).toHaveBeenCalledOnce();
+    expect(supabase.rpc).toHaveBeenCalledExactlyOnceWith('register_mcp_client', {
+      p_client_id: body.client_id,
+      p_client_name: 'ChatGPT',
+      p_redirect_uris: ['https://chatgpt.com/connector/callback'],
+    });
   });
 
   it('rejects invalid metadata and database failures', async () => {
@@ -112,6 +116,29 @@ describe('POST /oauth/register rate limiting', () => {
     const blocked = await POST(new Request(url, { method: 'POST', headers, body: '{}' }));
     expect(blocked.status).toBe(429);
   });
+
+  it('returns 429 when many addresses together pass the total limit, without storing a client', async () => {
+    const { RATE_LIMITS } = await import('@/lib/rate-limit');
+    vi.useFakeTimers({ now: Date.now() + 10 * 60_000 });
+    try {
+      const supabase = serviceClient({ error: null });
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(
+        supabase as unknown as ReturnType<typeof createSupabaseServiceClient>,
+      );
+      const register = (index: number) =>
+        POST(new Request('https://post-engineer.com/oauth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-vercel-forwarded-for': `10.251.${Math.floor(index / 200)}.${index % 200}` },
+          body: JSON.stringify({ redirect_uris: ['https://chatgpt.com/connector/callback'] }),
+        }));
+      const limit = RATE_LIMITS.oauthRegisterTotal.limit;
+      for (let index = 0; index < limit; index += 1) expect((await register(index)).status).toBe(201);
+      expect((await register(limit)).status).toBe(429);
+      expect(supabase.rpc).toHaveBeenCalledTimes(limit);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('POST /oauth/register size caps', () => {
@@ -147,7 +174,7 @@ describe('POST /oauth/register size caps', () => {
     expect(await response.json()).toEqual({
       error: `Request body must be at most ${DCR_MAX_BODY_BYTES} bytes.`,
     });
-    expect(supabase.__insert).not.toHaveBeenCalled();
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
   it('returns 400 for too many redirect_uris without inserting', async () => {
@@ -161,7 +188,7 @@ describe('POST /oauth/register size caps', () => {
     expect(await response.json()).toEqual({
       error: `redirect_uris must contain at most ${DCR_MAX_REDIRECT_URIS} entries.`,
     });
-    expect(supabase.__insert).not.toHaveBeenCalled();
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
   it('still returns 400 for a malformed body within the cap', async () => {

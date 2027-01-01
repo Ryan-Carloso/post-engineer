@@ -273,18 +273,21 @@ export interface Database {
         client_name: string;
         redirect_uris: string[];
         created_at: string;
+        approved_at: string | null;
         };
         Insert: {
         client_id: string;
         client_name?: string;
         redirect_uris: string[];
         created_at?: string;
+        approved_at?: string | null;
         };
         Update: {
         client_id?: string;
         client_name?: string;
         redirect_uris?: string[];
         created_at?: string;
+        approved_at?: string | null;
         };
         Relationships: [];
       };

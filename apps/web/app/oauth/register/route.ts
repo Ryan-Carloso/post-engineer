@@ -30,12 +30,15 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
 
+  const overTotal = await applyRateLimit(request, RATE_LIMITS.oauthRegisterTotal, 'all');
+  if (overTotal) return overTotal;
+
   const clientId = `mcp_client_${randomBytes(16).toString('hex')}`;
   const supabase = createSupabaseServiceClient();
-  const { error } = await supabase.from('mcp_oauth_clients').insert({
-    client_id: clientId,
-    client_name: validation.clientName,
-    redirect_uris: validation.redirectUris,
+  const { error } = await supabase.rpc('register_mcp_client', {
+    p_client_id: clientId,
+    p_client_name: validation.clientName,
+    p_redirect_uris: validation.redirectUris,
   });
 
   if (error) {

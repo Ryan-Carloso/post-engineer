@@ -19,6 +19,7 @@ import {
   isBlockedIpAddress,
 } from '../clients';
 import {
+  DCR_MAX_BODY_BYTES,
   DCR_MAX_CLIENT_NAME_LENGTH,
   DCR_MAX_REDIRECT_URIS,
   DCR_MAX_REDIRECT_URI_LENGTH,
@@ -360,6 +361,28 @@ describe('fetchCimdDocument SSRF guards', () => {
     );
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(result).toBeNull();
+  });
+
+  it('rejects a document with more redirect_uris than a registration accepts', async () => {
+    const uris = Array.from({ length: DCR_MAX_REDIRECT_URIS + 1 }, (_, index) => `https://ok.example/${index}`);
+    okFetch({ redirect_uris: uris });
+    const url = 'https://public.example/.well-known/client.json';
+    expect(await fetchCimdDocument(url, lookupReturning('93.184.216.34'))).toBeNull();
+    okFetch({ redirect_uris: uris.slice(1) });
+    expect(await fetchCimdDocument(url, lookupReturning('93.184.216.34'))).toEqual({ redirect_uris: uris.slice(1) });
+  });
+
+  it('rejects a document with a redirect_uri longer than a registration accepts', async () => {
+    okFetch({ redirect_uris: [`https://ok.example/${'a'.repeat(DCR_MAX_REDIRECT_URI_LENGTH)}`] });
+    expect(
+      await fetchCimdDocument('https://public.example/.well-known/client.json', lookupReturning('93.184.216.34')),
+    ).toBeNull();
+  });
+
+  it('reads no more of a document than twice a registration body', async () => {
+    const fetchImpl = okFetch({ redirect_uris: ['https://x/callback'] });
+    await fetchCimdDocument('https://public.example/.well-known/client.json', lookupReturning('93.184.216.34'));
+    expect(fetchImpl.mock.calls[0]?.[2]).toMatchObject({ maxBytes: 2 * DCR_MAX_BODY_BYTES });
   });
 
   it('rejects a document with an empty or non-string redirect_uris list', async () => {

@@ -4,6 +4,7 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import type { LookupAddress } from 'node:dns';
 
 import {
+  DCR_MAX_BODY_BYTES,
   DCR_MAX_CLIENT_NAME_LENGTH,
   DCR_MAX_REDIRECT_URIS,
   DCR_MAX_REDIRECT_URI_LENGTH,
@@ -19,27 +20,26 @@ interface ValidDcrMetadata {
   clientName: string;
 }
 
-export type DcrValidation = ValidDcrMetadata | { ok: false; error: string };
+interface InvalidMetadata {
+  ok: false;
+  error: string;
+}
 
-function invalid(error: string): DcrValidation {
+export type DcrValidation = ValidDcrMetadata | InvalidMetadata;
+
+function invalid(error: string): InvalidMetadata {
   return { ok: false, error };
 }
 
-export function validateDcrMetadata(body: unknown): DcrValidation {
-  if (typeof body !== 'object' || body === null) {
-    return invalid('Request body must be a JSON object.');
-  }
-  const record = body as Record<string, unknown>;
-  const { redirect_uris: redirectUris, client_name: clientName } = record;
-
-  if (!Array.isArray(redirectUris) || redirectUris.length === 0) {
+function validateRedirectUris(value: unknown): { ok: true; redirectUris: string[] } | InvalidMetadata {
+  if (!Array.isArray(value) || value.length === 0) {
     return invalid('redirect_uris must be a non-empty array.');
   }
-  if (redirectUris.length > DCR_MAX_REDIRECT_URIS) {
+  if (value.length > DCR_MAX_REDIRECT_URIS) {
     return invalid(`redirect_uris must contain at most ${DCR_MAX_REDIRECT_URIS} entries.`);
   }
-  const uris: string[] = [];
-  for (const entry of redirectUris) {
+  const redirectUris: string[] = [];
+  for (const entry of value) {
     if (typeof entry === 'string' && entry.length > DCR_MAX_REDIRECT_URI_LENGTH) {
       return invalid(
         `Each redirect_uri must be at most ${DCR_MAX_REDIRECT_URI_LENGTH} characters.`,
@@ -50,8 +50,20 @@ export function validateDcrMetadata(body: unknown): DcrValidation {
         'Each redirect_uri must be https (or http on localhost) without fragment.',
       );
     }
-    uris.push(entry);
+    redirectUris.push(entry);
   }
+  return { ok: true, redirectUris };
+}
+
+export function validateDcrMetadata(body: unknown): DcrValidation {
+  if (typeof body !== 'object' || body === null) {
+    return invalid('Request body must be a JSON object.');
+  }
+  const record = body as Record<string, unknown>;
+  const { redirect_uris: redirectUris, client_name: clientName } = record;
+
+  const uris = validateRedirectUris(redirectUris);
+  if (!uris.ok) return uris;
 
   let name = 'MCP client';
   if (clientName !== undefined && clientName !== null) {
@@ -64,7 +76,7 @@ export function validateDcrMetadata(body: unknown): DcrValidation {
     }
   }
 
-  return { ok: true, redirectUris: uris, clientName: name };
+  return { ok: true, redirectUris: uris.redirectUris, clientName: name };
 }
 
 export function isCimdClientId(clientId: string): boolean {
@@ -86,7 +98,7 @@ const defaultLookup: DnsLookup = (hostname) =>
   dnsLookup(hostname, { all: true });
 
 const CIMD_FETCH_TIMEOUT_MS = 8000;
-const CIMD_MAX_BYTES = 1024 * 1024;
+const CIMD_MAX_BYTES = 2 * DCR_MAX_BODY_BYTES;
 
 export function isBlockedIpAddress(address: string): boolean {
   return !isPublicIp(address);
@@ -130,12 +142,6 @@ export async function fetchCimdDocument(
     return null;
   }
   if (typeof body !== 'object' || body === null) return null;
-  const uris = (body as Record<string, unknown>).redirect_uris;
-  if (!Array.isArray(uris) || uris.length === 0) return null;
-  const redirectUris: string[] = [];
-  for (const entry of uris) {
-    if (typeof entry !== 'string' || !redirectUriAllowed(entry)) return null;
-    redirectUris.push(entry);
-  }
-  return { redirect_uris: redirectUris };
+  const uris = validateRedirectUris((body as Record<string, unknown>).redirect_uris);
+  return uris.ok ? { redirect_uris: uris.redirectUris } : null;
 }
