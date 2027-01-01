@@ -117,6 +117,18 @@ describe('GET /api/prompts', () => {
     }
   });
 
+  it('still shows a verified prompt with 200 newer unverified public prompts ahead of it (#1454)', async () => {
+    const filler = Array.from({ length: 200 }, (_unused, index) => publicRow(BOB, `filler-${index}`, `Filler ${index}`));
+    seedDb([
+      { ...publicRow('00000000-0000-4000-8000-0000000000e1', 'daily-news', 'Daily news'), verified: true, created_at: '2020-01-01T00:00:00.000Z' },
+      ...filler,
+    ]);
+    authenticatedAs(ALICE);
+    const body = (await (await listPrompts(request('/api/prompts?source=community'))).json()) as { prompts: Array<{ slug: string }> };
+    expect(body.prompts[0]?.slug).toBe('daily-news');
+    expect(body.prompts.map((entry) => entry.slug)).toContain('daily-news');
+  });
+
   it('shows the caller own public prompt once, as own', async () => {
     seedDb([publicRow(ALICE, 'mine-shared', 'Mine shared')]);
     authenticatedAs(ALICE);
@@ -542,6 +554,31 @@ describe('POST /api/prompts', () => {
     expect(db.rows).toHaveLength(1);
   });
 
+  it('answers 409 PROMPT_LIMIT_REACHED instead of writing the 201st prompt (#1454)', async () => {
+    const filler = Array.from({ length: 200 }, (_unused, index) => ({
+      owner_id: ALICE,
+      slug: `filler-${index}`,
+      title: `Filler ${index}`,
+      body: 'x',
+    }));
+    const db = seedDb(filler);
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'PROMPT_LIMIT_REACHED' });
+    expect(db.rows).toHaveLength(200);
+  });
+
+  it('answers 409 PROMPT_PUBLIC_LIMIT_REACHED instead of writing the 51st public prompt (#1454)', async () => {
+    const filler = Array.from({ length: 50 }, (_unused, index) => publicRow(ALICE, `filler-${index}`, `Filler ${index}`));
+    const db = seedDb(filler);
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: { ...valid, visibility: 'public' } }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'PROMPT_PUBLIC_LIMIT_REACHED' });
+    expect(db.rows).toHaveLength(50);
+  });
+
   it('applies the write rate limit to the caller', async () => {
     authenticatedAs(ALICE);
     await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
@@ -704,6 +741,16 @@ describe('PATCH /api/prompts/[slug]', () => {
     authenticatedAs(ALICE);
     await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { prompt: 'changed' } }), slugContext('mine'));
     expect(db.rows[0]).toMatchObject({ visibility: 'public', body: 'changed' });
+  });
+
+  it('answers 409 PROMPT_PUBLIC_LIMIT_REACHED instead of making the 51st public prompt public (#1454)', async () => {
+    const filler = Array.from({ length: 50 }, (_unused, index) => publicRow(ALICE, `filler-${index}`, `Filler ${index}`));
+    const db = seedDb([...filler, { owner_id: ALICE, slug: 'candidate', title: 'Candidate', body: 'a' }]);
+    authenticatedAs(ALICE);
+    const response = await patchPrompt(request('/api/prompts/candidate', { method: 'PATCH', body: { visibility: 'public' } }), slugContext('candidate'));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'PROMPT_PUBLIC_LIMIT_REACHED' });
+    expect(db.rows.find((row) => row.slug === 'candidate')?.visibility).toBe('private');
   });
 
   it('returns 409 PROMPT_SLUG_TAKEN when another public prompt already owns the slug', async () => {
