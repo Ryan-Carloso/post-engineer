@@ -117,6 +117,10 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('treats provider_app_trial as a user-action failure that does not retry', () => {
+    expect(failureDisposition('provider_app_trial')).toEqual({ code: 'provider_app_trial', requiresUser: true, retry: 'none' });
+  });
+
   it('treats provider_unavailable as a user-action failure that does not retry', () => {
     expect(failureDisposition('provider_unavailable')).toEqual({
       code: 'provider_unavailable',

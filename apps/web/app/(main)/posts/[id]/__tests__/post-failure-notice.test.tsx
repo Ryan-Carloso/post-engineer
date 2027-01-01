@@ -167,6 +167,19 @@ describe('PostFailureNotice', () => {
     expect(details).toHaveTextContent('WordPress: rest_cannot_create token=secret');
   });
 
+  it('explains a Trial access refusal with its own text', () => {
+    const failure = {
+      provider: 'pinterest',
+      accountId: 'p1',
+      code: 'provider_app_trial',
+      status: 'failed',
+      requiresUser: true,
+      notice: 'raw notice',
+    } as const;
+    render(<PostFailureNotice slotId="slot-1" status="failed" error="" retry="available" providerFailures={[failure]} />);
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureAppTrial:{"provider":"Pinterest"}');
+  });
+
   it('still tells the user a post failed when it has no error text, without an empty disclosure', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error="" retry="available" />);
 

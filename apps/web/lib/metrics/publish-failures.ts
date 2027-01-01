@@ -38,6 +38,7 @@ const PROVIDER_CODES: ReadonlySet<string> = new Set([
   'retries_exhausted',
   'publish_rejected',
   'publish_unknown',
+  'provider_app_trial',
   'server_error',
   'timeout',
   'network_error',

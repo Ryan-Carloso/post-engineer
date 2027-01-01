@@ -200,6 +200,13 @@ describe('publishPinterestImage', () => {
     });
   });
 
+  it('carries the Pinterest code and text of a refused Pin beside the message', async () => {
+    const said = 'Apps with Trial access may not create Pins in production';
+    mockFetch.mockResolvedValueOnce(jsonResponse({ code: 29, message: said }, 403));
+    await expect(publishPinterestImage({ accessToken: 'at-1', boardId: 'b1', image: Buffer.from([1]), contentType: 'image/png' }))
+      .rejects.toMatchObject({ message: `PINTEREST_PUBLISH_FAILED: 29: ${said}`, statusCode: 403, apiCode: 29, detail: said });
+  });
+
   it('throws PINTEREST_PUBLISH_FAILED when the Pin has no id', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({}));
     await expect(publishPinterestImage({ accessToken: 'at-1', boardId: 'b1', image: Buffer.from([1]), contentType: 'image/png' }))

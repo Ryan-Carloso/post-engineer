@@ -50,6 +50,13 @@ function describeFailure(body: JsonRecord | null, status: number): string {
   return `status ${status}`;
 }
 
+function failureFields(body: JsonRecord | null): { apiCode?: number; detail?: string } {
+  if (body === null) return {};
+  const apiCode = readOptionalNumber(body, 'code');
+  const detail = readOptionalString(body, 'message');
+  return { ...(apiCode === null ? {} : { apiCode }), ...(detail === null ? {} : { detail }) };
+}
+
 async function pinterestFetch(code: string, url: string, init: RequestInit = {}): Promise<JsonRecord> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const signal = init.signal === undefined || init.signal === null ? timeout : AbortSignal.any([timeout, init.signal]);
@@ -57,7 +64,7 @@ async function pinterestFetch(code: string, url: string, init: RequestInit = {})
   const parsed: unknown = await response.json().catch(() => null);
   const body = isRecord(parsed) ? parsed : null;
   if (!response.ok) {
-    throw new PinterestError(`${code}: ${describeFailure(body, response.status)}`, response.status);
+    throw new PinterestError(`${code}: ${describeFailure(body, response.status)}`, response.status, failureFields(body));
   }
   if (body === null) {
     throw new PinterestError(`${code}: invalid response body`, 502);

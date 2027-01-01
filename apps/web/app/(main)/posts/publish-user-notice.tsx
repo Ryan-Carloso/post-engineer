@@ -41,6 +41,7 @@ export function noticeText(
       | 'posts.failureProviderUnavailable'
       | 'posts.failureProviderUnavailableGeneric'
       | 'posts.failurePlanRequired'
+      | 'posts.failureAppTrial'
       | 'posts.failurePublicationPermission'
       | 'posts.failurePublicationNotFound',
     vars: { provider: string; attempts?: number },
@@ -57,6 +58,7 @@ export function noticeText(
       : t('posts.failureProviderUnavailableGeneric', { provider });
   }
   if (notice.code === 'provider_plan_required') return t('posts.failurePlanRequired', { provider });
+  if (notice.code === 'provider_app_trial') return t('posts.failureAppTrial', { provider });
   if (notice.code === 'publication_permission_denied') return t('posts.failurePublicationPermission', { provider });
   if (notice.code === 'publication_not_found') return t('posts.failurePublicationNotFound', { provider });
   if (notice.code === 'email_not_verified') return t('posts.userNoticeEmail', { provider });

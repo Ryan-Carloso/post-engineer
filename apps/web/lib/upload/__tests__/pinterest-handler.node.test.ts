@@ -204,6 +204,24 @@ describe('handlePinterestUpload', () => {
     });
   });
 
+  it('reports the Trial access refusal as its own code and keeps what Pinterest said', async () => {
+    const said = 'Apps with Trial access may not create Pins in production https://api.pinterest.com - use API Sandbox https://api-sandbox.pinterest.com instead.';
+    vi.mocked(publishPinterestVideo).mockRejectedValueOnce(
+      new PinterestError(`PINTEREST_PUBLISH_FAILED: 29: ${said}`, 403, { apiCode: 29, detail: said }),
+    );
+    const result = await handlePinterestUpload(formData(), 'user-1');
+    expect(result.results[0]).toMatchObject({ success: false, errorCode: 'provider_app_trial', detail: said });
+  });
+
+  it('keeps another refusal with code 29 out of the Trial access notice', async () => {
+    const said = 'You are not permitted to access that resource.';
+    vi.mocked(publishPinterestVideo).mockRejectedValueOnce(
+      new PinterestError(`PINTEREST_PUBLISH_FAILED: 29: ${said}`, 403, { apiCode: 29, detail: said }),
+    );
+    const result = await handlePinterestUpload(formData(), 'user-1');
+    expect(result.results[0]).toMatchObject({ success: false, errorCode: 'publish_rejected', detail: said });
+  });
+
   it('does not emit publish_account_unauthorized when the Pinterest failure is not a 401', async () => {
     vi.mocked(publishPinterestVideo).mockRejectedValueOnce(new PinterestError('PINTEREST_PUBLISH_FAILED: boom', 500));
     await handlePinterestUpload(formData(), 'user-1');

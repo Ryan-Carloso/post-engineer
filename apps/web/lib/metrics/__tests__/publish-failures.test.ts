@@ -58,6 +58,7 @@ describe('failureCategoryOf', () => {
     ['account_suspended', 'auth'],
     ['insufficient_scopes', 'auth'],
     ['access_lapsed', 'auth'],
+    ['provider_app_trial', 'provider'],
     ['access_lapsed_kept', 'auth'],
     ['access_lapsed_removed', 'auth'],
     ['upload_limit', 'rate_limit'],
