@@ -57,6 +57,7 @@ function mockSession(userId = 'u1') {
     auth: {
       getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: userId } }, error: null }),
       getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'sb-token' } }, error: null }),
+      getUser: vi.fn().mockResolvedValue({ data: { user: { id: userId } }, error: null }),
     },
   } as never);
 }
