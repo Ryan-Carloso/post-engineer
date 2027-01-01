@@ -10,8 +10,13 @@ import AccountCard from '@/components/account-card';
 import { reportAccountCardDisplay } from '@/lib/account-card-telemetry';
 
 vi.mock('next/image', () => ({
-  default: (props: Record<string, unknown>) =>
-    React.createElement('img', { alt: props.alt, src: props.src, ...props }),
+  default: ({ unoptimized, ...props }: Record<string, unknown>) =>
+    React.createElement('img', {
+      alt: props.alt,
+      src: props.src,
+      'data-unoptimized': unoptimized === true ? 'true' : undefined,
+      ...props,
+    }),
 }));
 
 vi.mock('@/lib/ui', () => ({
@@ -40,6 +45,20 @@ describe('AccountCard', () => {
   it('uses initials when there is no thumbnail (Instagram)', () => {
     render(<AccountCard type="instagram" name="@perfil" />);
     expect(screen.getByRole('img', { name: '@perfil' }).textContent).toBe('PE');
+  });
+
+  it('renders the full-card thumbnail straight from the provider host, without the optimizer', () => {
+    render(<AccountCard {...baseProps} thumbnail="https://yt3.ggpht.com/avatar.jpg" />);
+    const image = screen.getByRole('img', { name: 'Meu Canal' });
+    expect(image.getAttribute('src')).toBe('https://yt3.ggpht.com/avatar.jpg');
+    expect(image.getAttribute('data-unoptimized')).toBe('true');
+  });
+
+  it('renders the compact-card thumbnail straight from the provider host, without the optimizer', () => {
+    render(<AccountCard type="instagram" name="@perfil" compact thumbnail="https://scontent.cdninstagram.com/avatar.jpg" />);
+    const image = screen.getByRole('img', { name: '@perfil' });
+    expect(image.getAttribute('src')).toBe('https://scontent.cdninstagram.com/avatar.jpg');
+    expect(image.getAttribute('data-unoptimized')).toBe('true');
   });
 
   it('uses initials when the thumbnail fails to load', () => {
