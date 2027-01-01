@@ -789,6 +789,12 @@ jobs:
           set -euo pipefail
           bash scripts/db/check-user-prompts-kind-race.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
+      - name: Check user prompts per-user cap race (188)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          bash scripts/db/check-user-prompts-cap-race.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
+
       - name: Check migration runner transactionality
         timeout-minutes: 5
         run: |
@@ -883,6 +889,11 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-monthly-post-limit.sql
+
+      - name: Check only Facebook Pages proven to work lose the false reconnect flag
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-false-facebook-reconnect.sql
 
       - name: Check live multistream tables behaviour
         run: |

@@ -20,6 +20,8 @@ const COLUMNS = 'id, owner_id, slug, title, body, visibility, kind, verified, cr
 const SUMMARY_COLUMNS = 'id, owner_id, slug, title, visibility, kind, verified, created_at, updated_at';
 
 const UNIQUE_VIOLATION = '23505';
+const TOTAL_LIMIT_SQLSTATE = 'PLM01';
+const PUBLIC_LIMIT_SQLSTATE = 'PLM02';
 
 export class UserPromptStoreError extends Error {
   readonly cause: unknown;
@@ -46,10 +48,13 @@ export interface UserPromptPatch {
   visibility?: PromptVisibility;
 }
 
+export type PromptLimit = 'total' | 'public';
+
 export type WriteOutcome =
   | { kind: 'saved'; row: UserPromptRow }
   | { kind: 'not_found' }
-  | { kind: 'slug_taken' };
+  | { kind: 'slug_taken' }
+  | { kind: 'limit_reached'; limit: PromptLimit };
 
 function fail(operation: string, error: unknown): never {
   throw new UserPromptStoreError(operation, error);
@@ -57,6 +62,12 @@ function fail(operation: string, error: unknown): never {
 
 function isUniqueViolation(error: { code?: string }): boolean {
   return error.code === UNIQUE_VIOLATION;
+}
+
+function limitReached(error: { code?: string }): PromptLimit | null {
+  if (error.code === TOTAL_LIMIT_SQLSTATE) return 'total';
+  if (error.code === PUBLIC_LIMIT_SQLSTATE) return 'public';
+  return null;
 }
 
 export async function createUserPrompt(db: Db, ownerId: string, input: NewUserPrompt): Promise<WriteOutcome> {
@@ -70,6 +81,8 @@ export async function createUserPrompt(db: Db, ownerId: string, input: NewUserPr
   };
   const { data, error } = await db.from('user_prompts').insert(values).select(COLUMNS).single();
   if (error !== null) {
+    const limit = limitReached(error);
+    if (limit !== null) return { kind: 'limit_reached', limit };
     if (isUniqueViolation(error)) return { kind: 'slug_taken' };
     return fail('insert', error);
   }
@@ -122,6 +135,7 @@ export async function listPublicUserPrompts(db: Db, terms: string[] = [], kind?:
   const base = db.from('user_prompts').select(SUMMARY_COLUMNS).eq('visibility', 'public');
   const filtered = kind === undefined ? base : base.eq('kind', kind);
   const { data, error } = await withSearchTerms(filtered, terms)
+    .order('verified', { ascending: false })
     .order('created_at', { ascending: false })
     .order('slug', { ascending: true })
     .limit(USER_PROMPT_LIST_LIMIT);
@@ -159,6 +173,8 @@ export async function updateOwnUserPrompt(
     .select(COLUMNS)
     .maybeSingle();
   if (error !== null) {
+    const limit = limitReached(error);
+    if (limit !== null) return { kind: 'limit_reached', limit };
     if (isUniqueViolation(error)) return { kind: 'slug_taken' };
     return fail('update own', error);
   }

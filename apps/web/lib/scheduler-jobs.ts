@@ -5,6 +5,7 @@ import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { collectPostMetrics, createPostMetricsStore } from '@/lib/metrics/post-metrics';
 import { fetchProviderCounters } from '@/lib/metrics/provider-counters';
 import { resolveYouTubeMetricsTarget } from '@/lib/metrics/youtube-account-resolution';
+import { reportBrokenAccount } from '@/lib/account-broken';
 import { trackApiEvent } from '@/lib/analytics';
 import { flushPostHog } from '@/lib/posthog-server';
 import { logger } from '@/lib/logger';
@@ -35,6 +36,8 @@ async function runPostMetricsTick(): Promise<void> {
     fetchCounters: fetchProviderCounters,
     resolveTarget: resolveYouTubeMetricsTarget,
     track: trackApiEvent,
+    reportDeadAccount: (ownerId, target, error) =>
+      reportBrokenAccount({ userId: ownerId, provider: target.provider, accountId: target.accountId }, error),
     now: () => new Date(),
   });
   if (report.errors.length > 0) {
