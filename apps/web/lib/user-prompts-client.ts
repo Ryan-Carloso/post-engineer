@@ -158,6 +158,8 @@ export const setPromptPersonas = (
 
 const PROMPT_FAILURE_KEYS = new Map<string, TranslationKey>([
   ['PROMPT_SLUG_TAKEN', 'userPrompts.errorSlugTaken'],
+  ['PROMPT_LIMIT_REACHED', 'userPrompts.errorLimitReached'],
+  ['PROMPT_PUBLIC_LIMIT_REACHED', 'userPrompts.errorPublicLimitReached'],
   ['VALIDATION_FAILED', 'userPrompts.errorValidation'],
   ['PROMPT_VERSION_CONFLICT', 'userPrompts.errorVersionConflict'],
   ['PROMPT_VERSION_NOT_FOUND', 'userPrompts.errorVersionNotFound'],

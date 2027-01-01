@@ -117,6 +117,82 @@ describe('own prompts', () => {
   });
 });
 
+describe('per-user prompt caps (#1454)', () => {
+  const filler = (owner: string, count: number, visibility: 'private' | 'public' = 'private') =>
+    Array.from({ length: count }, (_unused, index) => ({
+      owner_id: owner,
+      slug: `${visibility}-filler-${index}`,
+      title: `Filler ${index}`,
+      body: 'x',
+      visibility,
+    }));
+
+  it('refuses the 201st prompt of one owner and writes nothing', async () => {
+    const db = createFakeUserPromptsDb(filler(ALICE, 200));
+    expect(await createUserPrompt(db.client, ALICE, { ...draft, slug: 'one-more' })).toEqual({
+      kind: 'limit_reached',
+      limit: 'total',
+    });
+    expect(db.rows).toHaveLength(200);
+  });
+
+  it('refuses the 51st public prompt of one owner, while a private one still fits', async () => {
+    const db = createFakeUserPromptsDb(filler(ALICE, 50, 'public'));
+    expect(await createUserPrompt(db.client, ALICE, { ...draft, visibility: 'public' })).toEqual({
+      kind: 'limit_reached',
+      limit: 'public',
+    });
+    expect((await createUserPrompt(db.client, ALICE, { ...draft, slug: 'still-private' })).kind).toBe('saved');
+    expect(db.rows).toHaveLength(51);
+  });
+
+  it('refuses making a prompt public once the owner reached the public cap', async () => {
+    const db = createFakeUserPromptsDb([
+      ...filler(ALICE, 50, 'public'),
+      { owner_id: ALICE, slug: 'candidate', title: 'Candidate', body: 'a' },
+    ]);
+    expect(await updateOwnUserPrompt(db.client, ALICE, 'candidate', { visibility: 'public' })).toEqual({
+      kind: 'limit_reached',
+      limit: 'public',
+    });
+    expect(db.rows.find((row) => row.slug === 'candidate')?.visibility).toBe('private');
+  });
+
+  it('still edits an already public prompt at the public cap, because visibility does not change', async () => {
+    const db = createFakeUserPromptsDb(filler(ALICE, 50, 'public'));
+    await updateOwnUserPrompt(db.client, ALICE, 'public-filler-0', { visibility: 'public', title: 'Renamed' });
+    const outcome = await updateOwnUserPrompt(db.client, ALICE, 'public-filler-0', { prompt: 'edited' });
+    expect(outcome.kind).toBe('saved');
+    expect(db.rows.find((row) => row.slug === 'public-filler-0')).toMatchObject({ title: 'Renamed', body: 'edited' });
+  });
+
+  it('applies the caps per owner, so another owner is unaffected', async () => {
+    const db = createFakeUserPromptsDb(filler(ALICE, 200));
+    expect((await createUserPrompt(db.client, BOB, draft)).kind).toBe('saved');
+  });
+
+  it('does not count verified prompts against the quota, since only server SQL can set verified', async () => {
+    const verified = Array.from({ length: 55 }, (_unused, index) => ({
+      owner_id: ALICE,
+      slug: `official-${index}`,
+      title: `Official ${index}`,
+      body: 'x',
+      visibility: 'public' as const,
+      verified: true,
+    }));
+    const db = createFakeUserPromptsDb(verified);
+    expect((await createUserPrompt(db.client, ALICE, { ...draft, visibility: 'public' })).kind).toBe('saved');
+  });
+
+  it('lists a verified public prompt before newer unverified ones', async () => {
+    const db = createFakeUserPromptsDb([
+      { owner_id: ALICE, slug: 'official-old', title: 'Official', body: 'x', visibility: 'public', verified: true, created_at: '2020-01-01T00:00:00.000Z' },
+      { owner_id: BOB, slug: 'newer', title: 'Newer', body: 'x', visibility: 'public', created_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+    expect((await listPublicUserPrompts(db.client)).map((row) => row.slug)).toEqual(['official-old', 'newer']);
+  });
+});
+
 describe('public reads', () => {
   const seed = [
     { owner_id: ALICE, slug: 'shared', title: 'T', body: 'a', visibility: 'public' as const },
