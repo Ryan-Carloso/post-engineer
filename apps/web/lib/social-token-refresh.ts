@@ -35,17 +35,13 @@ export function tokenRefreshWindowMs(provider: string | null | undefined): numbe
   return (DEFAULT_REFRESH_WINDOW_BY_PROVIDER as Record<string, number>)[provider] ?? TOKEN_REFRESH_WINDOW_MS;
 }
 
-export function isArmedNeverExpires(
+export function hasNothingToRenew(
   provider: string,
   tokenExpiresAt: string | null | undefined,
   tokens: SocialTokenPayload,
 ): boolean {
-  return (
-    provider === 'facebook' &&
-    tokenExpiresAt === null &&
-    typeof tokens.refresh_token === 'string' &&
-    tokens.refresh_token !== ''
-  );
+  if (provider !== 'facebook') return false;
+  return tokenExpiresAt === null || typeof tokens.refresh_token !== 'string' || tokens.refresh_token === '';
 }
 
 export const TOKEN_REFRESH_BATCH_LIMIT = 50;
@@ -192,7 +188,7 @@ async function refreshCandidateOnce(
   deps: TokenRefreshDeps,
   candidate: TokenRefreshCandidate,
 ): Promise<RefreshOutcome> {
-  if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) {
+  if (hasNothingToRenew(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) {
     return outcome('skipped');
   }
   const accessToken = candidate.tokens.access_token;

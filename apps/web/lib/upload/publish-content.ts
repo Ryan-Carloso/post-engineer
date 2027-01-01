@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { runAfterResponse } from '@/lib/after-response';
 import { logger } from '@/lib/logger';
 import type { SocialProvider } from '@/lib/providers/registry';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
@@ -18,6 +19,7 @@ import {
   type PublishLedgerPartition,
 } from '@/lib/upload/publish-ledger';
 import { releaseGrantedClaims, settlePartition } from '@/lib/upload/publish-ledger-settle';
+import { reportPublishedDespiteNeedsReconnect } from '@/lib/upload/needs-reconnect-publish';
 import { startLedgerHeartbeat } from '@/lib/upload/publish-ledger-heartbeat';
 
 export interface PublishContentInput {
@@ -102,6 +104,15 @@ function parkedAccountsOf(response: PublishHandlerResponse): Set<string> {
   return new Set(pending === undefined ? [] : pending.map((item) => item.accountId));
 }
 
+function checkReconnectFlags(input: PublishContentInput, response: PublishHandlerResponse): void {
+  if (response.results === undefined) return;
+  const parked = parkedAccountsOf(response);
+  const published = response.results.flatMap((result) => (result.success && !parked.has(result.accountId) ? [result.accountId] : []));
+  if (published.length === 0) return;
+  void runAfterResponse('reconnect flag check', () =>
+    reportPublishedDespiteNeedsReconnect(input.userId, input.provider, published, new Date(input.startTime)));
+}
+
 async function settleResponse(
   ledgerClient: SupabaseClient,
   partition: PublishLedgerPartition,
@@ -145,6 +156,7 @@ async function dispatch(input: PublishContentInput): Promise<Dispatched> {
       }
       throw error;
     }
+    checkReconnectFlags(input, response);
     if (partition !== null && ledgerClient !== null) return settleResponse(ledgerClient, partition, response);
     return { response, ledgerClaims: [] };
   } finally {

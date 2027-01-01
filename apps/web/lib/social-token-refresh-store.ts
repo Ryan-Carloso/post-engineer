@@ -6,7 +6,7 @@ import { decryptTokens, encryptTokens } from '@/lib/token-crypto';
 import { logger } from '@/lib/logger';
 import { TOKEN_REFRESH_PROVIDERS } from '@/lib/contracts/providers';
 import {
-  isArmedNeverExpires,
+  hasNothingToRenew,
   type SaveRefreshedResult,
   type TokenRefreshCandidate,
   type TokenRefreshProvider,
@@ -100,7 +100,7 @@ async function listNullExpiryCandidates(
     }
     const rows = page.data === null ? [] : page.data;
     for (const candidate of candidatesFromRows(rows, providers)) {
-      if (isArmedNeverExpires(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) continue;
+      if (hasNothingToRenew(candidate.provider, candidate.tokenExpiresAt, candidate.tokens)) continue;
       nullCandidates.push(candidate);
     }
     if (rows.length < limit) break;
