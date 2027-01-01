@@ -294,19 +294,19 @@ describe('createLiveStore loading', () => {
 });
 
 describe('createLiveStore accounts and personas', () => {
-  it('lists the ready destinations of one account of one user', async () => {
+  it('lists the open destinations of one account of one user', async () => {
     const ready = { ...destinationRow, status: 'ready' as const };
     const { store, calls } = makeStore([ok([ready]), failed('down'), ok(null)]);
-    await expect(store.readyDestinationsOfAccount('user-1', 'youtube', 'channel-1')).resolves.toEqual([ready]);
+    await expect(store.openDestinationsOfAccount('user-1', 'youtube', 'channel-1')).resolves.toEqual([ready]);
     expect(calls[0]?.table).toBe('live_destinations');
     expect(eqArgs(calls[0])).toEqual([
       ['user_id', 'user-1'],
       ['provider', 'youtube'],
       ['provider_account_id', 'channel-1'],
-      ['status', 'ready'],
     ]);
-    await expect(store.readyDestinationsOfAccount('user-1', 'youtube', 'channel-1')).rejects.toThrow('down');
-    await expect(store.readyDestinationsOfAccount('user-1', 'youtube', 'channel-1')).rejects.toThrow('no rows returned');
+    expect(calls[0]?.ops).toContainEqual({ op: 'in', args: ['status', ['ready', 'pending']] });
+    await expect(store.openDestinationsOfAccount('user-1', 'youtube', 'channel-1')).rejects.toThrow('down');
+    await expect(store.openDestinationsOfAccount('user-1', 'youtube', 'channel-1')).rejects.toThrow('no rows returned');
   });
 
   it('checks a connected account by user, provider and account id', async () => {

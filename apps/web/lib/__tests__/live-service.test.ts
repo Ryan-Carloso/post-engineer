@@ -119,13 +119,13 @@ class FakeStore implements LiveStore {
     return this.accounts.has(`${provider}:${accountId}`);
   }
 
-  async readyDestinationsOfAccount(userId: string, provider: string, accountId: string): Promise<LiveDestinationRow[]> {
+  async openDestinationsOfAccount(userId: string, provider: string, accountId: string): Promise<LiveDestinationRow[]> {
     return this.destinations.filter(
       (row) =>
         row.user_id === userId &&
         row.provider === provider &&
         row.provider_account_id === accountId &&
-        row.status === 'ready',
+        (row.status === 'ready' || row.status === 'pending'),
     );
   }
 
@@ -1207,6 +1207,24 @@ describe('LiveService after an account is disconnected or the access ends', () =
     expect(store.destinations[0]).toMatchObject({ status: 'failed', encrypted_connection: null });
     expect(store.destinations[0]?.error).toContain('End it on YouTube');
     expect(store.sessions[0]).toMatchObject({ status: 'ended', pairing_code_hash: null });
+  });
+
+  it('closes the session when the disconnected account only has a pending destination', async () => {
+    const { store, service, urls, pairingCode } = await createdLive([
+      { provider: 'youtube' as const, accountId: 'channel-1' },
+    ]);
+    const destination = store.destinations[0];
+    if (destination) {
+      destination.status = 'pending';
+      destination.external_id = null;
+      destination.external_stream_id = null;
+    }
+    await service.endForAccount(caller, 'youtube', 'channel-1');
+    expect(urls().some((url) => url.includes('broadcastStatus=complete'))).toBe(false);
+    expect(store.destinations[0]).toMatchObject({ status: 'failed', encrypted_connection: null });
+    expect(store.destinations[0]?.error).toContain('disconnected before its live started');
+    expect(store.sessions[0]).toMatchObject({ status: 'ended', pairing_code_hash: null });
+    expect(await service.exchange(pairingCode)).toMatchObject({ ok: false, status: 401 });
   });
 
   it('touches nothing for an account that has no live', async () => {

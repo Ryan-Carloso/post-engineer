@@ -400,14 +400,20 @@ export class LiveService {
 
   async endForAccount(caller: LiveCaller, provider: LiveProvider, accountId: string): Promise<void> {
     const { store } = this.deps;
-    for (const destination of await store.readyDestinationsOfAccount(caller.userId, provider, accountId)) {
+    for (const destination of await store.openDestinationsOfAccount(caller.userId, provider, accountId)) {
       await store.updateSession(destination.session_id, caller.userId, {
         pairing_code_hash: null,
         pairing_expires_at: null,
         pairing_used_at: null,
       });
-      if (!(await this.endDestination(caller.userId, destination))) {
-        const label = LIVE_PROVIDER_LABEL[provider];
+      const label = LIVE_PROVIDER_LABEL[provider];
+      if (destination.status === 'pending') {
+        await store.updateDestination(destination.id, caller.userId, {
+          status: 'failed',
+          encrypted_connection: null,
+          error: `The ${label} account was disconnected before its live started.`,
+        });
+      } else if (!(await this.endDestination(caller.userId, destination))) {
         await store.updateDestination(destination.id, caller.userId, {
           status: 'failed',
           encrypted_connection: null,
