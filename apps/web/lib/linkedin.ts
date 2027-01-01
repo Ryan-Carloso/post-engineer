@@ -1,5 +1,8 @@
 import { withCallSignal } from '@/lib/call-signal';
+import { mapWithConcurrency } from '@/lib/concurrency';
 import { LinkedInError as LinkedinError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
+import { scrubErrorText } from '@/lib/scrub-error-text';
 export { LinkedInError as LinkedinError } from '@/lib/errors';
 
 export const LINKEDIN_API_VERSION = '202609';
@@ -11,6 +14,7 @@ const LINKEDIN_API = 'https://api.linkedin.com';
 const LINKEDIN_AUTH = 'https://www.linkedin.com/oauth/v2';
 const LINKEDIN_JSON_TIMEOUT_MS = 15_000;
 const LINKEDIN_UPLOAD_TIMEOUT_MS = 120_000;
+const ORGANIZATION_NAME_CONCURRENCY = 5;
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -46,6 +50,7 @@ export interface LinkedinToken {
   expires_in: number;
   refresh_token: string | null;
   refresh_token_expires_in: number | null;
+  scopes: string[];
 }
 
 function readRefreshToken(payload: Record<string, unknown>): string | null {
@@ -55,6 +60,10 @@ function readRefreshToken(payload: Record<string, unknown>): string | null {
 function readRefreshTokenExpiresIn(payload: Record<string, unknown>): number | null {
   const value = payload.refresh_token_expires_in;
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function readScopes(payload: Record<string, unknown>): string[] {
+  return typeof payload.scope === 'string' ? payload.scope.split(/[\s,]+/).filter((scope) => scope !== '') : [];
 }
 
 async function postLinkedInToken(
@@ -83,6 +92,7 @@ async function postLinkedInToken(
     expires_in: typeof expiresIn === 'number' && Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 5_184_000,
     refresh_token: readRefreshToken(payload),
     refresh_token_expires_in: readRefreshTokenExpiresIn(payload),
+    scopes: readScopes(payload),
   };
 }
 
@@ -150,36 +160,53 @@ export interface LinkedinOrganization {
   name: string | null;
 }
 
+const ORGANIZATION_SCOPES: ReadonlySet<string> = new Set(['rw_organization_admin', 'r_organization_admin']);
+
+export function canListLinkedInOrganizations(scopes: readonly string[]): boolean {
+  return scopes.some((scope) => ORGANIZATION_SCOPES.has(scope));
+}
+
+async function organizationReadError(response: Response): Promise<LinkedinError> {
+  const body = await response.text().catch(() => '');
+  const detail = scrubErrorText(body, 300);
+  const summary = `LINKEDIN_ORGS_FAILED: status ${response.status}`;
+  return new LinkedinError(detail === '' ? summary : `${summary}: ${detail}`, response.status);
+}
+
+async function fetchLinkedInOrganizationName(accessToken: string, organizationUrn: string): Promise<string | null> {
+  const id = organizationUrn.slice(organizationUrn.lastIndexOf(':') + 1);
+  const response = await fetch(`${LINKEDIN_API}/rest/organizations/${encodeURIComponent(id)}`, {
+    headers: linkedinHeaders(accessToken),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
+  });
+  if (!response.ok) throw await organizationReadError(response);
+  const body = (await response.json()) as { localizedName?: unknown };
+  return typeof body.localizedName === 'string' && body.localizedName !== '' ? body.localizedName : null;
+}
+
 export async function fetchLinkedInAdminOrganizations(accessToken: string): Promise<LinkedinOrganization[]> {
   const response = await fetch(
-    `${LINKEDIN_API}/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&projection=(elements*(
-      organizationalEntity,
-      organizationName~localized
-    ))`,
+    `${LINKEDIN_API}/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED`,
     {
       headers: linkedinHeaders(accessToken),
       signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
     },
   );
-  if (!response.ok) {
-    throw new LinkedinError(`LINKEDIN_ORGS_FAILED: status ${response.status}`, response.status);
-  }
-  const body = (await response.json()) as {
-    elements?: Array<{
-      organizationalEntity?: string;
-      organizationName?: { localized?: Record<string, string> };
-    }>;
-  };
-  return (body.elements ?? [])
-    .filter((element): element is { organizationalEntity: string; organizationName?: { localized?: Record<string, string> } } =>
-      typeof element.organizationalEntity === 'string')
-    .map((element) => ({
-      id: element.organizationalEntity,
-      name:
-        element.organizationName?.localized
-          ? (Object.values(element.organizationName.localized)[0] ?? null)
-          : null,
-    }));
+  if (!response.ok) throw await organizationReadError(response);
+  const body = (await response.json()) as { elements?: Array<{ organization?: unknown; organizationTarget?: unknown }> };
+  const ids = (body.elements ?? [])
+    .flatMap((element) => [element.organization, element.organizationTarget])
+    .filter((id): id is string => typeof id === 'string' && id.startsWith('urn:li:organization:'));
+  return mapWithConcurrency([...new Set(ids)], ORGANIZATION_NAME_CONCURRENCY, async (id) => ({
+    id,
+    name: await fetchLinkedInOrganizationName(accessToken, id).catch((error: unknown) => {
+      logger.warn('[linkedin] page name could not be read, connecting the page without it', {
+        organization: id,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }),
+  }));
 }
 
 interface LinkedinUploadInstruction {
