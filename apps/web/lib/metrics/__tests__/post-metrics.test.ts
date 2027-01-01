@@ -383,6 +383,43 @@ describe('collectPostMetrics', () => {
     expect(d.track).toHaveBeenCalledTimes(1);
   });
 
+  describe('a Facebook Page whose token Facebook refuses', () => {
+    const FB_ENTRY = { provider: 'facebook', status: 'published', accountId: 'page-1', postId: 'video-1' };
+    const facebookPosts = () => vi.fn(async () => [
+      duePost({ publishOutcomes: [FB_ENTRY] }),
+      duePost({ id: 'post-2', publishOutcomes: [{ ...FB_ENTRY, postId: 'video-2' }] }),
+    ]);
+
+    it('is reported once per run', async () => {
+      const refused = new FacebookError('FACEBOOK_INSIGHTS_FAILED: Error validating access token', 400, 190);
+      const reportDeadAccount = vi.fn(async () => undefined);
+      await collectPostMetrics(deps({
+        listDuePosts: facebookPosts(),
+        fetchCounters: vi.fn(async () => { throw refused; }),
+        reportDeadAccount,
+      }));
+      expect(reportDeadAccount).toHaveBeenCalledTimes(1);
+      expect(reportDeadAccount).toHaveBeenCalledWith('user-1', { provider: 'facebook', accountId: 'page-1', externalId: 'video-1' }, refused);
+    });
+
+    it('is not reported for a local 401, a passing failure, or another network', async () => {
+      const reportDeadAccount = vi.fn(async () => undefined);
+      for (const error of [new FacebookError('no credential stored', 401), new FacebookError('try again', 500)]) {
+        await collectPostMetrics(deps({
+          listDuePosts: facebookPosts(),
+          fetchCounters: vi.fn(async () => { throw error; }),
+          reportDeadAccount,
+        }));
+      }
+      await collectPostMetrics(deps({
+        listDuePosts: vi.fn(async () => [duePost({ publishOutcomes: [IG_ENTRY] })]),
+        fetchCounters: vi.fn(async () => { throw new InstagramApiError('dead', 400, undefined, 190); }),
+        reportDeadAccount,
+      }));
+      expect(reportDeadAccount).not.toHaveBeenCalled();
+    });
+  });
+
   it('keeps the post open when the Instagram token is dead and logs it as token dead', async () => {
     const deadToken = new InstagramApiError(
       'Error validating access token: The session has been invalidated',
