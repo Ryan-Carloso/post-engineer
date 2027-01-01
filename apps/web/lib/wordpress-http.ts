@@ -352,17 +352,14 @@ export function wordpressRestEndpoint(
 const MAX_WORDPRESS_DISPLAY_NAME_LENGTH = 200;
 const MAX_WORDPRESS_USER_ID_LENGTH = 20;
 
-function truncateWordpressText(value: string, max: number): string {
-  const points = Array.from(value);
-  return points.length <= max ? value : points.slice(0, max).join('');
+function truncateWordpressText(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value !== '' ? Array.from(value).slice(0, max).join('') : null;
 }
 
 function httpsUrlOrUndefined(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  if (trimmed === '' || trimmed.length > WORDPRESS_URL_MAX_LENGTH) return undefined;
+  if (typeof value !== 'string' || value.trim() === '' || value.trim().length > WORDPRESS_URL_MAX_LENGTH) return undefined;
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(value.trim());
     return parsed.protocol === 'https:' ? parsed.toString() : undefined;
   } catch {
     return undefined;
@@ -373,11 +370,7 @@ function avatarOf(value: unknown): string | undefined {
   if (typeof value === 'string') return httpsUrlOrUndefined(value);
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
-  for (const size of ['96', '48', '24', '64', '32']) {
-    const avatar = httpsUrlOrUndefined(record[size]);
-    if (avatar !== undefined) return avatar;
-  }
-  for (const entry of Object.values(record)) {
+  for (const entry of [...['96', '48', '24', '64', '32'].map((size) => record[size]), ...Object.values(record)]) {
     const avatar = httpsUrlOrUndefined(entry);
     if (avatar !== undefined) return avatar;
   }
@@ -385,13 +378,8 @@ function avatarOf(value: unknown): string | undefined {
 }
 
 function httpsUrlOrNull(value: unknown): string | null {
-  if (typeof value !== 'string' || value.trim() === '' || value.trim().length > WORDPRESS_URL_MAX_LENGTH) return null;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' ? stripTrailingSlashes(parsed.toString()) : null;
-  } catch {
-    return null;
-  }
+  const url = httpsUrlOrUndefined(value);
+  return url === undefined ? null : stripTrailingSlashes(url);
 }
 
 export async function fetchWordpressSiteInfo(
@@ -413,10 +401,8 @@ export async function fetchWordpressSiteInfo(
     'site',
   );
   const body = await expectJsonObject(result, 'site');
-  const siteName =
-    typeof body.name === 'string' && body.name.trim() !== ''
-      ? truncateWordpressText(body.name.trim(), MAX_WORDPRESS_DISPLAY_NAME_LENGTH)
-      : null;
+  const trimmedSiteName = typeof body.name === 'string' ? body.name.trim() : '';
+  const siteName = truncateWordpressText(trimmedSiteName, MAX_WORDPRESS_DISPLAY_NAME_LENGTH);
   const home = httpsUrlOrNull(body.home) ?? restRoot.siteBase;
   return {
     siteBase: restRoot.siteBase,
@@ -476,10 +462,8 @@ export async function checkWordpressCredential(
       { statusCode: 200 },
     );
   }
-  const slug =
-    typeof body.slug === 'string' && body.slug !== '' ? truncateWordpressText(body.slug, MAX_WORDPRESS_DISPLAY_NAME_LENGTH) : null;
-  const name =
-    typeof body.name === 'string' && body.name !== '' ? truncateWordpressText(body.name, MAX_WORDPRESS_DISPLAY_NAME_LENGTH) : null;
+  const slug = truncateWordpressText(body.slug, MAX_WORDPRESS_DISPLAY_NAME_LENGTH);
+  const name = truncateWordpressText(body.name, MAX_WORDPRESS_DISPLAY_NAME_LENGTH);
   const avatar = avatarOf(body.avatar_urls);
   return {
     id,

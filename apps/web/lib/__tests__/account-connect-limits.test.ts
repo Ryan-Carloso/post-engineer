@@ -13,8 +13,6 @@ import {
 
 const at = (length: number): string => 'a'.repeat(length);
 
-// Pins the maximum each connect field accepts (#1419): a value at the limit
-// is accepted, one character above it is refused as a validation error at entry.
 describe('account connect field lengths (#1419)', () => {
   it('caps Ghost URL at 2048 and API key at 512', () => {
     expect(GhostConnectBodySchema.safeParse({ adminApiUrl: at(2048), adminApiKey: at(512) }).success).toBe(true);
