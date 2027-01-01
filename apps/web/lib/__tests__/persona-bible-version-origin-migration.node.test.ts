@@ -46,6 +46,10 @@ describe('supabase/migrations/191_persona-bible-version-origin.sql', () => {
     expect(sql).toContain('v_proposal.id\n  ) as saved;');
   });
 
+  it('keeps the unchanged-bible shortcut for direct saves only, so a proposal apply always records its origin', () => {
+    expect(sql).toContain("if p_origin = 'direct' and p_restored_from is null and p_reason is null and p_evidence_post_ids is null and v_newest_version is not null and v_newest_bible = p_bible then");
+  });
+
   it('prunes the oldest versions above the newest 30 inside the same locked save', () => {
     expect(sql).toContain('order by recent.version desc');
     expect(sql.match(/limit 30/g)).toHaveLength(2);
