@@ -101,3 +101,13 @@ describe('assertServerEnv publish dispatch', () => {
     expect(() => assertServerEnv({ ...fullEnv, PUBLISH_DISPATCH: 'cron' })).toThrow(/interval" or "wakeup/);
   });
 });
+
+describe('assertServerEnv trusted proxy hops', () => {
+  it('stays optional: unset boots, a malformed value refuses to start', () => {
+    expect(REQUIRED_SERVER_ENV).not.toContain('TRUSTED_PROXY_HOPS');
+    expect(() => assertServerEnv(fullEnv)).not.toThrow();
+    expect(() => assertServerEnv({ ...fullEnv, TRUSTED_PROXY_HOPS: '2' })).not.toThrow();
+    expect(() => assertServerEnv({ ...fullEnv, TRUSTED_PROXY_HOPS: 'abc' })).toThrow(/TRUSTED_PROXY_HOPS/);
+    expect(() => assertServerEnv({ ...fullEnv, TRUSTED_PROXY_HOPS: '-1' })).toThrow(/TRUSTED_PROXY_HOPS/);
+  });
+});

@@ -40,7 +40,7 @@ function storageRemotePatterns(): RemotePatterns {
     protocol,
     hostname: url.hostname,
     ...(url.port === "" ? {} : { port: url.port }),
-    pathname: "/**",
+    pathname: "/videos/personas/**",
   }];
 }
 
@@ -91,74 +91,6 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'avatars.githubusercontent.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'yt3.ggpht.com',
-      },
-      {
-        protocol: 'https',
-        hostname: '**.cdninstagram.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'yt3.googleusercontent.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'lh3.googleusercontent.com',
-      },
-      {
-        protocol: 'https',
-        hostname: '**.fbcdn.net',
-      },
-      {
-        protocol: 'https',
-        hostname: 'cdn.bsky.app',
-      },
-      {
-        protocol: 'https',
-        hostname: 'media.licdn.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'i.pinimg.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'media.fanvue.com',
-      },
-      {
-        protocol: 'https',
-        hostname: '**.media.tumblr.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'blogger.googleusercontent.com',
-      },
-      {
-        protocol: 'https',
-        hostname: '**.bp.blogspot.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'dev.to',
-      },
-      {
-        protocol: 'https',
-        hostname: 'media2.dev.to',
-      },
-      {
-        protocol: 'https',
-        hostname: 'dev-to-uploads.s3.amazonaws.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'cdn.hashnode.com',
-      },
       ...storageRemotePatterns(),
       ...personaPhotoPatterns(),
     ],

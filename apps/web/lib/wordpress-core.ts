@@ -19,6 +19,7 @@ export const WORDPRESS_JSON_MAX_BYTES = 1_000_000;
 export const WORDPRESS_FRONT_MAX_BYTES = 512_000;
 const WORDPRESS_DETAIL_MAX_CHARS = 300;
 export const WORDPRESS_USER_AGENT = 'PostEngineer/1.0 (+https://post-engineer.com)';
+export const WORDPRESS_URL_MAX_LENGTH = 2048;
 
 type WordpressRequest = (
   url: string,
@@ -120,6 +121,7 @@ export function stringIdOf(value: unknown): string {
 export function normalizeWordpressSiteUrl(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed === '') throw invalidUrl('WordPress site URL is required.');
+  if (trimmed.length > WORDPRESS_URL_MAX_LENGTH) throw invalidUrl('WordPress site URL is too long.');
   const withScheme = SCHEME.test(trimmed) ? trimmed : `https://${trimmed}`;
   let parsed: URL;
   try {

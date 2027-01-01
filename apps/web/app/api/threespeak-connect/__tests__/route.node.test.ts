@@ -215,6 +215,7 @@ describe('POST /api/threespeak-connect', () => {
 
     expect(encryptTokens).toHaveBeenCalledWith(
       expect.objectContaining({ access_token: '5Kpostingkey', token_type: 'threespeak_posting_key', handle: 'alice' }),
+      { purpose: 'social-account-tokens', userId: USER_ID, provider: '3speak', accountId: 'alice' },
     );
     const blob = upserted[0]?.encrypted_tokens;
     expect(typeof blob).toBe('string');

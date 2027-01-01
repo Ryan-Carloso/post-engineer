@@ -46,9 +46,19 @@ interface RefreshRecord {
 
 const refreshStore = new Map<string, RefreshRecord>();
 const usedCodes = new Set<string>();
+const clients = { registered: true, failing: false };
+
+function clientLookup(): unknown {
+  const maybeSingle = async () =>
+    clients.failing
+      ? { data: null, error: { message: 'client store down' } }
+      : { data: clients.registered ? { client_id: 'mcp_client_abc' } : null, error: null };
+  return { select: () => ({ eq: () => ({ maybeSingle }) }) };
+}
 
 function installServiceClientMock(): void {
   vi.mocked(createSupabaseServiceClient).mockReturnValue({
+    from: clientLookup,
     rpc: vi.fn(async (fn: string, args: Record<string, string>) => {
       if (fn === 'redeem_mcp_authorization_code') {
         if (usedCodes.has(args.p_code_jti)) return { data: false, error: null };
@@ -104,14 +114,16 @@ afterAll(() => {
 beforeEach(() => {
   refreshStore.clear();
   usedCodes.clear();
+  clients.registered = true;
+  clients.failing = false;
   refreshVerify.failNext = false;
   installServiceClientMock();
 });
 
-function form(body: Record<string, string>): Request {
+function form(body: Record<string, string>, headers: Record<string, string> = {}): Request {
   return new Request('https://post-engineer.test/oauth/token', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
     body: new URLSearchParams(body),
   });
 }
@@ -127,17 +139,89 @@ function jsonBody(body: Record<string, string>): Request {
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
-async function freshCode(scope = 'mcp:tools offline_access'): Promise<string> {
+async function freshCode(scope = 'mcp:tools offline_access', clientId = 'mcp_client_abc'): Promise<string> {
   const keys = await getOAuthKeys();
   return mintAuthorizationCode(keys, {
     sub: 'user-1',
-    clientId: 'mcp_client_abc',
+    clientId,
     redirectUri: 'https://chatgpt.com/connector/callback',
     scope,
     resource: getMcpResource(),
     codeChallenge: CHALLENGE,
   });
 }
+
+const OWN_RATE_BUCKET = { 'x-vercel-forwarded-for': '10.250.0.2' };
+
+function exchange(code: string, clientId = 'mcp_client_abc'): Promise<Response> {
+  return POST(
+    form({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'https://chatgpt.com/connector/callback',
+      client_id: clientId,
+      code_verifier: VERIFIER,
+    }, OWN_RATE_BUCKET),
+  );
+}
+
+function renew(refreshToken: unknown): Promise<Response> {
+  return POST(form({ grant_type: 'refresh_token', refresh_token: String(refreshToken) }, OWN_RATE_BUCKET));
+}
+
+async function refreshTokenOf(response: Response): Promise<unknown> {
+  return ((await response.json()) as Record<string, unknown>).refresh_token;
+}
+
+describe('POST /oauth/token for a client that was removed', () => {
+  beforeEach(() => {
+    vi.stubEnv('VERCEL', '1');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('refuses to exchange its code', async () => {
+    const code = await freshCode();
+    clients.registered = false;
+    const response = await exchange(code);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'invalid_grant' });
+    expect(refreshStore.size).toBe(0);
+  });
+
+  it('refuses to renew its access', async () => {
+    const refreshToken = await refreshTokenOf(await exchange(await freshCode()));
+    clients.registered = false;
+    const response = await renew(refreshToken);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'invalid_grant' });
+    expect(refreshStore.size).toBe(1);
+  });
+
+  it('answers server_error and keeps the grants usable when the client cannot be looked up', async () => {
+    const code = await freshCode();
+    clients.failing = true;
+    expect((await exchange(code)).status).toBe(500);
+    clients.failing = false;
+    const refreshToken = await refreshTokenOf(await exchange(code));
+    clients.failing = true;
+    const failed = await renew(refreshToken);
+    expect(failed.status).toBe(500);
+    expect(await failed.json()).toEqual({ error: 'server_error' });
+    clients.failing = false;
+    expect((await renew(refreshToken)).status).toBe(200);
+  });
+
+  it('keeps a client identified by a URL working, since it has no row', async () => {
+    const clientId = 'https://chatgpt.com/mcp-client.json';
+    const code = await freshCode(undefined, clientId);
+    clients.registered = false;
+    const exchanged = await exchange(code, clientId);
+    expect(exchanged.status).toBe(200);
+    expect((await renew(await refreshTokenOf(exchanged))).status).toBe(200);
+  });
+});
 
 describe('POST /oauth/token', () => {
   it('logs when the OAuth signing keys are unavailable', async () => {
@@ -361,6 +445,7 @@ describe('POST /oauth/token', () => {
         }
         return { data: null, error: null };
       }),
+      from: clientLookup,
     } as never);
     const response = await POST(
       form({
@@ -421,6 +506,7 @@ describe('POST /oauth/token', () => {
         }
         return { data: null, error: null };
       }),
+      from: clientLookup,
     } as never);
     vi.mocked(logger.error).mockClear();
     const response = await POST(

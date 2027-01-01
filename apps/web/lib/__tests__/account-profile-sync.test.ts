@@ -197,7 +197,12 @@ describe('syncAccountProfile', () => {
   it('probes a batched ciphertext instead of re-reading the account', async () => {
     process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     const rec = record();
-    const encrypted = encryptTokens({ access_token: 'batched' });
+    const encrypted = encryptTokens({ access_token: 'batched' }, {
+      purpose: 'social-account-tokens',
+      userId: 'u1',
+      provider: rec.provider,
+      accountId: rec.providerAccountId,
+    });
     expect(
       await syncAccountProfile(supabase, 'u1', rec, {
         now: () => NOW,
@@ -263,7 +268,12 @@ describe('syncAccountProfile', () => {
     process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     sources.instagram.fetch.mockResolvedValue({ accountName: 'new_handle', pictureUrl: null, metadata: {} });
     const rec = record({}, { profileSyncedAt: STALE });
-    const encrypted = encryptTokens({ access_token: 'batched-token' });
+    const encrypted = encryptTokens({ access_token: 'batched-token' }, {
+      purpose: 'social-account-tokens',
+      userId: 'u1',
+      provider: rec.provider,
+      accountId: rec.providerAccountId,
+    });
     await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, tokensById: new Map([[rec.id, encrypted]]) });
     expect(sources.instagram.fetch).toHaveBeenCalledWith(supabase, 'u1', rec, 'batched-token');
   });

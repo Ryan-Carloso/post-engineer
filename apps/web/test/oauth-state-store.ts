@@ -6,6 +6,7 @@ export interface OAuthStateRow {
   redirect_uri: string;
   expires_at: string;
   code_verifier?: string | null;
+  encrypted_context?: string | null;
 }
 
 type RowColumn = keyof OAuthStateRow;
@@ -45,6 +46,8 @@ function pickColumns(row: OAuthStateRow, columns: string): Partial<OAuthStateRow
     const column = raw.trim();
     if (column === 'code_verifier') {
       picked.code_verifier = row.code_verifier ?? null;
+    } else if (column === 'encrypted_context') {
+      picked.encrypted_context = row.encrypted_context ?? null;
     } else if (column === 'state_hash' || column === 'user_id' || column === 'provider' ||
         column === 'nonce' || column === 'redirect_uri' || column === 'expires_at') {
       picked[column] = row[column];

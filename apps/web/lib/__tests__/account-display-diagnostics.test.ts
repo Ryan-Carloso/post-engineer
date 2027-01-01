@@ -324,11 +324,14 @@ describe('diagnostic literals stay aligned with the app', () => {
     expect(registry).toContain(`handle: record.accountName ?? '${ACCOUNT_NAME_FALLBACKS.bluesky}'`);
   });
 
-  it('pins thumbnail hosts to next.config.ts and the account route resyncs via the shared sync module', () => {
+  it('keeps thumbnail hosts out of the image optimizer patterns and the account route resyncing via the shared sync module', () => {
     const config = readFileSync(path.join(repoRoot, 'apps/web/next.config.ts'), 'utf8');
-    const hosts = [...config.matchAll(/hostname:\s*'([^']+)'/g)].map((match) => match[1]);
-    const wildcardHosts = THUMBNAIL_HOST_SUFFIXES.map((suffix) => `**${suffix}`);
-    expect([...hosts].sort()).toEqual([...THUMBNAIL_HOST_ALLOWLIST, ...wildcardHosts].sort());
+    for (const host of THUMBNAIL_HOST_ALLOWLIST) {
+      expect(config, host).not.toContain(`hostname: '${host}'`);
+    }
+    for (const suffix of THUMBNAIL_HOST_SUFFIXES) {
+      expect(config, suffix).not.toContain(`hostname: '**${suffix}'`);
+    }
     const route = readFileSync(path.join(repoRoot, 'apps/web/app/api/account/route.ts'), 'utf8');
     expect(route).toContain("from '@/lib/account-profile-sync'");
     expect(route).not.toContain('parseInt(oe');

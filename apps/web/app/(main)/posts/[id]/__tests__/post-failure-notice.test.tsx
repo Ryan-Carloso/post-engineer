@@ -328,6 +328,29 @@ describe('PostFailureNotice', () => {
     expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureRetryAt');
   });
 
+  it('explains a finished RC quota failure with the done copy and no retry line', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="publish failed"
+        retry="available"
+        providerFailures={[
+          {
+            provider: '3speak',
+            accountId: 'projeto-europa',
+            code: 'rc_quota',
+            status: 'failed',
+            requiresUser: true,
+            notice: 'raw english',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureRcQuotaDone:{"provider":"3Speak"}');
+    expect(screen.queryByText(/failureRcQuota:/)).toBeNull();
+  });
+
   it('shows the scheduled retry time and a retry-now button on a parked publishing slot', () => {
     render(
       <PostFailureNotice

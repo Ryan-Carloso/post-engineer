@@ -66,6 +66,8 @@ describe('persona bible contract', () => {
         {
           version: 2,
           author: 'agent',
+          origin: 'proposal_auto',
+          proposalId: '44444444-4444-4444-8444-444444444444',
           reason: 'test',
           evidencePostIds: ['post-1'],
           restoredFrom: null,
@@ -78,6 +80,8 @@ describe('persona bible contract', () => {
     expect(ListPersonaBibleVersionsResponseSchema.parse(page)).toEqual(page);
     const broken = { ...page, versions: [{ ...page.versions[0], bible: null }] };
     expect(ListPersonaBibleVersionsResponseSchema.safeParse(broken).success).toBe(false);
+    const badOrigin = { ...page, versions: [{ ...page.versions[0], origin: 'approved' }] };
+    expect(ListPersonaBibleVersionsResponseSchema.safeParse(badOrigin).success).toBe(false);
   });
 
   it('treats a version-only bible as empty', () => {
