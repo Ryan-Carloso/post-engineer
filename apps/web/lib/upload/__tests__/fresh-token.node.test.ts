@@ -75,12 +75,19 @@ describe('getFreshSocialAccountTokens', () => {
     expect(refreshed.tokens.access_token).toBe('new-tu');
   });
 
-  it('attempts a refresh for a null-expiry account with no refresh credential, so renewal-not-armed surfaces', async () => {
+  it('uses a Facebook Page token with no expiry as is, even with no refresh credential stored', async () => {
     h.getSocialAccountTokens.mockResolvedValue(stored('legacy-page-token', null));
-    h.refreshTokenIfNeeded.mockResolvedValue('unauthorized');
     const result = await getFreshSocialAccountTokens(supabase, 'u1', 'facebook', 'page-1');
-    expect(h.refreshTokenIfNeeded).toHaveBeenCalledWith('row-1');
+    expect(h.refreshTokenIfNeeded).not.toHaveBeenCalled();
     expect(result.tokens.access_token).toBe('legacy-page-token');
+  });
+
+  it('still attempts a refresh for a null-expiry account of another network', async () => {
+    h.getSocialAccountTokens.mockResolvedValue(stored('ig-token', null));
+    h.refreshTokenIfNeeded.mockResolvedValue('unauthorized');
+    const result = await getFreshSocialAccountTokens(supabase, 'u1', 'instagram', 'ig-1');
+    expect(h.refreshTokenIfNeeded).toHaveBeenCalledWith('row-1');
+    expect(result.tokens.access_token).toBe('ig-token');
   });
 
   it('does not refresh an armed never-expires Facebook account on use', async () => {

@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
+import { isMetaInvalidToken } from '@/lib/account-break';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { isMetricsWindow, type AnalyticsStatus, type MetricsWindow } from './metrics-query';
 import { findReopenedPosts } from './post-metrics-reopen';
@@ -74,6 +75,7 @@ export interface PostMetricsDeps {
   saveMetrics: (row: MetricsRow) => Promise<PromptTag>;
   markDone: (postId: string, window: MetricsWindow) => Promise<void>;
   track: (event: string, properties: Record<string, unknown>) => void;
+  reportDeadAccount?: (userId: string, target: MetricsTarget, error: unknown) => Promise<void>;
   now: () => Date;
   maxPosts?: number;
   budgetMs?: number;
@@ -241,10 +243,29 @@ function recordSnapshotFailure(
   return true;
 }
 
+async function reportRefusedPage(
+  deps: PostMetricsDeps,
+  reported: Set<string>,
+  userId: string,
+  target: MetricsTarget,
+  error: unknown,
+): Promise<void> {
+  if (deps.reportDeadAccount === undefined || target.provider !== 'facebook' || !isMetaInvalidToken(error)) return;
+  const key = `${userId}:${target.accountId}`;
+  if (reported.has(key)) return;
+  reported.add(key);
+  try {
+    await deps.reportDeadAccount(userId, target, error);
+  } catch (reportError) {
+    logger.error('[post-metrics] owner alert failed', reportError);
+  }
+}
+
 export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMetricsReport> {
   const startedAt = deps.now();
   const report: PostMetricsReport = { checked: 0, recorded: 0, errors: [], truncated: false };
   const maxPosts = deps.maxPosts ?? MAX_POSTS_PER_RUN;
+  const reportedAccounts = new Set<string>();
   const budgetMs = deps.budgetMs ?? RUN_TIME_BUDGET_MS;
 
   const posts = await deps.listDuePosts(startedAt, maxPosts + 1);
@@ -307,6 +328,7 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
         });
       } catch (error) {
         if (recordSnapshotFailure(error, post, target, report)) failed = true;
+        await reportRefusedPage(deps, reportedAccounts, post.userId, target, error);
       }
     }
     if (!failed && !missingAnalyticsScope) {

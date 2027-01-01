@@ -1,7 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest } from 'next/server'
 import { createSupabaseRequestClient } from '@/lib/supabase/request-client'
 import { getSupabaseEnv } from '@/lib/supabase/env'
-import { isCodeRelayTarget } from '@/lib/auth-code-relay'
 import { safeNextPath } from '@/lib/safe-next-path'
 import { sameOriginRedirect } from '@/lib/same-origin-redirect'
 
@@ -18,12 +17,6 @@ export async function GET(request: NextRequest) {
   }
 
   if (code) {
-    if (isCodeRelayTarget(rawNext)) {
-      const relayUrl = new URL(rawNext)
-      relayUrl.searchParams.set('code', code)
-      return NextResponse.redirect(relayUrl.toString())
-    }
-
     const next = safeNextPath(rawNext)
     const response = sameOriginRedirect(next)
 

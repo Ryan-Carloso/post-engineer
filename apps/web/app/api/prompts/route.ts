@@ -16,6 +16,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { currentUserPromptVersion } from '@/lib/prompt-versions';
 import {
   promptDetailBody,
+  promptLimitReached,
   promptSummaryBody,
   readJsonBody,
   readListFilter,
@@ -125,6 +126,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
         const version = await currentUserPromptVersion(db, outcome.row.id);
         return NextResponse.json({ success: true, prompt: promptDetailBody(outcome.row, 'own', version) }, { status: 201 });
       }
+      if (outcome.kind === 'limit_reached') return promptLimitReached(POST_ROUTE, outcome.limit);
     }
     return slugTaken(POST_ROUTE);
   } catch (error) {

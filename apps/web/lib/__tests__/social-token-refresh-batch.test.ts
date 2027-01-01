@@ -10,7 +10,7 @@ function account(userId: string, index: number, provider: TokenRefreshProvider, 
     userId,
     provider,
     providerAccountId: `${userId}-${index}`,
-    tokens: { access_token: userId },
+    tokens: { access_token: userId, refresh_token: userId },
     tokenExpiresAt: new Date(NOW.getTime() + hoursLeft * 3_600_000).toISOString(),
     updatedAt: NOW.toISOString(),
   };
