@@ -9,6 +9,7 @@ export const USER_ACCOUNT_ERROR_CODES = [
   'permission_denied',
   'provider_unavailable',
   'provider_plan_required',
+  'provider_app_trial',
   'publication_permission_denied',
   'publication_not_found',
 ] as const;

@@ -2475,6 +2475,12 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "approved_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {

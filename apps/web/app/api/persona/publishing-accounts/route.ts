@@ -14,9 +14,12 @@ import {
 import { parsePersonaPublishingAccountsQuery } from '@/lib/contracts/accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { z } from 'zod';
+import { readRequestJson } from '@/lib/request-body';
+
+const MAX_ACCOUNTS_PER_NETWORK = 200;
 
 const publishingAccountsBodySchema = z.object({
-  accounts: z.record(z.string(), z.array(z.string())),
+  accounts: z.record(z.string(), z.array(z.string()).max(MAX_ACCOUNTS_PER_NETWORK)),
 });
 
 function invalidAccountsMessage(accounts: unknown): string {
@@ -26,6 +29,9 @@ function invalidAccountsMessage(accounts: unknown): string {
   for (const [provider, ids] of Object.entries(accounts)) {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
       return `Accounts for ${provider} must be an array of account ids.`;
+    }
+    if (ids.length > MAX_ACCOUNTS_PER_NETWORK) {
+      return `Accounts for ${provider} must have at most ${MAX_ACCOUNTS_PER_NETWORK} account ids.`;
     }
   }
   return 'accounts must be an object mapping providers to account id arrays.';
@@ -118,16 +124,15 @@ async function putHandler(request: Request): Promise<NextResponse> {
   const ctx = await resolveContext(request, PUT_ROUTE);
   if (ctx instanceof NextResponse) return ctx;
 
-  let body: unknown = null;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', {
+  const read = await readRequestJson(request, PUT_ROUTE, {
+    malformed: () => apiErrorResponse(400, 'Request body must be valid JSON.', {
       route: PUT_ROUTE,
       code: ERROR_CODES.VALIDATION_FAILED,
       field: 'accounts',
-    });
-  }
+    }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
   const parsedBody = publishingAccountsBodySchema.safeParse(body);
   if (!parsedBody.success) {
     return apiErrorResponse(400, invalidAccountsMessage((body as { accounts?: unknown } | null)?.accounts), {

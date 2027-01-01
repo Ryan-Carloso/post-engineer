@@ -65,6 +65,7 @@ export const postsCalendarStrings = {
     failureProviderUnavailableGeneric:
       '{provider} could not be reached. Check the account connection with the provider, then retry the post.',
     failurePlanRequired: 'The {provider} publication needs an active Hashnode Pro plan before it can publish. Activate Pro on the publication, then schedule the post again.',
+    failureAppTrial: 'The app connected to {provider} only has test access, which cannot create posts. Whoever manages the app must request Standard access in the {provider} developer portal. Reconnecting the account does not help.',
     failurePublicationPermission: 'The {provider} account can view this publication but cannot publish in it. Ask the publication owner for publish access or connect a publication where you can publish.',
     failurePublicationNotFound: 'The {provider} publication could not be found. Reconnect the Hashnode account and choose an existing Pro publication.',
     failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',

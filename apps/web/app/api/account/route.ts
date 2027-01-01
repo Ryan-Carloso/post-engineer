@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { listSocialAccounts, deleteSocialAccount, type SocialAccountRecord } from '@/lib/social-accounts';
 import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
-import { isNativeProvider } from '@/lib/contracts/providers';
+import { LIVE_PROVIDERS, isNativeProvider } from '@/lib/contracts/providers';
+import { liveService } from '@/lib/live-route';
 import { toPublicAccountSafe, type AccountProvider, type PublicAccountItem } from '@/lib/providers/registry';
 import { classifyAccountBreak, storedBreakReason, type AccountBreakClass } from '@/lib/account-break';
 import { requireSupabaseSession } from '@/lib/request-auth';
@@ -250,6 +251,8 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
       if (cancelled.refusal !== null) return cancelled.refusal;
       stillScheduled = cancelled.stillScheduled;
     }
+    const liveProvider = LIVE_PROVIDERS.find((known) => known === provider);
+    if (liveProvider !== undefined) await liveService().endForAccount({ userId: auth.userId }, liveProvider, providerAccountId);
     await deleteSocialAccount(supabase, auth.userId, provider as AccountProvider, providerAccountId);
     return NextResponse.json({ success: true, ...(stillScheduled.length === 0 ? {} : { stillScheduled }) });
   } catch (error) {

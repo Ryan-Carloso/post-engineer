@@ -253,6 +253,18 @@ describe('noticesFromOutcomes', () => {
     }
   });
 
+  it('tells who can fix a Trial access refusal and where, and forces requiresUser', () => {
+    const said = 'Apps with Trial access may not create Pins in production';
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'pinterest', accountId: 'p1', status: 'failed', code: 'provider_app_trial', detail: said },
+    ]);
+    expect(userNotices).toHaveLength(1);
+    expect(userNotices[0]).toMatchObject({ code: 'provider_app_trial', requiresUser: true });
+    expect(userNotices[0]?.notice).toContain('Standard access');
+    expect(userNotices[0]?.notice).toContain('Pinterest developer portal');
+    expect(providerFailures[0]).toMatchObject({ requiresUser: true, detail: said });
+  });
+
   it('presents a non-WordPress provider_unavailable failure without site URL guidance', () => {
     const { userNotices, providerFailures } = noticesFromOutcomes([
       { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'provider_unavailable', requiresUser: false, notice: '' },

@@ -19,6 +19,7 @@ import { oauthRedirectEnvName, resolveOAuthRedirectUri } from '@/lib/oauth-utils
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/mastodon-connect/start';
 
@@ -78,19 +79,15 @@ function connectFailureResponse(
 }
 
 async function readInstance(request: Request): Promise<{ ok: true; instance: string } | { ok: false; response: NextResponse }> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return {
-      ok: false,
-      response: routeErrorResponse(400, 'Request body must be valid JSON.', ROUTE, {
+  const read = await readRequestJson(request, ROUTE, {
+    malformed: () =>
+      routeErrorResponse(400, 'Request body must be valid JSON.', ROUTE, {
         code: ERROR_CODES.VALIDATION_FAILED,
         field: 'instance',
       }),
-    };
-  }
-  const parsed = MastodonStartConnectBodySchema.safeParse(body);
+  });
+  if (!read.ok) return read;
+  const parsed = MastodonStartConnectBodySchema.safeParse(read.value);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path.join('.') ?? 'instance';
     return {

@@ -3,6 +3,7 @@
 // Regenerate: node apps/web/scripts/generate-schema-expectations.mjs
 
 export const REQUIRED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  mcp_oauth_clients: ['approved_at'],
   mcp_oauth_refresh_tokens: ['client_id', 'consumed_at', 'created_at', 'expires_at', 'family_id', 'resource', 'scope', 'user_id'],
   oauth_states: ['code_verifier', 'encrypted_context', 'pending_blogs', 'pending_tokens'],
   persona_bible_versions: ['origin', 'proposal_id'],

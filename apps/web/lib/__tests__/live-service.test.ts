@@ -119,6 +119,16 @@ class FakeStore implements LiveStore {
     return this.accounts.has(`${provider}:${accountId}`);
   }
 
+  async openDestinationsOfAccount(userId: string, provider: string, accountId: string): Promise<LiveDestinationRow[]> {
+    return this.destinations.filter(
+      (row) =>
+        row.user_id === userId &&
+        row.provider === provider &&
+        row.provider_account_id === accountId &&
+        (row.status === 'ready' || row.status === 'pending'),
+    );
+  }
+
   async personaExists(_userId: string, personaId: string): Promise<boolean> {
     return this.personas.has(personaId);
   }
@@ -170,10 +180,16 @@ function providerFetch(failFacebook = false) {
 
 const directYouTubeCall: LiveServiceDeps['callYouTube'] = (_request, run) => run();
 
-function makeService(store: FakeStore, fetchFn = providerFetch(), callYouTube = directYouTubeCall) {
+function makeService(
+  store: FakeStore,
+  fetchFn = providerFetch(),
+  callYouTube = directYouTubeCall,
+  accessActive: LiveServiceDeps['accessActive'] = async () => true,
+) {
   return new LiveService({
     store,
     accessToken: async () => 'provider-token',
+    accessActive,
     callYouTube,
     fetchFn: fetchFn as never,
     now: () => NOW,
@@ -765,6 +781,7 @@ describe('LiveService default wiring', () => {
       const service = new LiveService({
         store,
         accessToken: async () => 'provider-token',
+        accessActive: async () => true,
         callYouTube: directYouTubeCall,
         fetchFn: providerFetch() as never,
       });
@@ -1039,6 +1056,7 @@ describe('LiveService thrown-create provider cleanup', () => {
     const service = new LiveService({
       store,
       accessToken: async () => 'provider-token',
+      accessActive: async () => true,
       callYouTube: directYouTubeCall,
       fetchFn: fetchFn as never,
       now: () => NOW,
@@ -1119,5 +1137,109 @@ describe('LiveService.exchange validation before claim', () => {
       code: 'LIVE_DESTINATION_NOT_READY',
     });
     expect(store.sessions[0]?.pairing_used_at).toBeNull();
+  });
+});
+
+describe('LiveService after an account is disconnected or the access ends', () => {
+  const NOT_READY = { ok: false, status: 409, code: 'LIVE_DESTINATION_NOT_READY' };
+  const NO_ACCESS = { ok: false, status: 402, code: 'BETA_ACCESS_REQUIRED' };
+
+  async function createdLive(destinations = allDestinations, fetchFn = providerFetch()) {
+    const store = new FakeStore();
+    const access = { active: true };
+    const service = makeService(store, fetchFn, directYouTubeCall, async () => access.active);
+    const outcome = await service.create(caller, { title: 'Live', destinations });
+    if (!outcome.ok || outcome.value.pairingCode === undefined) throw new Error('create failed');
+    const urls = () => fetchFn.mock.calls.map((call) => String(call[0]));
+    return { store, access, service, urls, sessionId: outcome.value.session.id, pairingCode: outcome.value.pairingCode };
+  }
+
+  it('hands out only the connections of accounts that are still connected', async () => {
+    const { store, service, pairingCode } = await createdLive();
+    store.accounts.delete('facebook:page-1');
+    const exchanged = await service.exchange(pairingCode);
+    if (!exchanged.ok) throw new Error('exchange failed');
+    expect(exchanged.value.connections.map((connection) => connection.provider)).toEqual(['youtube']);
+  });
+
+  it('refuses pairing and exchange when no account of the live is connected, without using up the code', async () => {
+    const { store, service, sessionId, pairingCode } = await createdLive();
+    store.accounts.clear();
+    expect(await service.exchange(pairingCode)).toMatchObject(NOT_READY);
+    expect(store.sessions[0]?.pairing_used_at).toBeNull();
+    expect(await service.mintPairing(caller, sessionId)).toMatchObject(NOT_READY);
+  });
+
+  it('refuses pairing and exchange after the access of the owner ends, without using up the code', async () => {
+    const { store, access, service, sessionId, pairingCode } = await createdLive();
+    access.active = false;
+    expect(await service.exchange(pairingCode)).toMatchObject(NO_ACCESS);
+    expect(store.sessions[0]?.pairing_used_at).toBeNull();
+    expect(await service.mintPairing(caller, sessionId)).toMatchObject(NO_ACCESS);
+    access.active = true;
+    expect((await service.exchange(pairingCode)).ok).toBe(true);
+  });
+
+  it('ends the live of the disconnected account, clears its key and closes the session', async () => {
+    const { store, service, urls, pairingCode } = await createdLive([{ provider: 'youtube' as const, accountId: 'channel-1' }]);
+    await service.endForAccount(caller, 'youtube', 'channel-1');
+    expect(urls().some((url) => url.includes('broadcastStatus=complete'))).toBe(true);
+    expect(store.destinations[0]).toMatchObject({ status: 'ended', encrypted_connection: null });
+    expect(store.sessions[0]).toMatchObject({ status: 'ended', ended_at: NOW.toISOString(), pairing_code_hash: null });
+    expect(await service.exchange(pairingCode)).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it('keeps the other accounts of the live streaming', async () => {
+    const { store, service, sessionId } = await createdLive();
+    await service.endForAccount(caller, 'youtube', 'channel-1');
+    expect(store.destinations.map((destination) => destination.status)).toEqual(['ended', 'ready']);
+    expect(store.sessions[0]).toMatchObject({ status: 'created', pairing_code_hash: null });
+    expect((await service.mintPairing(caller, sessionId)).ok).toBe(true);
+  });
+
+  it('clears the key and frees the user for a new live even when the provider refuses to end it', async () => {
+    const base = providerFetch();
+    const refusing = vi.fn(async (url: string, init: RequestInit) =>
+      url.includes('broadcastStatus=complete') ? jsonResponse({ error: { message: 'backend error' } }, 500) : base(url, init),
+    );
+    const { store, service } = await createdLive([{ provider: 'youtube' as const, accountId: 'channel-1' }], refusing);
+    await service.endForAccount(caller, 'youtube', 'channel-1');
+    expect(store.destinations[0]).toMatchObject({ status: 'failed', encrypted_connection: null });
+    expect(store.destinations[0]?.error).toContain('End it on YouTube');
+    expect(store.sessions[0]).toMatchObject({ status: 'ended', pairing_code_hash: null });
+  });
+
+  it('closes the session when the disconnected account only has a pending destination', async () => {
+    const { store, service, urls, pairingCode } = await createdLive([
+      { provider: 'youtube' as const, accountId: 'channel-1' },
+    ]);
+    const destination = store.destinations[0];
+    if (destination) {
+      destination.status = 'pending';
+      destination.external_id = null;
+      destination.external_stream_id = null;
+    }
+    await service.endForAccount(caller, 'youtube', 'channel-1');
+    expect(urls().some((url) => url.includes('broadcastStatus=complete'))).toBe(false);
+    expect(store.destinations[0]).toMatchObject({ status: 'failed', encrypted_connection: null });
+    expect(store.destinations[0]?.error).toContain('disconnected before its live started');
+    expect(store.sessions[0]).toMatchObject({ status: 'ended', pairing_code_hash: null });
+    expect(await service.exchange(pairingCode)).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it('hands out only the connections of ready destinations', async () => {
+    const { store, service, pairingCode } = await createdLive();
+    Object.assign(store.destinations[0] ?? {}, { status: 'failed' });
+    const exchanged = await service.exchange(pairingCode);
+    if (!exchanged.ok) throw new Error('exchange failed');
+    expect(exchanged.value.connections.map((connection) => connection.provider)).toEqual(['facebook']);
+  });
+
+  it('touches nothing for an account that has no live', async () => {
+    const { store, service } = await createdLive();
+    await service.endForAccount(caller, 'youtube', 'channel-2');
+    await service.endForAccount({ userId: 'user-2' }, 'youtube', 'channel-1');
+    expect(store.destinations.every((destination) => destination.status === 'ready')).toBe(true);
+    expect(store.sessions[0]?.pairing_code_hash).not.toBeNull();
   });
 });

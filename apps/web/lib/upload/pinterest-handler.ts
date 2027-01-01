@@ -15,7 +15,8 @@ import {
   type PublishPinterestVideoInput,
 } from '@/lib/pinterest';
 import { reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
-import { accountFailure } from '@/lib/upload/account-error';
+import { PinterestError } from '@/lib/errors';
+import { accountFailure, providerAccountFailure } from '@/lib/upload/account-error';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import {
   publishCallOf,
@@ -143,7 +144,7 @@ async function publishAccount(upload: PinterestUpload, accountId: string): Promi
       error: error instanceof Error ? error.message : 'Unknown error',
     });
     reportAccountUnauthorized('pinterest', accountId, upload.ownerUserId, error);
-    return accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error'));
+    return providerAccountFailure(accountId, error instanceof Error ? error : new Error('Unknown error'), PinterestError);
   }
 }
 

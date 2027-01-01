@@ -80,6 +80,7 @@ export interface LiveStore {
   getSessionByPairingHash(hash: string): Promise<LiveSessionWithDestinations | null>;
   claimPairing(id: string, hash: string, nowIso: string): Promise<boolean>;
   accountExists(userId: string, provider: LiveProvider, accountId: string): Promise<boolean>;
+  openDestinationsOfAccount(userId: string, provider: LiveProvider, accountId: string): Promise<LiveDestinationRow[]>;
   personaExists(userId: string, personaId: string): Promise<boolean>;
 }
 
@@ -195,6 +196,18 @@ export function createLiveStore(supabase: SupabaseClient<Database>): LiveStore {
         .maybeSingle();
       if (error) throw fail('load the connected account', error.message);
       return data !== null;
+    },
+    async openDestinationsOfAccount(userId, provider, accountId) {
+      const { data, error } = await supabase
+        .from('live_destinations')
+        .select(DESTINATION_COLUMNS)
+        .eq('user_id', userId)
+        .eq('provider', provider)
+        .eq('provider_account_id', accountId)
+        .in('status', ['ready', 'pending']);
+      if (error) throw fail('load the live destinations of the account', error.message);
+      if (data === null) throw fail('load the live destinations of the account', 'no rows returned');
+      return data as LiveDestinationRow[];
     },
     async personaExists(userId, personaId) {
       const { data, error } = await supabase

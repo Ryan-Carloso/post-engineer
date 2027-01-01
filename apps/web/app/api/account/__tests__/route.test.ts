@@ -40,6 +40,9 @@ vi.mock('@/lib/native/sync-actions', () => ({
   cancelNativeOnAccountDisconnect: vi.fn(async () => ({ refusal: null, stillScheduled: [] })),
 }));
 
+const endForAccount = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/lib/live-route', () => ({ liveService: () => ({ endForAccount }) }));
+
 import { recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { finishProfileSync, startProfileSync } from '@/lib/profile-sync-guard';
 import { GET, DELETE } from '@/app/api/account/route';
@@ -801,6 +804,35 @@ describe('DELETE /api/account', () => {
     expect(res.status).toBe(200);
     expect(cancelNativeOnAccountDisconnect).toHaveBeenCalledWith('DELETE /api/account', 'u1', 'youtube', 'chan-1');
     expect(accountsWhenCancelled).toBe(0);
+  });
+
+  it('ends the live of the account before the account is disconnected', async () => {
+    mockSession('u1');
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+    endForAccount.mockClear();
+    let accountsWhenEnded = -1;
+    endForAccount.mockImplementationOnce(async () => {
+      accountsWhenEnded = vi.mocked(deleteSocialAccount).mock.calls.length;
+    });
+
+    expect((await DELETE(deleteRequest('provider=kick&providerAccountId=12345'))).status).toBe(200);
+    expect(endForAccount).toHaveBeenCalledWith({ userId: 'u1' }, 'kick', '12345');
+    expect(accountsWhenEnded).toBe(0);
+
+    await DELETE(deleteRequest('provider=instagram&providerAccountId=ig1'));
+    expect(endForAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the account when the key of its live could not be cleared', async () => {
+    mockSession('u1');
+    endForAccount.mockRejectedValueOnce(new Error('db fail'));
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
+    try {
+      expect((await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'))).status).toBe(500);
+      expect(deleteSocialAccount).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('does not look for scheduled items on a network that has none', async () => {

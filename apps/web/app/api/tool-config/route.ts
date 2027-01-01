@@ -13,6 +13,7 @@ import {
   ToolConfigUnreadableError,
 } from '@/lib/tool-config';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'GET /api/tool-config';
 const PUT_ROUTE = 'PUT /api/tool-config';
@@ -81,16 +82,15 @@ async function putHandler(request: Request): Promise<NextResponse> {
   const ctx = await resolveContext(request, PUT_ROUTE);
   if (ctx instanceof NextResponse) return ctx;
 
-  let body: unknown = null;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', {
+  const read = await readRequestJson(request, PUT_ROUTE, {
+    malformed: () => apiErrorResponse(400, 'Request body must be valid JSON.', {
       route: PUT_ROUTE,
       code: ERROR_CODES.VALIDATION_FAILED,
       field: 'config',
-    });
-  }
+    }),
+  });
+  if (!read.ok) return read.response;
+  const body = read.value;
 
   try {
     const presence = await saveToolConfig(createSupabaseServiceClient(), ctx.userId, body);
