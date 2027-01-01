@@ -94,6 +94,7 @@ describe('access CLI', () => {
     const granted = await run(['grant', '--email', 'a@b.c', '--until', '2027-01-01T00:00:00Z'], {
       supabase: { ...supabase, auth: { admin } },
       log,
+      now: () => new Date('2026-12-31T12:00:00Z'),
     });
     expect(granted).toEqual({ updated: 1 });
     expect(supabase.calls[0]).toEqual({
@@ -143,6 +144,7 @@ describe('access CLI', () => {
       run(['grant', '--email', 'a@b.c', '--until', '2027-01-01T00:00:00Z'], {
         supabase: { ...supabase, auth: { admin } },
         log,
+        now: () => new Date('2026-12-31T12:00:00Z'),
       }),
     ).rejects.toThrow(/stored access_until 2099-01-01T00:00:00\+00:00 does not match requested 2027-01-01T00:00:00\.000Z/);
     expect(log).not.toHaveBeenCalled();
@@ -179,6 +181,7 @@ describe('access CLI', () => {
       run(['grant', '--email', 'a@b.c', '--until', '2027-01-01T00:00:00Z'], {
         supabase: { ...supabase, auth: { admin } },
         log: () => {},
+        now: () => new Date('2026-12-31T12:00:00Z'),
       }),
     ).rejects.toThrow(/no profile for a@b\.c/);
   });
@@ -190,6 +193,7 @@ describe('access CLI', () => {
       run(['grant', '--email', 'a@b.c', '--until', '2027-01-01T00:00:00Z'], {
         supabase: { ...supabase, auth: { admin } },
         log: () => {},
+        now: () => new Date('2026-12-31T12:00:00Z'),
       }),
     ).rejects.toThrow(/grant failed: write down/);
   });
