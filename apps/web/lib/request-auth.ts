@@ -28,6 +28,13 @@ export interface SessionCheckOptions {
   confirmSession?: boolean;
 }
 
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+function mustConfirmSession(request: Request | undefined, options: SessionCheckOptions): boolean {
+  if (options.confirmSession !== undefined) return options.confirmSession;
+  return request !== undefined && !READ_METHODS.has(request.method);
+}
+
 function displayNameFromUserMetadata(userMetadata: unknown): string | undefined {
   if (userMetadata === null || typeof userMetadata !== 'object' || Array.isArray(userMetadata)) {
     return undefined;
@@ -83,7 +90,7 @@ export async function requireWebSession(
       ),
     };
   }
-  const result = await resolveCookieSupabaseSession(options);
+  const result = await resolveCookieSupabaseSession(mustConfirmSession(request, options));
   if (result.auth !== null) rememberWebSession(request, result.auth);
   return result;
 }
@@ -136,7 +143,7 @@ async function resolveSupabaseSession(
     }
   }
 
-  return resolveCookieSupabaseSession(options);
+  return resolveCookieSupabaseSession(mustConfirmSession(request, options));
 }
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -154,7 +161,7 @@ async function endedSessionError(supabase: ServerClient, userId: string): Promis
   };
 }
 
-async function resolveCookieSupabaseSession(options: SessionCheckOptions): Promise<SupabaseSessionAuthResult> {
+async function resolveCookieSupabaseSession(confirmSession: boolean): Promise<SupabaseSessionAuthResult> {
   const supabase = await createSupabaseServerClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const claims = claimsData?.claims;
@@ -170,7 +177,7 @@ async function resolveCookieSupabaseSession(options: SessionCheckOptions): Promi
   if (!accessToken) {
     return unauthorized();
   }
-  const ended = options.confirmSession === true ? await endedSessionError(supabase, userId) : null;
+  const ended = confirmSession ? await endedSessionError(supabase, userId) : null;
   if (ended !== null) return ended;
 
   return {
