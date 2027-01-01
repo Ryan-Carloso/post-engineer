@@ -215,6 +215,9 @@
     "POST /api/account/delete": {
       "kind": "web-session-only"
     },
+    "POST /api/account/revoke-access": {
+      "kind": "web-session-only"
+    },
     "POST /api/whop/connect": {
       "kind": "web-session-only"
     },
