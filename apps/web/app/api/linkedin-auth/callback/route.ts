@@ -55,7 +55,7 @@ function linkedinRefreshFields(
   return fields;
 }
 
-async function getHandler(request: NextRequest) {
+async function connectLinkedIn(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
   const error = searchParams.get('error');
@@ -206,4 +206,9 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/linkedin-auth/callback', limitSocialCallback('linkedin-oauth-error', RATE_LIMITS.socialCallback, getHandler));
+async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'linkedin-oauth-error', RATE_LIMITS.socialCallback);
+  return limited ?? connectLinkedIn(request);
+}
+
+export const GET = withApiErrorReporting('GET /api/linkedin-auth/callback', getHandler);

@@ -42,6 +42,9 @@ async function overlayAvatar(accessToken: string, blogs: BloggerBlog[]): Promise
 }
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'blogger-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const callbackAuth = await readSocialCallback(
     request,
     'blogger',
@@ -110,4 +113,4 @@ async function getHandler(request: NextRequest) {
   return response;
 }
 
-export const GET = withApiErrorReporting('GET /api/blogger-connect/callback', limitSocialCallback('blogger-oauth-error', RATE_LIMITS.socialCallback, getHandler), { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/blogger-connect/callback', getHandler, { getUserId: resolveReportingUserId });

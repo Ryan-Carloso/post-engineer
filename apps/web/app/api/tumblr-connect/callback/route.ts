@@ -16,6 +16,9 @@ function errorPopup(code: ErrorCode): NextResponse {
 }
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'tumblr-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const callbackAuth = await readSocialCallback(
     request,
     'tumblr',
@@ -73,4 +76,4 @@ async function getHandler(request: NextRequest) {
   return response;
 }
 
-export const GET = withApiErrorReporting('GET /api/tumblr-connect/callback', limitSocialCallback('tumblr-oauth-error', RATE_LIMITS.socialCallback, getHandler), { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/tumblr-connect/callback', getHandler, { getUserId: resolveReportingUserId });

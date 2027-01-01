@@ -84,7 +84,7 @@ async function saveInstagramAccount(input: {
   return oauthPopupResponse('instagram-oauth-success', { account: input.successAccount });
 }
 
-async function getHandler(request: NextRequest) {
+async function connectInstagram(request: NextRequest) {
   const logId = logger.generateLogId();
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
@@ -276,4 +276,9 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/instagram-auth/callback', limitSocialCallback('instagram-oauth-error', RATE_LIMITS.socialCallback, getHandler));
+async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'instagram-oauth-error', RATE_LIMITS.socialCallback);
+  return limited ?? connectInstagram(request);
+}
+
+export const GET = withApiErrorReporting('GET /api/instagram-auth/callback', getHandler);

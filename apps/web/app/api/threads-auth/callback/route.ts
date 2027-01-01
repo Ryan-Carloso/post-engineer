@@ -15,6 +15,9 @@ import {
 } from '@/lib/oauth/pending-confirmation';
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'threads-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const callbackAuth = await readSocialCallback(request, 'threads', 'Threads authorization was not completed.');
   if (!callbackAuth.ok) {
     return oauthPopupResponse('threads-oauth-error', { error: callbackAuth.error });
@@ -90,4 +93,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/threads-auth/callback', limitSocialCallback('threads-oauth-error', RATE_LIMITS.socialCallback, getHandler));
+export const GET = withApiErrorReporting('GET /api/threads-auth/callback', getHandler);

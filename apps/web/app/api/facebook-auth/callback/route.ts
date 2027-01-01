@@ -16,6 +16,9 @@ import {
 } from '@/lib/oauth/pending-confirmation';
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'facebook-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const callbackAuth = await readSocialCallback(request, 'facebook', 'Facebook authorization was not completed.');
   if (!callbackAuth.ok) {
     return oauthPopupResponse('facebook-oauth-error', { error: callbackAuth.error });
@@ -108,4 +111,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/facebook-auth/callback', limitSocialCallback('facebook-oauth-error', RATE_LIMITS.socialCallback, getHandler));
+export const GET = withApiErrorReporting('GET /api/facebook-auth/callback', getHandler);

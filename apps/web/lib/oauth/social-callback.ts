@@ -45,13 +45,11 @@ function limitedPopup(errorType: string, limited: NextResponse): NextResponse {
   return new NextResponse(popup.body, { status: limited.status, headers });
 }
 
-export function limitSocialCallback(
+export async function limitSocialCallback(
+  request: NextRequest,
   errorType: string,
   profile: RateLimitProfile,
-  handler: (request: NextRequest) => Promise<Response>,
-): (request: NextRequest) => Promise<Response> {
-  return async (request) => {
-    const limited = await applyRateLimit(request, profile);
-    return limited === null ? handler(request) : limitedPopup(errorType, limited);
-  };
+): Promise<NextResponse | null> {
+  const limited = await applyRateLimit(request, profile);
+  return limited === null ? null : limitedPopup(errorType, limited);
 }

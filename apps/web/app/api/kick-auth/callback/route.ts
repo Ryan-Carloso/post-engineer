@@ -14,6 +14,9 @@ import {
 } from '@/lib/oauth/pending-confirmation';
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'kick-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const callbackAuth = await readSocialCallback(request, 'kick', 'Kick authorization was not completed.');
   if (!callbackAuth.ok) {
     return oauthPopupResponse('kick-oauth-error', { error: callbackAuth.error });
@@ -97,4 +100,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/kick-auth/callback', limitSocialCallback('kick-oauth-error', RATE_LIMITS.socialCallback, getHandler));
+export const GET = withApiErrorReporting('GET /api/kick-auth/callback', getHandler);

@@ -76,6 +76,9 @@ async function existingRefreshToken(userId: string, channelId: string): Promise<
 }
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'youtube-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
   const error = searchParams.get('error');
@@ -217,4 +220,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/google-oauth/callback', limitSocialCallback('youtube-oauth-error', RATE_LIMITS.socialCallback, getHandler));
+export const GET = withApiErrorReporting('GET /api/google-oauth/callback', getHandler);
