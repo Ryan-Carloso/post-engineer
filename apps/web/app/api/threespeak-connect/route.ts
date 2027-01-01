@@ -84,11 +84,19 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const { username: normalizedUsername } = await loginToThreespeak(username, postingKey);
     const accountMetadata = await resolveAccountMetadata(supabase, auth.userId, normalizedUsername);
 
-    const encrypted = encryptTokens({
-      access_token: postingKey,
-      token_type: 'threespeak_posting_key',
-      handle: normalizedUsername,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: postingKey,
+        token_type: 'threespeak_posting_key',
+        handle: normalizedUsername,
+      },
+      {
+        purpose: 'social-account-tokens',
+        userId: auth.userId,
+        provider: '3speak',
+        accountId: normalizedUsername,
+      },
+    );
 
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')

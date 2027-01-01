@@ -156,7 +156,11 @@ describe('oauth pending confirmation (#1453)', () => {
       provider: 'instagram',
       nonce: 'oauth-pending-confirmation',
       expires_at: new Date(Date.now() + 600_000).toISOString(),
-      encrypted_context: encryptJson(plaintext),
+      encrypted_context: encryptJson(plaintext, {
+        purpose: 'oauth-pending-confirmation',
+        userId: 'user-1',
+        provider: 'instagram',
+      }),
     });
   }
 

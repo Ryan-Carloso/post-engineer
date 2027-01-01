@@ -2,8 +2,24 @@ import 'server-only';
 
 import crypto from 'crypto';
 
-const VERSION = 'v1';
+const VERSION = 'v2';
+const LEGACY_VERSION = 'v1';
 const ALGORITHM = 'aes-256-gcm';
+const AUTH_TAG_LENGTH = 16;
+
+export type TokenEncryptionContext =
+  | { purpose: 'social-account-tokens'; userId: string; provider: string; accountId: string }
+  | { purpose: 'pending-blog-selection'; userId: string; provider: string; accountId: string }
+  | { purpose: 'user-tool-config'; userId: string }
+  | { purpose: 'live-connection'; userId: string; provider: string; accountId: string }
+  | { purpose: 'whop-tokens'; userId: string; provider: string; accountId: string }
+  | { purpose: 'whop-code-verifier'; userId: string; provider: string; accountId: string }
+  | { purpose: 'oauth-state-context'; userId: string; provider: string }
+  | { purpose: 'oauth-pending-confirmation'; userId: string; provider: string };
+
+export type AccountTokenEncryptionContext =
+  | { purpose: 'social-account-tokens'; userId: string; provider: string; accountId: string }
+  | { purpose: 'pending-blog-selection'; userId: string; provider: string; accountId: string };
 
 export interface EncryptedTokenPayload {
   access_token: string;
@@ -28,10 +44,40 @@ function getEncryptionKey(): Buffer {
   return key;
 }
 
-function encryptPlaintext(plaintext: string): string {
+function aadOf(context: TokenEncryptionContext): Buffer {
+  const { purpose, userId } = context;
+  const provider = 'provider' in context ? context.provider : '';
+  const accountId = 'accountId' in context ? context.accountId : '';
+  return Buffer.from(JSON.stringify([VERSION, purpose, userId, provider, accountId]), 'utf-8');
+}
+
+function requireContextField(condition: boolean, field: string): void {
+  if (!condition) {
+    throw new Error(`Token encryption context requires a non-empty ${field}`);
+  }
+}
+
+function validateContext(context: TokenEncryptionContext, requireAccount: boolean): void {
+  const purpose: string = context.purpose;
+  requireContextField(typeof purpose === 'string' && purpose !== '', 'purpose');
+  requireContextField(typeof context.userId === 'string' && context.userId !== '', 'userId');
+  const provider = 'provider' in context ? context.provider : undefined;
+  const accountId = 'accountId' in context ? context.accountId : undefined;
+  if (requireAccount) {
+    requireContextField(typeof provider === 'string' && provider !== '', 'provider');
+    requireContextField(typeof accountId === 'string' && accountId !== '', 'accountId');
+  } else {
+    requireContextField(provider === undefined || (typeof provider === 'string' && provider !== ''), 'provider');
+    requireContextField(accountId === undefined || (typeof accountId === 'string' && accountId !== ''), 'accountId');
+  }
+}
+
+function encryptPlaintext(plaintext: string, context: TokenEncryptionContext, requireAccount: boolean): string {
+  validateContext(context, requireAccount);
   const key = getEncryptionKey();
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+  const cipher = crypto.createCipheriv(ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
+  cipher.setAAD(aadOf(context));
 
   const encrypted = Buffer.concat([
     cipher.update(plaintext, 'utf-8'),
@@ -47,17 +93,27 @@ function encryptPlaintext(plaintext: string): string {
   ].join('.');
 }
 
-function decryptPlaintext(encrypted: string, key: Buffer): string {
+function decryptPlaintext(encrypted: string, key: Buffer, context: TokenEncryptionContext): string {
   const parts = encrypted.split('.');
+  const version = parts[0];
 
-  if (parts.length !== 4 || parts[0] !== VERSION) {
+  if (parts.length !== 4 || (version !== VERSION && version !== LEGACY_VERSION)) {
     throw new Error('Invalid encrypted token format or version');
   }
 
   const [, ivB64, tagB64, payloadB64] = parts;
+  const authTag = Buffer.from(tagB64, 'base64url');
+  if (authTag.length !== AUTH_TAG_LENGTH) {
+    throw new Error('Invalid auth tag length');
+  }
 
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, Buffer.from(ivB64, 'base64url'));
-  decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, Buffer.from(ivB64, 'base64url'), {
+    authTagLength: AUTH_TAG_LENGTH,
+  });
+  if (version === VERSION) {
+    decipher.setAAD(aadOf(context));
+  }
+  decipher.setAuthTag(authTag);
 
   const decrypted = Buffer.concat([
     decipher.update(Buffer.from(payloadB64, 'base64url')),
@@ -75,8 +131,8 @@ function parseDecryptedObject(plaintext: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-export function encryptTokens(payload: EncryptedTokenPayload): string {
-  return encryptPlaintext(JSON.stringify(payload));
+export function encryptTokens(payload: EncryptedTokenPayload, context: AccountTokenEncryptionContext): string {
+  return encryptPlaintext(JSON.stringify(payload), context, true);
 }
 
 export class TokenDecryptError extends Error {
@@ -89,10 +145,11 @@ export class TokenDecryptError extends Error {
   }
 }
 
-export function decryptTokens(encrypted: string): EncryptedTokenPayload {
+export function decryptTokens(encrypted: string, context: AccountTokenEncryptionContext): EncryptedTokenPayload {
   const key = getEncryptionKey();
+  validateContext(context, true);
   try {
-    return parseDecryptedObject(decryptPlaintext(encrypted, key)) as EncryptedTokenPayload;
+    return parseDecryptedObject(decryptPlaintext(encrypted, key, context)) as EncryptedTokenPayload;
   } catch (error) {
     throw new TokenDecryptError(
       error instanceof Error ? error.message : 'Failed to decrypt stored tokens',
@@ -126,14 +183,15 @@ export function verifyOAuthNonceBinding(userId: string, nonce: string, binding: 
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-export function encryptJson(payload: Record<string, unknown>): string {
-  return encryptPlaintext(JSON.stringify(payload));
+export function encryptJson(payload: Record<string, unknown>, context: TokenEncryptionContext): string {
+  return encryptPlaintext(JSON.stringify(payload), context, false);
 }
 
-export function decryptJson(encrypted: string): Record<string, unknown> {
+export function decryptJson(encrypted: string, context: TokenEncryptionContext): Record<string, unknown> {
   const key = getEncryptionKey();
+  validateContext(context, false);
   try {
-    return parseDecryptedObject(decryptPlaintext(encrypted, key));
+    return parseDecryptedObject(decryptPlaintext(encrypted, key, context));
   } catch (error) {
     throw new TokenDecryptError(
       error instanceof Error ? error.message : 'Failed to decrypt stored data',

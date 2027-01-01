@@ -1,4 +1,7 @@
 import type { Database } from '../../../lib/supabase/database.gen';
+import type { AccountTokenEncryptionContext } from '../../../lib/token-crypto';
+
+type SeedEncrypt = (payload: SeedTokenPayload, context: AccountTokenEncryptionContext) => string;
 
 type NativeSeedNetwork = 'youtube' | 'facebook' | 'fanvue';
 
@@ -27,7 +30,7 @@ export interface NativeSeedScenario {
   slotLeadMs?: number;
 }
 
-export interface SeedTokenPayload {
+interface SeedTokenPayload {
   access_token: string;
   token_type: string;
   expiry_date: number;
@@ -37,7 +40,7 @@ export interface SeedInput {
   userId: string;
   now: Date;
   scenario: string;
-  encrypt: (payload: SeedTokenPayload) => string;
+  encrypt: SeedEncrypt;
 }
 
 const MINUTE_MS = 60 * 1000;
@@ -273,7 +276,7 @@ export function mixedScheduleRow(userId: string): SeedRowOf<'schedules'> {
   };
 }
 
-export function accountRows(userId: string, now: Date, encrypt: (payload: SeedTokenPayload) => string): SeedRowOf<'social_accounts'>[] {
+export function accountRows(userId: string, now: Date, encrypt: SeedEncrypt): SeedRowOf<'social_accounts'>[] {
   return SEED_ACCOUNTS.map((account) => ({
     table: 'social_accounts',
     onConflict: 'id',
@@ -284,11 +287,14 @@ export function accountRows(userId: string, now: Date, encrypt: (payload: SeedTo
       provider_account_id: account.accountId,
       account_name: account.label,
       account_metadata: {},
-      encrypted_tokens: encrypt({
-        access_token: `fake-${account.provider}-access-token`,
-        token_type: 'Bearer',
-        expiry_date: now.getTime() + SEED_TOKEN_TTL_MS,
-      }),
+      encrypted_tokens: encrypt(
+        {
+          access_token: `fake-${account.provider}-access-token`,
+          token_type: 'Bearer',
+          expiry_date: now.getTime() + SEED_TOKEN_TTL_MS,
+        },
+        { purpose: 'social-account-tokens', userId, provider: account.provider, accountId: account.accountId },
+      ),
       needs_reconnect: false,
     },
   }));
@@ -297,7 +303,7 @@ export function accountRows(userId: string, now: Date, encrypt: (payload: SeedTo
 export function mixedAccountRow(
   userId: string,
   now: Date,
-  encrypt: (payload: SeedTokenPayload) => string,
+  encrypt: SeedEncrypt,
 ): SeedRowOf<'social_accounts'> {
   return {
     table: 'social_accounts',
@@ -309,11 +315,19 @@ export function mixedAccountRow(
       provider_account_id: SEED_MIXED_ACCOUNT.accountId,
       account_name: SEED_MIXED_ACCOUNT.label,
       account_metadata: {},
-      encrypted_tokens: encrypt({
-        access_token: `fake-${SEED_MIXED_ACCOUNT.provider}-access-token`,
-        token_type: 'Bearer',
-        expiry_date: now.getTime() + SEED_TOKEN_TTL_MS,
-      }),
+      encrypted_tokens: encrypt(
+        {
+          access_token: `fake-${SEED_MIXED_ACCOUNT.provider}-access-token`,
+          token_type: 'Bearer',
+          expiry_date: now.getTime() + SEED_TOKEN_TTL_MS,
+        },
+        {
+          purpose: 'social-account-tokens',
+          userId,
+          provider: SEED_MIXED_ACCOUNT.provider,
+          accountId: SEED_MIXED_ACCOUNT.accountId,
+        },
+      ),
       needs_reconnect: false,
     },
   };

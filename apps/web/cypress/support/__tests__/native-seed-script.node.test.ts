@@ -125,7 +125,15 @@ describe('the native E2E seed script', () => {
     const account = seen.find((request) => request.path === '/rest/v1/social_accounts');
     const encrypted = account?.body.encrypted_tokens;
     expect(typeof encrypted).toBe('string');
-    const tokens = typeof encrypted === 'string' ? decryptTokens(encrypted) : null;
+    const tokens =
+      typeof encrypted === 'string'
+        ? decryptTokens(encrypted, {
+          purpose: 'social-account-tokens',
+          userId: USER_ID,
+          provider: 'youtube',
+          accountId: 'UC-e2e-native-youtube',
+        })
+        : null;
     vi.unstubAllEnvs();
 
     expect(tokens).toMatchObject({ access_token: 'fake-youtube-access-token', token_type: 'Bearer' });
