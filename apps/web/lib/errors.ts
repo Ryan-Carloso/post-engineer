@@ -283,6 +283,7 @@ export class DevtoError extends Error {
     message: string,
     public statusCode: number,
     public retryAfterSeconds?: number,
+    public detail?: string,
   ) {
     super(message);
     this.name = 'DevtoError';
