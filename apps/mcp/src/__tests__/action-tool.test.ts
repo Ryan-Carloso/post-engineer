@@ -403,3 +403,30 @@ describe('registerActionTool', () => {
     expect(movedTo('schedules_write', { cancel: {}, retry_slot: {} })).toEqual({ cancel: 'schedules_write', retry_slot: 'schedules_write' });
   });
 });
+
+describe('byAction failure text', () => {
+  const answering = (response: McpToolResponse) =>
+    byAction({ ...handlers([]), create: async () => response }, SPECS, 'things');
+  const call = (response: McpToolResponse) => answering(response)({ action: 'create', name: 'a' });
+
+  it('says which tool and action failed when the handler does not', async () => {
+    const response = await call({ content: [{ type: 'text', text: 'No persona named "x". Call personas (action: list).' }], isError: true });
+    expect(response.isError).toBe(true);
+    expect(text(response)).toBe('Error in things · create: No persona named "x". Call personas (action: list).');
+  });
+
+  it.each([
+    ['a failure that already names them', { content: [{ type: 'text', text: 'Error in things · create: boom' }], isError: true }],
+    ['a failure written as JSON', { content: [{ type: 'text', text: '{"ambiguous":true}' }], isError: true }],
+    ['a failure with no text', { content: [], isError: true }],
+    ['a success', { content: [{ type: 'text', text: 'No persona yet.' }] }],
+  ] satisfies Array<[string, McpToolResponse]>)('leaves %s as it is', async (_label, response) => {
+    await expect(call(response)).resolves.toEqual(response);
+  });
+
+  it('keeps the other blocks of a failure', async () => {
+    const image = { type: 'image' as const, data: 'AA==', mimeType: 'image/png' };
+    const response = await call({ content: [{ type: 'text', text: 'boom' }, image], isError: true });
+    expect(response.content).toEqual([{ type: 'text', text: 'Error in things · create: boom' }, image]);
+  });
+});
