@@ -109,7 +109,7 @@ describe('createTokenRefreshStore.listExpiring', () => {
     expect(calls.eq).toEqual([['id', 'row-1'], ['id', 'row-1']]);
   });
 
-  it('pages past armed never-expires rows so they never consume the batch limit', async () => {
+  it('pages past Facebook rows with no expiry, with or without a refresh credential, so they never consume the batch limit', async () => {
     const armed = (id: string) => ({
       id,
       user_id: 'u1',
@@ -119,19 +119,20 @@ describe('createTokenRefreshStore.listExpiring', () => {
       token_expires_at: null,
       updated_at: row.updated_at,
     });
+    const legacyPage = { ...armed('row-c'), encrypted_tokens: `encrypted.${JSON.stringify({ access_token: 'legacy-page' })}` };
     const legacy = {
       id: 'row-legacy',
       user_id: 'u1',
-      provider: 'facebook',
-      provider_account_id: 'page-legacy',
-      encrypted_tokens: `encrypted.${JSON.stringify({ access_token: 'legacy-page' })}`,
+      provider: 'instagram',
+      provider_account_id: 'ig-legacy',
+      encrypted_tokens: `encrypted.${JSON.stringify({ access_token: 'legacy-ig' })}`,
       token_expires_at: null,
       updated_at: row.updated_at,
     };
     const expiring = { ...row, id: 'row-expiring', token_expires_at: '2026-11-20T12:00:00Z' };
     const { chain, calls } = builder([
       { data: [expiring], error: null },
-      { data: [armed('row-a'), armed('row-b')], error: null },
+      { data: [armed('row-a'), legacyPage], error: null },
       { data: [legacy], error: null },
     ]);
     const { supabase } = client(chain);
