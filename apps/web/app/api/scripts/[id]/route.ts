@@ -5,6 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { VIDEO_SCRIPT_IN_PRODUCTION } from '@/lib/contracts/video-script-lifecycle';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { presentVideoScriptDetail } from '@/lib/video-scripts/present';
 import {
   authenticateScriptCaller,
@@ -41,8 +42,8 @@ async function deleteHandler(request: Request, context: { params: Promise<{ id: 
   const lookup = await readOwnedScript(supabase, caller, scriptId, false);
   if (lookup.kind === 'error') return scriptInternalError(DELETE_ROUTE, lookup.cause);
   if (lookup.kind === 'missing') return scriptNotFound(DELETE_ROUTE);
-  const { status } = lookup.row;
-  if (status === VIDEO_SCRIPT_IN_PRODUCTION) return scriptStateConflict(DELETE_ROUTE, status);
+  const status = VIDEO_SCRIPT_STATUSES.find((known) => known === lookup.row.status);
+  if (status === undefined || status === VIDEO_SCRIPT_IN_PRODUCTION) return scriptStateConflict(DELETE_ROUTE, lookup.row.status);
 
   const { data: posts, error: postsError } = await supabase.from('scheduled_posts').select('id').eq('script_id', scriptId).limit(1);
   if (postsError !== null) return scriptInternalError(DELETE_ROUTE, postsError);
@@ -62,7 +63,11 @@ async function deleteHandler(request: Request, context: { params: Promise<{ id: 
     .eq('status', status)
     .select('id');
   if (error !== null) return scriptInternalError(DELETE_ROUTE, error);
-  if (deleted.length === 0) return scriptStateConflict(DELETE_ROUTE, VIDEO_SCRIPT_IN_PRODUCTION);
+  if (deleted.length === 0) {
+    const current = await readOwnedScript(supabase, caller, scriptId, false);
+    if (current.kind === 'error') return scriptInternalError(DELETE_ROUTE, current.cause);
+    return current.kind === 'missing' ? scriptNotFound(DELETE_ROUTE) : scriptStateConflict(DELETE_ROUTE, current.row.status);
+  }
   return NextResponse.json({ success: true });
 }
 

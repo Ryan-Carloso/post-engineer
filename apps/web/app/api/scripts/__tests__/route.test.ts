@@ -519,13 +519,20 @@ describe('DELETE /api/scripts/[id]', () => {
     expect(fake.queries).toHaveLength(2);
   });
 
-  it('answers 409 when another agent takes the script before it is deleted', async () => {
+  it.each([
+    ['another agent took it', { data: row({ status: 'in_production' }), error: null }, 409, { code: 'SCRIPT_STATE_CONFLICT', status: 'in_production' }],
+    ['it is already deleted', { data: null, error: null }, 404, { code: 'SCRIPT_NOT_FOUND' }],
+    ['the new read fails', { data: null, error: { message: 'down' } }, 500, { error: 'Failed to process the script.' }],
+  ])('tells what changed when the script is not deleted because %s', async (_reason, current, status, body) => {
     useSupabase({
-      results: { video_scripts: [{ data: row(), error: null }, { data: [], error: null }], scheduled_posts: [{ data: [], error: null }] },
+      results: {
+        video_scripts: [{ data: row(), error: null }, { data: [], error: null }, current],
+        scheduled_posts: [{ data: [], error: null }],
+      },
     });
     const response = await remove();
-    expect(response.status).toBe(409);
-    expect(await json(response)).toMatchObject({ code: 'SCRIPT_STATE_CONFLICT', status: 'in_production' });
+    expect(response.status).toBe(status);
+    expect(await json(response)).toMatchObject(body);
   });
 
   const down = { data: null, error: { message: 'down' } };
