@@ -209,7 +209,13 @@ describe('POST /api/mastodon-connect/start', () => {
     expect(typeof row.encrypted_context).toBe('string');
     expect(String(row.encrypted_context)).not.toContain('client-secret-1');
     expect(String(row.encrypted_context)).not.toContain('cid-1');
-    expect(decryptJson(String(row.encrypted_context))).toEqual({
+    expect(
+      decryptJson(String(row.encrypted_context), {
+        purpose: 'oauth-state-context',
+        userId: USER_ID,
+        provider: 'mastodon',
+      }),
+    ).toEqual({
       instance: 'mastodon.example',
       client_id: 'cid-1',
       client_secret: 'client-secret-1',

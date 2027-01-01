@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
-import { encryptTokens, decryptTokens } from '@/lib/token-crypto';
+import { encryptTokens, decryptTokens, type AccountTokenEncryptionContext } from '@/lib/token-crypto';
 import { AccountNotFoundError } from '@/lib/errors';
 import type { AccountProvider } from '@/lib/providers/registry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -102,6 +102,14 @@ function serviceSocial(): SupabaseClient<Database> {
   return createSupabaseServiceClient();
 }
 
+function accountTokenContext(
+  userId: string,
+  provider: AccountProvider,
+  providerAccountId: string,
+): AccountTokenEncryptionContext {
+  return { purpose: 'social-account-tokens', userId, provider, accountId: providerAccountId };
+}
+
 async function ownedAccountId(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -131,7 +139,7 @@ export async function upsertSocialAccount(
       `Refusing to save a ${params.provider} account without a real provider account id.`,
     );
   }
-  const encrypted = encryptTokens(params.tokens);
+  const encrypted = encryptTokens(params.tokens, accountTokenContext(params.userId, params.provider, params.providerAccountId));
 
   const expiresAt = params.tokenExpiresAt
     ? params.tokenExpiresAt.toISOString()
@@ -265,7 +273,13 @@ export async function getSocialAccountTokens(
     );
   }
 
-  return { tokens: decryptTokens(encryptedTokensFrom(secret)), account };
+  return {
+    tokens: decryptTokens(
+      encryptedTokensFrom(secret),
+      accountTokenContext(account.userId, account.provider, account.providerAccountId),
+    ),
+    account,
+  };
 }
 
 export async function findProviderAccountIdByRowId(
@@ -325,7 +339,7 @@ export async function updateSocialAccountTokens(
       `Social account not found for ${provider}/${providerAccountId}`,
     );
   }
-  const encrypted = encryptTokens(tokens);
+  const encrypted = encryptTokens(tokens, accountTokenContext(userId, provider, providerAccountId));
   const expiresAt = tokens.expiry_date
     ? new Date(tokens.expiry_date).toISOString()
     : null;
