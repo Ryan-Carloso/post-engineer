@@ -118,6 +118,12 @@ create trigger user_prompts_remove_versions
   for each row execute function public.user_prompts_remove_versions();
 
 delete from public.prompt_versions pv
- where pv.source = 'user'
-   and pv.prompt_id is null
+ where pv.id in (
+   select locked.id
+     from public.prompt_versions locked
+    where locked.source = 'user'
+      and locked.prompt_id is null
+      and not public.prompt_version_in_use(locked.id)
+      for update skip locked
+ )
    and not public.prompt_version_in_use(pv.id);
