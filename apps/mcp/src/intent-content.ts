@@ -4,6 +4,7 @@ import type { PostEngineerClient } from './client.js';
 import { personaRefShape, withAccountIds, withPersona } from './refs.js';
 import { CompleteVideoUploadShape, CreateVideoUploadShape, PublishUploadedVideoShape } from './publish-uploaded-shape.js';
 import { PublishExistingRemoteShape, PublishExistingShape } from './publish-existing-shape.js';
+import { BETA_POST_CREDIT } from './contracts/post-credit.js';
 import { FIRST_COMMENT_PROVIDERS, IMAGE_PROVIDERS } from './contracts/providers.js';
 import { handlePublishExisting } from './tools-publish-existing.js';
 import { DESTRUCTIVE, titled } from './tool-annotations.js';
@@ -26,12 +27,12 @@ function publishDescription(remote: boolean): string {
     `create_upload → complete_upload → publish_upload: signed video/JPEG/PNG upload (PUT to storage, 15 min), queued for publish. ` +
     `${nowOrScheduled} answer at once with a postId due now; poll posts (action: get) until published/failed. ` +
     'publish_upload only takes a just-completed upload; only publish_existing schedules. ' +
-    `publish_existing: a completed upload (uploadId, or uploadIds for a 2-10 image carousel with uploadId first)${remote ? '' : ' or a local image (imagePath, or imagePaths for a carousel)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (YouTube custom thumbnail), to all its accounts' networks at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost, Dev.to and Hashnode images only, Blogger text only, YouTube and the other networks take video). publish_existing needs mode: asap now, scheduled once at publishAt (3h-30d ahead, optional scheduleMode site only; native rejected); a scheduled post accepts promptRef from a skill (legacy promptVersionId accepted), or skillPath on local stdio. ` +
+    `publish_existing: a completed upload (uploadId, or uploadIds for a 2-10 image carousel with uploadId first)${remote ? '' : ' or a local image (imagePath, or imagePaths for a carousel)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (YouTube custom thumbnail), to all its networks at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost, Dev.to and Hashnode images only, Blogger text only, YouTube and the other networks take video). publish_existing needs mode: asap now, scheduled once at publishAt (3h-30d ahead, optional scheduleMode site only; native rejected); a scheduled post accepts promptRef from a skill (legacy promptVersionId accepted), or skillPath on local stdio. ` +
     'YouTube needs title, description, tags and privacyStatus; Fanvue, Ghost, WordPress, Blogger, Dev.to and Hashnode title and description (Ghost, Dev.to and Hashnode: one image/post; Blogger: text only, never mixed with media networks); other networks a caption (publish_existing uses description). ' +
-    'Publishing needs active access: the first 30 accounts are admitted at signup; without an access window it fails BETA_ACCESS_REQUIRED naming the WhatsApp group invite. ' +
-    'publish_existing warns NEAR_DUPLICATE_COPY on near-copy copy. ' +
-    'publish_existing returns its idempotencyKey for safe retries. ' +
-    `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) first. ` +
+    'Access: the first 30 accounts are admitted at signup; without access it fails BETA_ACCESS_REQUIRED naming the WhatsApp group invite. ' +
+    `Beta posts end with "${BETA_POST_CREDIT}" when it fits; never add it. ` +
+    'publish_existing warns NEAR_DUPLICATE_COPY on near copies and returns its idempotencyKey for safe retries. ' +
+    `${nowOrScheduled} take no key, so after a timeout check posts (action: list) before a retry. ` +
     'errorCode publish_unknown must NOT be retried.'
   );
 }

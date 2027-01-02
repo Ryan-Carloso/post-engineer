@@ -6,6 +6,7 @@ import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { PublishPlanError, fieldForPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
 import { loadMastodonAccountLimitsForAccounts, mastodonTextLimitsOf, type MastodonLimitsByAccount, type MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
+import type { PostCreditLimits } from '@/lib/publisher/post-credit';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { loadUploadMediaFacts, uploadMediaFactsFromRow, validateRequiredPublishFields } from '@/lib/publisher/required-fields';
 import type { PublishExistingContext } from './context';
@@ -132,14 +133,21 @@ export function publishExistingPlanFailure(
   }
 }
 
+function creditLimitsOf(fields: PublishExistingPlanFields, mastodon: MastodonLimitsByAccount): PostCreditLimits {
+  return {
+    accountLimits: fields.accountLimits ?? {},
+    mastodonLimits: fields.mastodonLimits ?? mastodonTextLimitsOf(mastodon),
+  };
+}
+
 export async function validatePublishExistingPlanWithAccounts(
   supabase: SupabaseClient,
   fields: PublishExistingPlanFields,
-): Promise<void> {
+): Promise<PostCreditLimits> {
   const withLimits = await withAccountLimits(supabase, fields);
   if (withLimits.mastodonAccountLimits !== undefined) {
     validatePublishExistingPlan(withLimits);
-    return;
+    return creditLimitsOf(withLimits, withLimits.mastodonAccountLimits);
   }
   const mastodonAccountLimits = await loadMastodonAccountLimitsForAccounts(
     supabase,
@@ -154,6 +162,7 @@ export async function validatePublishExistingPlanWithAccounts(
       : {}),
     mastodonAccountLimits,
   });
+  return creditLimitsOf(withLimits, mastodonAccountLimits);
 }
 
 export async function publishExistingPlanFailureWithAccounts(
@@ -332,8 +341,8 @@ export function publishExistingContextFailure(ctx: PublishExistingContext): Next
 export async function validatePublishExistingContextWithAccounts(
   supabase: SupabaseClient,
   ctx: PublishExistingContext,
-): Promise<void> {
-  await validatePublishExistingPlanWithAccounts(supabase, contextFields(ctx));
+): Promise<PostCreditLimits> {
+  return validatePublishExistingPlanWithAccounts(supabase, contextFields(ctx));
 }
 
 export async function publishExistingContextFailureWithAccounts(

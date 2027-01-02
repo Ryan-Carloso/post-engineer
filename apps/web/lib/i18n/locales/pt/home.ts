@@ -1,4 +1,5 @@
 import { BETA_SEATS, betaMonthlyPostLimitLabel } from '@/lib/beta-limits';
+import { BETA_POST_CREDIT } from '@/lib/contracts/post-credit';
 
 export const pricing = {
   whatsappHelp: 'Olá, preciso de ajuda com o Post Engineer.',
@@ -73,7 +74,7 @@ export const landing = {
   faqFanvueQ: 'Dá para publicar no Fanvue?',
   faqFanvueA: 'Sim. Hoje o post vai para os assinantes do personagem; escolher outro público ainda não está disponível.',
   faqBetaQ: 'Como funciona o beta?',
-  faqBetaA: `As ${BETA_SEATS} primeiras contas entram de graça e publicam até ${betaMonthlyPostLimitLabel()} posts por mês. Quando as vagas acabarem, entre no grupo WhatsApp para a próxima.`,
+  faqBetaA: `As ${BETA_SEATS} primeiras contas entram de graça e publicam até ${betaMonthlyPostLimitLabel()} posts por mês. Só durante o teste beta, cada post termina com a linha "${BETA_POST_CREDIT}", quando ela cabe no limite da rede. Quando as vagas acabarem, entre no grupo WhatsApp para a próxima.`,
   faqPlatformsQ: 'Quais plataformas são suportadas?',
   faqPlatformsA: 'YouTube, Bluesky, LinkedIn, Pinterest, 3Speak, Fanvue, Telegram, Tumblr, Ghost, WordPress, Blogger, Mastodon, Dev.to e Hashnode conectam hoje. Instagram, Threads e Páginas do Facebook ainda não são self-serve: a Meta não nos aprovou para produção, então chame no WhatsApp que habilitamos manualmente.',
   faqOpenSourceQ: 'É open source?',

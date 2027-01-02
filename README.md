@@ -10,6 +10,8 @@ through MCP. Post Engineer does not generate media.
 
 [post-engineer.com](https://post-engineer.com) is in free beta:
 the first 30 accounts get in automatically, with up to 1000 posts per month.
+During the beta only, each post ends with the line "Published with Post
+Engineer" when it fits the network limit.
 Open source under [Apache 2.0](LICENSE).
 
 ## Automated A/B testing

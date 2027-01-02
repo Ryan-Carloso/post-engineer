@@ -183,7 +183,7 @@ describe('syncNativeEdit', () => {
         edit: {
           publishAt: new Date('2026-12-24T21:30:00.000Z'),
           title: 'New title',
-          description: 'New copy',
+          description: 'New copy\n\nPublished with Post Engineer',
           tags: ['tag-a'],
         },
         now: NOW,

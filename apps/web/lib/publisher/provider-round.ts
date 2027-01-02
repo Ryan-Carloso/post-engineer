@@ -11,6 +11,7 @@ import { isScheduledNative } from '@/lib/publisher/native-events';
 import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import { blankOutcome, continueOutcome, exhaustOutcome, failOutcome, indexOutcomes, isDue, isTerminal, leaseIso, outcomeKey, priorAttempts, processingOutcome, providerFailureState, publishOutcome, uploadPendingOutcome, upsertOutcome } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, publishMediaChoice, type ProviderPlan } from '@/lib/publisher/plan';
+import { creditPublishForm } from '@/lib/publisher/post-credit';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { mastodonIdempotencyKey } from '@/lib/mastodon';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
@@ -423,6 +424,10 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   await round.syncAlarm?.();
 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media, round.mediaItems);
+  creditPublishForm(form, plan.provider, plan.accountIds, {
+    accountLimits: round.accountLimits ?? {},
+    mastodonLimits: round.mastodonLimits ?? {},
+  });
   if (provider === 'mastodon') form.append('publishKey', slot.id);
   const schedule = provider === 'youtube'
     ? youtubeRetrySchedule(slot, started, clock(), nativePlan)

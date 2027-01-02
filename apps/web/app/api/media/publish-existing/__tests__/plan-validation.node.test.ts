@@ -388,7 +388,10 @@ describe('account-aware publish-existing validation', () => {
         client,
         mastodonFields({ mediaContentType: 'video/mp4', mediaSizeBytes: 512 }),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({
+      accountLimits: {},
+      mastodonLimits: { 'mastodon.social:1': { maxCharacters: 500, charactersReservedPerUrl: 23 } },
+    });
     await expect(
       validatePublishExistingPlanWithAccounts(
         client,
@@ -448,7 +451,10 @@ describe('account-aware publish-existing validation', () => {
           },
         }),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({
+      accountLimits: {},
+      mastodonLimits: { 'mastodon.social:1': { maxCharacters: 800, charactersReservedPerUrl: 23 } },
+    });
     expect(inCalls).toEqual([]);
   });
 

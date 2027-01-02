@@ -51,6 +51,10 @@ export function useOAuthProviderConfig(provider: OAuthConnectProvider): {
   return { configured, selfHosted, missingEnvVars };
 }
 
+export function useSelfHosted(): boolean {
+  return useContext(OAuthConfiguredContext)?.selfHosted ?? false;
+}
+
 export function useWhopConfigured(): boolean {
   const configured = useContext(WhopConfiguredContext);
   if (configured === null) return true;

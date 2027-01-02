@@ -21,6 +21,7 @@ import {
   type NativeState,
 } from '@/lib/native/types';
 import { failOutcome, nextEventAtOf } from '@/lib/publisher/outcomes';
+import { withPostCredit } from '@/lib/publisher/post-credit';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { AccountOutcome } from '@/lib/publisher/types';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
@@ -136,11 +137,12 @@ export function nativeTargetOf(outcome: NativeOutcome, slot: NativeSyncSlot, use
   };
 }
 
-function adapterEdit(plan: NativeEditPlan, publishAt: Date, network: NativeNetwork): NativeEdit {
+function adapterEdit(plan: NativeEditPlan, publishAt: Date, network: NativeNetwork, accountId: string): NativeEdit {
+  const noAccountLimits = { accountLimits: {}, mastodonLimits: {} };
   return {
     publishAt,
     ...(plan.title === null ? {} : { title: plan.title }),
-    ...(plan.description === null ? {} : { description: plan.description }),
+    ...(plan.description === null ? {} : { description: withPostCredit(network, plan.description, [accountId], noAccountLimits) }),
     ...(plan.tags === null ? {} : { tags: plan.tags }),
     ...(plan.thumbnail === null || network !== 'youtube' ? {} : { thumbnail: plan.thumbnail }),
   };
@@ -218,7 +220,7 @@ async function updateRemote(
   const network = outcome.native.network;
   const updated = await deps
     .adapter(network)
-    .update(nativeTargetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt, network), now);
+    .update(nativeTargetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt, network, outcome.accountId), now);
   if (updated.ok) return { ok: true, value: { kind: 'updated', outcome, network, publishAt: updated.value.publishAt } };
   if (HARD_FAILURES.includes(updated.code)) return { ok: false, refusal: editRefusal(network, updated) };
   return { ok: true, value: { kind: 'out_of_sync', outcome, network, reason: updated.message } };

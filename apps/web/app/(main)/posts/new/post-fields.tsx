@@ -7,6 +7,7 @@ import {
 } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
+import { PostCreditNote } from '@/components/post-credit-note';
 import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
@@ -109,6 +110,7 @@ export function PostFields({
           {issueFor('description') !== null && (
             <InlineFieldError message={issueFor('description') ?? ''} />
           )}
+          <PostCreditNote />
         </div>
 
         {draft.mode === 'asap' && caption ? (

@@ -839,7 +839,7 @@ describe('publishSlotAccounts with Mastodon', () => {
 
     const input = publish.mock.calls[0]![0];
     expect(input.provider).toBe('mastodon');
-    expect(input.formData.get('caption')).toBe('A short guide');
+    expect(input.formData.get('caption')).toBe('A short guide\n\nPublished with Post Engineer');
     expect(input.formData.get('publishKey')).toBe(SLOT_ID);
     expect(input.formData.getAll('mastodonAccountIds')).toEqual(['mastodon.social:1', 'other.example:1']);
     expect(input.formData.get('file')).toBeInstanceOf(File);
