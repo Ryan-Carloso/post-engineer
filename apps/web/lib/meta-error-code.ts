@@ -39,6 +39,6 @@ export function isPermanentFacebookInsightsError(error: unknown): boolean {
   if (record.providerCode === 100) {
     return record.message.includes('video_insights') && /nonexist/i.test(record.message);
   }
-  if (record.providerCode === 200) return record.message.includes('read_insights');
-  return false;
+  if (record.providerCode === 200 && record.message.includes('read_insights')) return true;
+  return record.message.includes('reference-PAGES_ACCESS');
 }

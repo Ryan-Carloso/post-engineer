@@ -69,10 +69,19 @@ describe('classifySnapshotFailure', () => {
     ))).toBe('insights_unavailable');
   });
 
+  it('maps the Facebook Pages-Access feature rejection to insights_unavailable', () => {
+    expect(classifySnapshotFailure(new FacebookError(
+      "FACEBOOK_INSIGHTS_FAILED: (#10) To use 'Page Public Content Access' feature. Refer to https://developers.facebook.com/docs/apps/review/login-permissions#manage-pages and https://developers.facebook.com/docs/apps/review/feature#reference-PAGES_ACCESS for details.",
+      400,
+      10,
+    ))).toBe('insights_unavailable');
+  });
+
   it('keeps other Facebook 100 and 200 errors and lookalike providers transient', () => {
     expect(classifySnapshotFailure(new FacebookError('FACEBOOK_INSIGHTS_FAILED: (#100) Invalid parameter', 400, 100))).toBe('transient');
     expect(classifySnapshotFailure(new FacebookError('FACEBOOK_INSIGHTS_FAILED: (#200) pages_read_engagement permission missing', 400, 200))).toBe('transient');
     expect(classifySnapshotFailure(new InstagramApiError('(#200) read_insights permission missing', 400, undefined, 200))).toBe('transient');
+    expect(classifySnapshotFailure(new InstagramApiError('reference-PAGES_ACCESS for details.', 400, undefined, 10))).toBe('transient');
     expect(classifySnapshotFailure(new FacebookError('FACEBOOK_INSIGHTS_FAILED: rate limited', 429))).toBe('transient');
   });
 

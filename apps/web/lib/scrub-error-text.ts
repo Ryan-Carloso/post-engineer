@@ -45,8 +45,13 @@ export function scrubErrorText(text: string, maxChars = 500, roots: Array<ScrubR
   if (cleaned.length <= maxChars) return cleaned;
   const firstLine = cleaned.split('\n', 1)[0] ?? '';
   const tailBudget = maxChars - firstLine.length - TRUNCATION_MARKER.length;
-  if (tailBudget <= 0) return cleaned.slice(-maxChars);
-  return firstLine + TRUNCATION_MARKER + cleaned.slice(cleaned.length - tailBudget);
+  if (firstLine.length < cleaned.length && tailBudget > 0) {
+    return firstLine + TRUNCATION_MARKER + cleaned.slice(cleaned.length - tailBudget);
+  }
+  if (maxChars <= TRUNCATION_MARKER.length) return cleaned.slice(0, maxChars);
+  const headBudget = Math.floor((maxChars - TRUNCATION_MARKER.length) / 2);
+  const tailChars = maxChars - TRUNCATION_MARKER.length - headBudget;
+  return cleaned.slice(0, headBudget) + TRUNCATION_MARKER + cleaned.slice(cleaned.length - tailChars);
 }
 
 const MAX_STACK_CHARS = 4000;
