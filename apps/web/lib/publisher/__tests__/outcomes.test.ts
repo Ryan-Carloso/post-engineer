@@ -387,6 +387,25 @@ describe('failOutcome', () => {
     expect(pendingOutcome.notice).toContain('did not publish');
   });
 
+  it('failing the pending outcomes keeps a parked quota cause instead of a generic exhaustion', () => {
+    const rc = outcome({ provider: '3speak', accountId: 'projeto-europa', attempts: 1 });
+    failOutcome(rc, 'Hive RC mana is insufficient for this post.', 'rc_quota', NOW, 'has_mana: needs more RC');
+    expect(rc).toMatchObject({ status: 'retrying', code: 'rc_quota' });
+
+    const uploadLimit = outcome({ attempts: 1 });
+    failOutcome(uploadLimit, 'rate limited', 'upload_limit', NOW);
+    expect(uploadLimit).toMatchObject({ status: 'retrying', code: 'upload_limit' });
+
+    failPendingOutcomes([rc, uploadLimit], 'hops spent');
+
+    expect(rc).toMatchObject({ status: 'failed', code: 'rc_quota', requiresUser: true, retryAt: null, detail: 'has_mana: needs more RC' });
+    expect(rc.notice).toContain('does not have enough RC mana');
+    expect(rc.notice).toContain('Automatic retries are finished');
+    expect(rc).not.toHaveProperty('rcQuotaFirstFailedAt');
+    expect(uploadLimit).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: true, retryAt: null });
+    expect(uploadLimit.notice).toContain('Automatic retries are finished');
+  });
+
   it('scrubs the stored error', () => {
     const item = outcome({ attempts: 1 });
     failOutcome(item, 'failed token=SECRET123', 'transient', NOW);

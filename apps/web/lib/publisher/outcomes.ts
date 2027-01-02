@@ -228,10 +228,11 @@ function pendingOutcome(outcome: AccountOutcome): boolean {
 export function failPendingOutcomes(outcomes: AccountOutcome[], message: string): void {
   for (const outcome of outcomes) {
     if (!pendingOutcome(outcome)) continue;
+    const code = outcome.code === 'upload_limit' || outcome.code === 'rc_quota' ? outcome.code : 'retries_exhausted';
     outcome.status = 'failed';
-    outcome.code = 'retries_exhausted';
+    outcome.code = code;
     outcome.requiresUser = true;
-    outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
+    outcome.notice = actionSentence(outcome.provider, code, code === 'upload_limit' || code === 'rc_quota');
     outcome.error = scrubErrorText(message, 200);
     outcome.retryAt = null;
     delete outcome.nextEventAt;
