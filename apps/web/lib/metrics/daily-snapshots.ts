@@ -6,7 +6,7 @@ import { classifySnapshotFailure, type MetricsNullReason } from './snapshot-fail
 import type { CounterBatch } from './youtube-counter-batch';
 
 export const DAILY_SNAPSHOT_BUDGET_MS = 45_000;
-export const METRICS_SUMMARY_ABSENCE_MS = 36 * 60 * 60 * 1000;
+const METRICS_SUMMARY_ABSENCE_MS = 36 * 60 * 60 * 1000;
 
 export interface DailySnapshotRow {
   target: LiveTarget;
