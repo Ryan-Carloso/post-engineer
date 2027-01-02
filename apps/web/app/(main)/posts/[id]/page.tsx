@@ -234,6 +234,7 @@ export const SlotDetail = ({
       postProviders={providers}
       mediaKind={composerMediaKindForSlot(slot.media)}
       postAt={slot.slotAt}
+      status={slot.status}
     />
   );
   const mediaNode = slotMediaNode(slot, publishLinks);
@@ -241,7 +242,7 @@ export const SlotDetail = ({
     <SlotDispatchNotice slotId={slot.id} dispatch={slot.dispatch} timezone={timezone} locale={locale} />
   );
   const failureNode = (
-    <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} providerFailures={slot.providerFailures} title={slot.title} description={slot.description} firstComment={slot.firstComment} providers={providers} />
+    <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} providerFailures={slot.providerFailures} title={slot.title} description={slot.description} firstComment={slot.firstComment} providers={providers} publishLinks={publishLinks} />
   );
   const descriptionNode = <DescriptionSection description={slot.description} />;
   const firstCommentNode = (

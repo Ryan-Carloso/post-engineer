@@ -67,6 +67,8 @@ export const posts = {
   descriptionSaveError: 'Could not save the description. Try again.',
   editTitle: 'Edit title',
   replaceMedia: 'Upload new media',
+  failureMediaMissing: 'The media of this post is no longer stored in the system. No network refused the post — upload the media again to publish.',
+  failureNoNetworkAttempted: 'It was not attempted on any network. Intended networks: {networks}.',
   replaceMediaHint: 'The media of this post expired. Upload the file again to retry — title, description, first comment and the thumbnail stay.',
   replaceMediaUploading: 'Uploading… {percent}%',
   replaceMediaError: 'Could not replace the media. Try again.',

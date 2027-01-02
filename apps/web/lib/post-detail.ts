@@ -14,6 +14,7 @@ import { resolveCustomThumbnailUrl, resolveSlotMedia } from './post-detail-media
 import { readLivePostMetrics, readPostMetrics, type LivePostMetrics } from './post-detail-metrics';
 import type { LiveCountView } from './metrics/metrics-query';
 import { slotRetryState, type SlotRetryState } from './publisher/media-retention';
+import { hasMissingUploadMedia } from './videos/slot-upload-references';
 import { readNativeAccounts } from './post-detail-native';
 import { nativeYouTubePublishAt, slotDispatchState } from './post-detail-dispatch';
 import type { NativeAccountSummary } from './native/accounts';
@@ -142,7 +143,7 @@ export async function getSlotPost(
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at')
+    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_refs, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -165,6 +166,7 @@ export async function getSlotPost(
     prompt_ref: string | null;
     media_kind: string | null;
     media_ref: string | null;
+    media_refs: string[] | null;
     media_content_type: string | null;
     media_expires_at: string | null;
     first_comment: string | null;
@@ -212,6 +214,16 @@ export async function getSlotPost(
     readThumbnailTags(supabase, row.id),
   ]);
   const now = new Date();
+  const mediaMissing =
+    row.status === 'failed' || row.status === 'published'
+      ? await hasMissingUploadMedia(createSupabaseServiceClient(), userId, row).catch((error: unknown) => {
+        logger.warn('[post-detail] upload media lookup failed', {
+          slotId: row.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return false;
+      })
+      : false;
   const publishNotices = noticesFromOutcomes(row.publish_outcomes, now);
   const retrySchedule = retryScheduleForRow(row, now);
 
@@ -234,7 +246,7 @@ export async function getSlotPost(
       providerFailures: publishNotices.providerFailures,
       firstComment: row.first_comment ?? null,
       commentWarnings: commentWarningsFromOutcomes(row.publish_outcomes),
-      retry: slotRetryState(row.status, row.publish_outcomes, row.media_expires_at, now, row.publish_not_before),
+      retry: slotRetryState(row.status, row.publish_outcomes, row.media_expires_at, now, row.publish_not_before, mediaMissing),
       nextRetryAt: retrySchedule.nextRetryAt,
       retryNotice: retrySchedule.retryNotice,
       dispatch: slotDispatchState({

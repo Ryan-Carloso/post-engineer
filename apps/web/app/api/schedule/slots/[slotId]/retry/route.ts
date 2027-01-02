@@ -14,6 +14,7 @@ import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 import { reachableByOperation } from '@/lib/contracts/slot-lifecycle';
+import { hasMissingUploadMedia } from '@/lib/videos/slot-upload-references';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/retry';
 
@@ -32,6 +33,16 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
   const serviceClient = createSupabaseServiceClient();
+  const mediaMissing = await hasMissingUploadMedia(serviceClient, auth.userId, owned.slot).catch((error: unknown) => {
+    logger.warn('[api/schedule/slots] upload media lookup failed', {
+      slotId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  });
+  if (mediaMissing) {
+    return apiErrorResponse(410, errorMessage(ERROR_CODES.MEDIA_EXPIRED), { route: ROUTE, code: ERROR_CODES.MEDIA_EXPIRED });
+  }
   const planFailure = await validateOwnedSlotPlan(serviceClient, owned, ROUTE);
   if (planFailure !== null) return planFailure;
 

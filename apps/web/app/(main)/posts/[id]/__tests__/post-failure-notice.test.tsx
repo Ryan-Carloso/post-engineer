@@ -61,6 +61,50 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByRole('link', { name: /posts\.cardScheduleAgain/ })).toBeNull();
   });
 
+  it('names every intended network and the missing media when no leg was attempted', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="scheduled video upload not found (upload: 37720013-6dd9-4246-90cf-6c7673b69f2b)"
+        retry="media_expired"
+        providerFailures={[]}
+        userNotices={[]}
+        publishLinks={[]}
+        providers={['instagram', 'facebook', 'threads', 'bluesky', 'tumblr']}
+      />,
+    );
+
+    expect(screen.getByText('posts.failureMediaMissing')).toBeInTheDocument();
+    expect(
+      screen.getByText('posts.failureNoNetworkAttempted:{"networks":"Instagram, Facebook, Threads, Bluesky, Tumblr"}'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/posts\.retryKeptHint/)).toBeNull();
+    expect(screen.queryByTestId('detail-retry')).toBeNull();
+    expect(screen.getByTestId('detail-replace-media')).toBeInTheDocument();
+    const details = document.querySelector('[data-post-failure] details');
+    expect(details).toHaveTextContent('scheduled video upload not found');
+  });
+
+  it('does not claim no network was attempted when a provider leg failed', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="publish failed"
+        retry="available"
+        providerFailures={[
+          { provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'failed', requiresUser: false },
+        ]}
+        publishLinks={[]}
+        providers={['youtube']}
+      />,
+    );
+
+    expect(screen.queryByText(/posts\.failureNoNetworkAttempted/)).toBeNull();
+    expect(screen.queryByText('posts.failureMediaMissing')).toBeNull();
+  });
+
   it('offers Try again without edits on a failed post whose fields are filled', () => {
     render(
       <PostFailureNotice
@@ -99,7 +143,7 @@ describe('PostFailureNotice', () => {
     expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
     const details = block?.querySelector('details');
     expect(details).toHaveTextContent('LongCat job failed: torchrun exited 1');
-    expect(screen.getByText('posts.retryMediaExpired')).toBeInTheDocument();
+    expect(screen.getByText('posts.failureMediaMissing')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /posts\.cardScheduleAgain/ })).toHaveAttribute('href', '/posts/new');
     expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
   });

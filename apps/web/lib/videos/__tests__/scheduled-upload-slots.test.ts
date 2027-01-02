@@ -9,16 +9,26 @@ const U2 = '00000000-0000-4000-8000-000000000002';
 const U3 = '00000000-0000-4000-8000-000000000003';
 const T1 = '00000000-0000-4000-8000-0000000000f1';
 
-function fakeClient(media: QueryResult, thumbnail: QueryResult = { data: [], error: null }) {
+function fakeClient(
+  media: QueryResult,
+  thumbnail: QueryResult = { data: [], error: null },
+  primary: QueryResult = { data: [], error: null },
+) {
   const inStatus = vi.fn(async () => media);
   const overlaps = vi.fn(() => ({ in: inStatus }));
   const eq = vi.fn(() => ({ overlaps }));
   const thumbnailInStatus = vi.fn(async () => thumbnail);
   const thumbnailInRef = vi.fn(() => ({ in: thumbnailInStatus }));
-  const select = vi.fn((columns: string) => (columns.startsWith('thumbnail_upload_id') ? { in: thumbnailInRef } : { eq }));
+  const primaryInStatus = vi.fn(async () => primary);
+  const primaryInRef = vi.fn(() => ({ in: primaryInStatus }));
+  const select = vi.fn((columns: string) => {
+    if (columns === 'thumbnail_upload_id') return { in: thumbnailInRef };
+    if (columns === 'media_ref') return { in: primaryInRef };
+    return { eq };
+  });
   const from = vi.fn(() => ({ select }));
   const client = { from } as unknown as SupabaseClient;
-  return { client, from, select, eq, overlaps, inStatus, thumbnailInRef, thumbnailInStatus };
+  return { client, from, select, eq, overlaps, inStatus, thumbnailInRef, thumbnailInStatus, primaryInRef, primaryInStatus };
 }
 
 describe('listLiveUploadIds', () => {
@@ -72,6 +82,20 @@ describe('listLiveUploadIds', () => {
     expect([...live].sort()).toEqual([U1, T1]);
   });
 
+  it('keeps an upload live while a waiting post names it only in media_ref', async () => {
+    const fake = fakeClient(
+      { data: [], error: null },
+      { data: [], error: null },
+      { data: [{ media_ref: U1 }, { media_ref: null }], error: null },
+    );
+
+    const live = await listLiveUploadIds(fake.client, [U1, U2]);
+
+    expect(fake.primaryInRef).toHaveBeenCalledWith('media_ref', [U1, U2]);
+    expect(fake.primaryInStatus).toHaveBeenCalledWith('status', [...LIVE_UPLOAD_SLOT_STATUSES]);
+    expect([...live]).toEqual([U1]);
+  });
+
   it('never counts a finished post as live', () => {
     expect(LIVE_UPLOAD_SLOT_STATUSES).not.toContain('published');
     expect(LIVE_UPLOAD_SLOT_STATUSES).not.toContain('failed');
@@ -91,6 +115,18 @@ describe('listLiveUploadIds', () => {
 
     await expect(listLiveUploadIds(fake.client, [U1])).rejects.toThrow(
       'Failed to list scheduled upload slots: timeout',
+    );
+  });
+
+  it('throws on a media_ref lookup error so the sweep removes nothing', async () => {
+    const fake = fakeClient(
+      { data: [], error: null },
+      { data: [], error: null },
+      { data: null, error: { message: 'media_ref timeout' } },
+    );
+
+    await expect(listLiveUploadIds(fake.client, [U1])).rejects.toThrow(
+      'Failed to list scheduled upload slots: media_ref timeout',
     );
   });
 

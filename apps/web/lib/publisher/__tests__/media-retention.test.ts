@@ -45,6 +45,12 @@ describe('slotRetryState', () => {
     expect(slotRetryState('failed', [], 'not a date', NOW)).toBe('media_expired');
   });
 
+  it('is media_expired when the referenced upload row is missing, even inside the window', () => {
+    expect(slotRetryState('failed', [], future, NOW, null, true)).toBe('media_expired');
+    expect(slotRetryState('published', [published, failed], future, NOW, null, true)).toBe('media_expired');
+    expect(slotRetryState('ready', [], future, NOW, null, true)).toBeNull();
+  });
+
   it('is null for a slot that cannot be retried', () => {
     expect(slotRetryState('published', [published], future, NOW)).toBeNull();
     expect(slotRetryState('published', [published], past, NOW)).toBeNull();

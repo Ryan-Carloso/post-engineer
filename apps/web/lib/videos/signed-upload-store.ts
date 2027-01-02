@@ -13,7 +13,7 @@ interface QueryError {
 interface ExpiredUploadQuery {
   order: (column: string, options: { ascending: boolean }) => {
     limit: (count: number) => Promise<{
-      data: Array<Pick<VideoUploadRow, 'id' | 'storage_path'>> | null;
+      data: Array<Pick<VideoUploadRow, 'id' | 'storage_path' | 'status' | 'expires_at'>> | null;
       error: QueryError | null;
     }>;
   };
@@ -106,7 +106,7 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
     },
     async listExpired(now, limit, onlyId) {
       const expired = table()
-        .select('id, storage_path')
+        .select('id, storage_path, status, expires_at')
         .lte('expires_at', now.toISOString())
         .in('status', EXPIRABLE_STATUSES);
       const { data, error } = await (onlyId === undefined ? expired : expired.eq('id', onlyId))

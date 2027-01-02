@@ -12,15 +12,17 @@ export function PostCoverageWarning({
   postProviders,
   mediaKind,
   postAt,
+  status,
 }: {
   personaId: string | null;
   postProviders: readonly string[];
   mediaKind: ComposerMediaKind | null;
   postAt: string;
+  status?: string;
 }) {
   const { t } = useI18n();
   const coverageQuery = usePersonaCoverageQuery(personaId, postAt);
-  if (personaId === null || mediaKind === null) return null;
+  if (personaId === null || mediaKind === null || status === 'failed' || status === 'expired') return null;
   const coverage = coverageQuery.data?.success ? coverageQuery.data : null;
   if (coverage === null) return null;
   const gaps = postCoverageGaps({

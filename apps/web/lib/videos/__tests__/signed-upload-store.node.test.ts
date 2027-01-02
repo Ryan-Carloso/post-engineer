@@ -35,7 +35,10 @@ function installClient(options: {
   get?: { data: VideoUploadRow | null; error: QueryError | null };
   update?: { data: unknown[] | null; error: QueryError | null };
   deleteError?: QueryError | null;
-  list?: { data: Array<Pick<VideoUploadRow, 'id' | 'storage_path'>> | null; error: QueryError | null };
+  list?: {
+    data: Array<Pick<VideoUploadRow, 'id' | 'storage_path' | 'status' | 'expires_at'>> | null;
+    error: QueryError | null;
+  };
 }) {
   const insert = vi.fn(async () => ({ error: options.insertError ?? null }));
   const maybeSingle = vi.fn(async () => ({
@@ -163,10 +166,13 @@ describe('createSupabaseVideoUploadStore', () => {
   it('lists expired pending and ready rows and an empty result', async () => {
     const now = new Date('2026-11-12T01:00:00.000Z');
     const listed = installClient({
-      list: { data: [{ id: ROW.id, storage_path: ROW.storage_path }], error: null },
+      list: {
+        data: [{ id: ROW.id, storage_path: ROW.storage_path, status: ROW.status, expires_at: ROW.expires_at }],
+        error: null,
+      },
     });
     await expect(createSupabaseVideoUploadStore().listExpired(now, 20)).resolves.toEqual([
-      { id: ROW.id, storage_path: ROW.storage_path },
+      { id: ROW.id, storage_path: ROW.storage_path, status: ROW.status, expires_at: ROW.expires_at },
     ]);
     expect(listed.lteList).toHaveBeenCalledWith('expires_at', now.toISOString());
     expect(listed.inList).toHaveBeenCalledWith('status', ['pending', 'ready']);
