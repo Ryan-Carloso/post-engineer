@@ -75,6 +75,11 @@ describe('classifySnapshotFailure', () => {
       400,
       10,
     ))).toBe('insights_unavailable');
+    expect(classifySnapshotFailure(new FacebookError(
+      'FACEBOOK_INSIGHTS_FAILED: (#100) Refer to https://developers.facebook.com/docs/apps/review/feature#reference-PAGES_ACCESS for details.',
+      400,
+      100,
+    ))).toBe('insights_unavailable');
   });
 
   it('keeps other Facebook 100 and 200 errors and lookalike providers transient', () => {
