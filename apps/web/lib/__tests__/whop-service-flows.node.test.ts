@@ -171,7 +171,7 @@ describe('whop connect flow', () => {
         consumeOAuthState: async () => ({
           owner_id: 'owner-1',
           persona_id: 'persona-1',
-          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }, VERIFIER_CTX),
           expires_at: new Date(Date.now() + 60_000).toISOString(),
         }),
         connectionForBusiness: async () => null,
