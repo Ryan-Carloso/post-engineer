@@ -86,7 +86,7 @@ export interface VideoUploadStore {
     now: Date,
     limit: number,
     onlyId?: string,
-  ): Promise<Array<Pick<VideoUploadRow, 'id' | 'storage_path'>>>;
+  ): Promise<Array<Pick<VideoUploadRow, 'id' | 'storage_path' | 'status' | 'expires_at'>>>;
   listLiveUploadIds(uploadIds: readonly string[]): Promise<Set<string>>;
   isReferencedByPost(uploadId: string): Promise<boolean>;
 }
@@ -239,8 +239,14 @@ async function discardObject(storage: VideoUploadStorage, path: string): Promise
   }
 }
 
-async function holdLiveUpload(store: VideoUploadStore, id: string, now: Date): Promise<boolean> {
-  return store.updateUpload(id, 'ready', { expires_at: uploadHoldUntil(now) });
+type ExpiredUpload = Pick<VideoUploadRow, 'id' | 'storage_path' | 'status' | 'expires_at'>;
+
+async function holdLiveUpload(store: VideoUploadStore, row: ExpiredUpload, now: Date): Promise<boolean> {
+  const claimed = row.status === 'pending' && Date.parse(row.expires_at) === 0;
+  const patch = claimed
+    ? { status: 'ready' as const, expires_at: uploadHoldUntil(now) }
+    : { expires_at: uploadHoldUntil(now) };
+  return store.updateUpload(row.id, row.status, patch);
 }
 
 export type UploadExpiryResult = 'removed' | 'kept' | 'failed';
@@ -248,15 +254,23 @@ export type UploadExpiryResult = 'removed' | 'kept' | 'failed';
 async function expireListedUpload(
   store: VideoUploadStore,
   storage: VideoUploadStorage,
-  row: Pick<VideoUploadRow, 'id' | 'storage_path'>,
+  row: ExpiredUpload,
   live: boolean,
   now: Date,
 ): Promise<UploadExpiryResult> {
   if (live) {
-    return (await holdLiveUpload(store, row.id, now)) ? 'kept' : 'failed';
+    return (await holdLiveUpload(store, row, now)) ? 'kept' : 'failed';
   }
   try {
     if (!(await store.claimExpiredUpload(row.id, now))) return 'kept';
+    const stillLive = await store.listLiveUploadIds([row.id]);
+    if (stillLive.has(row.id)) {
+      const restored = await store.updateUpload(row.id, 'pending', {
+        status: row.status,
+        expires_at: uploadHoldUntil(now),
+      });
+      return restored ? 'kept' : 'failed';
+    }
     const { error } = await storage.remove([row.storage_path]);
     if (error !== null) return 'failed';
     await store.deleteUpload(row.id);
@@ -269,7 +283,7 @@ async function expireListedUpload(
 async function expireListedUploads(
   store: VideoUploadStore,
   storage: VideoUploadStorage,
-  expired: ReadonlyArray<Pick<VideoUploadRow, 'id' | 'storage_path'>>,
+  expired: ReadonlyArray<ExpiredUpload>,
   now: Date,
 ): Promise<UploadExpiryResult[]> {
   const liveUploads = await store.listLiveUploadIds(expired.map((row) => row.id));

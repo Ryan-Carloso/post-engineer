@@ -71,7 +71,7 @@ function makeStore(
         )
         .sort((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at))
         .slice(0, limit)
-        .map((row) => ({ id: row.id, storage_path: row.storage_path }));
+        .map((row) => ({ id: row.id, storage_path: row.storage_path, status: row.status, expires_at: row.expires_at }));
     },
   };
 }
@@ -406,6 +406,52 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
     expect(await expireVideoUpload(store, storage, 'raced', NOW)).toBe('failed');
     expect(storage.removed).toEqual([]);
     expect(store.rows.get('raced')).toMatchObject({ status: 'pending', expires_at: CLAIMED_UPLOAD_EXPIRY });
+  });
+
+  it('keeps an upload a waiting post starts naming after the first live check', async () => {
+    const store = makeStore([
+      row({ id: 'bound-late', status: 'ready', storage_path: 'u/bound-late.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() }),
+    ]);
+    let checks = 0;
+    store.listLiveUploadIds = async () => {
+      checks += 1;
+      return checks === 1 ? new Set() : new Set(['bound-late']);
+    };
+    const storage = makeStorage();
+    expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(0);
+    expect(storage.removed).toEqual([]);
+    expect(store.rows.get('bound-late')).toMatchObject({
+      status: 'ready',
+      expires_at: new Date(NOW.getTime() + 24 * HOUR).toISOString(),
+    });
+  });
+
+  it('holds a pending upload a waiting post names, without marking it ready', async () => {
+    const store = makeStore(
+      [row({ id: 'still-pending', status: 'pending', storage_path: 'u/still-pending.mp4', expires_at: new Date(NOW.getTime() - 1_000).toISOString() })],
+      new Set(['still-pending']),
+    );
+    const storage = makeStorage();
+    expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(0);
+    expect(storage.removed).toEqual([]);
+    expect(store.rows.get('still-pending')).toMatchObject({
+      status: 'pending',
+      expires_at: new Date(NOW.getTime() + 24 * HOUR).toISOString(),
+    });
+  });
+
+  it('restores a claimed upload a waiting post names instead of removing it', async () => {
+    const store = makeStore(
+      [row({ id: 'claimed-live', status: 'pending', storage_path: 'u/claimed-live.mp4', expires_at: CLAIMED_UPLOAD_EXPIRY })],
+      new Set(['claimed-live']),
+    );
+    const storage = makeStorage();
+    expect(await sweepExpiredVideoUploads(store, storage, NOW)).toBe(0);
+    expect(storage.removed).toEqual([]);
+    expect(store.rows.get('claimed-live')).toMatchObject({
+      status: 'ready',
+      expires_at: new Date(NOW.getTime() + 24 * HOUR).toISOString(),
+    });
   });
 
   it('removes nothing when the live-post lookup fails', async () => {

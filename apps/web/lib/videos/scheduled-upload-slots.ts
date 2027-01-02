@@ -35,6 +35,14 @@ export async function listLiveUploadIds(
     live,
     supabase
       .from('scheduled_posts')
+      .select('media_ref')
+      .in('media_ref', [...uploadIds])
+      .in('status', [...LIVE_UPLOAD_SLOT_STATUSES]),
+  );
+  await collectLiveUploads(
+    live,
+    supabase
+      .from('scheduled_posts')
       .select('thumbnail_upload_id')
       .in('thumbnail_upload_id', [...uploadIds])
       .in('status', [...LIVE_UPLOAD_SLOT_STATUSES]),

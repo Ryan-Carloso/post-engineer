@@ -14,7 +14,12 @@ import { mintVideoUpload } from '@/lib/videos/signed-upload';
 import { fakeUploadStorage, fakeUploadStore } from '@/test/video-upload-fakes';
 
 const NOW = new Date('2026-12-25T10:00:00.000Z');
-const EXPIRED = { id: 'old', storage_path: 'user-1/direct-uploads/old.mp4' };
+const EXPIRED = {
+  id: 'old',
+  storage_path: 'user-1/direct-uploads/old.mp4',
+  status: 'ready' as const,
+  expires_at: '2026-12-25T09:00:00.000Z',
+};
 
 beforeEach(() => {
   scheduled.length = 0;
