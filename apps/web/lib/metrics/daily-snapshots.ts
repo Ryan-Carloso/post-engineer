@@ -98,7 +98,16 @@ function summarize(
 }
 
 async function warnIfSummaryAbsent(deps: DailySnapshotDeps, userId: string, startedAt: Date): Promise<void> {
-  const last = await deps.lastSummaryAt(userId);
+  let last: Date | null;
+  try {
+    last = await deps.lastSummaryAt(userId);
+  } catch (error) {
+    deps.logger.warn('[metrics-daily] summary absence check failed; collection continues', {
+      user_id: userId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return;
+  }
   if (last === null) return;
   const gapMs = startedAt.getTime() - last.getTime();
   if (gapMs <= METRICS_SUMMARY_ABSENCE_MS) return;

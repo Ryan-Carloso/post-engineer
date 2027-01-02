@@ -103,6 +103,17 @@ describe('collectDailySnapshots', () => {
     );
   });
 
+  it('still collects when the absence lookup fails', async () => {
+    const d = deps([post('a', 'instagram')]);
+    vi.mocked(d.lastSummaryAt).mockRejectedValue(new Error('relation missing'));
+    await expect(collectDailySnapshots(d, 'user-1')).resolves.toBe(1);
+    expect(d.save).toHaveBeenCalledTimes(1);
+    expect(d.logger.warn).toHaveBeenCalledWith(
+      '[metrics-daily] summary absence check failed; collection continues',
+      expect.objectContaining({ user_id: 'user-1' }),
+    );
+  });
+
   it('does not warn on the first run or inside 36 hours', async () => {
     const first = deps([post('a', 'instagram')]);
     await collectDailySnapshots(first, 'user-1');
