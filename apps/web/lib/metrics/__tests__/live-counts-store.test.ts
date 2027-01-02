@@ -12,6 +12,7 @@ vi.mock('next/server', () => ({
   },
 }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/upload/handlers', () => ({ getAuthenticatedClient: vi.fn(async () => 'client') }));
 vi.mock('@/lib/youtube-analytics', () => ({
   analyticsDate: (date: Date) => date.toISOString().slice(0, 10),
@@ -27,6 +28,7 @@ import { counterSeriesFor, liveCountsFor, loadLivePosts, storeDailySnapshots, yo
 import { fetchLiveCounters, fetchYouTubeCounters } from '../provider-counters';
 import { queryVideoDailySeries } from '@/lib/youtube-analytics';
 import { logger } from '@/lib/logger';
+import { trackApiEvent } from '@/lib/analytics';
 import { METRICS_NONE } from '../metrics-query';
 import { TumblrError } from '@/lib/errors';
 
@@ -46,6 +48,7 @@ function pageOf(result: Result | undefined, from: number, to: number): Result {
 function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: [], error: null }, upsertErrors: Record<string, unknown> = {}, updateError: unknown = null) {
   const updates: Array<{ values: Record<string, unknown>; filters: unknown[][] }> = [];
   const upserts: Array<{ table: string; values: Record<string, unknown>; options: unknown }> = [];
+  const inserts: Array<{ table: string; values: Record<string, unknown> }> = [];
   const builder = (table: string) => {
     const chain: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'not', 'in', 'order', 'gte', 'lte']) chain[method] = () => chain;
@@ -53,6 +56,10 @@ function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: 
     chain.range = async (from: number, to: number) => pageOf(tables[table], from, to);
     chain.upsert = async (values: Record<string, unknown>, options: unknown) => {
       upserts.push({ table, values, options });
+      return { data: null, error: upsertErrors[table] ?? null };
+    };
+    chain.insert = async (values: Record<string, unknown>) => {
+      inserts.push({ table, values });
       return { data: null, error: upsertErrors[table] ?? null };
     };
     chain.update = (values: Record<string, unknown>) => {
@@ -70,7 +77,7 @@ function fakeClient(tables: Record<string, Result>, rpcResult: Result = { data: 
     return chain;
   };
   const rpc = vi.fn(async () => rpcResult);
-  return { client: { from: vi.fn(builder), rpc } as unknown as SupabaseClient, rpc, updates, upserts };
+  return { client: { from: vi.fn(builder), rpc } as unknown as SupabaseClient, rpc, updates, upserts, inserts };
 }
 
 const POSTS = {
@@ -394,7 +401,7 @@ describe('storeDailySnapshots', () => {
       ['v1', { views: 10, likes: 1, comments: 0, saves: null }],
       ['v2', { views: 20, likes: 2, comments: 0, saves: null }],
     ]));
-    const { client, upserts } = fakeClient({ scheduled_posts: { data: [video('v1'), video('v2')], error: null } });
+    const { client, upserts, inserts } = fakeClient({ scheduled_posts: { data: [video('v1'), video('v2')], error: null } });
     await expect(storeDailySnapshots(client, 'user-1')).resolves.toBe(2);
     expect(fetchYouTubeCounters).toHaveBeenCalledExactlyOnceWith('user-1', 'yt', ['v1', 'v2']);
     const today = new Date().toISOString().slice(0, 10);
@@ -403,6 +410,41 @@ describe('storeDailySnapshots', () => {
       expect.objectContaining({ post_id: 'v1', user_id: 'user-1', day: today, views: 10 }),
       expect.objectContaining({ post_id: 'v2', user_id: 'user-1', day: today, views: 20 }),
     ]);
+    expect(upserts[1]?.values).toEqual([
+      expect.objectContaining({ post_id: 'v1', last_attempt_reason: null }),
+      expect.objectContaining({ post_id: 'v2', last_attempt_reason: null }),
+    ]);
+    expect(inserts).toEqual([{
+      table: 'metrics_daily_summaries',
+      values: [expect.objectContaining({
+        user_id: 'user-1', provider: 'youtube', expected: 2, read_counters: 2, views_reported: 2,
+      })],
+    }]);
+    expect(trackApiEvent).toHaveBeenCalledWith('metrics_daily_summary', expect.objectContaining({
+      user_id: 'user-1', provider: 'youtube', expected: 2, read_counters: 2,
+    }));
+  });
+
+  it('persists a no-counters attempt without touching counters, plus its summary', async () => {
+    const blog = {
+      id: 'b1', schedule_id: null, published_at: '2026-12-01T00:00:00.000Z',
+      publish_outcomes: [{ provider: 'wordpress', accountId: 'wp', status: 'published', postId: '42' }],
+    };
+    const { client, upserts, inserts } = fakeClient({ scheduled_posts: { data: [blog], error: null } });
+    await expect(storeDailySnapshots(client, 'user-1')).resolves.toBe(0);
+    expect(upserts).toEqual([{
+      table: 'post_metrics_latest',
+      values: [expect.objectContaining({
+        post_id: 'b1', provider: 'wordpress', last_attempt_reason: 'no_counters',
+      })],
+      options: { onConflict: 'post_id,provider,external_id' },
+    }]);
+    const attempt = (upserts[0]?.values as unknown as Array<Record<string, unknown>>)[0];
+    expect(attempt).not.toHaveProperty('views');
+    expect(attempt).not.toHaveProperty('fetched_at');
+    expect(inserts[0]?.values).toEqual([expect.objectContaining({
+      provider: 'wordpress', expected: 1, read_counters: 0, failed_by_reason: { no_counters: 1 },
+    })]);
   });
 
   it.each(['post_metrics_snapshots', 'post_metrics_latest'])('fails when the %s write fails', async (table) => {

@@ -2829,6 +2829,18 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "last_attempt_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "last_attempt_reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -2846,6 +2858,7 @@
             "constraints": {
                 "post_metrics_latest_pkey": "PRIMARY KEY (id)",
                 "post_metrics_latest_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
+                "post_metrics_latest_last_attempt_reason_check": "CHECK (((last_attempt_reason IS NULL) OR (last_attempt_reason = ANY (ARRAY['not_reported'::text, 'no_counters'::text, 'pending'::text, 'token_dead'::text, 'account_gone'::text, 'media_gone'::text, 'insights_unavailable'::text, 'transient'::text, 'unresolved_target'::text]))))",
                 "post_metrics_latest_post_id_provider_external_id_key": "UNIQUE (post_id, provider, external_id)"
             }
         },
@@ -3532,6 +3545,98 @@
                 "post_metrics_snapshots_pkey": "PRIMARY KEY (id)",
                 "post_metrics_snapshots_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
                 "post_metrics_snapshots_post_id_provider_external_id_day_key": "UNIQUE (post_id, provider, external_id, day)"
+            }
+        },
+        "metrics_daily_summaries": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "run_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "expected",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "read_counters",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "views_reported",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "views_zero",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "failed_by_reason",
+                    "type": "jsonb",
+                    "default": "'{}'::jsonb",
+                    "notNull": true
+                },
+                {
+                    "name": "unresolved",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "truncated",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "duration_ms",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "metrics_daily_summaries_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                },
+                "metrics_daily_summaries_require_active_session": {
+                    "cmd": "*",
+                    "qual": "( SELECT has_active_auth_session() AS has_active_auth_session)",
+                    "withCheck": "( SELECT has_active_auth_session() AS has_active_auth_session)"
+                }
+            },
+            "constraints": {
+                "metrics_daily_summaries_pkey": "PRIMARY KEY (id)"
             }
         },
         "persona_bible_proposals": {

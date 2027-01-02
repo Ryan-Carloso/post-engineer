@@ -4,6 +4,13 @@ import { isPermanentFacebookInsightsError } from '../meta-error-code';
 
 export type SnapshotFailureKind = 'account_gone' | 'token_dead' | 'media_gone' | 'insights_unavailable' | 'transient';
 
+export const METRICS_NULL_REASONS = [
+  'not_reported', 'no_counters', 'pending', 'token_dead', 'account_gone',
+  'media_gone', 'insights_unavailable', 'transient', 'unresolved_target',
+] as const;
+
+export type MetricsNullReason = (typeof METRICS_NULL_REASONS)[number];
+
 function numericField(error: unknown, key: string): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
   const value = (error as Record<string, unknown>)[key];

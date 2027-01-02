@@ -345,6 +345,51 @@ export interface Database {
         };
         Relationships: [];
       };
+      metrics_daily_summaries: {
+        Row: {
+        id: string;
+        user_id: string;
+        provider: string;
+        run_at: string;
+        expected: number;
+        read_counters: number;
+        views_reported: number;
+        views_zero: number;
+        failed_by_reason: Json;
+        unresolved: number;
+        truncated: number;
+        duration_ms: number;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        provider: string;
+        run_at: string;
+        expected: number;
+        read_counters: number;
+        views_reported: number;
+        views_zero: number;
+        failed_by_reason?: Json;
+        unresolved: number;
+        truncated: number;
+        duration_ms: number;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        provider?: string;
+        run_at?: string;
+        expected?: number;
+        read_counters?: number;
+        views_reported?: number;
+        views_zero?: number;
+        failed_by_reason?: Json;
+        unresolved?: number;
+        truncated?: number;
+        duration_ms?: number;
+        };
+        Relationships: [];
+      };
       oauth_states: {
         Row: {
         state_hash: string;
@@ -878,6 +923,8 @@ export interface Database {
         daily_series: Json | null;
         series_fetched_at: string | null;
         series_claimed_at: string | null;
+        last_attempt_at: string | null;
+        last_attempt_reason: 'not_reported' | 'no_counters' | 'pending' | 'token_dead' | 'account_gone' | 'media_gone' | 'insights_unavailable' | 'transient' | 'unresolved_target' | null;
         };
         Insert: {
         id?: string;
@@ -895,6 +942,8 @@ export interface Database {
         daily_series?: Json | null;
         series_fetched_at?: string | null;
         series_claimed_at?: string | null;
+        last_attempt_at?: string | null;
+        last_attempt_reason?: 'not_reported' | 'no_counters' | 'pending' | 'token_dead' | 'account_gone' | 'media_gone' | 'insights_unavailable' | 'transient' | 'unresolved_target' | null;
         };
         Update: {
         id?: string;
@@ -912,6 +961,8 @@ export interface Database {
         daily_series?: Json | null;
         series_fetched_at?: string | null;
         series_claimed_at?: string | null;
+        last_attempt_at?: string | null;
+        last_attempt_reason?: 'not_reported' | 'no_counters' | 'pending' | 'token_dead' | 'account_gone' | 'media_gone' | 'insights_unavailable' | 'transient' | 'unresolved_target' | null;
         };
         Relationships: [];
       };

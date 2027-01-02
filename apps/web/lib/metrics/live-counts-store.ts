@@ -2,6 +2,7 @@ import 'server-only';
 
 import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { DAILY_METRICS_COUNTER_PROVIDERS } from '@/lib/contracts/providers';
 import { isSocialProvider } from '@/lib/providers/registry';
@@ -22,6 +23,7 @@ import {
 import { METRICS_NONE, numericOrNull, type LiveCountView } from './metrics-query';
 import { YOUTUBE_STATISTICS_MAX_IDS } from '@/lib/youtube';
 import { collectDailySnapshots } from './daily-snapshots';
+import { lastDailySummaryAt, saveDailyDiagnostics } from './daily-diagnostics-store';
 import { fetchLiveCounters, fetchYouTubeCounters } from './provider-counters';
 import { createCounterBatch, type CounterBatch } from './youtube-counter-batch';
 import { readCounterSeries, type DailyTotalsPoint, type StoredDailyTotals } from './counter-series';
@@ -215,26 +217,10 @@ export async function storeDailySnapshots(supabase: SupabaseClient, userId: stri
     loadPosts: (owner) => loadLivePosts(supabase, owner, { personaId: null }),
     counters: counterBatch(),
     resolveTarget: resolveYouTubeMetricsTarget,
-    async save(owner, rows, fetchedAt) {
-      const readings = rows.map(({ target, counters }) => ({
-        post_id: target.postId,
-        user_id: owner,
-        provider: target.provider,
-        account_id: target.accountId,
-        external_id: target.externalId,
-        views: counters.views,
-        likes: counters.likes,
-        comments: counters.comments,
-        saves: counters.saves,
-      }));
-      const day = fetchedAt.toISOString().slice(0, 10);
-      const { error } = await supabase.from('post_metrics_snapshots')
-        .upsert(readings.map((reading) => ({ ...reading, day })), { onConflict: `${SNAPSHOT_KEY},day` });
-      if (error) throw new Error(`daily snapshots write failed: ${error.message}`);
-      const { error: latestError } = await supabase.from('post_metrics_latest')
-        .upsert(readings.map((reading) => ({ ...reading, fetched_at: fetchedAt.toISOString() })), { onConflict: SNAPSHOT_KEY });
-      if (latestError) throw new Error(`latest counts write failed: ${latestError.message}`);
-    },
+    save: (owner, rows, attempts, summaries, fetchedAt) =>
+      saveDailyDiagnostics(supabase, owner, rows, attempts, summaries, fetchedAt),
+    lastSummaryAt: (owner) => lastDailySummaryAt(supabase, owner),
+    track: trackApiEvent,
     now: () => new Date(),
     logger,
   }, userId);

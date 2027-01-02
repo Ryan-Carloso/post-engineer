@@ -28,6 +28,7 @@ const USER_TABLES = [
   'persona_memories',
   'persona_bible_versions',
   'personas',
+  'metrics_daily_summaries',
 ] as const;
 
 const OWNER_TABLES = [

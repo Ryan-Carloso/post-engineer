@@ -36,6 +36,7 @@ import {
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
 import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
 import { WHOP_CONNECTION_STATUSES, WHOP_CREATION_INTENT_STATUSES, WHOP_LEDGER_KINDS } from '@/lib/whop/whop-core';
+import { METRICS_NULL_REASONS } from '@/lib/metrics/snapshot-failure';
 
 interface SnapshotTable {
   constraints: Record<string, string>;
@@ -133,6 +134,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   whop_connections_status_check: WHOP_CONNECTION_STATUSES,
   whop_creation_intents_status_check: WHOP_CREATION_INTENT_STATUSES,
   whop_ledger_kind_check: WHOP_LEDGER_KINDS,
+  post_metrics_latest_last_attempt_reason_check: METRICS_NULL_REASONS,
 };
 
 describe('database enum checks match the code', () => {
