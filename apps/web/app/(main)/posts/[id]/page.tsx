@@ -41,6 +41,7 @@ import { DetailDisclosure, DetailDisclosureList, DetailPage } from '@/components
 import { useI18n } from '@/lib/i18n/provider';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { PostFailureNotice } from './post-failure-notice';
+import { PostCreditNote } from '@/components/post-credit-note';
 import { DetailHeader } from './detail-header';
 import { DetailNotFound } from './detail-not-found';
 import { PostIdSection } from './post-id-section';
@@ -250,7 +251,10 @@ export const SlotDetail = ({
   const captionNode = editing ? (
     <PostEditor slot={slot} providers={providers} onDone={(saved) => { setEditing(false); if (saved) setEditSaved(true); }} />
   ) : (
-    <div id="post-editor">{descriptionNode}</div>
+    <div id="post-editor">
+      {descriptionNode}
+      {slot.status === 'ready' && <PostCreditNote />}
+    </div>
   );
   return (
     <section aria-label={t('posts.detailsTitle')}>

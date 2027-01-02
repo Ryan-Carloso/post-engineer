@@ -469,6 +469,14 @@ describe('PostDetailPage', () => {
     expect(screen.queryByText('raw upstream must not render')).not.toBeInTheDocument();
   });
 
+  it.each([['ready', 1], ['published', 0]] as const)('shows the beta credit note on a %s post %i times', (status, times) => {
+    mockQueries({ slot: slotPayload({ id: 'u1', status }) });
+    vi.mocked(useParams).mockReturnValue({ id: 'u1' });
+    render(<DetailPage />);
+
+    expect(screen.queryAllByTestId('post-credit-note')).toHaveLength(times);
+  });
+
   it('shows no publish link when the post is not published yet', () => {
     mockQueries({ slot: slotPayload({ id: 'u1', status: 'ready' }) });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });

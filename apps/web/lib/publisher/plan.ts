@@ -9,7 +9,7 @@ import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { HASHNODE_TITLE_MAX_CHARS, HASHNODE_CONTENT_MAX_CHARS } from '@/lib/hashnode-limits';
 import { TUMBLR_TEXT_MAX_CHARS } from '@/lib/tumblr';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
-import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
+import { FANVUE_DESCRIPTION_MAX_CHARS, INSTAGRAM_CAPTION_MAX_CHARS, LINKEDIN_CAPTION_MAX_CHARS, truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
 import { mastodonTextFits, type MastodonTextLimits } from '@/lib/mastodon-text';
 import { AccountNotBoundError, PublishPlanError, fieldForPlanError } from '@/lib/publisher/publish-errors';
 import type { PublishSchedule } from '@/lib/publisher/types';
@@ -17,10 +17,7 @@ import type { PublishSchedule } from '@/lib/publisher/types';
 export { AccountNotBoundError, PublishPlanError, fieldForPlanError };
 
 const YOUTUBE_TITLE_MAX_CHARS = 100;
-const INSTAGRAM_CAPTION_MAX_CHARS = 2200;
-const LINKEDIN_CAPTION_MAX_CHARS = 3000;
 const FANVUE_TITLE_MAX_CHARS = 100;
-const FANVUE_DESCRIPTION_MAX_CHARS = 800;
 
 type PlanField = [name: string, value: string];
 

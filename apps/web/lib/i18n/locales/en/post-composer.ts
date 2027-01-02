@@ -43,6 +43,7 @@ export const postComposerStrings = {
     submitMissingTitle: 'Still missing:',
     titleLabel: 'Title',
     descriptionLabel: 'Description',
+    betaCreditNote: 'During the beta test only, each post ends with the line "{credit}", when it fits the network limit.',
     captionLabel: 'Caption (optional)',
     captionHint: 'Only changes the caption networks. Empty uses the description.',
     tagsLabel: 'YouTube tags',

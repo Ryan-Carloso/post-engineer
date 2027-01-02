@@ -1,3 +1,7 @@
+export const INSTAGRAM_CAPTION_MAX_CHARS = 2200;
+export const LINKEDIN_CAPTION_MAX_CHARS = 3000;
+export const FANVUE_DESCRIPTION_MAX_CHARS = 800;
+
 export function truncateChars(text: string, max: number): string {
   const chars = Array.from(text);
   return chars.length <= max ? text : chars.slice(0, max).join('');

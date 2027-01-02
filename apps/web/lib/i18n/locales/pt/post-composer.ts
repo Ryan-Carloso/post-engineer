@@ -43,6 +43,7 @@ export const postComposerStrings = {
     submitMissingTitle: 'Ainda falta:',
     titleLabel: 'Título',
     descriptionLabel: 'Descrição',
+    betaCreditNote: 'Só durante o teste beta, cada post termina com a linha "{credit}", quando ela cabe no limite da rede.',
     captionLabel: 'Legenda (opcional)',
     captionHint: 'Só muda a legenda das redes de legenda. Em branco usa a descrição.',
     tagsLabel: 'Tags do YouTube',

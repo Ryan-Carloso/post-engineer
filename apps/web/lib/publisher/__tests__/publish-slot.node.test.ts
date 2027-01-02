@@ -1135,7 +1135,7 @@ describe('publishSlot', () => {
     expect(input.provider).toBe('blogger');
     const form = input.formData;
     expect(form.get('title')).toBe('Porto notes');
-    expect(form.get('description')).toBe('<p>Hello</p>');
+    expect(form.get('description')).toBe('<p>Hello</p>\n\nPublished with Post Engineer');
     expect(form.getAll('bloggerAccountIds')).toEqual(['blog-1']);
     expect(form.get('video')).toBeNull();
     expect(form.get('file')).toBeNull();

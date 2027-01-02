@@ -1,4 +1,10 @@
+import { BETA_POST_CREDIT } from '@/lib/contracts/post-credit';
+
 export const BETA_SEATS = 30;
+
+export function betaPostCredit(): string | null {
+  return BETA_POST_CREDIT;
+}
 
 export function betaMonthlyPostLimit(): number | null {
   return 1000;

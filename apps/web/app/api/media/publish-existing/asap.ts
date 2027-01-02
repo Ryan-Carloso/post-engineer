@@ -27,6 +27,7 @@ import { discardThumbnailUpload } from './thumbnail-media';
 import { buildExistingMediaForm } from './publish-form';
 import type { PublishExistingRequest } from './schema';
 import { warningsField } from './warnings-field';
+import { creditPublishForm, type PostCreditLimits } from '@/lib/publisher/post-credit';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { validatePublishExistingContextWithAccounts } from './plan-validation';
@@ -154,6 +155,7 @@ async function publishToProvider(
   media: { content: Blob | Buffer; contentType: string } | null,
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
+  creditLimits: PostCreditLimits,
   storedRef?: { bucket: 'videos' | 'uploads'; path: string },
   extras: { content: Blob | Buffer; contentType: string; storedRef: { bucket: 'videos' | 'uploads'; path: string } | null }[] = [],
 ): Promise<ProviderPublish> {
@@ -173,6 +175,7 @@ async function publishToProvider(
       storedRef ?? null,
       extras,
     );
+    creditPublishForm(form, provider, accountIds, creditLimits);
     let response;
     try {
       response = await dispatchPublish(provider, form, ctx.userId, ctx.logId, ctx.startTime);
@@ -227,9 +230,9 @@ function publishStatuses(publishes: ProviderPublish[]): Array<{ status: string }
   return publishes.flatMap((publish) => publish.results.map((result) => ({ status: result.success ? 'published' : 'failed' })));
 }
 
-async function validateHeldMediaPlan(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<void> {
+async function validateHeldMediaPlan(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<PostCreditLimits> {
   try {
-    await validatePublishExistingContextWithAccounts(ctx.supabase, ctx);
+    return await validatePublishExistingContextWithAccounts(ctx.supabase, ctx);
   } catch (error) {
     if (ledger !== null) await releaseAsapLedger(ledger, error);
     throw error;
@@ -277,6 +280,7 @@ async function publishHeldUpload(
   ledger: AsapLedger | null,
   keepMediaOnFailure: boolean,
   providers: Provider[],
+  creditLimits: PostCreditLimits,
 ): Promise<ProviderPublish[]> {
   const { userId } = ctx;
   const uploadRow = ctx.uploadRow;
@@ -297,6 +301,7 @@ async function publishHeldUpload(
           { content: claimed.media, contentType: claimed.contentType },
           ctx,
           ledger,
+          creditLimits,
           ownerScopedStoredRef('videos', claimed.row.storage_path, userId),
           claimedList.slice(1).map((extra) => ({
             content: extra.media,
@@ -330,10 +335,10 @@ export async function publishHeldMedia(
   ledger: AsapLedger | null,
   keepMediaOnFailure = false,
 ): Promise<ProviderPublish[]> {
-  await validateHeldMediaPlan(ctx, ledger);
+  const creditLimits = await validateHeldMediaPlan(ctx, ledger);
   const providers: Provider[] = ctx.input.publishing.providers;
   if (ctx.uploadRow !== null) {
-    return publishHeldUpload(ctx, ledger, keepMediaOnFailure, providers);
+    return publishHeldUpload(ctx, ledger, keepMediaOnFailure, providers, creditLimits);
   }
   const publishes: ProviderPublish[] = [];
 
@@ -352,7 +357,7 @@ export async function publishHeldMedia(
   try {
     for (const provider of providers) {
       const targetMedia = isTextOnlyProvider(provider) ? null : media;
-      publishes.push(await publishToProvider(provider, targetMedia, ctx, ledger));
+      publishes.push(await publishToProvider(provider, targetMedia, ctx, ledger, creditLimits));
     }
   } catch (error) {
     throw new PartialPublishError(publishes, error);

@@ -701,7 +701,7 @@ describe('POST /api/media/publish-existing', () => {
     expect(provider).toBe('instagram');
     expect(form?.get('storedMediaKind')).toBe('image');
     expect(form?.get('storedMediaPath')).toBe(`${USER_ID}/direct-uploads/${UPLOAD_ID}.mp4`);
-    expect(form?.get('caption')).toBe('Edited photo.');
+    expect(form?.get('caption')).toBe('Edited photo.\n\nPublished with Post Engineer');
   });
 
   it('publishes an uploaded image ASAP to several image networks: each form carries it', async () => {

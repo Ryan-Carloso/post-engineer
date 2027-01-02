@@ -71,6 +71,13 @@ describe('PostFields', () => {
     expect(screen.getByText('5/5000')).toBeInTheDocument();
   });
 
+  it('tells the user about the beta credit line under the description', () => {
+    renderFields();
+    expect(screen.getByTestId('post-credit-note')).toHaveTextContent(
+      'composer.betaCreditNote({"credit":"Published with Post Engineer"})',
+    );
+  });
+
   it('calls onChange for the title and description', () => {
     const { onChange } = renderFields();
     fireEvent.change(screen.getByLabelText('composer.titleLabel'), { target: { value: 'New title' } });
