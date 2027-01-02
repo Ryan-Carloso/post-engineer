@@ -100,7 +100,7 @@ describe('whop connect flow', () => {
       if (url.includes('/oauth/token')) {
         return jsonResponse({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 });
       }
-      return jsonResponse({ title: 'CheckTheFilings' });
+      return jsonResponse({ id: 'biz_1', title: 'CheckTheFilings' });
     });
     vi.stubGlobal('fetch', fetchMock);
     const upserted: Record<string, unknown>[] = [];
@@ -133,6 +133,36 @@ describe('whop connect flow', () => {
         url.includes('/oauth/token')
           ? jsonResponse({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 })
           : jsonResponse({ id: 'biz_2', title: 'Other' }),
+      ),
+    );
+    const upsertConnection = vi.fn();
+    const service = new WhopService(
+      fakeStore({
+        consumeOAuthState: async () => ({
+          owner_id: 'owner-1',
+          persona_id: 'persona-1',
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }, VERIFIER_CTX),
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        }),
+        connectionForBusiness: async () => null,
+        connectionForPersona: async () => null,
+        upsertConnection,
+      }),
+    );
+    await expect(service.completeConnect('owner-1', 'code-1', 'state-1')).rejects.toMatchObject({
+      code: 'WHOP_BUSINESS_MISMATCH',
+      status: 409,
+    });
+    expect(upsertConnection).not.toHaveBeenCalled();
+  });
+
+  it('refuses a connect when Whop does not confirm the business id (#1414)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('/oauth/token')
+          ? jsonResponse({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 })
+          : jsonResponse({ title: 'NoIdBusiness' }),
       ),
     );
     const upsertConnection = vi.fn();
@@ -473,6 +503,56 @@ describe('whop webhook kinds', () => {
     await service.processWebhookEvent({ ...base, type: 'payment.failed', data: { ...base.data, id: 'pay_2' } });
     await service.processWebhookEvent({ ...base, type: 'payment.pending', data: { ...base.data, id: 'pay_3' } });
     expect(inserted.map((row) => row.kind)).toEqual(['renewal', 'failed_payment', 'pending_payment']);
+  });
+
+  const membershipOrigin = { owner_id: 'owner-1', persona_id: 'persona-1', post_id: 'post-1', business_id: 'biz_1', credited: true };
+  const renewalEvent = {
+    type: 'payment.succeeded',
+    account_id: 'biz_1',
+    data: { id: 'pay_renewal', membership_id: 'mem_1', billing_reason: 'subscription_cycle', total: { amount: '9.00', currency: 'usd' } },
+  };
+
+  it('credits a membership renewal to the origin persona while it still holds the business (#1414)', async () => {
+    const { service, inserted } = ledgerService({ ledgerForMembership: async () => membershipOrigin });
+    await service.processWebhookEvent(renewalEvent);
+    expect(inserted[0]).toMatchObject({
+      kind: 'renewal',
+      credited: true,
+      owner_id: 'owner-1',
+      persona_id: 'persona-1',
+      post_id: 'post-1',
+      amount: '9.00',
+    });
+  });
+
+  it('does not credit a membership renewal after the origin persona disconnects (#1414)', async () => {
+    const applyPendingAdjustments = vi.fn(async () => undefined);
+    const { service, inserted } = ledgerService({
+      ledgerForMembership: async () => membershipOrigin,
+      connectionForPersona: async () => null,
+      connectionForBusiness: async () => null,
+      applyPendingAdjustments,
+    });
+    await service.processWebhookEvent(renewalEvent);
+    expect(inserted[0]).toMatchObject({ kind: 'renewal', credited: false, amount: '9.00' });
+    expect(applyPendingAdjustments).not.toHaveBeenCalled();
+  });
+
+  it('leaves the former owner out of a renewal after another persona takes the business (#1414)', async () => {
+    const { service, inserted } = ledgerService({
+      ledgerForMembership: async () => membershipOrigin,
+      connectionForPersona: async () => null,
+      connectionForBusiness: async () => ({ owner_id: 'owner-2', persona_id: 'persona-2', business_id: 'biz_1' }),
+    });
+    await service.processWebhookEvent(renewalEvent);
+    expect(inserted[0]).toMatchObject({
+      kind: 'renewal',
+      credited: false,
+      owner_id: null,
+      persona_id: null,
+      post_id: null,
+      amount: '9.00',
+    });
   });
 
   it('records trial membership and dispute with fee row', async () => {

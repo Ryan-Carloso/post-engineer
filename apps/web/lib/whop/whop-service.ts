@@ -23,6 +23,7 @@ import {
   revokeWhopToken,
   whopApi,
 } from './whop-client';
+import { attributionFor } from './whop-attribution';
 import { WhopStore, type WhopConnectionRow } from './whop-store';
 import { summarizeSales, validateCreateProductInput, variantRequestBody, type VariantInput } from './whop-sales';
 
@@ -81,8 +82,8 @@ export class WhopService {
     }
     const tokens = await exchangeWhopCode(code, verifier, businessId);
     const account = await whopApi(tokens.accessToken, 'GET', '/accounts/me', undefined, undefined, { step: 'account_fetch', businessId });
-    if (typeof account.id === 'string' && account.id !== businessId) {
-      throw new WhopServiceError('WHOP_BUSINESS_MISMATCH', 'Whop connected a different business. Check the business ID and try again.', 409);
+    if (typeof account.id !== 'string' || account.id !== businessId) {
+      throw new WhopServiceError('WHOP_BUSINESS_MISMATCH', 'Whop did not confirm the connected business. Check the business ID and try again.', 409);
     }
     const previous = await this.store.connectionForPersona(row.persona_id);
     return this.store.upsertConnection({
@@ -351,28 +352,9 @@ export class WhopService {
     if (event.eventType.startsWith('membership.')) return this.processMembership(event);
   }
 
-  private async attributionFor(event: WhopEventData) {
-    if (event.checkoutConfigurationId !== null) {
-      const link = await this.store.linkForCheckout(event.checkoutConfigurationId);
-      if (link !== null && link.business_id === event.businessId) {
-        const connection = await this.store.connectionForPersona(link.persona_id);
-        const credited = connection !== null && connection.business_id === event.businessId;
-        return { ownerId: link.owner_id, personaId: link.persona_id, postId: link.post_id, credited };
-      }
-      return null;
-    }
-    if (event.membershipId !== null) {
-      const origin = await this.store.ledgerForMembership(event.membershipId);
-      if (origin !== null && origin.business_id === event.businessId && origin.owner_id !== null && origin.persona_id !== null && origin.post_id !== null) {
-        return { ownerId: origin.owner_id, personaId: origin.persona_id, postId: origin.post_id, credited: origin.credited };
-      }
-    }
-    return null;
-  }
-
   private async processPayment(event: WhopEventData): Promise<void> {
     if (event.paymentId === null) return;
-    const attribution = await this.attributionFor(event);
+    const attribution = await attributionFor(this.store, event);
     const succeeded = event.eventType === 'payment.succeeded';
     let kind: WhopLedgerKind;
     if (succeeded && attribution === null) kind = 'uncredited';
@@ -396,14 +378,16 @@ export class WhopService {
       currency: event.currency,
       credited,
     });
-    if (inserted && credited && attribution !== null) {
+    if (
+      inserted && credited && attribution !== null && attribution.ownerId !== null && attribution.personaId !== null && attribution.postId !== null
+    ) {
       await this.store.applyPendingAdjustments(event.paymentId, attribution.ownerId, attribution.personaId, attribution.postId);
     }
   }
 
   private async processMembership(event: WhopEventData): Promise<void> {
     if (event.membershipId === null) return;
-    const attribution = await this.attributionFor(event);
+    const attribution = await attributionFor(this.store, event);
     if (attribution === null) return;
     await this.store.insertLedger({
       owner_id: attribution.ownerId,
