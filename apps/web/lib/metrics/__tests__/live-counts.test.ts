@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BloggerError, FacebookError, TumblrError } from '@/lib/errors';
+import { AccountNotFoundError, BloggerError, DevtoError, FacebookError, TumblrError } from '@/lib/errors';
 import {
   dispatchRefresh,
   LIVE_MAX_POSTS,
@@ -94,9 +94,87 @@ describe('readLiveCounts', () => {
       account_id: '111',
       externalId: 'aext',
       status: 400,
+      metaCode: 200,
+      metaSubcode: undefined,
     });
     expect(deps.logger.warn).not.toHaveBeenCalled();
-    expect(deps.deferRefresh).not.toHaveBeenCalled();
+    expect(deps.deferRefresh).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ postId: 'a', provider: 'facebook', accountId: '111', externalId: 'aext' }),
+      new Date('2026-12-18T00:00:00.000Z'),
+    );
+  });
+
+  it('logs a dead Dev.to key at info level and defers the next refresh by a week', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new DevtoError(
+      'invalid_credentials',
+      'Dev.to rejected the API key (401).',
+      401,
+    ));
+    const live = await readLiveCounts(deps, 'user-1', [post('a', 'devto', '4332078')]);
+    expect(live[0]).toMatchObject({ postId: 'a', views: null, fetchedAt: null });
+    expect(deps.logger.info).toHaveBeenCalledWith('[metrics-live] live count skipped: credential rejected by the provider', {
+      postId: 'a',
+      provider: 'devto',
+      account_id: '4332078',
+      externalId: 'aext',
+      status: 401,
+      metaCode: undefined,
+      metaSubcode: undefined,
+    });
+    expect(deps.logger.warn).not.toHaveBeenCalled();
+    expect(deps.deferRefresh).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ postId: 'a', provider: 'devto', accountId: '4332078', externalId: 'aext' }),
+      new Date('2026-12-18T00:00:00.000Z'),
+    );
+  });
+
+  it('logs a gone account at info level and defers the next refresh by a week', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new AccountNotFoundError('Social account not found for devto/4332078'));
+    await readLiveCounts(deps, 'user-1', [post('a', 'devto', '4332078')]);
+    expect(deps.logger.info).toHaveBeenCalledWith('[metrics-live] live count skipped: account no longer exists', {
+      postId: 'a',
+      provider: 'devto',
+      account_id: '4332078',
+      externalId: 'aext',
+      status: undefined,
+      metaCode: undefined,
+      metaSubcode: undefined,
+    });
+    expect(deps.logger.warn).not.toHaveBeenCalled();
+    expect(deps.deferRefresh).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ postId: 'a', provider: 'devto', accountId: '4332078', externalId: 'aext' }),
+      new Date('2026-12-18T00:00:00.000Z'),
+    );
+  });
+
+  it('logs the Facebook Pages-Access permission rejection at info level and defers the next refresh', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new FacebookError(
+      "FACEBOOK_INSIGHTS_FAILED: (#10) To use 'Page Public Content Access' feature. Refer to https://developers.facebook.com/docs/apps/review/login-permissions#manage-pages and https://developers.facebook.com/docs/apps/review/feature#reference-PAGES_ACCESS for details.",
+      400,
+      10,
+    ));
+    await readLiveCounts(deps, 'user-1', [post('a', 'facebook', '111')]);
+    expect(deps.logger.info).toHaveBeenCalledWith('[metrics-live] live count skipped: insights not available for this post/account', {
+      postId: 'a',
+      provider: 'facebook',
+      account_id: '111',
+      externalId: 'aext',
+      status: 400,
+      metaCode: 10,
+      metaSubcode: undefined,
+    });
+    expect(deps.logger.warn).not.toHaveBeenCalled();
+    expect(deps.deferRefresh).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ postId: 'a', provider: 'facebook', accountId: '111', externalId: 'aext' }),
+      new Date('2026-12-18T00:00:00.000Z'),
+    );
   });
 
   it('logs a post gone from the provider at info level and defers the next refresh by a week', async () => {
@@ -114,6 +192,8 @@ describe('readLiveCounts', () => {
       account_id: 't:blog',
       externalId: 'aext',
       status: 404,
+      metaCode: undefined,
+      metaSubcode: undefined,
     });
     expect(deps.logger.warn).not.toHaveBeenCalled();
     expect(deps.deferRefresh).toHaveBeenCalledWith(
@@ -129,12 +209,14 @@ describe('readLiveCounts', () => {
     vi.mocked(deps.deferRefresh).mockRejectedValueOnce(new Error('backoff down'));
     const live = await readLiveCounts(deps, 'user-1', [post('a', 'tumblr', 't:blog')]);
     expect(live[0]).toMatchObject({ postId: 'a', views: null });
-    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] media-gone backoff write failed', {
+    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] permanent-failure backoff write failed', {
       postId: 'a',
       provider: 'tumblr',
       account_id: 't:blog',
       externalId: 'aext',
       status: 404,
+      metaCode: undefined,
+      metaSubcode: undefined,
       error: 'backoff down',
     });
   });
@@ -149,6 +231,8 @@ describe('readLiveCounts', () => {
       account_id: 'blog-1',
       externalId: 'aext',
       status: 500,
+      metaCode: undefined,
+      metaSubcode: undefined,
       error: 'down',
     });
   });
@@ -167,7 +251,31 @@ describe('readLiveCounts', () => {
       account_id: 'blog-1',
       externalId: 'aext',
       status: 500,
+      metaCode: undefined,
+      metaSubcode: undefined,
       error: 'Blogger is temporarily unavailable. Try again shortly.',
+    });
+    expect(deps.deferRefresh).not.toHaveBeenCalled();
+  });
+
+  it('warns with the Meta code and subcode when a transient live count read fails', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new FacebookError(
+      'FACEBOOK_INSIGHTS_FAILED: (#2) Service temporarily unavailable',
+      500,
+      2,
+      123,
+    ));
+    await readLiveCounts(deps, 'user-1', [post('a', 'facebook', '111')]);
+    expect(deps.logger.warn).toHaveBeenCalledWith('[metrics-live] live count not read', {
+      postId: 'a',
+      provider: 'facebook',
+      account_id: '111',
+      externalId: 'aext',
+      status: 500,
+      metaCode: 2,
+      metaSubcode: 123,
+      error: 'FACEBOOK_INSIGHTS_FAILED: (#2) Service temporarily unavailable',
     });
     expect(deps.deferRefresh).not.toHaveBeenCalled();
   });

@@ -48,8 +48,12 @@ describe('scrubErrorText', () => {
     expect(scrubbed.length).toBeLessThanOrEqual(100);
   });
 
-  it('keeps only the tail when the first line alone exceeds the budget', () => {
-    expect(scrubErrorText('a'.repeat(50), 10)).toBe('a'.repeat(10));
+  it('keeps the head and the tail when a single line exceeds the budget', () => {
+    const text = `FACEBOOK_INSIGHTS_FAILED: (#10) ${'x'.repeat(300)} reference-PAGES_ACCESS for details.`;
+    const scrubbed = scrubErrorText(text, 200);
+    expect(scrubbed.startsWith('FACEBOOK_INSIGHTS_FAILED: (#10)')).toBe(true);
+    expect(scrubbed.endsWith('reference-PAGES_ACCESS for details.')).toBe(true);
+    expect(scrubbed.length).toBeLessThanOrEqual(200);
   });
 
   it('returns short text unchanged', () => {
@@ -84,7 +88,9 @@ describe('scrubTextLeaves', () => {
   });
 
   it('caps long string leaves', () => {
-    expect(scrubTextLeaves('x'.repeat(600), 500)).toBe('x'.repeat(500));
+    const capped = scrubTextLeaves('x'.repeat(600), 500);
+    expect(typeof capped).toBe('string');
+    expect(String(capped).length).toBeLessThanOrEqual(500);
   });
 });
 

@@ -4,7 +4,7 @@ import { metricsTargets, type MetricsCounters, type MetricsTarget } from './post
 import { classifySnapshotFailure, snapshotFailureDetails } from './snapshot-failure';
 
 export const METRICS_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
-const MEDIA_GONE_REFRESH_DEFER_MS = 7 * 24 * 60 * 60 * 1000;
+const PERMANENT_FAILURE_REFRESH_DEFER_MS = 7 * 24 * 60 * 60 * 1000;
 export const LIVE_MAX_POSTS = 50;
 export const LIVE_BUDGET_MS = 45_000;
 const LIVE_CONCURRENCY = 5;
@@ -133,14 +133,33 @@ export async function runWithinBudget<T>(
   return started;
 }
 
-function failureIdentity(target: LiveTarget, resolved: MetricsTarget | null, status: number | undefined) {
+function failureIdentity(
+  target: LiveTarget,
+  resolved: MetricsTarget | null,
+  details: ReturnType<typeof snapshotFailureDetails>,
+) {
   return {
     postId: target.postId,
     provider: target.provider,
     account_id: resolved === null ? target.accountId : resolved.accountId,
     externalId: resolved === null ? target.externalId : resolved.externalId,
-    status,
+    status: details.status,
+    metaCode: details.metaCode,
+    metaSubcode: details.metaSubcode,
   };
+}
+
+function permanentFailureMessage(kind: Exclude<ReturnType<typeof classifySnapshotFailure>, 'transient'>): string {
+  switch (kind) {
+    case 'account_gone':
+      return '[metrics-live] live count skipped: account no longer exists';
+    case 'token_dead':
+      return '[metrics-live] live count skipped: credential rejected by the provider';
+    case 'media_gone':
+      return '[metrics-live] live count skipped: post no longer exists on the provider';
+    case 'insights_unavailable':
+      return '[metrics-live] live count skipped: insights not available for this post/account';
+  }
 }
 
 async function reportRefreshFailure(
@@ -150,33 +169,28 @@ async function reportRefreshFailure(
   resolved: MetricsTarget | null,
   error: unknown,
 ): Promise<void> {
-  const { status } = snapshotFailureDetails(error);
-  const identity = failureIdentity(target, resolved, status);
+  const identity = failureIdentity(target, resolved, snapshotFailureDetails(error));
   const kind = classifySnapshotFailure(error);
-  if (kind === 'insights_unavailable') {
-    deps.logger.info('[metrics-live] live count skipped: insights not available for this post/account', identity);
+  if (kind === 'transient') {
+    deps.logger.warn('[metrics-live] live count not read', {
+      ...identity,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return;
   }
-  if (kind === 'media_gone') {
-    deps.logger.info('[metrics-live] live count skipped: post no longer exists on the provider', identity);
-    try {
-      await deps.deferRefresh(
-        userId,
-        { ...target, accountId: identity.account_id, externalId: identity.externalId },
-        new Date(deps.now().getTime() + MEDIA_GONE_REFRESH_DEFER_MS),
-      );
-    } catch (deferError) {
-      deps.logger.warn('[metrics-live] media-gone backoff write failed', {
-        ...identity,
-        error: deferError instanceof Error ? deferError.message : String(deferError),
-      });
-    }
-    return;
+  deps.logger.info(permanentFailureMessage(kind), identity);
+  try {
+    await deps.deferRefresh(
+      userId,
+      { ...target, accountId: identity.account_id, externalId: identity.externalId },
+      new Date(deps.now().getTime() + PERMANENT_FAILURE_REFRESH_DEFER_MS),
+    );
+  } catch (deferError) {
+    deps.logger.warn('[metrics-live] permanent-failure backoff write failed', {
+      ...identity,
+      error: deferError instanceof Error ? deferError.message : String(deferError),
+    });
   }
-  deps.logger.warn('[metrics-live] live count not read', {
-    ...identity,
-    error: error instanceof Error ? error.message : String(error),
-  });
 }
 
 async function refreshOne(deps: LiveCountsDeps, userId: string, target: LiveTarget): Promise<void> {

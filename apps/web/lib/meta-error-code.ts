@@ -36,9 +36,9 @@ export function isPermanentFacebookInsightsError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const record = error as Record<string, unknown>;
   if (record.name !== 'FacebookError' || typeof record.message !== 'string') return false;
+  if (record.message.includes('reference-PAGES_ACCESS')) return true;
   if (record.providerCode === 100) {
     return record.message.includes('video_insights') && /nonexist/i.test(record.message);
   }
-  if (record.providerCode === 200) return record.message.includes('read_insights');
-  return false;
+  return record.providerCode === 200 && record.message.includes('read_insights');
 }

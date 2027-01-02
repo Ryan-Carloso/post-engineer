@@ -180,12 +180,12 @@ describe('liveCountsFor', () => {
     expect(updates[0]?.filters).toContainEqual(['external_id', '837']);
     expect(logger.info).toHaveBeenCalledWith(
       '[metrics-live] live count skipped: post no longer exists on the provider',
-      { postId: 'own', provider: 'tumblr', account_id: 't:blog', externalId: '837', status: 404 },
+      { postId: 'own', provider: 'tumblr', account_id: 't:blog', externalId: '837', status: 404, metaCode: undefined, metaSubcode: undefined },
     );
     expect(logger.warn).not.toHaveBeenCalledWith('[metrics-live] live count not read', expect.anything());
   });
 
-  it('warns and still answers when the media-gone backoff write fails', async () => {
+  it('warns and still answers when the permanent-failure backoff write fails', async () => {
     vi.mocked(fetchLiveCounters).mockRejectedValue(new TumblrError('api_error', 'gone', 404));
     const posts = {
       data: [{
@@ -202,12 +202,14 @@ describe('liveCountsFor', () => {
     );
     const live = await liveCountsFor(client, 'user-1', { personaId: PERSONA }, { provider: null, accountId: null });
     expect(live).toEqual([expect.objectContaining({ postId: 'own' })]);
-    expect(logger.warn).toHaveBeenCalledWith('[metrics-live] media-gone backoff write failed', {
+    expect(logger.warn).toHaveBeenCalledWith('[metrics-live] permanent-failure backoff write failed', {
       postId: 'own',
       provider: 'tumblr',
       account_id: 't:blog',
       externalId: '837',
       status: 404,
+      metaCode: undefined,
+      metaSubcode: undefined,
       error: 'live refresh backoff write failed: write down',
     });
     expect(logger.warn).not.toHaveBeenCalledWith('[metrics-live] live counts unavailable', expect.anything());

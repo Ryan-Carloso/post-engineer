@@ -332,7 +332,7 @@ describe('withApiErrorReporting', () => {
       string,
       Record<string, unknown>,
     ];
-    expect(properties.detail).toBe('x'.repeat(500));
+    expect(properties.detail).toBe(`${'x'.repeat(248)}\n…\n${'x'.repeat(249)}`);
   });
 
   it('scrubs free text inside nested attached properties on a 4xx warning', async () => {
