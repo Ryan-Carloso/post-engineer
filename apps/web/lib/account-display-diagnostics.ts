@@ -25,24 +25,6 @@ export const ACCOUNT_NAME_FALLBACKS = {
   mastodon: null,
 } as const satisfies Record<AccountProvider, string | null>;
 
-export const THUMBNAIL_HOST_ALLOWLIST = [
-  'avatars.githubusercontent.com',
-  'yt3.ggpht.com',
-  'yt3.googleusercontent.com',
-  'lh3.googleusercontent.com',
-  'cdn.bsky.app',
-  'media.licdn.com',
-  'i.pinimg.com',
-  'media.fanvue.com',
-  'cdn.hashnode.com',
-  'blogger.googleusercontent.com',
-  'dev.to',
-  'media2.dev.to',
-  'dev-to-uploads.s3.amazonaws.com',
-] as const;
-
-export const THUMBNAIL_HOST_SUFFIXES = ['.bp.blogspot.com', '.cdninstagram.com', '.fbcdn.net', '.media.tumblr.com'] as const;
-
 const LABEL_CAP = 200;
 
 export type { AccountProvider };
@@ -91,7 +73,6 @@ export interface AccountCardDisplayReport {
   thumbnail_present: boolean;
   thumbnail_failed: boolean;
   thumbnail_host: string | null;
-  thumbnail_host_allowed: boolean | null;
   thumbnail_url_expired: boolean;
   compact: boolean;
   reasons: string[];
@@ -112,13 +93,6 @@ function thumbnailHost(url: string): string | null {
   } catch {
     return null;
   }
-}
-
-export function thumbnailHostAllowed(host: string): boolean {
-  if ((THUMBNAIL_HOST_ALLOWLIST as readonly string[]).includes(host)) return true;
-  return THUMBNAIL_HOST_SUFFIXES.some(
-    (suffix) => host.endsWith(suffix) || host === suffix.slice(1),
-  );
 }
 
 export function pictureUrlExpiresAt(url: string): number | null {
@@ -154,7 +128,6 @@ export function buildAccountCardDisplayReport(input: AccountCardDisplayInput): A
   const stored = presentText(input.storedDisplayName);
   const thumbnailUrl = presentText(input.thumbnailUrl);
   const host = thumbnailUrl === null ? null : thumbnailHost(thumbnailUrl);
-  const hostAllowed = host === null ? null : thumbnailHostAllowed(host);
   const expired = thumbnailUrl !== null && pictureUrlExpired(thumbnailUrl);
   const fallback = nameIsFallback(input.provider, shown);
   const labelIsProviderId = input.labelOrigin === 'provider_id';
@@ -168,7 +141,6 @@ export function buildAccountCardDisplayReport(input: AccountCardDisplayInput): A
   if (fallback) reasons.push('name_fallback');
   if (thumbnailUrl === null) reasons.push('thumbnail_missing');
   if (input.thumbnailFailed) reasons.push('thumbnail_failed');
-  if (hostAllowed === false) reasons.push('thumbnail_host_blocked');
   if (expired) reasons.push('thumbnail_url_expired');
   if (displayNameNotRendered) reasons.push('display_name_not_rendered');
   if (labelIsProviderId) reasons.push('label_is_provider_id');
@@ -195,7 +167,6 @@ export function buildAccountCardDisplayReport(input: AccountCardDisplayInput): A
     thumbnail_present: thumbnailUrl !== null && !input.thumbnailFailed,
     thumbnail_failed: input.thumbnailFailed,
     thumbnail_host: host,
-    thumbnail_host_allowed: hostAllowed,
     thumbnail_url_expired: expired,
     compact: input.compact,
     reasons,
