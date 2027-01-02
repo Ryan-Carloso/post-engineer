@@ -67,6 +67,8 @@ export const posts = {
   descriptionSaveError: 'Não foi possível salvar a descrição. Tente de novo.',
   editTitle: 'Editar título',
   replaceMedia: 'Enviar nova mídia',
+  failureMediaMissing: 'A mídia deste post já não está guardada no sistema. Nenhuma rede recusou o post — envie a mídia de novo para publicar.',
+  failureNoNetworkAttempted: 'Não foi tentado em nenhuma rede. Redes pretendidas: {networks}.',
   replaceMediaHint: 'A mídia deste post expirou. Envie o arquivo de novo para poder tentar outra vez — título, descrição, primeiro comentário e a thumbnail ficam.',
   replaceMediaUploading: 'Enviando… {percent}%',
   replaceMediaError: 'Não foi possível trocar a mídia. Tente de novo.',

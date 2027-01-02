@@ -56,6 +56,14 @@ describe('PostCoverageWarning', () => {
     expect(screen.queryByTestId('coverage-gap-youtube')).toBeNull();
   });
 
+  it.each(['failed', 'expired'])('renders nothing on a %s post, where every network is missing', (status) => {
+    mockQuery.mockReturnValue(coverage(['instagram', 'facebook', 'pinterest']));
+    const { container } = render(
+      <PostCoverageWarning personaId="p1" postProviders={['instagram', 'facebook']} mediaKind="image" postAt={POST_AT} status={status} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('renders nothing when the post covers every bound compatible network', () => {
     mockQuery.mockReturnValue(coverage(['youtube', 'bluesky']));
     const { container } = render(

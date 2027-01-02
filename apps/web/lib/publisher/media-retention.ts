@@ -48,8 +48,10 @@ export function slotRetryState(
   mediaExpiresAt: string | null,
   now: Date,
   publishNotBefore: string | null = null,
+  mediaMissing = false,
 ): SlotRetryState {
   if (!isRetryableSlot(status, outcomes) && !isParkedFarRetry(status, outcomes, publishNotBefore, now)) return null;
+  if (mediaMissing) return 'media_expired';
   if (mediaExpiresAt === null) return 'media_expired';
   const expires = Date.parse(mediaExpiresAt);
   return !Number.isNaN(expires) && expires > now.getTime() ? 'available' : 'media_expired';

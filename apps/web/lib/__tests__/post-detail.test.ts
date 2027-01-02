@@ -34,7 +34,11 @@ function chain(result: { data: unknown; error: unknown }) {
   const maybeSingle = vi.fn(async () => result);
   const limit = vi.fn(async () => result);
   const order = vi.fn(() => ({ limit, order }));
-  const inFilter = vi.fn(async () => result);
+  const inFilter = vi.fn(() => {
+    const pending = Promise.resolve(result) as Promise<typeof result> & { eq: () => Promise<typeof result> };
+    pending.eq = vi.fn(async () => result);
+    return pending;
+  });
   const eq = vi.fn(() => ({ single, maybeSingle, eq, order, limit, in: inFilter }));
   const select = vi.fn(() => ({ eq, order, in: inFilter }));
   return { select, eq, single, maybeSingle, order, limit, in: inFilter };
@@ -137,7 +141,7 @@ describe('getSlotPost', () => {
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
     expect(detail?.slot.id).toBe('slot-1');
     expect(chains['scheduled_posts'].select).toHaveBeenCalledWith(
-      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
+      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_refs, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
       'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, timezone, publish_mode'
@@ -148,6 +152,32 @@ describe('getSlotPost', () => {
     expect(detail?.prompt).toBeNull();
     expect(detail).not.toHaveProperty('generation');
     expect(detail?.slot).not.toHaveProperty('progress');
+  });
+
+  it('marks retry as media_expired when a referenced upload row is missing', async () => {
+    const uploadId = '00000000-0000-4000-8000-0000000000a1';
+    const missingId = '00000000-0000-4000-8000-0000000000a2';
+    const { supabase } = mockSupabase({
+      scheduled_posts: {
+        data: {
+          ...SLOT_ROW,
+          status: 'failed',
+          error: 'scheduled video upload not found',
+          media_kind: 'upload',
+          media_ref: uploadId,
+          media_refs: [uploadId, missingId],
+          media_content_type: 'image/jpeg',
+          media_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        },
+        error: null,
+      },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+      video_uploads: { data: [{ id: uploadId }], error: null },
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(supabase as never);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1');
+    expect(detail?.slot.retry).toBe('media_expired');
   });
 
   it('returns the stored thumbnail tags, and none when their read fails', async () => {

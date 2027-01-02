@@ -210,6 +210,7 @@ export function PostFailureNotice({
   description,
   firstComment,
   providers = EMPTY_PROVIDERS,
+  publishLinks = EMPTY_PROVIDERS,
 }: {
   slotId: string;
   status: string;
@@ -221,6 +222,7 @@ export function PostFailureNotice({
   description?: string | null;
   firstComment?: string | null;
   providers?: readonly string[];
+  publishLinks?: readonly unknown[];
 }) {
   const { t } = useI18n();
   const retryMutation = useRetrySlotMutation();
@@ -254,6 +256,9 @@ export function PostFailureNotice({
       providers,
     ) !== null;
   const showDirectRetry = retry === 'available' && (partial || (failed && !needsFieldFix));
+  const noLegAttempted =
+    failed && failures.length === 0 && (userNotices === undefined || userNotices.length === 0) && publishLinks.length === 0;
+  const intendedNetworks = providers.map((provider) => providerLabel(provider)).join(', ');
 
   return (
     <>
@@ -297,6 +302,16 @@ export function PostFailureNotice({
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{t(headline)}</span>
           </p>
+          {noLegAttempted && retry === 'media_expired' && (
+            <p data-testid="detail-failure-media-missing" className="mt-2 text-sm text-ink-soft">
+              {t('posts.failureMediaMissing')}
+            </p>
+          )}
+          {noLegAttempted && intendedNetworks !== '' && (
+            <p data-testid="detail-failure-networks" className="mt-2 text-sm text-ink-soft">
+              {t('posts.failureNoNetworkAttempted', { networks: intendedNetworks })}
+            </p>
+          )}
           {retry === 'available' ? (
             <>
               <p className="mt-2 text-xs text-ink-soft">{t('posts.retryKeptHint', { days: FAILED_MEDIA_RETENTION_DAYS })}</p>
@@ -320,9 +335,11 @@ export function PostFailureNotice({
             <>
               {retry === 'media_expired' && (
                 <>
-                  <p data-testid="detail-retry-expired" className="mt-2 text-xs text-ink-soft">
-                    {t('posts.retryMediaExpired')}
-                  </p>
+                  {!noLegAttempted && (
+                    <p data-testid="detail-retry-expired" className="mt-2 text-xs text-ink-soft">
+                      {t('posts.retryMediaExpired')}
+                    </p>
+                  )}
                   <p className="mt-2 text-xs text-ink-soft">{t('posts.replaceMediaHint')}</p>
                 </>
               )}
