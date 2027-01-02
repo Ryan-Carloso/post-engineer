@@ -8,11 +8,8 @@ import {
   ACCOUNT_DISCONNECT_FAILED_EVENT,
   ACCOUNT_LIST_FAILED_EVENT,
   ACCOUNT_NAME_FALLBACKS,
-  THUMBNAIL_HOST_ALLOWLIST,
-  THUMBNAIL_HOST_SUFFIXES,
   buildAccountCardDisplayReport,
   pictureUrlExpired,
-  thumbnailHostAllowed,
   type AccountCardDisplayInput,
 } from '@/lib/account-display-diagnostics';
 
@@ -61,7 +58,6 @@ describe('buildAccountCardDisplayReport', () => {
     expect(report.reasons).toContain('label_truncated');
     expect(report.name_is_fallback).toBe(false);
     expect(report.thumbnail_host).toBe('yt3.ggpht.com');
-    expect(report.thumbnail_host_allowed).toBe(true);
     expect(report.thumbnail_present).toBe(true);
   });
 
@@ -121,7 +117,7 @@ describe('buildAccountCardDisplayReport', () => {
     expect(report.display_name_not_rendered).toBe(false);
   });
 
-  it('flags a blocked image host, a failed load, and an expired Instagram URL without sending the URL', () => {
+  it('flags a failed load and an expired Instagram URL without sending the URL', () => {
     const url = 'https://scontent.xx.fbcdn.net/v/pic.jpg?oe=1&access_token=secret-token';
     const report = buildAccountCardDisplayReport(input({
       provider: 'instagram',
@@ -132,7 +128,6 @@ describe('buildAccountCardDisplayReport', () => {
       labelEl: null,
     }));
     expect(report.thumbnail_host).toBe('scontent.xx.fbcdn.net');
-    expect(report.thumbnail_host_allowed).toBe(true);
     expect(report.thumbnail_failed).toBe(true);
     expect(report.thumbnail_present).toBe(false);
     expect(report.thumbnail_url_expired).toBe(true);
@@ -145,28 +140,63 @@ describe('buildAccountCardDisplayReport', () => {
     expect(JSON.stringify(report)).not.toContain('secret-token');
   });
 
-  it('flags an unknown image host as blocked without sending the URL', () => {
+  it('reports no reasons for a healthy card on an unknown image host', () => {
     const report = buildAccountCardDisplayReport(input({
-      provider: 'instagram',
+      provider: 'mastodon',
       shownLabel: '@insta.travel',
       secondaryLabel: null,
       thumbnailUrl: 'https://images.example.com/pic.jpg',
       thumbnailFailed: false,
-      labelEl: null,
+      labelEl: { clientWidth: 200, scrollWidth: 40 },
     }));
-    expect(report.thumbnail_host_allowed).toBe(false);
-    expect(report.reasons).toContain('thumbnail_host_blocked');
+    expect(report.thumbnail_host).toBe('images.example.com');
+    expect(report.reasons).toEqual([]);
     expect(JSON.stringify(report)).not.toContain('pic.jpg');
+  });
+
+  it('reports a failed load on an unknown image host with the host and no host-allowance field', () => {
+    const report = buildAccountCardDisplayReport(input({
+      provider: 'mastodon',
+      shownLabel: '@insta.travel',
+      secondaryLabel: null,
+      thumbnailUrl: 'https://images.example.com/pic.jpg',
+      thumbnailFailed: true,
+      labelEl: { clientWidth: 200, scrollWidth: 40 },
+    }));
+    expect(report.thumbnail_host).toBe('images.example.com');
+    expect(report.reasons).toEqual(['thumbnail_failed']);
+    expect(Object.keys(report).sort()).toEqual([
+      'card_width',
+      'compact',
+      'display_name_not_rendered',
+      'label_client_width',
+      'label_is_provider_id',
+      'label_scroll_width',
+      'label_truncated',
+      'name_is_fallback',
+      'provider',
+      'reasons',
+      'secondary_label',
+      'secondary_missing',
+      'secondary_client_width',
+      'secondary_scroll_width',
+      'secondary_truncated',
+      'shown_label',
+      'shown_label_length',
+      'stored_display_name',
+      'thumbnail_failed',
+      'thumbnail_host',
+      'thumbnail_present',
+      'thumbnail_url_expired',
+      'viewport_height',
+      'viewport_width',
+    ].sort());
   });
 
   it('treats a future oe timestamp as not expired and ignores a missing oe', () => {
     const future = Math.floor(Date.now() / 1000) + 86_400;
     const url = `https://scontent.cdninstagram.com/pic.jpg?oe=${future.toString(16)}`;
     expect(pictureUrlExpired(url)).toBe(false);
-    expect(thumbnailHostAllowed('scontent.cdninstagram.com')).toBe(true);
-    expect(thumbnailHostAllowed('i.pinimg.com')).toBe(true);
-    expect(thumbnailHostAllowed('cdn.hashnode.com')).toBe(true);
-    expect(thumbnailHostAllowed('64.media.tumblr.com')).toBe(true);
     expect(pictureUrlExpired('https://yt3.ggpht.com/a.jpg')).toBe(false);
     expect(pictureUrlExpired('not a url')).toBe(false);
   });
@@ -239,6 +269,19 @@ describe('reportAccountCardDisplay', () => {
       shownLabel: 'healthy-channel',
       secondaryLabel: null,
       secondaryEl: null,
+      labelEl: { clientWidth: 200, scrollWidth: 40 },
+    }));
+    expect(trackClientEvent).not.toHaveBeenCalled();
+  });
+
+  it('sends no event for a healthy card on an unknown image host', () => {
+    reportAccountCardDisplay(input({
+      provider: 'mastodon',
+      shownLabel: 'unknown-host-channel',
+      secondaryLabel: null,
+      secondaryEl: null,
+      thumbnailUrl: 'https://images.example.com/pic.jpg',
+      thumbnailFailed: false,
       labelEl: { clientWidth: 200, scrollWidth: 40 },
     }));
     expect(trackClientEvent).not.toHaveBeenCalled();
@@ -324,14 +367,7 @@ describe('diagnostic literals stay aligned with the app', () => {
     expect(registry).toContain(`handle: record.accountName ?? '${ACCOUNT_NAME_FALLBACKS.bluesky}'`);
   });
 
-  it('keeps thumbnail hosts out of the image optimizer patterns and the account route resyncing via the shared sync module', () => {
-    const config = readFileSync(path.join(repoRoot, 'apps/web/next.config.ts'), 'utf8');
-    for (const host of THUMBNAIL_HOST_ALLOWLIST) {
-      expect(config, host).not.toContain(`hostname: '${host}'`);
-    }
-    for (const suffix of THUMBNAIL_HOST_SUFFIXES) {
-      expect(config, suffix).not.toContain(`hostname: '**${suffix}'`);
-    }
+  it('keeps the account route resyncing via the shared sync module', () => {
     const route = readFileSync(path.join(repoRoot, 'apps/web/app/api/account/route.ts'), 'utf8');
     expect(route).toContain("from '@/lib/account-profile-sync'");
     expect(route).not.toContain('parseInt(oe');
