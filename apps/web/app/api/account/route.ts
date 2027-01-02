@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { listSocialAccounts, deleteSocialAccount, type SocialAccountRecord } from '@/lib/social-accounts';
 import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
-import { isNativeProvider } from '@/lib/contracts/providers';
+import { LIVE_PROVIDERS, isNativeProvider } from '@/lib/contracts/providers';
+import { liveService } from '@/lib/live-route';
 import { toPublicAccountSafe, type AccountProvider, type PublicAccountItem } from '@/lib/providers/registry';
-import { classifyAccountBreak, storedBreakReason, type AccountBreakClass } from '@/lib/account-break';
+import { classifyAccountBreak, isEmailNotVerified, storedBreakReason, type AccountBreakClass } from '@/lib/account-break';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -69,7 +70,11 @@ async function markRcQuotaPaused(
 type FailedRecords = ReadonlyMap<string, AccountBreakClass>;
 
 function accountStatus(record: SocialAccountRecord, now: Date, failedRecords: FailedRecords): 'ok' | 'error' {
-  const broken = failedRecords.has(record.id) || credentialFailureHeld(record, now) || record.needsReconnect === true;
+  const broken =
+    failedRecords.has(record.id) ||
+    credentialFailureHeld(record, now) ||
+    record.needsReconnect === true ||
+    isEmailNotVerified(record.accountMetadata);
   return broken ? 'error' : 'ok';
 }
 
@@ -239,16 +244,21 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     : await createSupabaseServerClient();
 
   try {
+    let stillScheduled: string[] = [];
     if (isNativeProvider(provider)) {
-      await cancelNativeOnAccountDisconnect(
+      const cancelled = await cancelNativeOnAccountDisconnect(
         'DELETE /api/account',
         auth.userId,
         provider,
         providerAccountId,
       );
+      if (cancelled.refusal !== null) return cancelled.refusal;
+      stillScheduled = cancelled.stillScheduled;
     }
+    const liveProvider = LIVE_PROVIDERS.find((known) => known === provider);
+    if (liveProvider !== undefined) await liveService().endForAccount({ userId: auth.userId }, liveProvider, providerAccountId);
     await deleteSocialAccount(supabase, auth.userId, provider as AccountProvider, providerAccountId);
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...(stillScheduled.length === 0 ? {} : { stillScheduled }) });
   } catch (error) {
     logger.error('[ACCOUNT] Failed to disconnect account', error);
     return NextResponse.json(

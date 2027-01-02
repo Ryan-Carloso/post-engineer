@@ -21,6 +21,7 @@ import {
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
 import { IMAGE_PROVIDERS, PROVIDER_MEDIA_CAPABILITIES, isSocialProvider, type ProviderMediaKind } from '@/lib/contracts/providers';
+import { removeLateFile } from '@/lib/videos/late-upload-file';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';
@@ -87,6 +88,7 @@ export interface VideoUploadStore {
     onlyId?: string,
   ): Promise<Array<Pick<VideoUploadRow, 'id' | 'storage_path'>>>;
   listLiveUploadIds(uploadIds: readonly string[]): Promise<Set<string>>;
+  isReferencedByPost(uploadId: string): Promise<boolean>;
 }
 
 export interface StoredUploadFacts {
@@ -295,7 +297,7 @@ export async function expireVideoUpload(
   now: Date,
 ): Promise<UploadExpiryResult | 'not_expired'> {
   const expired = await store.listExpired(now, 1, uploadId);
-  if (expired.length === 0) return 'not_expired';
+  if (expired.length === 0) return removeLateFile(store, storage, uploadId, now);
   const [result] = await expireListedUploads(store, storage, expired, now);
   return result;
 }

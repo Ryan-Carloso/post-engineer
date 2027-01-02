@@ -168,6 +168,15 @@ describe('mergeProfileMetadata', () => {
     );
     expect(merged).toEqual({ profilePictureUrl: 'old', profileSyncedAt: NOW.toISOString() });
   });
+
+  it('keeps the unverified email notice, which a profile read cannot disprove', () => {
+    const merged = mergeProfileMetadata(
+      { avatar: 'old', profileSyncFailedAt: TEN_MINUTES_AGO, profileSyncFailedReason: 'email_not_verified' },
+      { accountName: null, pictureUrl: null, metadata: {} },
+      NOW,
+    );
+    expect(merged).toEqual({ avatar: 'old', profileSyncedAt: NOW.toISOString(), profileSyncFailedReason: 'email_not_verified' });
+  });
 });
 
 describe('syncAccountProfile', () => {
@@ -197,7 +206,12 @@ describe('syncAccountProfile', () => {
   it('probes a batched ciphertext instead of re-reading the account', async () => {
     process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     const rec = record();
-    const encrypted = encryptTokens({ access_token: 'batched' });
+    const encrypted = encryptTokens({ access_token: 'batched' }, {
+      purpose: 'social-account-tokens',
+      userId: 'u1',
+      provider: rec.provider,
+      accountId: rec.providerAccountId,
+    });
     expect(
       await syncAccountProfile(supabase, 'u1', rec, {
         now: () => NOW,
@@ -263,7 +277,12 @@ describe('syncAccountProfile', () => {
     process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     sources.instagram.fetch.mockResolvedValue({ accountName: 'new_handle', pictureUrl: null, metadata: {} });
     const rec = record({}, { profileSyncedAt: STALE });
-    const encrypted = encryptTokens({ access_token: 'batched-token' });
+    const encrypted = encryptTokens({ access_token: 'batched-token' }, {
+      purpose: 'social-account-tokens',
+      userId: 'u1',
+      provider: rec.provider,
+      accountId: rec.providerAccountId,
+    });
     await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, tokensById: new Map([[rec.id, encrypted]]) });
     expect(sources.instagram.fetch).toHaveBeenCalledWith(supabase, 'u1', rec, 'batched-token');
   });
@@ -775,6 +794,20 @@ describe('profileSyncPending', () => {
     const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
     expect(metadata.profileSyncFailedReason).toBe('Error');
     expect(profileSyncPending({ ...rec, accountMetadata: metadata }, NOW)).toBe(false);
+  });
+
+  it.each([
+    ['a passing failure keeps the unverified email notice', new Error('provider 500'), 'email_not_verified'],
+    ['a dead credential replaces it', new Error('Unauthorized'), 'unauthorized'],
+  ])('%s', async (_label, failure, reason) => {
+    vi.mocked(updateSocialAccountMetadata).mockReset();
+    sources.instagram.fetch.mockRejectedValue(failure);
+    const rec = record({}, { profileSyncedAt: STALE, profileSyncFailedReason: 'email_not_verified' });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(metadata.profileSyncFailedReason).toBe(reason);
   });
 });
 

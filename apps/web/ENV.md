@@ -31,8 +31,9 @@ self-hosted alike. Set both variables (plus the redirect URI) to enable it.
 | `MCP_RESOURCE` | Required. OAuth resource identifier for the MCP server. Local setup writes http://localhost:3434/mcp. |
 | `MUSE_CHALLENGE_TOKEN` | Optional. Token the Muse Connector Platform fetches from /.well-known/muse-challenge/<token>. Unset answers 404, which is correct for every deployment that is not being verified. |
 | `OPENAI_APPS_CHALLENGE` | Optional. Token the OpenAI app directory fetches from /.well-known/openai-apps-challenge. Unset answers 404. |
-| `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. The static pages read this flag and whether each network's `*_CLIENT_ID` and `*_CLIENT_SECRET` are set at build time, so rebuild after changing any of them. |
+| `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. The signed-in layout reads this flag and whether each network's `*_CLIENT_ID` and `*_CLIENT_SECRET` are set per request, after checking the session. |
 | `SCHEDULER_ENABLED` | Optional. true or false. When unset, the scheduler runs only when NODE_ENV is production. |
+| `TRUSTED_PROXY_HOPS` | Optional. Number of trusted reverse-proxy hops in front of the app, as a non-negative integer (a malformed value refuses to boot). Forwarded headers (`X-Forwarded-For`, `X-Real-IP`) are read only when this is set above 0: the client address is the entry that many hops from the right of `X-Forwarded-For`, used only when it is a valid IP address, otherwise one shared bucket. Leave unset when no proxy is in front of the app — the headers are client-controlled then, so unauthenticated rate limits share one bucket. Ignored on Vercel, which sets the client address itself. |
 | `LINKEDIN_CLIENT_ID` | Per network: LinkedIn. Required to publish there. |
 | `LINKEDIN_CLIENT_SECRET` | Per network: LinkedIn. Required to publish there. |
 | `LINKEDIN_REDIRECT_URI` | Per network: LinkedIn. Production OAuth callback URL. |
@@ -68,8 +69,8 @@ self-hosted alike. Set both variables (plus the redirect URI) to enable it.
 | `BLOGGER_CLIENT_SECRET` | Per network: Blogger. Google OAuth client secret. |
 | `BLOGGER_REDIRECT_URI` | Per network: Blogger. Production OAuth callback URL (`/api/blogger-connect/callback`). |
 | `BLOGGER_REDIRECT_URI_LOCAL` | Per network: Blogger. Local OAuth callback URL (`/api/blogger-connect/callback`). |
-| `MASTODON_REDIRECT_URI_LOCAL` | Per network: Mastodon. Local OAuth callback URL for posting. |
-| `MASTODON_REDIRECT_URI` | Per network: Mastodon. Production OAuth callback URL for posting. |
+| `MASTODON_REDIRECT_URI_LOCAL` | Per network: Mastodon. Local OAuth callback URL for posting; each server gets its own address under it. |
+| `MASTODON_REDIRECT_URI` | Per network: Mastodon. Production OAuth callback URL for posting; each server gets its own address under it. |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional. Browser PostHog project key. Telemetry stays off when this is empty. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | Optional. PostHog ingest host, for example https://eu.i.posthog.com. |
 | `POSTHOG_API_KEY` | Optional. Server PostHog key. Falls back to NEXT_PUBLIC_POSTHOG_KEY when unset. |

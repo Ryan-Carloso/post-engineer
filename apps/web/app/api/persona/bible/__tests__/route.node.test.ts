@@ -183,6 +183,8 @@ describe('PUT /api/persona/bible', () => {
       p_reason: null,
       p_evidence_post_ids: null,
       p_restored_from: null,
+      p_origin: 'direct',
+      p_proposal_id: null,
       ...overrides,
     };
   }

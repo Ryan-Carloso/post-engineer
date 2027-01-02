@@ -3,12 +3,15 @@
 import ThemeSwitcher from '@/components/theme-switcher';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { ModalShell } from '@/components/ui/modal-shell';
+import { RevokeAccessOption } from '@/components/ui/revoke-access-option';
+import { revokeAllAccess } from '@/lib/revoke-access-client';
 import Image from 'next/image';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogOut, MonitorSmartphone } from 'lucide-react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSessionQuery } from '@/lib/api';
 import { useMounted } from '@/hooks/use-mounted';
+import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import VersionBadge from '@/components/ui/version-badge';
@@ -73,6 +76,7 @@ export function AvatarCircle({
           src={avatarUrl}
           alt={userName || 'User'}
           fill
+          unoptimized
           sizes="48px"
           className="object-cover"
         />
@@ -119,7 +123,8 @@ function SignOutAllButton() {
   const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<TranslationKey | null>(null);
+  const [revoking, setRevoking] = useState(false);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -128,20 +133,29 @@ function SignOutAllButton() {
 
   const handleConfirm = async () => {
     setPending(true);
-    setFailed(false);
+    setFailure(null);
+    if (revoking) {
+      try {
+        await revokeAllAccess();
+      } catch {
+        setFailure('account.revokeAccessError');
+        setPending(false);
+        return;
+      }
+    }
     try {
       const { createSupabaseClient } = await import('@/lib/supabase/client');
       const supabase = createSupabaseClient();
       const { error } = await supabase.auth.signOut({ scope: 'global' });
       if (error) {
-        setFailed(true);
+        setFailure('account.signOutAllDevicesError');
         return;
       }
       resetBrowserIdentity();
       setConfirming(false);
       leaveTab(queryClient, '/login');
     } catch {
-      setFailed(true);
+      setFailure('account.signOutAllDevicesError');
     } finally {
       setPending(false);
     }
@@ -153,7 +167,8 @@ function SignOutAllButton() {
         type="button"
         variant="ghost"
         onClick={() => {
-          setFailed(false);
+          setFailure(null);
+          setRevoking(false);
           setConfirming(true);
         }}
         title={t('account.signOutAllDevices')}
@@ -178,8 +193,11 @@ function SignOutAllButton() {
           <p id="sign-out-all-desc" className="mt-1 text-sm leading-6 text-muted-text">
             {t('account.signOutAllDevicesDesc')}
           </p>
-          {failed && (
-            <InlineFieldError className="mt-3" data-testid="sign-out-all-error" message={t('account.signOutAllDevicesError')} />
+          <div className="mt-4">
+            <RevokeAccessOption checked={revoking} disabled={pending} onChange={setRevoking} />
+          </div>
+          {failure !== null && (
+            <InlineFieldError className="mt-3" data-testid="sign-out-all-error" message={t(failure)} />
           )}
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button

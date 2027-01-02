@@ -225,7 +225,18 @@ export const operationSchemas = {
       { name: 'provider', required: true, enum: providers },
       { name: 'providerAccountId', required: true },
     ],
-    response: ok,
+    response: object(
+      {
+        success: { type: 'boolean', enum: [true] },
+        stillScheduled: {
+          type: 'array',
+          items: { type: 'string', format: 'uuid' },
+          description: 'Posts that the network refused to cancel because the account access no longer works. They go public unless the owner deletes them there.',
+        },
+      },
+      ['success'],
+    ),
+    extraResponses: { 409: 'The network did not cancel a scheduled post, so the account stays connected (NATIVE_POSTS_REMAIN). stillScheduled lists the posts.' },
   },
   'POST /api/account/connect-url': {
     request: object({ provider: { type: 'string', enum: [...OAUTH_CONNECT_PROVIDERS] } }, ['provider']),

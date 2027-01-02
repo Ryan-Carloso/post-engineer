@@ -54,7 +54,7 @@ describe('readPromptComparison', () => {
   it('reads the user window, newest first, one row past the cap, then the referenced versions only', async () => {
     const db = fakeDb({
       post_metrics: { data: [row(100, A), row(50, null), row(null, A)], error: null },
-      prompt_versions: { data: [{ id: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user' }], error: null },
+      prompt_versions: { data: [{ id: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user', owner_id: 'user-1', prompt_id: 'p-1' }], error: null },
     });
     const outcome = await readPromptComparison(db.client, { userId: 'user-1', window: '28d', personaIds: null });
     expect(outcome.ok).toBe(true);
@@ -110,6 +110,19 @@ describe('readPromptComparison', () => {
     expect(db.calls.some((call) => call.table === 'prompt_versions')).toBe(false);
   });
 
+  it('names the prompt of another user by its current public title, not by the title saved with the version', async () => {
+    const db = fakeDb({
+      post_metrics: { data: [row(100, A)], error: null },
+      prompt_versions: {
+        data: [{ id: A, slug: 'calm-hook', title: 'Private first title', version: 2, source: 'user', owner_id: 'user-2', prompt_id: 'p-9' }],
+        error: null,
+      },
+      user_prompts: { data: [{ id: 'p-9', title: 'Calm hook' }], error: null },
+    });
+    const outcome = await readPromptComparison(db.client, { userId: 'user-1', window: '28d', personaIds: null });
+    expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]).toMatchObject({ slug: 'calm-hook', title: 'Calm hook', version: 2 });
+  });
+
   it('drops a version row with an unknown source', async () => {
     const db = fakeDb({
       post_metrics: { data: [row(10, A)], error: null },
@@ -129,7 +142,7 @@ describe('readPromptComparison', () => {
       { id: 's-1', persona_id: 'p-1' },
       { id: 's-2', persona_id: 'p-2' },
     ];
-    const versions = [{ id: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user' }];
+    const versions = [{ id: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user', owner_id: 'user-1', prompt_id: 'p-1' }];
     const filtered = fakeDb({
       post_metrics: { data: [row(100, A), row(40, A)], error: null },
       prompt_versions: { data: versions, error: null },

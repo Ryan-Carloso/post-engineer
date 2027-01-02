@@ -19,7 +19,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { verifySources } from '@/lib/video-scripts/verify-sources';
 import { GET, POST } from '../route';
-import { GET as GET_ONE } from '../[id]/route';
+import { DELETE as DELETE_ONE, GET as GET_ONE } from '../[id]/route';
 import { POST as RELEASE } from '../[id]/release/route';
 import { POST as CLAIM } from '../claim/route';
 
@@ -438,5 +438,114 @@ describe('POST /api/scripts/claim', () => {
     const response = await CLAIM(request('/api/scripts/claim', 'POST', { personaId: PERSONA }));
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('500 Failed to process the script.'), { message: 'down' }, expect.any(Object));
+  });
+});
+
+describe('the maximum number of scripts', () => {
+  it('answers 409 with the limit when the database refuses one more script', async () => {
+    useSupabase({
+      results: {
+        personas: [{ data: { id: PERSONA }, error: null }],
+        video_scripts: [{ data: null, error: { code: 'VSL01', message: 'video_scripts: user already has the maximum of 500 scripts' } }],
+      },
+    });
+    const response = await POST(request('/api/scripts', 'POST', NEW_SCRIPT));
+    expect(response.status).toBe(409);
+    expect(await json(response)).toMatchObject({
+      success: false,
+      code: 'SCRIPT_LIMIT_REACHED',
+      error: 'This account already has 500 scripts that no post uses. Delete one before you add more.',
+    });
+  });
+});
+
+describe('DELETE /api/scripts/[id]', () => {
+  const remove = (id = SCRIPT): Promise<Response> => DELETE_ONE(request(`/api/scripts/${id}`, 'DELETE'), params(id));
+
+  it('returns the unauthenticated response untouched', async () => {
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: null,
+      error: new Response(JSON.stringify({ error: 'Auth required' }), { status: 401 }) as unknown as NextResponse,
+    });
+    const fake = useSupabase({});
+    expect((await remove()).status).toBe(401);
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it.each(['ready', 'used', 'discarded'])('deletes a %s script of the caller that no post uses', async (status) => {
+    const fake = useSupabase({
+      results: {
+        video_scripts: [{ data: row({ status }), error: null }, { data: [{ id: SCRIPT }], error: null }],
+        scheduled_posts: [{ data: [], error: null }],
+      },
+    });
+    const response = await remove();
+    expect(response.status).toBe(200);
+    expect(await json(response)).toEqual({ success: true });
+    expect(fake.queries.map((query) => query.table)).toEqual(['video_scripts', 'scheduled_posts', 'video_scripts']);
+    expect(fake.queries[1]?.calls).toEqual([['select', 'id'], ['eq', 'script_id', SCRIPT], ['limit', 1]]);
+    expect(fake.queries[2]?.calls).toEqual([
+      ['delete'],
+      ['eq', 'id', SCRIPT],
+      ['eq', 'user_id', USER],
+      ['eq', 'status', status],
+      ['select', 'id'],
+    ]);
+  });
+
+  it('answers 404 for a script the caller does not have and for a malformed id', async () => {
+    useSupabase({ results: { video_scripts: [{ data: null, error: null }] } });
+    const response = await remove();
+    expect(response.status).toBe(404);
+    expect(await json(response)).toMatchObject({ code: 'SCRIPT_NOT_FOUND', field: 'id' });
+    expect((await remove('nope')).status).toBe(404);
+  });
+
+  it('keeps a script in production, which an agent is turning into a video', async () => {
+    const fake = useSupabase({ results: { video_scripts: [{ data: row({ status: 'in_production' }), error: null }] } });
+    const response = await remove();
+    expect(response.status).toBe(409);
+    expect(await json(response)).toMatchObject({ code: 'SCRIPT_STATE_CONFLICT', status: 'in_production' });
+    expect(fake.queries).toHaveLength(1);
+  });
+
+  it('keeps a script that a post uses', async () => {
+    const fake = useSupabase({
+      results: { video_scripts: [{ data: row({ status: 'used' }), error: null }], scheduled_posts: [{ data: [{ id: 'post-1' }], error: null }] },
+    });
+    const response = await remove();
+    expect(response.status).toBe(409);
+    expect(await json(response)).toMatchObject({ code: 'SCRIPT_IN_USE', field: 'id' });
+    expect(fake.queries).toHaveLength(2);
+  });
+
+  it.each([
+    ['another agent took it', { data: row({ status: 'in_production' }), error: null }, 409, { code: 'SCRIPT_STATE_CONFLICT', status: 'in_production' }],
+    ['it is already deleted', { data: null, error: null }, 404, { code: 'SCRIPT_NOT_FOUND' }],
+    ['the new read fails', { data: null, error: { message: 'down' } }, 500, { error: 'Failed to process the script.' }],
+  ])('tells what changed when the script is not deleted because %s', async (_reason, current, status, body) => {
+    useSupabase({
+      results: {
+        video_scripts: [{ data: row(), error: null }, { data: [], error: null }, current],
+        scheduled_posts: [{ data: [], error: null }],
+      },
+    });
+    const response = await remove();
+    expect(response.status).toBe(status);
+    expect(await json(response)).toMatchObject(body);
+  });
+
+  const down = { data: null, error: { message: 'down' } };
+  const found = { data: row(), error: null };
+
+  it.each([
+    ['the script read', { video_scripts: [down] }],
+    ['the post read', { video_scripts: [found], scheduled_posts: [down] }],
+    ['the delete', { video_scripts: [found, down], scheduled_posts: [{ data: [], error: null }] }],
+  ])('answers 500 when %s fails', async (_step, results) => {
+    useSupabase({ results });
+    const response = await remove();
+    expect(response.status).toBe(500);
+    expect(await json(response)).toMatchObject({ error: 'Failed to process the script.' });
   });
 });

@@ -4,6 +4,9 @@ import { WhopService } from '@/lib/whop/whop-service';
 import { encryptWhopTokens } from '@/lib/whop/whop-tokens';
 import type { WhopStore } from '@/lib/whop/whop-store';
 
+const WHOP_CTX = { ownerId: 'owner-1', businessId: 'biz_1' };
+const VERIFIER_CTX = { purpose: 'whop-code-verifier', userId: 'owner-1', provider: 'whop', accountId: 'persona-1' } as const;
+
 function fakeStore(overrides: Record<string, unknown>): WhopStore {
   return overrides as unknown as WhopStore;
 }
@@ -14,11 +17,14 @@ function connection(overrides: Record<string, unknown> = {}) {
     persona_id: 'persona-1',
     business_id: 'biz_1',
     business_name: 'CheckTheFilings',
-    encrypted_tokens: encryptWhopTokens({
-      accessToken: 'access-1',
-      refreshToken: 'refresh-1',
-      expiresAt: Date.now() + 3_600_000,
-    }),
+    encrypted_tokens: encryptWhopTokens(
+      {
+        accessToken: 'access-1',
+        refreshToken: 'refresh-1',
+        expiresAt: Date.now() + 3_600_000,
+      },
+      WHOP_CTX,
+    ),
     status: 'connected',
     picked_variant_id: 'plan_1',
     picked_product_id: 'prod_1',
@@ -103,7 +109,7 @@ describe('whop connect flow', () => {
         consumeOAuthState: async () => ({
           owner_id: 'owner-1',
           persona_id: 'persona-1',
-          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }, VERIFIER_CTX),
           expires_at: new Date(Date.now() + 60_000).toISOString(),
         }),
         connectionForBusiness: async () => null,
@@ -135,7 +141,7 @@ describe('whop connect flow', () => {
         consumeOAuthState: async () => ({
           owner_id: 'owner-1',
           persona_id: 'persona-1',
-          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }, VERIFIER_CTX),
           expires_at: new Date(Date.now() + 60_000).toISOString(),
         }),
         connectionForBusiness: async () => null,
@@ -194,7 +200,7 @@ describe('whop connect flow', () => {
         ? {
           owner_id: 'owner-1',
           persona_id: 'persona-1',
-          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }, VERIFIER_CTX),
           expires_at: new Date(Date.now() + 60_000).toISOString(),
         }
         : null,
@@ -212,7 +218,7 @@ describe('whop connect flow', () => {
         consumeOAuthState: async () => ({
           owner_id: 'owner-1',
           persona_id: 'persona-1',
-          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }, VERIFIER_CTX),
           expires_at: new Date(Date.now() + 60_000).toISOString(),
         }),
         connectionForBusiness: async () => null,
@@ -273,7 +279,7 @@ describe('whop connect flow', () => {
     const service = new WhopService(fakeStore({ markNeedsReconnect: async () => undefined }));
     const expired = connection({
       persona_id: 'persona-refresh-cause',
-      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }),
+      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }, WHOP_CTX),
     });
     const error: unknown = await service.accessToken(expired as never).catch((caught: unknown) => caught);
     expect(error).toMatchObject({ code: 'WHOP_NEEDS_RECONNECT', status: 409 });
@@ -341,7 +347,7 @@ describe('whop token refresh', () => {
       }),
     );
     const expired = connection({
-      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }),
+      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }, WHOP_CTX),
     });
     await expect(service.accessToken(expired as never)).resolves.toBe('access-9');
     expect(rotated).toHaveLength(1);
@@ -355,7 +361,7 @@ describe('whop token refresh', () => {
     );
     const expired = connection({
       persona_id: 'persona-refresh-fail',
-      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }),
+      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }, WHOP_CTX),
     });
     await expect(service.accessToken(expired as never)).rejects.toThrow('needs reconnect');
     expect(marked).toEqual(['persona-refresh-fail']);

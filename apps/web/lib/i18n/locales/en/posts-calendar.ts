@@ -45,6 +45,8 @@ export const postsCalendarStrings = {
       '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.',
     failureRcQuota:
       '{provider} did not publish because the Hive account does not have enough RC mana right now. RC mana regenerates on its own, so this post will resume automatically; powering up HIVE is optional.',
+    failureRcQuotaDone:
+      '{provider} did not publish because the Hive account does not have enough RC mana right now. Automatic retries are finished; power up HIVE or wait for RC mana to regenerate, then schedule the post again.',
     publishedLate:
       '{provider} published this video after the scheduled time. The original time had already passed, so it went out as soon as the upload succeeded.',
     failureContentRejected:
@@ -63,6 +65,7 @@ export const postsCalendarStrings = {
     failureProviderUnavailableGeneric:
       '{provider} could not be reached. Check the account connection with the provider, then retry the post.',
     failurePlanRequired: 'The {provider} publication needs an active Hashnode Pro plan before it can publish. Activate Pro on the publication, then schedule the post again.',
+    failureAppTrial: 'The app connected to {provider} only has test access, which cannot create posts. Whoever manages the app must request Standard access in the {provider} developer portal. Reconnecting the account does not help.',
     failurePublicationPermission: 'The {provider} account can view this publication but cannot publish in it. Ask the publication owner for publish access or connect a publication where you can publish.',
     failurePublicationNotFound: 'The {provider} publication could not be found. Reconnect the Hashnode account and choose an existing Pro publication.',
     failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',

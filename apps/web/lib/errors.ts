@@ -102,10 +102,18 @@ export class FacebookError extends Error {
 
 export class PinterestError extends Error {
   readonly remoteTerminal?: boolean;
-  constructor(message: string, public statusCode: number, options?: { remoteTerminal?: boolean }) {
+  readonly apiCode?: number;
+  readonly detail?: string;
+  constructor(
+    message: string,
+    public statusCode: number,
+    options: { remoteTerminal?: boolean; apiCode?: number; detail?: string } = {},
+  ) {
     super(message);
     this.name = 'PinterestError';
-    if (options?.remoteTerminal === true) this.remoteTerminal = true;
+    if (options.remoteTerminal === true) this.remoteTerminal = true;
+    if (options.apiCode !== undefined) this.apiCode = options.apiCode;
+    if (options.detail !== undefined) this.detail = options.detail;
   }
 }
 
@@ -283,6 +291,7 @@ export class DevtoError extends Error {
     message: string,
     public statusCode: number,
     public retryAfterSeconds?: number,
+    public detail?: string,
   ) {
     super(message);
     this.name = 'DevtoError';

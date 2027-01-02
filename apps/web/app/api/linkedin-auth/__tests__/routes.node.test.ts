@@ -28,6 +28,7 @@ vi.mock('@/lib/linkedin', async (importOriginal) => {
     buildLinkedInAuthorizationUrl: vi.fn(() => 'https://www.linkedin.com/oauth/v2/authorization?x=1'),
     exchangeLinkedInCodeForToken: vi.fn(),
     fetchLinkedInMemberProfile: vi.fn(),
+    canListLinkedInOrganizations: (scopes: string[]) => scopes.includes('rw_organization_admin'),
     fetchLinkedInAdminOrganizations: vi.fn(),
   };
 });
@@ -132,7 +133,7 @@ describe('GET /api/linkedin-auth/callback', () => {
   });
 
   it('success: saves member account AND each admin organization as separate accounts', async () => {
-    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null });
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null, scopes: ['rw_organization_admin'] });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: 'https://media.licdn.com/p.jpg' });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([
       { id: 'urn:li:organization:111', name: 'Page Um' },
@@ -175,6 +176,7 @@ describe('GET /api/linkedin-auth/callback', () => {
       expires_in: 5_184_000,
       refresh_token: 'rt-1',
       refresh_token_expires_in: 31_536_000,
+      scopes: ['rw_organization_admin'],
     });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: null });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([
@@ -204,6 +206,7 @@ describe('GET /api/linkedin-auth/callback', () => {
       expires_in: 5_184_000,
       refresh_token: null,
       refresh_token_expires_in: null,
+      scopes: ['rw_organization_admin'],
     });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: null });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([]);
@@ -237,7 +240,7 @@ describe('GET /api/linkedin-auth/callback', () => {
   });
 
   it('failing account save reports the connect failure with the owner id', async () => {
-    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null });
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null, scopes: ['rw_organization_admin'] });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: null });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([]);
     const failure = new Error('db down');
@@ -271,7 +274,7 @@ describe('GET /api/linkedin-auth/callback', () => {
     mockSupabase({ user: { id: 'api-key-owner' } });
     vi.mocked(verifyOAuthNonce).mockReturnValue(false);
     const { store, hash } = connectUrlState('api-key-owner');
-    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null });
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000, refresh_token: null, refresh_token_expires_in: null, scopes: ['rw_organization_admin'] });
     vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: 'https://media.licdn.com/p.jpg' });
     vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([]);
     vi.mocked(upsertSocialAccount).mockResolvedValue({ id: 'row-1' } as never);

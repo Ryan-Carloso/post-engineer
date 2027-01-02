@@ -6,6 +6,8 @@ import {
 import { oauthPopupResponse } from '@/lib/oauth-utils';
 import { resolveOAuthCallbackAuth, oauthStateRef } from '@/lib/oauth-connect';
 import { logger } from '@/lib/logger';
+import { limitSocialCallback } from '@/lib/oauth/social-callback';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -82,7 +84,7 @@ async function saveInstagramAccount(input: {
   return oauthPopupResponse('instagram-oauth-success', { account: input.successAccount });
 }
 
-async function getHandler(request: NextRequest) {
+async function connectInstagram(request: NextRequest) {
   const logId = logger.generateLogId();
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
@@ -272,6 +274,11 @@ async function getHandler(request: NextRequest) {
       error: `Failed to save account to database: ${msg}`,
     });
   }
+}
+
+async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'instagram-oauth-error', RATE_LIMITS.socialCallback);
+  return limited ?? connectInstagram(request);
 }
 
 export const GET = withApiErrorReporting('GET /api/instagram-auth/callback', getHandler);

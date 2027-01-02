@@ -151,6 +151,57 @@ describe('a hop that parks work', () => {
   });
 });
 
+describe('a hop whose result the ledger already recorded', () => {
+  const remote = { id: 'job-1', checks: 1, firstCheckAt: NOW.toISOString() };
+  const claim = { scopeKey: `slot:${SLOT_ID}:video:clip.mp4`, claimToken: 'token-1' };
+
+  async function runHop(result: Record<string, unknown>) {
+    const renew = vi.fn(async () => true);
+    const slot = youtubeSlot([
+      {
+        ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
+        pendingRemote: remote,
+        retryAt: new Date(NOW.getTime() - 1000).toISOString(),
+        ledgerClaim: claim,
+      },
+    ], true);
+    await publishSlotAccounts({
+      slot,
+      media: MEDIA,
+      title: 'Porto in one minute',
+      description: 'A short guide',
+      publish: async () => ({
+        ok: true,
+        response: { success: false, results: [{ accountId: 'yt-1', success: false, ...result }] } as never,
+        ledgerClaims: [{ accountId: 'yt-1', claimToken: 'token-2', scopeKey: claim.scopeKey }],
+      }),
+      persistOutcomes: async () => undefined,
+      clock: () => NOW,
+      logId: 'log-1',
+      leaseSeconds: WAKEUP_ATTEMPT_LEASE_SECONDS,
+      renewLedger: renew,
+    });
+    return { renew, outcome: slot.outcomes[0] };
+  }
+
+  it('does not renew the claim of an account that failed and waits for a retry', async () => {
+    const { renew, outcome } = await runHop({ error: 'fetch failed', errorCode: 'transient' });
+    expect(outcome?.status).toBe('retrying');
+    expect(outcome?.pendingRemote).toEqual(remote);
+    expect(renew).not.toHaveBeenCalled();
+  });
+
+  it('keeps the newest claim token for the next hop after that failure', async () => {
+    const { outcome } = await runHop({ error: 'fetch failed', errorCode: 'transient' });
+    expect(outcome?.ledgerClaim).toEqual({ scopeKey: claim.scopeKey, claimToken: 'token-2' });
+  });
+
+  it('still renews the claim while the network is processing', async () => {
+    const { renew } = await runHop({ error: 'still processing', errorCode: 'publish_processing', pendingRemote: remote });
+    expect(renew).toHaveBeenCalledTimes(1);
+  });
+});
+
 function firedDeps(): { deps: RunOneDeps; claim: ReturnType<typeof vi.fn>; order: string[]; sync: ReturnType<typeof vi.fn> } {
   const order: string[] = [];
   const sync = vi.fn(async () => {

@@ -1,4 +1,4 @@
-import { MAX_PUBLISH_ATTEMPTS, MAX_RETRY_AFTER_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, RC_QUOTA_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS, MAX_RETRY_AFTER_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, RC_QUOTA_MAX_WAIT_SECONDS, RC_QUOTA_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
 
 const USER_CODES: readonly string[] = [
   'email_not_verified',
@@ -11,6 +11,7 @@ const USER_CODES: readonly string[] = [
   'permission_denied',
   'provider_unavailable',
   'provider_plan_required',
+  'provider_app_trial',
   'publication_permission_denied',
   'publication_not_found',
 ];
@@ -67,13 +68,29 @@ function retryDelay(
   return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS));
 }
 
+export interface RcQuotaWait {
+  now?: Date;
+  rcQuotaFirstFailedAt?: string | null;
+}
+
+function rcQuotaWaitExceeded(wait: RcQuotaWait | undefined): boolean {
+  if (wait?.now === undefined || wait.rcQuotaFirstFailedAt === undefined || wait.rcQuotaFirstFailedAt === null) return false;
+  const firstFailedAt = Date.parse(wait.rcQuotaFirstFailedAt);
+  if (Number.isNaN(firstFailedAt)) return false;
+  return wait.now.getTime() - firstFailedAt >= RC_QUOTA_MAX_WAIT_SECONDS * 1000;
+}
+
 export function decidePublishRetry(
   errorCode: string | null,
   attempts: number,
   retryAfterSeconds?: number | null,
+  quotaWait?: RcQuotaWait,
 ): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.code === 'rc_quota') {
+    if (rcQuotaWaitExceeded(quotaWait)) {
+      return { action: 'fail', delaySeconds: null, code: disposition.code, requiresUser: true, exhausted: true };
+    }
     return {
       action: 'later',
       delaySeconds: RC_QUOTA_RETRY_DELAY_SECONDS,

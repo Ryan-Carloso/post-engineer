@@ -14,7 +14,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('next/image', () => ({
-  default: ({ alt, ...props }: ComponentProps<'img'>) => <img alt={alt} {...props} />,
+  default: ({ alt, unoptimized, ...props }: ComponentProps<'img'> & { unoptimized?: boolean }) => (
+    <img alt={alt} data-unoptimized={unoptimized === true ? 'true' : undefined} {...props} />
+  ),
 }));
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({ t: (key: string) => key }),
@@ -71,7 +73,24 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
+const BLOGS_WITH_PICTURE = [
+  {
+    blogId: 'blog-1',
+    blogName: 'Alice Writes',
+    blogUrl: 'https://alice.example',
+    customDomain: null,
+    profilePictureUrl: 'https://blogger.googleusercontent.com/img/avatar.jpg',
+  },
+];
+
 describe('BloggerConnectPage', () => {
+  it('shows the blog avatar straight from its host, without the optimizer', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { success: true, blogs: BLOGS_WITH_PICTURE }));
+    render(<BloggerConnectPage />);
+    const avatar = await screen.findByAltText('Alice Writes');
+    expect(avatar).toHaveAttribute('src', 'https://blogger.googleusercontent.com/img/avatar.jpg');
+    expect(avatar).toHaveAttribute('data-unoptimized', 'true');
+  });
   it('still closes the popup when storing the popup result fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

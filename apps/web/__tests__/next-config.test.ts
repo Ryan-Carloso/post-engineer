@@ -159,10 +159,37 @@ describe('next.config redirects', () => {
 });
 
 describe('next.config images', () => {
-  it('allows every host the providers serve account avatars from', () => {
-    const hosts = (nextConfig.images?.remotePatterns ?? []).map((pattern) => pattern.hostname);
+  const patterns = nextConfig.images?.remotePatterns ?? [];
+
+  it('refuses the third-party avatar hosts, so the optimizer answers 400 for them', () => {
+    for (const url of [
+      'https://avatars.githubusercontent.com/u/1',
+      'https://yt3.ggpht.com/avatar.jpg',
+      'https://yt3.googleusercontent.com/avatar.jpg',
+      'https://lh3.googleusercontent.com/avatar.jpg',
+      'https://scontent.cdninstagram.com/pic.jpg',
+      'https://scontent.fbcdn.net/pic.jpg',
+      'https://cdn.bsky.app/img/avatar/plain/did/1@jpeg',
+      'https://media.licdn.com/dms/image/avatar.jpg',
+      'https://i.pinimg.com/474x/avatar.jpg',
+      'https://media.fanvue.com/avatar.jpg',
+      'https://64.media.tumblr.com/avatar.jpg',
+      'https://blogger.googleusercontent.com/img/avatar.jpg',
+      'https://1.bp.blogspot.com/avatar.jpg',
+      'https://dev.to/avatar.png',
+      'https://media2.dev.to/avatar.png',
+      'https://dev-to-uploads.s3.amazonaws.com/avatar.png',
+      'https://cdn.hashnode.com/avatar.png',
+    ]) {
+      expect(hasRemoteMatch([], patterns, new URL(url)), url).toBe(false);
+    }
+  });
+
+  it('keeps only narrowed own-storage patterns: no wide host, no any-path pattern', () => {
+    const hosts = patterns.map((pattern) => pattern.hostname);
     expect(hosts).not.toContain('127.0.0.1');
     for (const host of [
+      'avatars.githubusercontent.com',
       'yt3.ggpht.com',
       'yt3.googleusercontent.com',
       'lh3.googleusercontent.com',
@@ -170,12 +197,21 @@ describe('next.config images', () => {
       '**.fbcdn.net',
       'cdn.bsky.app',
       'media.licdn.com',
+      'i.pinimg.com',
+      'media.fanvue.com',
       '**.media.tumblr.com',
       'blogger.googleusercontent.com',
       '**.bp.blogspot.com',
+      'dev.to',
+      'media2.dev.to',
+      'dev-to-uploads.s3.amazonaws.com',
       'cdn.hashnode.com',
     ]) {
-      expect(hosts).toContain(host);
+      expect(hosts, host).not.toContain(host);
+    }
+    for (const pattern of patterns) {
+      expect(pattern.pathname, pattern.hostname).toBeDefined();
+      expect(pattern.pathname, pattern.hostname).not.toBe('/**');
     }
   });
 });
@@ -197,6 +233,7 @@ describe('next.config image optimizer sources for stored photos', () => {
   it.each([
     ['a signed persona photo of the configured R2 account', { R2_ACCOUNT_ID: 'acct123' }, `${R2}/videos/personas/u/p/photo.png?X-Amz-Signature=ab`, true],
     ['a signed photo on a custom https endpoint', { R2_ENDPOINT: 'https://s3.example.test' }, 'https://s3.example.test/videos/personas/u/p/photo.png?X-Amz-Signature=ab', true],
+    ['any other path on a custom https endpoint', { R2_ENDPOINT: 'https://s3.example.test' }, 'https://s3.example.test/videos/uploads/u/a.png?X-Amz-Signature=ab', false],
     ['a signed photo still in the legacy bucket', { NEXT_PUBLIC_SUPABASE_URL: 'https://proj.supabase.co' }, `${LEGACY}/sign/personas/u/photo.png?token=ab`, true],
     ['another R2 account', { R2_ACCOUNT_ID: 'acct123' }, 'https://other.r2.cloudflarestorage.com/videos/personas/u/p/photo.png', false],
     ['the rest of the media bucket', { R2_ACCOUNT_ID: 'acct123' }, `${R2}/videos/uploads/scheduled-media/u/a.png`, false],

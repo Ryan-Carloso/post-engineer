@@ -1,3 +1,4 @@
+import { UPLOAD_PENDING_CODE } from '@/lib/publisher/outcomes';
 import type { AccountOutcome } from '@/lib/publisher/types';
 import type {
   LedgerClaimIntent,
@@ -5,11 +6,16 @@ import type {
   LedgerGranted,
 } from '@/lib/upload/ledger-contract';
 import type { RenewPublishLedgerInput } from '@/lib/upload/publish-ledger-renewal';
+import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
 
 export type RenewLedger = (input: RenewPublishLedgerInput) => Promise<unknown>;
 
 function parkedForHop(outcome: AccountOutcome): boolean {
   return outcome.uploadState !== undefined || outcome.pendingRemote !== undefined;
+}
+
+function claimStillOpen(outcome: AccountOutcome): boolean {
+  return outcome.code === UPLOAD_PENDING_CODE || outcome.code === PUBLISH_PROCESSING_CODE;
 }
 
 function networkNeverAskedToPublish(outcome: AccountOutcome): boolean {
@@ -49,7 +55,7 @@ export async function renewParkedClaims(
   if (renew === undefined) return;
   for (const outcome of started) {
     const claim = outcome.ledgerClaim;
-    if (claim === undefined || outcome.retryAt === null || !parkedForHop(outcome)) continue;
+    if (claim === undefined || outcome.retryAt === null || !claimStillOpen(outcome)) continue;
     const until = new Date(outcome.retryAt);
     if (Number.isNaN(until.getTime())) continue;
     await renew({

@@ -3,6 +3,7 @@ import type { PostEngineerClient } from './client.js';
 import {
   claimVideoScript,
   createVideoScript,
+  deleteVideoScript,
   getVideoScript,
   listVideoScripts,
   releaseVideoScript,
@@ -99,6 +100,8 @@ export const NextScriptShape = optionalPersonaRefShape({});
 
 export const ReleaseScriptShape = { id: SCRIPT_ID, note: NOTE };
 
+export const DeleteScriptShape = { id: SCRIPT_ID };
+
 export async function handleCreateScript(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof CreateScriptShape>>,
@@ -174,4 +177,8 @@ export async function handleReleaseScript(
     () => releaseVideoScript(client, args.id, args.note),
     'Script released: it is ready again and the next agent can take it',
   );
+}
+
+export async function handleDeleteScript(client: PostEngineerClient, args: { id: string }): Promise<McpToolResponse> {
+  return handleLibraryCall('scripts_write', 'delete', () => deleteVideoScript(client, args.id), 'Script deleted for good');
 }

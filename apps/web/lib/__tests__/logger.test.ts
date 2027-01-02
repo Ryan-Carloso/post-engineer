@@ -285,6 +285,57 @@ describe('logger production routing', () => {
     expect(console.warn).toHaveBeenCalled();
   });
 
+  describe('details nested under metadata', () => {
+    function warningProps(metadata: Record<string, unknown>): Record<string, unknown> {
+      logger.warn('one account failed', metadata);
+      return (capture.mock.calls[0] as [string, Record<string, unknown>])[1];
+    }
+
+    it('become properties of their own on a warning', () => {
+      const props = warningProps({ logId: 'upload-1', metadata: { accountId: 'a1', error: 'boom', status: 429 } });
+      expect(props).toMatchObject({ logId: 'upload-1', accountId: 'a1', error: 'boom', status: 429 });
+      expect(props).not.toHaveProperty('metadata');
+    });
+
+    it('become properties of their own on an error', () => {
+      logger.error('one account failed', new Error('boom'), { metadata: { accountId: 'a1' } });
+      const props = (captureException.mock.calls[0] as [Error, Record<string, unknown>])[1];
+      expect(props).toMatchObject({ accountId: 'a1', log_message: 'one account failed' });
+      expect(props).not.toHaveProperty('metadata');
+    });
+
+    it('lose to a field given at the top with the same name', () => {
+      expect(warningProps({ accountId: 'top', metadata: { accountId: 'nested' } })).toMatchObject({ accountId: 'top' });
+    });
+
+    it('never replace what the report says by itself', () => {
+      const props = warningProps({ metadata: { message: 'nested', logId: 'nested' } });
+      expect(props.message).toBe('one account failed');
+      expect(props.logId).not.toBe('nested');
+      logger.error('one account failed', new Error('boom'), { metadata: { $exception_message: 'nested', log_message: 'nested' } });
+      const errorProps = (captureException.mock.calls[0] as [Error, Record<string, unknown>])[1];
+      expect(errorProps).toMatchObject({ $exception_message: 'boom', log_message: 'one account failed' });
+    });
+
+    it('are cleaned like any other text', () => {
+      const props = warningProps({
+        metadata: { error: `failed at /home/runner/app/route.ts ${'x'.repeat(400)}`, accessToken: 'secret-value-1' },
+      });
+      expect(String(props.error).length).toBeLessThanOrEqual(201);
+      expect(String(props.error)).not.toContain('/home/runner');
+      expect(JSON.stringify(props)).not.toContain('secret-value-1');
+    });
+
+    it('stay as they are when metadata is not a plain object', () => {
+      expect(warningProps({ metadata: ['a', 'b'] })).toHaveProperty('metadata');
+    });
+
+    it('keep the shape they have today on the console', () => {
+      logger.warn('one account failed', { metadata: { accountId: 'a1' } });
+      expect(vi.mocked(console.warn).mock.calls[0]?.[1]).toMatchObject({ metadata: { accountId: 'a1' } });
+    });
+  });
+
   it('info/debug never report to PostHog even in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
     logger.info('hello');

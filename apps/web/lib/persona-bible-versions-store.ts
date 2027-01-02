@@ -8,10 +8,12 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import {
   PersonaBibleAuthorSchema,
+  PersonaBibleVersionOriginSchema,
   parsePersonaBibleValue,
   type PersonaBible,
   type PersonaBibleAuthor,
   type PersonaBibleVersion,
+  type PersonaBibleVersionOrigin,
 } from '@/lib/contracts/persona-bible';
 import { personaNotFound } from '@/lib/persona-route-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -23,6 +25,8 @@ const SavedRowsSchema = z
 const VersionRowSchema = z.object({
   version: z.number().int().positive(),
   author: PersonaBibleAuthorSchema,
+  origin: PersonaBibleVersionOriginSchema,
+  proposal_id: z.string().nullable(),
   reason: z.string().nullable(),
   evidence_post_ids: z.array(z.string()).nullable(),
   restored_from: z.number().int().positive().nullable(),
@@ -30,7 +34,9 @@ const VersionRowSchema = z.object({
   bible: z.unknown(),
 });
 
-const VERSION_COLUMNS = 'version, author, reason, evidence_post_ids, restored_from, created_at, bible';
+const VERSION_COLUMNS = 'version, author, origin, proposal_id, reason, evidence_post_ids, restored_from, created_at, bible';
+
+const LEGACY_APPROVED_SUFFIX = ', approved by owner';
 
 export interface PersonaBibleSave {
   personaId: string;
@@ -39,6 +45,8 @@ export interface PersonaBibleSave {
   author: PersonaBibleAuthor;
   reason: string | null;
   restoredFrom: number | null;
+  origin: PersonaBibleVersionOrigin;
+  proposalId: string | null;
 }
 
 export interface SavedPersonaBible {
@@ -55,6 +63,8 @@ export async function savePersonaBibleVersion(save: PersonaBibleSave, route: str
     p_reason: save.reason,
     p_evidence_post_ids: null,
     p_restored_from: save.restoredFrom,
+    p_origin: save.origin,
+    p_proposal_id: save.proposalId,
   });
   if (error?.code === 'PT404') return personaNotFound(route);
   if (error) {
@@ -77,10 +87,16 @@ function toVersion(raw: unknown, personaId: string, route: string): PersonaBible
     logger.error('[persona-bible] stored version failed validation', { persona_id: personaId });
     return apiErrorResponse(500, 'A stored persona bible version is invalid.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
+  const reason =
+    row.data.origin === 'proposal_owner' && row.data.reason !== null && row.data.reason.endsWith(LEGACY_APPROVED_SUFFIX)
+      ? row.data.reason.slice(0, -LEGACY_APPROVED_SUFFIX.length)
+      : row.data.reason;
   return {
     version: row.data.version,
     author: row.data.author,
-    reason: row.data.reason,
+    origin: row.data.origin,
+    proposalId: row.data.proposal_id,
+    reason,
     evidencePostIds: row.data.evidence_post_ids,
     restoredFrom: row.data.restored_from,
     createdAt: row.data.created_at,

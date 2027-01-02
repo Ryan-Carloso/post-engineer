@@ -154,12 +154,15 @@ describe('POST /api/telegram-connect', () => {
       needs_reconnect: false,
     });
     expect(upsertOptions[0]).toEqual({ onConflict: 'user_id,provider,provider_account_id' });
-    expect(encryptTokens).toHaveBeenCalledWith({
-      access_token: TOKEN,
-      token_type: 'telegram_bot_token',
-      bot_id: '42',
-      bot_username: 'pe_bot',
-    });
+    expect(encryptTokens).toHaveBeenCalledWith(
+      {
+        access_token: TOKEN,
+        token_type: 'telegram_bot_token',
+        bot_id: '42',
+        bot_username: 'pe_bot',
+      },
+      { purpose: 'social-account-tokens', userId: USER_ID, provider: 'telegram', accountId: '-1001' },
+    );
     expect(JSON.stringify(upserted[0])).not.toContain(TOKEN);
   });
 

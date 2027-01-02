@@ -7,6 +7,7 @@ import { resyncNativeOnSlot } from '@/lib/native/sync-actions';
 import { NATIVE_PROVIDERS } from '@/lib/contracts/providers';
 import { loadOwnedSlot, type SlotRouteContext } from '../../owned-slot';
 import { openSlotRequest } from '../../slot-session';
+import { readRequestJson } from '@/lib/request-body';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/native/resync';
 
@@ -16,12 +17,11 @@ const ResyncBodySchema = z.object({
 });
 
 async function readBody(request: Request): Promise<z.infer<typeof ResyncBodySchema> | NextResponse> {
-  let raw: unknown;
-  try {
-    raw = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE, field: 'body' });
-  }
+  const read = await readRequestJson(request, ROUTE, {
+    malformed: () => apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE, field: 'body' }),
+  });
+  if (!read.ok) return read.response;
+  const raw = read.value;
   const parsed = ResyncBodySchema.safeParse(raw);
   if (!parsed.success) {
     return apiErrorResponse(400, 'provider and accountId are required.', { route: ROUTE, field: 'accountId' });

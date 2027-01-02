@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MetricsWindow } from '@/lib/contracts/metrics';
+import { versionTitlesFor, type VersionTitleRow } from '@/lib/prompt-version-title';
 import { buildLegacyPromptRef, parsePromptRef } from '@/lib/contracts/prompt-ref';
 import { COMPARISON_ROW_LIMIT } from './comparison-limits';
 import { comparePrompts, type AccountResult, type ComparedVideo, type PromptVersionFacts, type PublishGuardrail } from './prompt-comparison';
@@ -132,6 +133,26 @@ async function readFailureMap(
   return { ok: true, value: tallyPublishFailures(filteredFailureSources(failureSources(data, schedules), period, query.personaIds)) };
 }
 
+async function readStoredVersions(
+  supabase: SupabaseClient,
+  versionIds: readonly string[],
+  viewerId: string,
+): Promise<{ ok: true; value: PromptVersionFacts[] } | { ok: false; cause: unknown }> {
+  const { data, error } = await supabase
+    .from('prompt_versions')
+    .select('id, slug, title, version, source, owner_id, prompt_id')
+    .in('id', versionIds);
+  if (error !== null) return { ok: false, cause: error };
+  const rows: Array<VersionTitleRow & { id: string; version: number }> = data;
+  const titles = await versionTitlesFor(supabase, rows, viewerId);
+  const value = [...titles].flatMap(([row, title]) =>
+    isSource(row.source)
+      ? [{ versionId: buildLegacyPromptRef(row.id), slug: row.slug, title, version: row.version, hash: null, source: row.source }]
+      : [],
+  );
+  return { ok: true, value };
+}
+
 export async function readPromptComparison(supabase: SupabaseClient, query: ComparisonQuery): Promise<ComparisonOutcome> {
   if (query.personaIds !== null && query.personaIds.length === 0) {
     return { ok: true, value: { window: query.window, accounts: [], truncated: false } };
@@ -164,14 +185,9 @@ export async function readPromptComparison(supabase: SupabaseClient, query: Comp
     return facts === null ? [] : [facts];
   });
   if (legacyIds.length > 0) {
-    const { data, error: versionsError } = await supabase
-      .from('prompt_versions')
-      .select('id, slug, title, version, source')
-      .in('id', legacyIds);
-    if (versionsError !== null) return { ok: false, cause: versionsError };
-    versions.push(...(data === null ? [] : data).flatMap((row: { id: string; slug: string; title: string; version: number; source: string }) =>
-      isSource(row.source) ? [{ versionId: buildLegacyPromptRef(row.id), slug: row.slug, title: row.title, version: row.version, hash: null, source: row.source }] : [],
-    ));
+    const stored = await readStoredVersions(supabase, legacyIds, query.userId);
+    if (!stored.ok) return stored;
+    versions.push(...stored.value);
   }
   const accounts = comparePrompts(videos, versions);
   const period = comparisonPeriod(kept.map((item) => item.collectedAt), query.window);

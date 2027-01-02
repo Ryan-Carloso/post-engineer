@@ -15,7 +15,6 @@ const SLOT_COLUMNS =
 
 const USER_PAGE_SIZE = 200;
 const SETTLED_NATIVE_STATUSES: readonly unknown[] = ['confirmed', 'cancelled'];
-const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'publishing', 'failed', 'expired'];
 
 const LIVE_NATIVE_FILTER = CANCELLABLE_STATUSES.map(
   (status) => `publish_outcomes.cs.${JSON.stringify([{ native: { status } }])}`,
@@ -167,13 +166,15 @@ export async function loadNativeSyncSlotsOfAccount(
   provider: string,
   accountId: string,
 ): Promise<NativeSyncSlot[]> {
-  const { data, error } = await supabase
-    .from('scheduled_posts')
-    .select(SLOT_COLUMNS)
-    .eq('user_id', userId)
-    .in('status', LIVE_SLOT_STATUSES);
-  if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
-  return slotsOf(data).filter((slot) => nativeOutcomeOf(slot, provider, accountId) !== null);
+  const slotIds = await readAllIds(() =>
+    supabase.from('scheduled_posts').select('id', { count: 'exact' }).eq('user_id', userId).or(LIVE_NATIVE_FILTER),
+  );
+  const batches = await mapIdBatches(slotIds, async (batch) => {
+    const { data, error } = await supabase.from('scheduled_posts').select(SLOT_COLUMNS).eq('user_id', userId).in('id', batch);
+    if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
+    return slotsOf(data);
+  });
+  return batches.flat().filter((slot) => nativeOutcomeOf(slot, provider, accountId) !== null);
 }
 
 export function nativeSyncDeps(): NativeSyncDeps {

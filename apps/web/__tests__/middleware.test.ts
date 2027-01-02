@@ -14,6 +14,7 @@ vi.mock('@supabase/ssr', () => ({
 }));
 
 import { config, middleware } from '@/middleware';
+import { PROTECTED_PREFIXES } from '@/lib/protected-routes';
 
 function requestFor(pathname: string): NextRequest {
   return new NextRequest(`http://localhost:3434${pathname}`);
@@ -210,6 +211,31 @@ describe('middleware auth redirect', () => {
     },
   );
 
+  it('redirects unauthenticated requests for a protected path ending in a static extension', async () => {
+    getClaims.mockResolvedValue({
+      data: null,
+      error: authError('AuthSessionMissingError', 400, 'Auth session missing!'),
+    });
+
+    const response = await middleware(requestFor('/posts/abc.txt'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3434/landing');
+    expect(getClaims).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a signed-in request for a protected path ending in a static extension through', async () => {
+    getClaims.mockResolvedValue({
+      data: validClaims('user-1'),
+      error: null,
+    });
+
+    const response = await middleware(requestFor('/posts/abc.txt'));
+
+    expect(response.status).not.toBe(307);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
   it('still redirects unauthenticated requests for any other .json path', async () => {
     getClaims.mockResolvedValue({
       data: null,
@@ -341,6 +367,25 @@ describe('middleware matcher', () => {
     '/some-unknown',
   ])('runs the middleware on %s', (pathname) => {
     expect(matches(pathname)).toBe(true);
+  });
+
+  it.each([
+    '/posts/abc.txt',
+    '/posts/x.png',
+    '/posts/foo.mp3',
+    '/personas/abc.svg',
+    '/persona/x.txt',
+    '/accounts/connect/blogger.txt',
+    '/account/probe.txt',
+  ])('runs the middleware on the protected path %s even though it ends in a static extension', (pathname) => {
+    expect(matches(pathname)).toBe(true);
+  });
+
+  it('runs the middleware on every protected prefix and on its static-extension variant', () => {
+    for (const prefix of PROTECTED_PREFIXES) {
+      expect(matches(prefix), prefix).toBe(true);
+      expect(matches(`${prefix}/probe.txt`), `${prefix}/probe.txt`).toBe(true);
+    }
   });
 
   it.each([

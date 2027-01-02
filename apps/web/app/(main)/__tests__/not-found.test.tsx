@@ -14,7 +14,7 @@ vi.mock('@/components/not-found-view', () => ({
 import MainNotFound from '../not-found';
 
 describe('app/(main)/not-found', () => {
-  it('renders the signed-in view, because the middleware lets only signed-in visitors in', () => {
+  it('renders the signed-in view, because the (main) layout redirects signed-out visitors before this view', () => {
     render(<MainNotFound />);
     expect(screen.getByTestId('not-found-view')).toHaveAttribute('data-signed-in', 'true');
   });

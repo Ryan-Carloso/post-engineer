@@ -3,6 +3,7 @@ import 'server-only';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { syncMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { listLiveUploadIds } from '@/lib/videos/scheduled-upload-slots';
+import { isUploadReferencedByPost } from '@/lib/videos/slot-upload-references';
 import type { VideoUploadRow, VideoUploadStore } from '@/lib/videos/signed-upload';
 
 interface QueryError {
@@ -99,6 +100,9 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
     },
     async listLiveUploadIds(uploadIds) {
       return listLiveUploadIds(supabase, uploadIds);
+    },
+    async isReferencedByPost(uploadId) {
+      return isUploadReferencedByPost(supabase, uploadId);
     },
     async listExpired(now, limit, onlyId) {
       const expired = table()

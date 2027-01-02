@@ -129,14 +129,14 @@ function useAccountCardDisplayReport(args: DisplayReportArgs): void {
   }, [compact, type, shownLabel, secondaryLabel, storedDisplayName, thumbnail, thumbnailFailed, labelOrigin, labelRef, secondaryRef, cardRef]);
 }
 
-function CompactAccountCard({ type, name, handle, thumbnail, selected, onSelect }: {
-  type: AccountProvider;
+function CompactAccountCard({ name, handle, thumbnail, selected, onSelect }: {
   name: string;
   handle?: string;
   thumbnail?: string;
   selected: boolean;
   onSelect?: () => void;
 }) {
+  const avatar = <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} />;
   return (
     <label
       data-testid="account-card"
@@ -150,7 +150,7 @@ function CompactAccountCard({ type, name, handle, thumbnail, selected, onSelect 
           : 'border-line hover:border-muted-text',
       )}
     >
-      <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} unoptimized={type === 'mastodon'} />
+      {avatar}
     </label>
   );
 }
@@ -220,7 +220,6 @@ export default function AccountCard({
   if (compact) {
     return (
       <CompactAccountCard
-        type={type}
         name={name}
         handle={handle}
         thumbnail={thumbnail}
@@ -249,7 +248,7 @@ export default function AccountCard({
           alt={handle || name}
           width={48}
           height={48}
-          unoptimized={type === 'mastodon'}
+          unoptimized
           className="size-12 shrink-0 rounded-full object-cover ring-2 ring-card"
           onError={() => setFailedThumbnail(thumbnail ?? null)}
         />
@@ -308,12 +307,10 @@ const AccountAvatar = ({
   name,
   thumbnail,
   selected,
-  unoptimized = false,
 }: {
   name: string;
   thumbnail?: string;
   selected: boolean;
-  unoptimized?: boolean;
 }) => {
   const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const failed = thumbnail !== undefined && failedThumbnail === thumbnail;
@@ -336,7 +333,7 @@ const AccountAvatar = ({
       alt={name}
       width={100}
       height={100}
-      unoptimized={unoptimized}
+      unoptimized
       onError={() => setFailedThumbnail(thumbnail ?? null)}
       className={cn('size-full scale-125 object-cover', !selected && 'grayscale')}
     />

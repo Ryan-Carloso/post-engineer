@@ -7,7 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, parseConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields, connectFieldsRefusal, type ConnectFieldsFailure } from '@/lib/connect-fields';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
 
@@ -53,7 +53,7 @@ async function resolveAccountMetadata(
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; username: string; postingKey: string }
-  | { ok: false; error: string; field: string }
+  | ConnectFieldsFailure
 > {
   const read = await parseConnectFields(request, ['username', 'postingKey']);
   if (!read.ok) return read;
@@ -73,9 +73,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const credentials = await readCredentials(request);
-  if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/threespeak-connect', { field: credentials.field });
-  }
+  if (!credentials.ok) return connectFieldsRefusal(credentials, 'POST /api/threespeak-connect');
   const { username, postingKey } = credentials;
 
   const supabase = createSupabaseServiceClient();
@@ -84,11 +82,19 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const { username: normalizedUsername } = await loginToThreespeak(username, postingKey);
     const accountMetadata = await resolveAccountMetadata(supabase, auth.userId, normalizedUsername);
 
-    const encrypted = encryptTokens({
-      access_token: postingKey,
-      token_type: 'threespeak_posting_key',
-      handle: normalizedUsername,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: postingKey,
+        token_type: 'threespeak_posting_key',
+        handle: normalizedUsername,
+      },
+      {
+        purpose: 'social-account-tokens',
+        userId: auth.userId,
+        provider: '3speak',
+        accountId: normalizedUsername,
+      },
+    );
 
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')
@@ -124,6 +130,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (isInvalidCredentials) {
       return routeErrorResponse(422, errorMessage(ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED), 'POST /api/threespeak-connect', {
         code: ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED,
+      });
+    }
+    if (error instanceof ThreespeakError && error.code === 'login_failed') {
+      return routeErrorResponse(502, errorMessage(ERROR_CODES.THREESPEAK_UNAVAILABLE), 'POST /api/threespeak-connect', {
+        code: ERROR_CODES.THREESPEAK_UNAVAILABLE,
+        cause: error,
+        metadata: { user_id: auth.userId },
       });
     }
     return routeErrorResponse(500, 'Could not connect the 3Speak account.', 'POST /api/threespeak-connect', {

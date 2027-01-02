@@ -21,7 +21,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 });
 
 const APP_URL = 'https://post-engineer.test';
-const ENV_KEYS = ['MCP_OAUTH_PRIVATE_KEY_PEM', 'NEXT_PUBLIC_APP_URL'] as const;
+const ENV_KEYS = ['MCP_OAUTH_PRIVATE_KEY_PEM', 'NEXT_PUBLIC_APP_URL', 'TRUSTED_PROXY_HOPS'] as const;
 const previousEnv: Record<string, string | undefined> = {};
 
 let ipCounter = 0;
@@ -41,6 +41,7 @@ beforeAll(async () => {
   const { privateKey } = await generateKeyPair('ES256', { extractable: true });
   process.env.MCP_OAUTH_PRIVATE_KEY_PEM = await exportPKCS8(privateKey);
   process.env.NEXT_PUBLIC_APP_URL = APP_URL;
+  process.env.TRUSTED_PROXY_HOPS = '1';
   clearOAuthKeysCache();
 });
 
@@ -267,7 +268,7 @@ describe('POST /mcp', () => {
     expect(names).toContain('publish_video');
     expect(toolActions(listResult.result ?? {}, 'publish_video')).toEqual(['create_upload', 'complete_upload', 'publish_upload', 'publish_existing']);
     expect(toolActions(listResult.result ?? {}, 'scripts')).toEqual(['list', 'get']);
-    expect(toolActions(listResult.result ?? {}, 'scripts_write')).toEqual(['create', 'next', 'release']);
+    expect(toolActions(listResult.result ?? {}, 'scripts_write')).toEqual(['create', 'next', 'release', 'delete']);
     expect(toolActions(listResult.result ?? {}, 'persona_media')).toEqual(['get_card', 'render_prompt']);
     expect(toolActions(listResult.result ?? {}, 'persona_memory')).toEqual(['context', 'list']);
     expect(toolActions(listResult.result ?? {}, 'persona_memory_write')).toEqual(['add', 'update', 'delete']);

@@ -169,11 +169,19 @@ describe('POST /api/wordpress-connect', () => {
       username: 'alice',
       applicationPassword: 'abcdefghijkl',
     });
-    expect(encryptTokens).toHaveBeenCalledWith({
-      access_token: 'abcdefghijkl',
-      token_type: 'wordpress_application_password',
-      username: 'alice',
-    });
+    expect(encryptTokens).toHaveBeenCalledWith(
+      {
+        access_token: 'abcdefghijkl',
+        token_type: 'wordpress_application_password',
+        username: 'alice',
+      },
+      {
+        purpose: 'social-account-tokens',
+        userId: USER_ID,
+        provider: 'wordpress',
+        accountId: 'https://example.com/blog:7',
+      },
+    );
     expect(upserted[0]).toMatchObject({
       user_id: USER_ID,
       provider: 'wordpress',

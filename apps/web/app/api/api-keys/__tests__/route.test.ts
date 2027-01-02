@@ -1,6 +1,6 @@
 import type { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { GET, POST } from '../route';
 import { DELETE } from '../[id]/route';
 
@@ -24,6 +24,14 @@ vi.mock('@/lib/logger', () => ({
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
+
+beforeAll(() => {
+  process.env.TRUSTED_PROXY_HOPS = '1';
+});
+
+afterAll(() => {
+  delete process.env.TRUSTED_PROXY_HOPS;
+});
 
 describe('/api/api-keys endpoints', () => {
   beforeEach(() => {

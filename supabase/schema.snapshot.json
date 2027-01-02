@@ -1251,6 +1251,18 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "access_paused_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "access_before_pause",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -2475,6 +2487,12 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "approved_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -3388,6 +3406,18 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "origin",
+                    "type": "text",
+                    "default": "'direct'::text",
+                    "notNull": true
+                },
+                {
+                    "name": "proposal_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -3405,11 +3435,13 @@
             "constraints": {
                 "persona_bible_versions_pkey": "PRIMARY KEY (id)",
                 "persona_bible_versions_author_check": "CHECK ((author = ANY (ARRAY['owner'::text, 'agent'::text])))",
+                "persona_bible_versions_origin_check": "CHECK ((origin = ANY (ARRAY['direct'::text, 'proposal_owner'::text, 'proposal_auto'::text, 'rollback'::text])))",
                 "persona_bible_versions_reason_check": "CHECK (((reason IS NULL) OR ((char_length(reason) >= 1) AND (char_length(reason) <= 200))))",
                 "persona_bible_versions_version_check": "CHECK ((version > 0))",
                 "persona_bible_versions_evidence_check": "CHECK (((evidence_post_ids IS NULL) OR (((cardinality(evidence_post_ids) >= 1) AND (cardinality(evidence_post_ids) <= 20)) AND (array_position(evidence_post_ids, NULL::uuid) IS NULL))))",
                 "persona_bible_versions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "persona_bible_versions_bible_object_check": "CHECK ((jsonb_typeof(bible) = 'object'::text))",
+                "persona_bible_versions_origin_shape_check": "CHECK ((((origin = 'direct'::text) AND (proposal_id IS NULL) AND (restored_from IS NULL)) OR ((origin = 'rollback'::text) AND (proposal_id IS NULL) AND (restored_from IS NOT NULL)) OR ((origin = ANY (ARRAY['proposal_owner'::text, 'proposal_auto'::text])) AND (proposal_id IS NOT NULL) AND (restored_from IS NULL))))",
                 "persona_bible_versions_persona_version_key": "UNIQUE (persona_id, version)",
                 "persona_bible_versions_restored_from_check": "CHECK (((restored_from IS NULL) OR ((restored_from > 0) AND (restored_from < version))))"
             }

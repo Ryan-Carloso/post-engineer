@@ -20,6 +20,7 @@ export interface AccountOutcome {
   detail?: string | null;
   idempotencyKey?: string;
   retryAfterSeconds?: number;
+  rcQuotaFirstFailedAt?: string;
   retryAt: string | null;
   inProgressWaitSeconds?: number;
   dayRetryUsed?: boolean;
@@ -104,6 +105,10 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   const ledgerClaim = parseLedgerClaim(item.ledgerClaim);
   if (ledgerClaim !== null) outcome.ledgerClaim = ledgerClaim;
   if (item.dayRetryUsed === true) outcome.dayRetryUsed = true;
+  const rcQuotaFirstFailedAt = item.rcQuotaFirstFailedAt;
+  if (typeof rcQuotaFirstFailedAt === 'string' && !Number.isNaN(Date.parse(rcQuotaFirstFailedAt))) {
+    outcome.rcQuotaFirstFailedAt = rcQuotaFirstFailedAt;
+  }
   const nextEventAt = item.nextEventAt;
   if (typeof nextEventAt === 'string' && !Number.isNaN(Date.parse(nextEventAt))) outcome.nextEventAt = nextEventAt;
   if (typeof item.pendingFirstComment === 'string' && item.pendingFirstComment !== '') {

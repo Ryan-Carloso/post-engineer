@@ -47,7 +47,20 @@ function makeRecord(index: number, stale: boolean): SocialAccountRecord {
 async function runHandlerComposition(records: SocialAccountRecord[], preloadTokens = true): Promise<SocialAccountRecord[]> {
   await delay(DB_MS);
   const tokensById = preloadTokens
-    ? new Map(records.map((record) => [record.id, encryptTokens({ access_token: 'batched' })]))
+    ? new Map(
+      records.map((record) => [
+        record.id,
+        encryptTokens(
+          { access_token: 'batched' },
+          {
+            purpose: 'social-account-tokens',
+            userId: 'u1',
+            provider: record.provider,
+            accountId: record.providerAccountId,
+          },
+        ),
+      ]),
+    )
     : new Map<string, string>();
   return Promise.all(records.map((record) => syncAccountProfile(supabase, 'u1', record, { now: () => NOW, tokensById })));
 }

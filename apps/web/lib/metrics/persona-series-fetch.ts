@@ -13,15 +13,22 @@ import { aggregatePersonaSeries, aggregateWhopSales, personaSeriesDays, personaS
 export type PersonaSeriesComputed = Omit<PersonaSeriesResponse, 'success' | 'period'>;
 
 const SALES_PAGE_SIZE = 500;
+const SALES_MAX_ROWS = 5000;
 const SNAPSHOT_BASELINE_DAYS = 7;
 
-async function allSalesRows(store: WhopStore, personaIds: string[], sinceIso: string): Promise<WhopLedgerRow[]> {
+function dayAfter(date: string): string {
+  const next = new Date(Date.parse(date + 'T00:00:00.000Z') + 86_400_000);
+  return next.toISOString().slice(0, 10) + 'T00:00:00.000Z';
+}
+
+async function allSalesRows(store: WhopStore, personaIds: string[], sinceIso: string, untilIso: string): Promise<WhopLedgerRow[]> {
   const rows: WhopLedgerRow[] = [];
-  for (let offset = 0; ; offset += SALES_PAGE_SIZE) {
-    const page = await store.salesRows({ personaIds, sinceIso, limit: SALES_PAGE_SIZE, offset });
+  for (let offset = 0; offset < SALES_MAX_ROWS; offset += SALES_PAGE_SIZE) {
+    const page = await store.salesRows({ personaIds, sinceIso, untilIso, limit: SALES_PAGE_SIZE, offset });
     rows.push(...page);
     if (page.length < SALES_PAGE_SIZE) return rows;
   }
+  return rows.slice(0, SALES_MAX_ROWS);
 }
 
 async function expectedProviders(
@@ -79,6 +86,6 @@ export async function fetchPersonaSeries(
     return { ...computed, whop: aggregateWhopSales([], days, false) };
   }
   const connection = await store.connectionForPersona(query.personaId);
-  const rows = await allSalesRows(store, owned, `${days[0]}T00:00:00.000Z`);
+  const rows = await allSalesRows(store, owned, `${days[0]}T00:00:00.000Z`, dayAfter(endDate));
   return { ...computed, whop: aggregateWhopSales(rows, days, connection !== null) };
 }

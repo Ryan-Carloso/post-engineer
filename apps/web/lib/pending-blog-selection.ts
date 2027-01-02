@@ -3,7 +3,12 @@ import 'server-only';
 import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
-import { decryptTokens, encryptTokens, type EncryptedTokenPayload } from '@/lib/token-crypto';
+import {
+  decryptTokens,
+  encryptTokens,
+  type AccountTokenEncryptionContext,
+  type EncryptedTokenPayload,
+} from '@/lib/token-crypto';
 import { hashOAuthState } from '@/lib/oauth-connect';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
 import type { OAuthTokenFields } from '@/lib/provider-http-shared';
@@ -75,7 +80,12 @@ export async function storePendingBlogSelection<Blog>(
     nonce: input.nonce,
     redirect_uri: input.redirectUri,
     expires_at: expiresAt,
-    pending_tokens: encryptTokens(pendingTokenPayload(input.token)),
+    pending_tokens: encryptTokens(pendingTokenPayload(input.token), {
+      purpose: 'pending-blog-selection',
+      userId: input.userId,
+      provider: config.provider,
+      accountId: input.state,
+    }),
     pending_blogs: input.blogs.map(config.serializeBlog),
   });
   if (error) {
@@ -105,10 +115,13 @@ export async function readPendingBlogs<Blog>(
   return config.parseBlogs(data.pending_blogs);
 }
 
-function pendingTokensOf(encrypted: unknown): SocialTokenPayload | null {
+function pendingTokensOf(
+  encrypted: unknown,
+  context: AccountTokenEncryptionContext,
+): SocialTokenPayload | null {
   if (typeof encrypted !== 'string' || encrypted === '') return null;
   try {
-    const tokens = decryptTokens(encrypted);
+    const tokens = decryptTokens(encrypted, context);
     const accessToken = nonEmptyString(tokens.access_token);
     if (accessToken === null) return null;
     const refreshToken = nonEmptyString(tokens.refresh_token);
@@ -145,7 +158,12 @@ export async function readPendingBlogSelection<Blog>(
     throw new Error(`Failed to read ${config.label} pending selection: ${error.message}`);
   }
   if (data === null || data === undefined) return null;
-  const tokens = pendingTokensOf(data.pending_tokens);
+  const tokens = pendingTokensOf(data.pending_tokens, {
+    purpose: 'pending-blog-selection',
+    userId,
+    provider: config.provider,
+    accountId: state,
+  });
   const blogs = config.parseBlogs(data.pending_blogs);
   if (tokens === null || blogs === null) return null;
   return { tokens, blogs };

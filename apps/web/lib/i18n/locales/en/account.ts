@@ -12,6 +12,9 @@ export const accountI18nEn = {
   signOutAllDevicesCancel: 'Cancel',
   signOutAllDevicesError:
     'Could not sign out your sessions. Try again — your other devices are still signed in.',
+  revokeAccessHint: 'API keys and connected apps stay active, even after you sign out or change your password. An app that you disconnect can keep access for up to 1 hour.',
+  revokeAccessOption: 'Also revoke all API keys and disconnect all apps',
+  revokeAccessError: 'Could not end the access of your API keys and apps, so you are still signed in. Try again.',
   deleteSectionHint: 'Deletes the account and everything in it.',
   deleteOpen: 'Delete account',
   deleteTitle: 'Delete your account?',

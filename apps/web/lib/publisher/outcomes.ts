@@ -23,7 +23,7 @@ const USER_CODES: readonly string[] = [
   'publication_not_found',
   'invalid_site_url',
 ];
-const UPLOAD_PENDING_CODE = 'upload_pending';
+export const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const NATIVE_SCHEDULED_STATUS = 'scheduled';
 const LINK_FIELDS = ['videoUrl', 'permalink', 'postId'] as const;
@@ -111,7 +111,7 @@ function actionSentence(provider: string, code: string, exhausted = false): stri
   const notice = userNotice(provider, code);
   if (notice !== null) return notice;
   if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
-  if (code === 'rc_quota') return rcQuotaNotice(provider);
+  if (code === 'rc_quota') return rcQuotaNotice(provider, exhausted);
   return providerFailureNotice(provider, code);
 }
 
@@ -151,7 +151,7 @@ export function priorAttempts(
 export function isDue(outcome: AccountOutcome | undefined, now: Date): boolean {
   if (outcome === undefined) return true;
   if (outcome.status !== 'retrying') return !isTerminal(outcome);
-  if (outcome.code !== 'rc_quota' && attemptsOf(outcome) >= MAX_PUBLISH_ATTEMPTS) return true;
+  if (attemptsOf(outcome) >= MAX_PUBLISH_ATTEMPTS) return true;
   if (outcome.retryAt === null || outcome.retryAt === '') return true;
   const wake = Date.parse(outcome.retryAt);
   if (Number.isNaN(wake)) return true;
@@ -159,16 +159,16 @@ export function isDue(outcome: AccountOutcome | undefined, now: Date): boolean {
 }
 
 export function exhaustOutcome(outcome: AccountOutcome): void {
-  if (outcome.code === 'rc_quota') return;
-  const code = outcome.code === 'upload_limit' ? 'upload_limit' : 'retries_exhausted';
+  const code = outcome.code === 'upload_limit' || outcome.code === 'rc_quota' ? outcome.code : 'retries_exhausted';
   outcome.status = 'failed';
   outcome.code = code;
   outcome.requiresUser = true;
-  outcome.notice = actionSentence(outcome.provider, code, code === 'upload_limit');
+  outcome.notice = actionSentence(outcome.provider, code, code === 'upload_limit' || code === 'rc_quota');
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   delete outcome.pendingRemote;
   delete outcome.retryAfterSeconds;
+  delete outcome.rcQuotaFirstFailedAt;
 }
 
 export interface InProgressWait {
@@ -238,6 +238,7 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.pendingRemote;
     delete outcome.uploadState;
     delete outcome.retryAfterSeconds;
+    delete outcome.rcQuotaFirstFailedAt;
   }
 }
 
@@ -249,6 +250,17 @@ export function rcQuotaJitterSeconds(accountId: string, video: string): number {
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0) % (2 * 60 * 60 + 1);
+}
+
+function stampRcQuotaFailure(outcome: AccountOutcome, code: string, now: Date): void {
+  if (code !== 'rc_quota') {
+    delete outcome.rcQuotaFirstFailedAt;
+    return;
+  }
+  outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
+  if (outcome.rcQuotaFirstFailedAt === undefined || Number.isNaN(Date.parse(outcome.rcQuotaFirstFailedAt))) {
+    outcome.rcQuotaFirstFailedAt = now.toISOString();
+  }
 }
 
 export function failOutcome(
@@ -297,11 +309,15 @@ export function failOutcome(
     stampRetryEvent(outcome, retryAt);
     return;
   }
-  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), outcome.retryAfterSeconds);
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), outcome.retryAfterSeconds, {
+    now,
+    rcQuotaFirstFailedAt: outcome.rcQuotaFirstFailedAt ?? null,
+  });
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
     if (decision.code !== 'publish_unknown') delete outcome.pendingRemote;
     delete outcome.retryAfterSeconds;
+    delete outcome.rcQuotaFirstFailedAt;
     outcome.status = 'failed';
     outcome.code = decision.code;
     outcome.notice = actionSentence(outcome.provider, decision.code, decision.exhausted);
@@ -313,7 +329,7 @@ export function failOutcome(
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  if (decision.code === 'rc_quota') outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
+  stampRcQuotaFailure(outcome, decision.code, now);
   const jitterSeconds = decision.code === 'rc_quota' ? rcQuotaJitterSeconds(outcome.accountId, outcome.video) : 0;
   const retryAt = new Date(now.getTime() + (decision.delaySeconds + jitterSeconds) * 1000).toISOString();
   outcome.retryAt = retryAt;
@@ -324,6 +340,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   delete outcome.pendingRemote;
   delete outcome.uploadState;
   outcome.status = 'published';
+  delete outcome.rcQuotaFirstFailedAt;
   delete outcome.retryAfterSeconds;
   outcome.code = null;
   outcome.requiresUser = false;

@@ -141,6 +141,19 @@ describe('POST /api/bluesky-connect', () => {
     });
   });
 
+  it('replaces the stored metadata on reconnect, so an unverified email notice does not survive it', async () => {
+    const { upserted, upsertOptions } = mockSupabase();
+    vi.mocked(loginToBluesky).mockResolvedValueOnce({ did: 'did:plc:me', handle: 'eu.bsky.social' });
+    vi.mocked(fetchBlueskyPublicProfile).mockResolvedValueOnce({
+      did: 'did:plc:me', handle: 'eu.bsky.social', displayName: null, avatar: null,
+    });
+
+    expect((await POST(formRequest({ handle: 'eu.bsky.social', appPassword: 'x' }))).status).toBe(200);
+
+    expect(upsertOptions).toEqual([{ onConflict: 'user_id,provider,provider_account_id' }]);
+    expect(upserted[0].account_metadata).toEqual({ displayName: null, avatar: null, profileSyncedAt: expect.any(String) });
+  });
+
   it('still connects without profile metadata when the profile read fails, reporting telemetry only with no connect-failed mail', async () => {
     const { upserted } = mockSupabase();
     vi.mocked(loginToBluesky).mockResolvedValueOnce({ did: 'did:plc:me', handle: 'eu.bsky.social' });
@@ -190,6 +203,7 @@ describe('POST /api/bluesky-connect', () => {
 
     expect(encryptTokens).toHaveBeenCalledWith(
       expect.objectContaining({ access_token: 'app-pass-1', token_type: 'bluesky_app_password' }),
+      { purpose: 'social-account-tokens', userId: USER_ID, provider: 'bluesky', accountId: 'did:plc:abc' },
     );
     const blob = upserted[0]?.encrypted_tokens;
     expect(typeof blob).toBe('string');

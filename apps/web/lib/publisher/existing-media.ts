@@ -278,12 +278,16 @@ async function resolveUpload(
     return null;
   }
   if (!isUuid(mediaRef)) {
-    await failPermanently('scheduled video upload not found');
+    await failPermanently(`scheduled video upload id is not valid (media: ${mediaRef})`);
     return null;
   }
   const row = loadedUpload === undefined ? await store.getVideoUpload(mediaRef) : loadedUpload;
-  if (row === null || row.user_id !== slot.userId) {
-    await failPermanently('scheduled video upload not found');
+  if (row === null) {
+    await failPermanently(`scheduled video upload not found (upload: ${mediaRef})`);
+    return null;
+  }
+  if (row.user_id !== slot.userId) {
+    await failPermanently(`scheduled video upload belongs to another user (upload: ${mediaRef})`);
     return null;
   }
   const alreadyClaimed = row.status === 'consumed' && slotOwnsUploadClaim(slot, row);

@@ -3,6 +3,7 @@ import { readWakeupFire, type WakeupFire } from '@/lib/dispatch/fire-request';
 import type { WakeupKind } from '@/lib/dispatch/keys';
 import { logger } from '@/lib/logger';
 import { apiErrorResponse } from '@/lib/api-error';
+import { attachApiErrorProperties } from '@/lib/api-error-reporting';
 
 export interface FireAnswer {
   outcome: string;
@@ -21,7 +22,9 @@ export async function answerWakeupFire(
   try {
     const { outcome, retry } = await handle(fire);
     if (retry) logger.warn(`[${label}] wake-up work failed; the Worker retries it`, { key: fire.key, outcome });
-    return NextResponse.json({ outcome }, { status: retry ? 500 : 200 });
+    const response = NextResponse.json({ outcome }, { status: retry ? 500 : 200 });
+    attachApiErrorProperties(response, { outcome });
+    return response;
   } catch (error) {
     logger.error(`[${label}] wake-up could not be handled; the Worker retries it`, error, { key: fire.key });
     return apiErrorResponse(500, `${label} wake-up failed`, { route: label, code: 'INTERNAL_ERROR' });

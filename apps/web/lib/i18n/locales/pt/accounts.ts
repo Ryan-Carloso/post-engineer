@@ -100,6 +100,7 @@ export const accountsI18nPt = {
   threespeakConnect: 'Conectar com o 3Speak',
   threespeakConnectError: 'Não foi possível conectar: verifique o usuário e a posting key.',
   threespeakCredentialRejected: 'O 3Speak rejeitou este usuário ou posting key — confira os dois e tente novamente.',
+  threespeakUnavailable: 'Não foi possível falar com a Hive agora. Seu usuário e sua posting key não foram conferidos. Tente novamente em alguns minutos.',
   threespeakSecurityHint:
       'Sua posting key é armazenada criptografada. Nunca cole sua senha owner, active ou master — só a posting key.',
   threespeakDisconnect: 'Desconectar',
@@ -148,6 +149,8 @@ export const accountsI18nPt = {
   disconnectCancel: 'Cancelar',
   disconnectConfirm: 'Desconectar',
   disconnectError: 'Não foi possível desconectar a conta. Tenta de novo.',
+  disconnectPostsRemain: 'A conta continua conectada. Posts agendados que o {network} não cancelou: {count}. Tente de novo ou apague os posts no {network} antes.',
+  disconnectedPostsRemain: 'Conta desconectada. Posts ainda agendados no {network}: {count}. Eles vão ao ar se você não apagar lá.',
   instagram: 'Instagram:',
   subscribers: '{count} inscritos',
   views: '{count} visualizações',

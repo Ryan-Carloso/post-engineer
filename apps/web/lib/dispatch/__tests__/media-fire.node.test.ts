@@ -39,6 +39,7 @@ function fakeStore(): VideoUploadStore {
         .filter((row) => ['pending', 'ready'].includes(row.status) && Date.parse(row.expires_at) <= now.getTime())
         .filter((row) => onlyId === undefined || row.id === onlyId)
         .slice(0, limit),
+    isReferencedByPost: async (id) => h.liveUploads.has(id),
     listLiveUploadIds: async (ids) => new Set([...h.liveUploads].filter((id) => ids.includes(id))),
   };
 }
@@ -110,10 +111,14 @@ describe('answerMediaFire for a video upload', () => {
     expect(h.syncUploadExpiry).toHaveBeenCalledWith(UPLOAD, FIRED);
   });
 
-  it('does nothing for a consumed or missing upload', async () => {
+  it('removes the file again when the upload was used and no post points at it', async () => {
     h.rows.set(UPLOAD, upload({ status: 'consumed' }));
-    expect(await answerMediaFire({ mediaKind: 'video_upload', id: UPLOAD }, FIRED, FIRED)).toBe('not_expired');
-    h.rows.clear();
+    expect(await answerMediaFire({ mediaKind: 'video_upload', id: UPLOAD }, FIRED, FIRED)).toBe('removed');
+    expect(h.removed).toEqual([['u/direct-uploads/a1.mp4']]);
+    expect(h.rows.get(UPLOAD)?.status).toBe('consumed');
+  });
+
+  it('does nothing for a missing upload', async () => {
     expect(await answerMediaFire({ mediaKind: 'video_upload', id: UPLOAD }, FIRED, FIRED)).toBe('not_expired');
     expect(h.removed).toEqual([]);
   });

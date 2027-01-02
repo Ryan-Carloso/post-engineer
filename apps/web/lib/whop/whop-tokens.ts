@@ -6,16 +6,29 @@ import { WhopServiceError } from './whop-errors';
 
 export const refreshInFlight = new Map<string, Promise<string>>();
 
-export function encryptWhopTokens(tokens: WhopTokens): string {
-  return encryptJson({
-    access_token: tokens.accessToken,
-    refresh_token: tokens.refreshToken,
-    expiry_date: tokens.expiresAt,
-  });
+export interface WhopTokenContext {
+  ownerId: string;
+  businessId: string;
 }
 
-export function decryptWhopTokens(encrypted: string): WhopTokens {
-  const payload: unknown = decryptJson(encrypted);
+export function encryptWhopTokens(tokens: WhopTokens, context: WhopTokenContext): string {
+  return encryptJson(
+    {
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+      expiry_date: tokens.expiresAt,
+    },
+    { purpose: 'whop-tokens', userId: context.ownerId, provider: 'whop', accountId: context.businessId },
+  );
+}
+
+export function decryptWhopTokens(encrypted: string, context: WhopTokenContext): WhopTokens {
+  const payload: unknown = decryptJson(encrypted, {
+    purpose: 'whop-tokens',
+    userId: context.ownerId,
+    provider: 'whop',
+    accountId: context.businessId,
+  });
   if (typeof payload !== 'object' || payload === null) {
     throw new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409);
   }

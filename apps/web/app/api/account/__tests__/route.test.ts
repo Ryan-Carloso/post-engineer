@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
@@ -36,8 +37,11 @@ vi.mock('@/lib/youtube-user-limits', () => ({
 }));
 
 vi.mock('@/lib/native/sync-actions', () => ({
-  cancelNativeOnAccountDisconnect: vi.fn(async () => undefined),
+  cancelNativeOnAccountDisconnect: vi.fn(async () => ({ refusal: null, stillScheduled: [] })),
 }));
+
+const endForAccount = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/lib/live-route', () => ({ liveService: () => ({ endForAccount }) }));
 
 import { recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { finishProfileSync, startProfileSync } from '@/lib/profile-sync-guard';
@@ -57,6 +61,7 @@ function mockSession(userId = 'u1') {
     auth: {
       getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: userId } }, error: null }),
       getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'sb-token' } }, error: null }),
+      getUser: vi.fn().mockResolvedValue({ data: { user: { id: userId } }, error: null }),
     },
   } as never);
 }
@@ -380,16 +385,19 @@ describe('GET /api/account', () => {
       row('unclassified', true, 'TimeoutError'),
       row('no-reason', true),
       row('healthy', false, 'unauthorized'),
+      row('email', false, 'email_not_verified'),
     ] as never);
 
     const res = await GET(new Request('http://localhost/api/account'));
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; statusReason?: string }> };
+    const body = (await res.json()) as { accounts: Array<{ recordId: string; status: string; statusReason?: string }> };
+    expect(body.accounts.find((account) => account.recordId === 'email')?.status).toBe('error');
     expect(Object.fromEntries(body.accounts.map((account) => [account.recordId, account.statusReason]))).toEqual({
       revoked: 'unauthorized',
       unreadable: 'token_undecryptable',
       unclassified: undefined,
       'no-reason': undefined,
       healthy: undefined,
+      email: 'email_not_verified',
     });
   });
 
@@ -791,6 +799,7 @@ describe('DELETE /api/account', () => {
     let accountsWhenCancelled = -1;
     vi.mocked(cancelNativeOnAccountDisconnect).mockImplementationOnce(async () => {
       accountsWhenCancelled = vi.mocked(deleteSocialAccount).mock.calls.length;
+      return { refusal: null, stillScheduled: [] };
     });
 
     const res = await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'));
@@ -798,6 +807,35 @@ describe('DELETE /api/account', () => {
     expect(res.status).toBe(200);
     expect(cancelNativeOnAccountDisconnect).toHaveBeenCalledWith('DELETE /api/account', 'u1', 'youtube', 'chan-1');
     expect(accountsWhenCancelled).toBe(0);
+  });
+
+  it('ends the live of the account before the account is disconnected', async () => {
+    mockSession('u1');
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+    endForAccount.mockClear();
+    let accountsWhenEnded = -1;
+    endForAccount.mockImplementationOnce(async () => {
+      accountsWhenEnded = vi.mocked(deleteSocialAccount).mock.calls.length;
+    });
+
+    expect((await DELETE(deleteRequest('provider=kick&providerAccountId=12345'))).status).toBe(200);
+    expect(endForAccount).toHaveBeenCalledWith({ userId: 'u1' }, 'kick', '12345');
+    expect(accountsWhenEnded).toBe(0);
+
+    await DELETE(deleteRequest('provider=instagram&providerAccountId=ig1'));
+    expect(endForAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the account when the key of its live could not be cleared', async () => {
+    mockSession('u1');
+    endForAccount.mockRejectedValueOnce(new Error('db fail'));
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
+    try {
+      expect((await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'))).status).toBe(500);
+      expect(deleteSocialAccount).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('does not look for scheduled items on a network that has none', async () => {
@@ -822,6 +860,31 @@ describe('DELETE /api/account', () => {
       headers: { authorization: `Bearer ${'post-engineer_'}testkey1234567890` },
     });
   }
+
+  it('keeps the account and its token when the network does not cancel a scheduled post', async () => {
+    mockSession('u-native-posts');
+    const refusal = NextResponse.json({ success: false, code: 'NATIVE_POSTS_REMAIN', stillScheduled: ['slot-1'] }, { status: 409 });
+    vi.mocked(cancelNativeOnAccountDisconnect).mockResolvedValueOnce({ refusal, stillScheduled: ['slot-1'] });
+
+    const res = await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'));
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'NATIVE_POSTS_REMAIN', stillScheduled: ['slot-1'] });
+    expect(deleteSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('names the posts that stay on the network when the account is disconnected without them', async () => {
+    mockSession('u-native-posts');
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+    vi.mocked(cancelNativeOnAccountDisconnect).mockResolvedValueOnce({ refusal: null, stillScheduled: ['slot-1'] });
+
+    const res = await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'));
+
+    expect(res.status).toBe(200);
+    const body = DisconnectAccountResponseSchema.parse(await res.json());
+    expect(body).toEqual({ success: true, stillScheduled: ['slot-1'] });
+    expect(deleteSocialAccount).toHaveBeenCalledTimes(1);
+  });
 
   it('allows an API key to disconnect any account of its owner', async () => {
     mockApiKey('u-api-key');

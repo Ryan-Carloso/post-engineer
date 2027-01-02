@@ -163,20 +163,58 @@ describe('loadLiveNativeSlotIds', () => {
 });
 
 describe('loadNativeSyncSlotsOfAccount', () => {
+  function pagedSupabase(rows: Record<string, unknown>[], maxRows: number) {
+    return {
+      from: () => {
+        let found = rows;
+        let limit = maxRows;
+        const builder = {
+          select: () => builder,
+          eq: (column: string, value: unknown) => {
+            found = found.filter((item) => item[column] === value);
+            return builder;
+          },
+          in: (column: string, values: unknown[]) => {
+            found = found.filter((item) => values.includes(item[column]));
+            return builder;
+          },
+          or: () => builder,
+          gt: (column: string, value: string) => {
+            found = found.filter((item) => String(item[column]) > value);
+            return builder;
+          },
+          order: () => builder,
+          limit: (count: number) => {
+            limit = Math.min(count, maxRows);
+            return builder;
+          },
+          then: (resolve: (value: unknown) => unknown) =>
+            Promise.resolve({ data: found.slice(0, limit), error: null, count: found.length }).then(resolve),
+        };
+        return builder;
+      },
+    } as never;
+  }
+
   it('keeps only the slots that have an item for the account', async () => {
     const other = row({
       id: 'slot-2',
-      publish_outcomes: [
-        { provider: 'instagram', accountId: 'acct-ig', status: 'retrying', native: undefined },
-      ],
+      publish_outcomes: [{ provider: 'instagram', accountId: 'acct-ig', status: 'retrying', native: undefined }],
     });
-    const { client, calls } = fakeSupabase([row(), other]);
-
-    const slots = await loadNativeSyncSlotsOfAccount(client, 'user-1', 'youtube', 'acct-yt');
-
+    const stored = [row(), other, row({ id: 'slot-3', user_id: 'user-2' })].map((item) => ({ ...item, status: 'ready' }));
+    const slots = await loadNativeSyncSlotsOfAccount(pagedSupabase(stored, 1000), 'user-1', 'youtube', 'acct-yt');
     expect(slots.map((slot) => slot.id)).toEqual(['slot-1']);
-    expect(calls[0]?.ops[1]?.args).toEqual(['user_id', 'user-1']);
-    expect(calls[0]?.ops[2]?.method).toBe('in');
+  });
+
+  it('reads every post when there are more than one page of them', async () => {
+    const ids = Array.from({ length: 250 }, (_, index) => `slot-${String(index).padStart(3, '0')}`);
+    const slots = await loadNativeSyncSlotsOfAccount(pagedSupabase(ids.map((id) => row({ id, status: 'ready' })), 100), 'user-1', 'youtube', 'acct-yt');
+    expect(slots.map((slot) => slot.id)).toEqual(ids);
+  });
+
+  it('fails instead of missing posts when a read fails', async () => {
+    const failing = { from: () => ({ select: () => ({ eq: () => ({ in: async () => ({ data: null, error: { message: 'down' } }), or: () => ({ order: () => ({ limit: async () => ({ data: [{ id: 'slot-1' }], error: null, count: 1 }) }) }) }) }) }) } as never;
+    await expect(loadNativeSyncSlotsOfAccount(failing, 'user-1', 'youtube', 'acct-yt')).rejects.toThrow('scheduled_posts native read failed: down');
   });
 });
 

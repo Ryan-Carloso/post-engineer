@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server';
 import { oauthPopupResponse } from '@/lib/oauth-utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { readSocialCallback } from '@/lib/oauth/social-callback';
+import { limitSocialCallback, readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -13,6 +14,9 @@ import {
 } from '@/lib/oauth/pending-confirmation';
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'pinterest-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const callbackAuth = await readSocialCallback(request, 'pinterest', 'Pinterest authorization was not completed.');
   if (!callbackAuth.ok) {
     return oauthPopupResponse('pinterest-oauth-error', { error: callbackAuth.error });

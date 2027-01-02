@@ -382,6 +382,55 @@ describe('publishSlot', () => {
     }));
   });
 
+  it('fails a slot terminally when an RC quota park has waited past the bound', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{
+        accountId: 'projeto-europa',
+        success: false,
+        error: 'Hive RC mana is insufficient for this post.',
+        errorCode: 'rc_quota',
+        detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
+      }]),
+    );
+    const { deps, store, events } = build(publish, {
+      personaBoundAccounts: vi.fn(async () => ({ '3speak': ['projeto-europa'] })),
+    });
+    const parked = {
+      ...blankOutcome('3speak', 'projeto-europa', `${UPLOAD_ID}.mp4`, 2),
+      code: 'rc_quota',
+      retryAt: '2026-11-27T11:00:00.000Z',
+      rcQuotaFirstFailedAt: new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+    const slot = makeSlot({
+      outcomes: [parked],
+      resumed: true,
+      attempts: 2,
+      schedule: makeSchedule({
+        providers: ['3speak'],
+        accountIds: { ...emptyAccountIds(), '3speak': ['projeto-europa'] },
+      }),
+    });
+    const published = await publishSlot(deps, slot);
+
+    expect(published).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', publish_not_before: null });
+    const outcomes = store.updates.at(-1)?.publish_outcomes as Array<Record<string, unknown>>;
+    const finished = outcomes.find((outcome) => outcome.provider === '3speak');
+    expect(finished).toMatchObject({
+      status: 'failed',
+      code: 'rc_quota',
+      requiresUser: true,
+      retryAt: null,
+      detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
+    });
+    expect(finished?.notice).toContain('Automatic retries are finished');
+    expect(finished).not.toHaveProperty('rcQuotaFirstFailedAt');
+    expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
+    expect(deps.mailRetrying).not.toHaveBeenCalled();
+    expect(deps.mailFailed).toHaveBeenCalledTimes(1);
+    expect(events.some((event) => event[0] === 'publish_provider_failed' && event[1].error_code === 'rc_quota' && event[1].terminal === true)).toBe(true);
+  });
+
   it('waits for the provider Retry-After when it is later than the scheduled upload-limit backoff', async () => {
     const publish = vi.fn<PublishFn>(async () =>
       completed([
@@ -706,7 +755,7 @@ describe('publishSlot', () => {
     const { deps, store } = build(publishedOk(), { getVideoUpload: vi.fn(async () => null) });
     expect(await publishSlot(deps, makeSlot())).toBe(false);
     expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
-    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload not found' });
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: `scheduled video upload not found (upload: ${UPLOAD_ID})` });
   });
 
   it('fails the plan when the upload facts exceed an account media limit', async () => {
@@ -759,7 +808,7 @@ describe('publishSlot', () => {
       slotId: SLOT_ID,
       mediaRef: 'review-demo/1.mp4',
     });
-    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload not found' });
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload id is not valid (media: review-demo/1.mp4)' });
   });
 
   it('defers the slot for the next tick when the upload facts cannot be read', async () => {

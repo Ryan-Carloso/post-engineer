@@ -11,6 +11,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { sessionUserId } from '@/lib/oauth/session-user';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
+import { limitSocialCallback } from '@/lib/oauth/social-callback';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { YOUTUBE_CHANNEL_NAME_FALLBACK } from '@/lib/providers/registry';
@@ -74,6 +76,9 @@ async function existingRefreshToken(userId: string, channelId: string): Promise<
 }
 
 async function getHandler(request: NextRequest) {
+  const limited = await limitSocialCallback(request, 'youtube-oauth-error', RATE_LIMITS.socialCallback);
+  if (limited !== null) return limited;
+
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
   const error = searchParams.get('error');

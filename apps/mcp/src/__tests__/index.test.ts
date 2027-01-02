@@ -44,7 +44,7 @@ const ACTIONS: Record<string, string[]> = {
   posts: ['list', 'get'],
   insights: ['post_metrics', 'last_day', 'retention_curve', 'publish_failures', 'persona_summary'],
   scripts: ['list', 'get'],
-  scripts_write: ['create', 'next', 'release'],
+  scripts_write: ['create', 'next', 'release', 'delete'],
   experiments: ['results', 'tests'],
   experiments_write: ['queue', 'next_variant', 'stop'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],

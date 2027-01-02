@@ -17,7 +17,7 @@ import { TOOL_CONFIG_SEARCH_TOOLS, TOOL_CONFIG_STOCK_SOURCES } from '@/lib/tool-
 import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { PRIVACY_STATUSES } from '@/lib/types';
 import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
-import { PERSONA_BIBLE_AUTHORS, PERSONA_BIBLE_LAYERS, PERSONA_BIBLE_PROPOSAL_DECIDERS, PERSONA_BIBLE_PROPOSAL_STATUSES } from '@/lib/contracts/persona-bible';
+import { PERSONA_BIBLE_AUTHORS, PERSONA_BIBLE_LAYERS, PERSONA_BIBLE_PROPOSAL_DECIDERS, PERSONA_BIBLE_PROPOSAL_STATUSES, PERSONA_BIBLE_VERSION_ORIGINS } from '@/lib/contracts/persona-bible';
 import {
   POST_CAPTION_NO_VIDEO_STATUSES,
   POST_CAPTION_RETRY_STATUSES,
@@ -83,6 +83,8 @@ function parseEnumChecks(): Map<string, EnumCheck> {
 const EXPECTED: Record<string, readonly string[]> = {
   persona_memories_kind_check: PERSONA_MEMORY_KINDS,
   persona_bible_versions_author_check: PERSONA_BIBLE_AUTHORS,
+  persona_bible_versions_origin_check: PERSONA_BIBLE_VERSION_ORIGINS,
+  persona_bible_versions_origin_shape_check: ['proposal_owner', 'proposal_auto'],
   persona_bible_proposals_layer_check: PERSONA_BIBLE_LAYERS,
   persona_bible_proposals_status_check: PERSONA_BIBLE_PROPOSAL_STATUSES,
   persona_bible_proposals_decided_by_check: PERSONA_BIBLE_PROPOSAL_DECIDERS,

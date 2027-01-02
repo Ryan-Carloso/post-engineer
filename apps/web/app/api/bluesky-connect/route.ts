@@ -7,7 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isFilled, parseConnectFields } from '@/lib/connect-fields';
+import { isFilled, parseConnectFields, connectFieldsRefusal, type ConnectFieldsFailure } from '@/lib/connect-fields';
 import { fetchBlueskyPublicProfile } from '@/lib/bluesky-profile';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
@@ -32,7 +32,7 @@ async function readBlueskyProfileMetadata(did: string): Promise<Record<string, u
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; handle: string; appPassword: string }
-  | { ok: false; error: string; field: string }
+  | ConnectFieldsFailure
 > {
   const read = await parseConnectFields(request, ['handle', 'appPassword']);
   if (!read.ok) return read;
@@ -54,9 +54,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const credentials = await readCredentials(request);
-  if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/bluesky-connect', { field: credentials.field });
-  }
+  if (!credentials.ok) return connectFieldsRefusal(credentials, 'POST /api/bluesky-connect');
   const { handle, appPassword } = credentials;
 
   const supabase = createSupabaseServiceClient();
@@ -65,12 +63,15 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const { did, handle: resolvedHandle } = await loginToBluesky(handle, appPassword);
     const accountMetadata = await readBlueskyProfileMetadata(did);
 
-    const encrypted = encryptTokens({
-      access_token: appPassword,
-      token_type: 'bluesky_app_password',
-      handle: resolvedHandle,
-      did,
-    });
+    const encrypted = encryptTokens(
+      {
+        access_token: appPassword,
+        token_type: 'bluesky_app_password',
+        handle: resolvedHandle,
+        did,
+      },
+      { purpose: 'social-account-tokens', userId: auth.userId, provider: 'bluesky', accountId: did },
+    );
 
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')

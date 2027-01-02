@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clientBucket } from '@/lib/contracts/rate-limit-ip';
+import { clientBucket, isIpAddress } from '@/lib/contracts/rate-limit-ip';
 
 describe('clientBucket', () => {
   it('keeps IPv4 addresses unchanged', () => {
@@ -52,6 +52,15 @@ describe('clientBucket', () => {
 
   it('does not treat a non-mapped embedded IPv4 as IPv4', () => {
     expect(clientBucket('64:ff9b::1.2.3.4')).toBe('64:ff9b:0:0::/64');
+  });
+
+  it('accepts only IP addresses as addresses', () => {
+    for (const value of ['10.20.30.40', '255.255.255.255', '2001:db8:1:2::1', '::1', '::ffff:1.2.3.4', '[2001:db8:1:2::1]', 'fe80::1%eth0']) {
+      expect(isIpAddress(value)).toBe(true);
+    }
+    for (const value of ['unknown', 'spoofed-1', 'not-an-ip', '', '1.2.3.999', '1.2.3', '1::2::3', '12345::1', 'g::1', '1.2.3.4, 5.6.7.8']) {
+      expect(isIpAddress(value)).toBe(false);
+    }
   });
 
   it('leaves malformed IPv6-looking values unchanged', () => {

@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
-import { decryptJson, encryptJson } from '@/lib/token-crypto';
+import { decryptJson, encryptJson, type TokenEncryptionContext } from '@/lib/token-crypto';
 import {
   createOAuthState,
   decodeOAuthState,
@@ -63,7 +63,9 @@ export async function storeOAuthState(
     redirect_uri: input.redirectUri,
     expires_at: expiresAt,
     ...(input.codeVerifier !== undefined ? { code_verifier: input.codeVerifier } : {}),
-    ...(input.encryptedContext !== undefined ? { encrypted_context: encryptJson(input.encryptedContext) } : {}),
+    ...(input.encryptedContext !== undefined
+      ? { encrypted_context: encryptJson(input.encryptedContext, { purpose: 'oauth-state-context', userId: input.userId, provider: input.provider }) }
+      : {}),
   });
   if (error) {
     throw new Error(
@@ -78,9 +80,13 @@ export async function storeOAuthState(
   });
 }
 
-function decodeOAuthContext(ciphertext: string, stateRef: string): { context?: Record<string, unknown> } {
+function decodeOAuthContext(
+  ciphertext: string,
+  stateRef: string,
+  context: TokenEncryptionContext,
+): { context?: Record<string, unknown> } {
   try {
-    return { context: decryptJson(ciphertext) };
+    return { context: decryptJson(ciphertext, context) };
   } catch {
     logger.warn('[oauth-connect] state context could not be decrypted', { stateRef });
     return {};
@@ -118,7 +124,11 @@ export async function consumeOAuthState(
         ? { codeVerifier: row.code_verifier }
         : {}),
       ...(typeof row.encrypted_context === 'string' && row.encrypted_context !== ''
-        ? decodeOAuthContext(row.encrypted_context, stateRef)
+        ? decodeOAuthContext(row.encrypted_context, stateRef, {
+          purpose: 'oauth-state-context',
+          userId: row.user_id,
+          provider: row.provider,
+        })
         : {}),
     };
   }

@@ -1,4 +1,5 @@
 import { dispatchEnvProblems } from '@/lib/dispatch/config';
+import { trustedProxyHopsProblem } from '@/lib/rate-limit';
 
 export const REQUIRED_SERVER_ENV = [
   'NEXT_PUBLIC_SUPABASE_URL',
@@ -37,5 +38,9 @@ export function assertServerEnv(env: NodeJS.ProcessEnv = process.env): void {
   const dispatch = dispatchEnvProblems(env);
   if (dispatch.length > 0) {
     throw new Error(`Invalid publish dispatch configuration: ${dispatch.join('; ')}. The server refuses to start misconfigured.`);
+  }
+  const hopsProblem = trustedProxyHopsProblem(env);
+  if (hopsProblem !== null) {
+    throw new Error(`Invalid server environment variable: ${hopsProblem}. The server refuses to start misconfigured.`);
   }
 }

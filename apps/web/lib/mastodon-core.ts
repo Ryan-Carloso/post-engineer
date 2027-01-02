@@ -390,11 +390,23 @@ function contentRejectedError(status: number, detail: string | undefined): Masto
   );
 }
 
-function endpointUnavailableError(endpoint: string): MastodonError {
+const MAX_CONTENT_TYPE_CHARS = 60;
+
+function answerDetail(endpoint: string, response: Response, remote?: string): string {
+  const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const kind = contentType === undefined || contentType === ''
+    ? 'no content type'
+    : sanitizeRemoteText(contentType).slice(0, MAX_CONTENT_TYPE_CHARS);
+  const answer = `${endpoint}: HTTP ${response.status}, ${kind}`;
+  return remote === undefined || remote === '' ? answer : `${answer}: ${remote}`;
+}
+
+function endpointUnavailableError(endpoint: string, detail: string): MastodonError {
   return new MastodonError(
     'endpoint_unavailable',
     `This Mastodon instance did not expose the expected API endpoint (${endpoint}). Check that the URL is a Mastodon instance and that its API is enabled.`,
     404,
+    { detail },
   );
 }
 
@@ -428,13 +440,13 @@ export function responseError(endpoint: string, response: Response, bodyText: st
   const contentType = response.headers.get('content-type');
   const detail = remoteErrorDetail(bodyText);
   if (status >= 500) return transientResponseError(status, isHtmlBody(bodyText, contentType) ? undefined : detail);
-  if (isHtmlBody(bodyText, contentType)) return endpointUnavailableError(endpoint);
+  if (isHtmlBody(bodyText, contentType)) return endpointUnavailableError(endpoint, answerDetail(endpoint, response));
   if (status === 429) {
     return rateLimitError(parseRetryAfter(response.headers.get('retry-after')), detail);
   }
   if (status === 401 || status === 403) return unauthorizedError(status, detail);
   if (status === 422 || status === 400) return contentRejectedError(status, detail);
-  if (status === 404 || status === 405) return endpointUnavailableError(endpoint);
+  if (status === 404 || status === 405) return endpointUnavailableError(endpoint, answerDetail(endpoint, response, detail));
   return unexpectedResponseError(status, endpoint, detail);
 }
 
@@ -450,7 +462,7 @@ export function parseJsonBody(response: Response, bodyText: string): unknown {
 
 export function rejectHtmlSuccess(endpoint: string, response: Response, bodyText: string): void {
   if (!isHtmlBody(bodyText, response.headers.get('content-type'))) return;
-  throw endpointUnavailableError(endpoint);
+  throw endpointUnavailableError(endpoint, answerDetail(endpoint, response));
 }
 
 export function formBody(values: Record<string, string>): string {

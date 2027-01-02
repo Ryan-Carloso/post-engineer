@@ -16,7 +16,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('next/image', () => ({
-  default: ({ alt, ...props }: ComponentProps<'img'>) => <img alt={alt} {...props} />,
+  default: ({ alt, unoptimized, ...props }: ComponentProps<'img'> & { unoptimized?: boolean }) => (
+    <img alt={alt} data-unoptimized={unoptimized === true ? 'true' : undefined} {...props} />
+  ),
 }));
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({ t: (key: string) => key }),
@@ -138,6 +140,7 @@ describe('TumblrConnectPage', () => {
     expect(screen.getByText('alpha, https://alpha.tumblr.com')).toBeInTheDocument();
     const avatar = screen.getByAltText('alpha');
     expect(avatar).toHaveAttribute('src', AVATAR);
+    expect(avatar).toHaveAttribute('data-unoptimized', 'true');
     expect(screen.getAllByText('beta')).toHaveLength(2);
     expect(screen.queryByAltText('beta')).not.toBeInTheDocument();
     fireEvent.click(radios[1]);

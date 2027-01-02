@@ -10,6 +10,8 @@ export const PERSONA_BIBLE_TEXT_FIELDS = ['summary', 'backstory', 'audience', 't
 export const PERSONA_BIBLE_LIST_FIELDS = ['values', 'catchphrases', 'avoid', 'pillars', 'exampleHooks'] as const;
 
 export const PERSONA_BIBLE_AUTHORS = ['owner', 'agent'] as const;
+export const PERSONA_BIBLE_VERSION_ORIGINS = ['direct', 'proposal_owner', 'proposal_auto', 'rollback'] as const;
+export type PersonaBibleVersionOrigin = (typeof PERSONA_BIBLE_VERSION_ORIGINS)[number];
 export const PERSONA_BIBLE_REASON_MAX_LENGTH = 200;
 export const PERSONA_BIBLE_EVIDENCE_MAX_POSTS = 20;
 export const PERSONA_BIBLE_VERSIONS_DEFAULT_LIMIT = 20;

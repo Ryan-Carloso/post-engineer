@@ -1011,6 +1011,17 @@ describe('disconnect account tool', () => {
     expect(text).toMatch(/disconnected/i);
   });
 
+  it('handleDisconnectAccount names the posts that stay scheduled on the network', async () => {
+    const { handleDisconnectAccount } = await import('../tools.js');
+    vi.mocked(mockClient.disconnectAccount).mockResolvedValue({ success: true, stillScheduled: ['slot-1', 'slot-2'] });
+
+    const response = await handleDisconnectAccount(mockClient, { provider: 'youtube', providerAccountId: 'chan-1' });
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toBe(
+      'Account chan-1 (youtube) disconnected. youtube did not cancel these scheduled posts, and they go public unless the user deletes them there: slot-1, slot-2.',
+    );
+  });
+
   it('handleDisconnectAccount surfaces API errors with the structured contract', async () => {
     const { handleDisconnectAccount } = await import('../tools.js');
     const { ApiError } = await import('../errors.js');

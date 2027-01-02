@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, BloggerError, DevtoError, GhostError, HashnodeError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, BloggerError, DevtoError, GhostError, HashnodeError, PinterestError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { MastodonError } from '@/lib/mastodon';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
@@ -192,6 +192,7 @@ function wordpressErrorCode(error: WordpressError): UploadAccountErrorCode {
 function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof AccountNotFoundError) return 'disconnected';
   if (error instanceof WordpressError) return wordpressErrorCode(error);
+  if (error instanceof PinterestError) return pinterestErrorCode(error);
   if (error instanceof AuthError) {
     return error.authType === 'account_not_found' ? 'disconnected' : 'token_expired';
   }
@@ -305,6 +306,13 @@ function mastodonErrorCode(error: MastodonError): UploadAccountErrorCode {
     case 'invalid_response':
       return 'endpoint_unavailable';
   }
+}
+
+const PINTEREST_ACCESS_REFUSED = 29;
+
+function pinterestErrorCode(error: PinterestError): UploadAccountErrorCode | null {
+  const onTrial = error.apiCode === PINTEREST_ACCESS_REFUSED && /\btrial access\b/i.test(error.message);
+  return onTrial ? 'provider_app_trial' : null;
 }
 
 const HIVE_RC_QUOTA_TEXT = /\bhas_mana\b|not enough RC mana/i;

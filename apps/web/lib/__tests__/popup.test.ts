@@ -5,6 +5,7 @@ import {
   oauthPopupFlowId,
   oauthPopupFlowIdFromUrl,
   toOAuthErrorMessage,
+  openIsolatedOAuthPopup,
   openOAuthPopup,
   waitForOAuthPopup,
 } from '@/lib/oauth/popup';
@@ -83,6 +84,34 @@ describe('oauth/popup', () => {
         'oauth',
         'width=600,height=700,left=300,top=100,scrollbars=yes,resizable=yes'
       );
+    });
+
+    it('removes the way back to the app before it goes to a server that the user typed', () => {
+      const steps: string[] = [];
+      const fakeWindow = {
+        closed: false,
+        close: vi.fn(),
+        location: { replace: vi.fn((url: string) => steps.push(`go ${url}`)) },
+        set opener(value: unknown) {
+          steps.push(`opener ${String(value)}`);
+        },
+      };
+      openMock.mockReturnValue(fakeWindow);
+
+      const popup = openIsolatedOAuthPopup('https://server.example/oauth/authorize');
+
+      expect(popup).toBe(fakeWindow);
+      expect(openMock).toHaveBeenCalledWith(
+        'about:blank',
+        '_blank',
+        'width=600,height=700,left=300,top=100,scrollbars=yes,resizable=yes'
+      );
+      expect(steps).toEqual(['opener null', 'go https://server.example/oauth/authorize']);
+    });
+
+    it('returns null when the popup blocker prevents the isolated window', () => {
+      openMock.mockReturnValue(null);
+      expect(openIsolatedOAuthPopup('https://server.example/oauth/authorize')).toBeNull();
     });
 
     it('returns null when the popup blocker prevents the window', () => {

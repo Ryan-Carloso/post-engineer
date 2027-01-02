@@ -16,6 +16,7 @@ import {
   type MastodonErrorCode,
 } from '@/lib/mastodon';
 import { consumeOAuthState, type StoredOAuthState } from '@/lib/oauth-connect';
+import { cameFromMastodonServer } from '@/lib/oauth/mastodon-callback-server';
 import {
   createPendingConfirmationState,
   pendingConfirmationRedirect,
@@ -27,7 +28,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { upsertSocialAccount } from '@/lib/social-accounts';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
-const ROUTE = 'GET /api/mastodon-connect/callback';
+const ROUTE = 'GET /api/mastodon-connect/callback/[[...server]]';
 
 interface StoredMastodonContext {
   instance: string;
@@ -97,6 +98,14 @@ function readContext(context: Record<string, unknown> | undefined): StoredMastod
     clientSecret,
     ...(startedVia === 'web' || startedVia === 'link' ? { startedVia } : {}),
   };
+}
+
+function storedHost(context: StoredMastodonContext): string | null {
+  try {
+    return normalizeMastodonHost(context.instance) === context.instance ? context.instance : null;
+  } catch {
+    return null;
+  }
 }
 
 interface MastodonSaveInput {
@@ -201,14 +210,13 @@ async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauth
     return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
   }
 
-  let host: string;
-  try {
-    host = normalizeMastodonHost(context.instance);
-  } catch {
+  const host = storedHost(context);
+  if (host === null) {
     return popupError(ERROR_CODES.MASTODON_HOST_BLOCKED);
   }
-  if (host !== context.instance) {
-    return popupError(ERROR_CODES.MASTODON_HOST_BLOCKED);
+  if (!cameFromMastodonServer(request.url, { host, redirectUri: stored.redirectUri })) {
+    logger.warn('[mastodon-connect/callback] the code did not come from the server of this flow', { instance: host });
+    return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
   }
 
   try {

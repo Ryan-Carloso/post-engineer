@@ -11,7 +11,7 @@ import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import {
   OAuthError,
   oauthPopupFlowIdFromUrl,
-  openOAuthPopup,
+  openIsolatedOAuthPopup,
   toOAuthErrorMessage,
   waitForOAuthPopup,
   type OAuthPopupMessage,
@@ -106,7 +106,7 @@ export function useMastodonOAuth() {
         setError(localizedByCode(code, t));
         return false;
       }
-      const popup = openOAuthPopup(body.auth_url, 'Mastodon OAuth');
+      const popup = openIsolatedOAuthPopup(body.auth_url);
       if (popup === null) throw new OAuthError('popup-blocked');
       const payload = await waitForOAuthPopup(popup, {
         successType: 'mastodon-oauth-success',

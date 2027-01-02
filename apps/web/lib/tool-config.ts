@@ -177,11 +177,11 @@ export function validateToolConfigInput(value: unknown): ToolConfigInput {
   return { searchTool, stockSources, keys };
 }
 
-function parseStoredKeys(encryptedKeys: string | null): ToolConfigKeys {
+function parseStoredKeys(encryptedKeys: string | null, userId: string): ToolConfigKeys {
   if (encryptedKeys === null || encryptedKeys === '') {
     return {};
   }
-  const decrypted = decryptJson(encryptedKeys);
+  const decrypted = decryptJson(encryptedKeys, { purpose: 'user-tool-config', userId });
   const keys: ToolConfigKeys = {};
   for (const name of TOOL_CONFIG_KEY_NAMES) {
     const value = decrypted[name];
@@ -222,7 +222,7 @@ export async function getToolConfig(
 
   let keys: ToolConfigKeys;
   try {
-    keys = parseStoredKeys(data.encrypted_keys);
+    keys = parseStoredKeys(data.encrypted_keys, userId);
   } catch (error) {
     if (error instanceof TokenDecryptError) {
       throw new ToolConfigUnreadableError();
@@ -245,7 +245,7 @@ export async function saveToolConfig(
       user_id: userId,
       search_tool: input.searchTool,
       stock_sources: input.stockSources,
-      encrypted_keys: hasKeys ? encryptJson(input.keys) : null,
+      encrypted_keys: hasKeys ? encryptJson(input.keys, { purpose: 'user-tool-config', userId }) : null,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },

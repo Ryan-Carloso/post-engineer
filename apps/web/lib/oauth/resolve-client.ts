@@ -38,3 +38,14 @@ export async function resolveClient(
     redirectUris: row.redirect_uris,
   };
 }
+
+export async function clientStillExists(clientId: string, supabase: SupabaseClient): Promise<boolean> {
+  if (isCimdClientId(clientId)) return true;
+  const { data, error } = await supabase
+    .from('mcp_oauth_clients')
+    .select('client_id')
+    .eq('client_id', clientId)
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}

@@ -6,6 +6,11 @@ vi.stubGlobal('fetch', mockFetch);
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/account-needs-reconnect', () => ({ markAccountNeedsReconnect: vi.fn(async () => undefined) }));
 
+vi.mock('@/lib/account-break-reason', () => ({
+  clearEmailNotVerified: vi.fn(async () => undefined),
+  recordAccountBreakReason: vi.fn(async () => undefined),
+}));
+
 vi.mock('@/lib/social-accounts', () => ({
   getSocialAccountTokens: vi.fn(),
   touchSocialAccount: vi.fn(),
@@ -32,6 +37,7 @@ vi.mock('@/lib/bluesky', async (importOriginal) => {
   };
 });
 
+import { clearEmailNotVerified, recordAccountBreakReason } from '@/lib/account-break-reason';
 import { trackApiEvent } from '@/lib/analytics';
 import { BlueskyError } from '@/lib/bluesky';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
@@ -360,6 +366,15 @@ describe('handleBlueskyUpload', () => {
     expect(res.results[0]?.success).toBe(false);
     expect(res.results[0]?.error?.toLowerCase()).toContain('email');
     expect(savedCalls.some((call) => call.url.includes('video.bsky.app'))).toBe(false);
+    await vi.waitFor(() => expect(recordAccountBreakReason).toHaveBeenCalledWith(USER_ID, 'bluesky', DID, expect.any(BlueskyError)));
+    expect(clearEmailNotVerified).not.toHaveBeenCalled();
+  });
+
+  it('takes the unverified email notice off once a post goes out', async () => {
+    mockHappyFetch();
+    const res = await handleBlueskyUpload(formData(), USER_ID);
+    expect(res.success).toBe(true);
+    await vi.waitFor(() => expect(clearEmailNotVerified).toHaveBeenCalledExactlyOnceWith(USER_ID, DID));
   });
 
   it('a session without a PDS fails without calling getServiceAuth', async () => {

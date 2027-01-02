@@ -153,6 +153,22 @@ describe('Sign out everywhere — /account page', () => {
     cy.url().should('not.match', /\/login$/);
   });
 
+  it('encerra chaves e apps antes de sair quando a pessoa marca a opção', () => {
+    seedUserMetadata({ name: 'Cypress' });
+    cy.visit('/account');
+    cy.contains('p', 'Cypress', { timeout: 10_000 }).scrollIntoView().should('be.visible');
+
+    cy.intercept('POST', '/api/account/revoke-access', { statusCode: 200, body: { success: true, apiKeys: 1, apps: 1 } }).as('revokeAccess');
+    cy.intercept('POST', '**/auth/v1/logout*', { statusCode: 204 });
+
+    cy.get('[data-testid=sign-out-all-button]').scrollIntoView().click();
+    cy.get('[data-testid=sign-out-all-dialog]').contains('As chaves de API e os apps conectados continuam ativos').should('be.visible');
+    cy.get('[data-testid=sign-out-all-dialog] input[type=checkbox]').should('not.be.checked').check();
+    cy.get('[data-testid=sign-out-all-confirm]').click();
+    cy.wait('@revokeAccess');
+    cy.url().should('match', /\/login$/);
+  });
+
   it('o diálogo aplica o focus trap e o Escape', () => {
     seedUserMetadata({ name: 'Cypress' });
     cy.visit('/account');
@@ -161,6 +177,7 @@ describe('Sign out everywhere — /account page', () => {
     cy.get('[data-testid=sign-out-all-button]').scrollIntoView().click();
     cy.get('[data-testid=sign-out-all-dialog]').should('be.visible');
     cy.focused().should('have.attr', 'data-testid', 'sign-out-all-cancel');
+    cy.get('[data-testid=sign-out-all-dialog] input[type=checkbox]').focus();
 
     cy.window().then((win) => {
       win.dispatchEvent(
@@ -174,7 +191,7 @@ describe('Sign out everywhere — /account page', () => {
         new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
       );
     });
-    cy.focused().should('have.attr', 'data-testid', 'sign-out-all-cancel');
+    cy.focused().should('have.attr', 'type', 'checkbox');
 
     cy.document().then((doc) => {
       (doc.activeElement as HTMLElement | null)?.blur();
@@ -184,7 +201,7 @@ describe('Sign out everywhere — /account page', () => {
         new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
       );
     });
-    cy.focused().should('have.attr', 'data-testid', 'sign-out-all-cancel');
+    cy.focused().should('have.attr', 'type', 'checkbox');
 
     cy.window().then((win) => {
       win.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -241,6 +258,21 @@ describe('Main Layout — nome da conta', () => {
     visitHome();
     openAccountMenu();
     cy.get('[data-testid=account-menu]').should('contain', 'Sua conta');
+  });
+});
+
+describe('Main Layout — visitante sem sessão', () => {
+  it('redirige um caminho protegido com extensão estática para /landing, sem sessão', () => {
+    cy.clearCookies();
+    cy.visit('/posts/probe.txt', { failOnStatusCode: false });
+    cy.location('pathname', { timeout: 15_000 }).should('eq', '/landing');
+    cy.get('[data-testid=nav-brand]').should('not.exist');
+  });
+
+  it('redirige uma página protegida para /landing, sem sessão', () => {
+    cy.clearCookies();
+    cy.visit('/posts', { failOnStatusCode: false });
+    cy.location('pathname', { timeout: 15_000 }).should('eq', '/landing');
   });
 });
 

@@ -1,15 +1,18 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { actionDescription, movedTo, registerActionTool } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
+import { VIDEO_SCRIPT_MAX_PER_USER } from './contracts/video-scripts-limits.js';
 import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import {
   CreateScriptRemoteShape,
   CreateScriptShape,
+  DeleteScriptShape,
   GetScriptShape,
   ListScriptsShape,
   NextScriptShape,
   ReleaseScriptShape,
   handleCreateScript,
+  handleDeleteScript,
   handleGetScript,
   handleListScripts,
   handleNextScript,
@@ -27,12 +30,14 @@ const SCRIPTS_WRITE_SPECS = {
   create: CreateScriptShape,
   next: NextScriptShape,
   release: ReleaseScriptShape,
+  delete: DeleteScriptShape,
 };
 
 const SCRIPTS_WRITE_REMOTE_SPECS = {
   create: CreateScriptRemoteShape,
   next: NextScriptShape,
   release: ReleaseScriptShape,
+  delete: DeleteScriptShape,
 };
 
 export function registerScriptTools(server: McpServer, client: PostEngineerClient, remote: boolean): void {
@@ -57,7 +62,7 @@ export function registerScriptTools(server: McpServer, client: PostEngineerClien
     server,
     'scripts_write',
     actionDescription(
-      'Write video scripts and take them: a skill writes a script, an agent turns it into a video. Writer: create saves a script for one persona with its title, hook, body, scene (the outfit and setting) and sources; the server opens every source and refuses the script when an excerpt is not on its page, so never invent a fact or a source. Pass promptRef from the skill metadata, skillPath on local stdio, or noPrompt when no skill was followed. Video maker: next takes the oldest ready script (optionally of one persona) and returns it with imagePrompt, the persona identity card plus the scene; nobody else can take it. When you publish the video made from it, pass its id as scriptId to publish_video (action: publish_existing): the post links back to the script and the script moves to used once the post publishes. If it is the wrong script or the video cannot be made, release gives it back. To read scripts, use scripts (action: list or get).',
+      `Write and take video scripts: a skill writes one, an agent makes the video. Writer: create saves one for a persona with its title, hook, body, scene (outfit and setting) and sources; the server opens every source and refuses an excerpt that is not on its page, so never invent a fact. Pass promptRef from the skill metadata, skillPath on local stdio, or noPrompt when no skill was followed. Video maker: next takes the oldest ready script (optionally of one persona) with imagePrompt, the persona identity card plus the scene; nobody else can take it. When you publish its video, pass the id as scriptId to publish_video (action: publish_existing): the post links back to it, and it moves to used once published. If it is wrong or cannot be made, release gives it back. delete removes a script no post uses, for good, only on the user's word; ${VIDEO_SCRIPT_MAX_PER_USER} unused ones at most. To read scripts, use scripts (action: list or get).`,
       scriptWriteSpecs,
     ),
     scriptWriteSpecs,
@@ -66,6 +71,7 @@ export function registerScriptTools(server: McpServer, client: PostEngineerClien
       create: (args) => handleCreateScript(client, args, remote),
       next: (args) => handleNextScript(client, args),
       release: (args) => handleReleaseScript(client, args),
+      delete: (args) => handleDeleteScript(client, args),
     },
     { movedActions: movedTo('scripts', SCRIPTS_READ_SPECS) },
   );

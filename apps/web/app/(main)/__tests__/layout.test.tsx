@@ -7,10 +7,15 @@ import type { ReactNode } from 'react';
 const mocks = vi.hoisted(() => ({
   cookies: vi.fn(),
   readPublishUsage: vi.fn(async () => ({ success: true, usage: null })),
+  serverSignedIn: vi.fn(async () => true),
+  redirect: vi.fn((url: string): never => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  }),
 }));
 
 vi.mock('next/headers', () => ({ cookies: mocks.cookies }));
 vi.mock('@/lib/publish-usage-action', () => ({ readPublishUsage: mocks.readPublishUsage }));
+vi.mock('@/lib/server-signed-in', () => ({ serverSignedIn: mocks.serverSignedIn }));
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: React.ComponentProps<'a'> & { href: string }) => (
@@ -25,6 +30,7 @@ vi.mock('next/image', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => '/'),
   useRouter: () => ({ push: vi.fn() }),
+  redirect: mocks.redirect,
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -147,6 +153,10 @@ function createWrapper() {
   return Wrapper;
 }
 
+async function renderMainLayout(children: ReactNode = 'child') {
+  return render(await MainLayout({ children }), { wrapper: createWrapper() });
+}
+
 function signedIn(metadata: Record<string, string>): void {
   vi.mocked(useSessionQuery).mockReturnValue({
     data: { id: 'u1', email: 'test@example.com', user_metadata: metadata },
@@ -156,6 +166,7 @@ function signedIn(metadata: Record<string, string>): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.serverSignedIn.mockResolvedValue(true);
   window.localStorage.clear();
   window.sessionStorage.clear();
   vi.mocked(useSessionQuery).mockReturnValue({
@@ -170,11 +181,11 @@ afterEach(() => {
 });
 
 describe('app/(main)/layout — MainLayout', () => {
-  it('reads no request cookie in wakeup mode, so its pages stay static', () => {
+  it('renders the shell in wakeup mode after checking the session', async () => {
     vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     expect(screen.getByTestId('nav-brand')).toBeInTheDocument();
-    expect(mocks.cookies).not.toHaveBeenCalled();
+    expect(mocks.serverSignedIn).toHaveBeenCalledWith('[main-layout]');
   });
 
   it.each(['/account', '/posts', '/accounts/connect/blogger'])(
@@ -182,20 +193,20 @@ describe('app/(main)/layout — MainLayout', () => {
     async (pathname) => {
       vi.stubEnv('SELF_HOSTED', '');
       vi.mocked(usePathname).mockReturnValue(pathname);
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+      await renderMainLayout();
       await waitFor(() => expect(mocks.readPublishUsage).toHaveBeenCalledTimes(1));
     },
   );
 
-  it('does not call the usage action when self-hosted', () => {
+  it('does not call the usage action when self-hosted', async () => {
     vi.stubEnv('SELF_HOSTED', 'true');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     expect(mocks.readPublishUsage).not.toHaveBeenCalled();
   });
 
-  it('support link uses the shared support email, not a hardcoded copy', () => {
+  it('support link uses the shared support email, not a hardcoded copy', async () => {
     signedIn({ name: 'User' });
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     fireEvent.click(screen.getByTestId('account-menu-trigger'));
     const supportLinks = within(screen.getByTestId('account-menu')).getAllByText('footer.support');
     expect(supportLinks.length).toBeGreaterThan(0);
@@ -204,21 +215,21 @@ describe('app/(main)/layout — MainLayout', () => {
     }
   });
 
-  it('renders no token balance badge and no billing link', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+  it('renders no token balance badge and no billing link', async () => {
+    await renderMainLayout();
     expect(screen.queryByTestId('token-balance')).toBeNull();
     expect(screen.queryByTestId('profile-billing-link')).toBeNull();
   });
 
-  it('does not render sidebar user when no session', () => {
+  it('does not render sidebar user when no session', async () => {
     vi.mocked(useSessionQuery).mockReturnValue({ data: null, isLoading: false } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     expect(screen.queryByText('nav.signedInAs')).toBeNull();
   });
 
-  it('switches locale from the account menu', () => {
+  it('switches locale from the account menu', async () => {
     signedIn({ name: 'User' });
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     fireEvent.click(screen.getByTestId('account-menu-trigger'));
     const ptBtn = screen.getByText('PT');
     const enBtn = screen.getByText('EN');
@@ -230,32 +241,32 @@ describe('app/(main)/layout — MainLayout', () => {
 
   it('asks for a GitHub star when a prompt is pending after the first persona', async () => {
     window.sessionStorage.setItem(GITHUB_STAR_PENDING_KEY, '1');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     expect(await screen.findByRole('dialog')).toHaveTextContent('githubStar.title');
   });
 
-  it('asks for no GitHub star when nothing is pending', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+  it('asks for no GitHub star when nothing is pending', async () => {
+    await renderMainLayout();
     expect(screen.queryByText('githubStar.title')).not.toBeInTheDocument();
   });
 
-  it('shows the photo on the account button when there is one', () => {
+  it('shows the photo on the account button when there is one', async () => {
     signedIn({ avatar_url: 'https://example.com/avatar.png', name: 'A' });
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     const photo = within(screen.getByTestId('account-menu-trigger')).getByRole('img', { name: 'A' });
     expect(photo).toHaveAttribute('src', 'https://example.com/avatar.png');
   });
 
-  it('shows the notifications bell next to the account menu, with no badge when nothing needs attention', () => {
+  it('shows the notifications bell next to the account menu, with no badge when nothing needs attention', async () => {
     signedIn({ name: 'Header User' });
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     expect(screen.getByTestId('notifications-trigger')).toBeInTheDocument();
     expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument();
   });
 
-  it('falls back to the initial on the account button', () => {
+  it('falls back to the initial on the account button', async () => {
     signedIn({ name: 'Header User' });
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     expect(screen.getByTestId('account-menu-trigger')).toHaveTextContent('H');
   });
 
@@ -263,9 +274,9 @@ describe('app/(main)/layout — MainLayout', () => {
     [{ name: 'Test User' }, 'Test User'],
     [{ user_name: 'ghuser' }, 'ghuser'],
     [{ provider_id: 'pid123' }, 'pid123'],
-  ])('names the account in the menu from %j', (metadata, name) => {
+  ])('names the account in the menu from %j', async (metadata, name) => {
     signedIn(metadata);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    await renderMainLayout();
     fireEvent.click(screen.getByTestId('account-menu-trigger'));
     expect(within(screen.getByTestId('account-menu')).getByText(name)).toBeInTheDocument();
     expect(screen.getByTestId('profile-user-link')).toHaveAttribute('href', '/account');
@@ -274,8 +285,8 @@ describe('app/(main)/layout — MainLayout', () => {
   describe('navigation', () => {
     const navs = () => screen.getAllByRole('navigation', { name: 'nav.primaryNavigation' });
 
-    it('has the same three places on the top bar and on the phone dock', () => {
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    it('has the same three places on the top bar and on the phone dock', async () => {
+      await renderMainLayout();
       expect(navs()).toHaveLength(2);
       for (const nav of navs()) {
         const links = within(nav).getAllByRole('link');
@@ -288,16 +299,16 @@ describe('app/(main)/layout — MainLayout', () => {
       }
     });
 
-    it('starts a new post from any page', () => {
+    it('starts a new post from any page', async () => {
       vi.mocked(usePathname).mockReturnValue('/recipes');
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+      await renderMainLayout();
       const starts = screen.getAllByRole('link', { name: 'posts.newPostAction' });
       expect(starts.map((link) => link.getAttribute('href'))).toEqual(['/posts/new', '/posts/new']);
     });
 
-    it('hides the new post buttons while a post is being written', () => {
+    it('hides the new post buttons while a post is being written', async () => {
       vi.mocked(usePathname).mockReturnValue('/posts/new');
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+      await renderMainLayout();
       expect(screen.queryByRole('link', { name: 'posts.newPostAction' })).not.toBeInTheDocument();
     });
 
@@ -311,9 +322,9 @@ describe('app/(main)/layout — MainLayout', () => {
       ['/recipes/daily-news', ['/recipes']],
       ['/account', []],
       ['/', []],
-    ])('on %s marks %j as current', (pathname, current) => {
+    ])('on %s marks %j as current', async (pathname, current) => {
       vi.mocked(usePathname).mockReturnValue(pathname);
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+      await renderMainLayout();
       for (const nav of navs()) {
         const active = within(nav).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
         expect(active.map((link) => link.getAttribute('href'))).toEqual(current);

@@ -57,27 +57,45 @@ function nestedCauseOf(error: Error): unknown {
   return nested;
 }
 
+interface ReportMetadata {
+  own: Record<string, unknown>;
+  nested: Record<string, unknown>;
+}
+
+function cleanMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
+  const safe = scrubSecrets(metadata);
+  for (const [key, value] of Object.entries(safe)) {
+    if (typeof value === 'string') safe[key] = sanitizeReportBody(value);
+  }
+  return safe;
+}
+
+function reportMetadata(metadata: Record<string, unknown> | undefined): ReportMetadata {
+  if (metadata === undefined) return { own: {}, nested: {} };
+  const { metadata: inner, ...own } = metadata;
+  if (!isRecord(inner) || Array.isArray(inner)) return { own: cleanMetadata(metadata), nested: {} };
+  return { own: cleanMetadata(own), nested: cleanMetadata(inner) };
+}
+
 function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record<string, unknown>, logId?: string): void {
   try {
     const client = getPostHogServer();
     if (!client) return;
     const error = toError(cause, message);
-    const safeMetadata = metadata ? scrubSecrets(metadata) : {};
-    for (const [k, v] of Object.entries(safeMetadata)) {
-      if (typeof v === 'string') safeMetadata[k] = sanitizeReportBody(v);
-    }
+    const { own, nested } = reportMetadata(metadata);
     const properties: Record<string, unknown> = {
+      ...nested,
       $exception_message: scrubErrorText(error.message),
       $exception_type: error.name,
       $exception_stacktrace: error.stack ? scrubErrorText(error.stack, MAX_STACKTRACE_CHARS) : error.stack,
       log_message: message,
       logId,
-      ...safeMetadata,
+      ...own,
     };
     if (!(cause instanceof Error) && cause !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(cause, MAX_REPORT_BODY_CHARS));
     if (cause instanceof Error) {
-      const nested = nestedCauseOf(cause);
-      if (nested !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(nested, MAX_REPORT_BODY_CHARS));
+      const innerCause = nestedCauseOf(cause);
+      if (innerCause !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(innerCause, MAX_REPORT_BODY_CHARS));
     }
     error.message = String(properties['$exception_message']);
     if (typeof properties['$exception_stacktrace'] === 'string') {
@@ -92,14 +110,12 @@ function reportWarningToPostHog(message: string, metadata?: Record<string, unkno
   try {
     const client = getPostHogServer();
     if (!client) return;
-    const safeMetadata = metadata ? scrubSecrets(metadata) : {};
-    for (const [k, v] of Object.entries(safeMetadata)) {
-      if (typeof v === 'string') safeMetadata[k] = sanitizeReportBody(v);
-    }
+    const { own, nested } = reportMetadata(metadata);
     client.capture('server_warning', {
+      ...nested,
       message: redactCredentialFragments(message),
       logId,
-      ...safeMetadata,
+      ...own,
     });
   } catch {
   }

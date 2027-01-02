@@ -733,7 +733,9 @@ jobs:
           create table if not exists storage.buckets (
             id text primary key,
             name text not null,
-            public boolean not null default false
+            public boolean not null default false,
+            file_size_limit bigint,
+            allowed_mime_types text[]
           );
           create table if not exists storage.objects (
             id uuid primary key,
@@ -777,6 +779,7 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
+          bash scripts/db/check-video-scripts-cap-race.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
       - name: Check user prompts kind behaviour
         run: |
@@ -939,6 +942,15 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-mcp-oauth-grants.sql
+      - name: Check unused OAuth client registrations expire
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-mcp-oauth-clients.sql
+
+      - name: Check videos bucket server-only writes
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-videos-bucket-server-writes.sql
 
       - name: Check the schema snapshot is up to date
         run: |

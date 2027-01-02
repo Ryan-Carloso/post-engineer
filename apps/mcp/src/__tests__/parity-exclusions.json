@@ -71,7 +71,7 @@
     "GET /api/linkedin-auth/start": {
       "kind": "oauth-redirect"
     },
-    "GET /api/mastodon-connect/callback": {
+    "GET /api/mastodon-connect/callback/[[...server]]": {
       "kind": "oauth-redirect"
     },
     "GET /api/persona/bible/proposals": {
@@ -213,6 +213,9 @@
       "kind": "web-session-only"
     },
     "POST /api/account/delete": {
+      "kind": "web-session-only"
+    },
+    "POST /api/account/revoke-access": {
       "kind": "web-session-only"
     },
     "POST /api/whop/connect": {

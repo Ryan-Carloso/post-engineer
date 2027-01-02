@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PUBLISH_ATTEMPTS, RC_QUOTA_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS, RC_QUOTA_MAX_WAIT_SECONDS, RC_QUOTA_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
 import { decidePublishRetry, failureDisposition } from '@/lib/publisher/retry-policy';
 
 describe('decidePublishRetry', () => {
@@ -117,6 +117,10 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('treats provider_app_trial as a user-action failure that does not retry', () => {
+    expect(failureDisposition('provider_app_trial')).toEqual({ code: 'provider_app_trial', requiresUser: true, retry: 'none' });
+  });
+
   it('treats provider_unavailable as a user-action failure that does not retry', () => {
     expect(failureDisposition('provider_unavailable')).toEqual({
       code: 'provider_unavailable',
@@ -196,6 +200,44 @@ describe('decidePublishRetry', () => {
       });
     }
     expect(RC_QUOTA_RETRY_DELAY_SECONDS).toBe(24 * 60 * 60);
+  });
+
+  it('fails an RC quota failure once the wait since the first RC failure reaches the bound', () => {
+    const first = new Date('2026-11-27T12:00:00.000Z');
+    const quota = { rcQuotaFirstFailedAt: first.toISOString() };
+    const beforeBound = new Date(first.getTime() + (RC_QUOTA_MAX_WAIT_SECONDS - 3600) * 1000);
+    expect(decidePublishRetry('rc_quota', 1, undefined, { now: beforeBound, ...quota })).toEqual({
+      action: 'later',
+      delaySeconds: RC_QUOTA_RETRY_DELAY_SECONDS,
+      code: 'rc_quota',
+      requiresUser: false,
+      exhausted: false,
+    });
+    const atBound = new Date(first.getTime() + RC_QUOTA_MAX_WAIT_SECONDS * 1000);
+    expect(decidePublishRetry('rc_quota', 1, undefined, { now: atBound, ...quota })).toEqual({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'rc_quota',
+      requiresUser: true,
+      exhausted: true,
+    });
+    const pastBound = new Date(atBound.getTime() + 24 * 60 * 60 * 1000);
+    expect(decidePublishRetry('rc_quota', 99, undefined, { now: pastBound, ...quota }).action).toBe('fail');
+    expect(RC_QUOTA_MAX_WAIT_SECONDS).toBe(7 * 24 * 60 * 60);
+  });
+
+  it('parks an RC quota failure when there is no usable first-failure date yet', () => {
+    const now = new Date('2026-11-27T12:00:00.000Z');
+    for (const rcQuotaFirstFailedAt of [null, 'not-a-date', '']) {
+      expect(decidePublishRetry('rc_quota', 1, undefined, { now, rcQuotaFirstFailedAt })).toMatchObject({
+        action: 'later',
+        code: 'rc_quota',
+        requiresUser: false,
+      });
+    }
+    expect(decidePublishRetry('rc_quota', 1, undefined, { rcQuotaFirstFailedAt: '2020-01-01T00:00:00.000Z' })).toMatchObject({
+      action: 'later',
+    });
   });
 
   it('does not retry an unknown rejection, and still treats a missing code as transient', () => {

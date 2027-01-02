@@ -107,6 +107,16 @@ describe('normalizeWordpressSiteUrl', () => {
     });
   });
 
+  it('refuses a site URL longer than 2048 characters (#1419)', async () => {
+    const atLimit = `https://example.com/${'a'.repeat(2048 - 'https://example.com/'.length)}`;
+    expect(atLimit).toHaveLength(2048);
+    expect(normalizeWordpressSiteUrl(atLimit)).toBe(atLimit);
+    await expect(Promise.resolve().then(() => normalizeWordpressSiteUrl(`${atLimit}a`))).rejects.toMatchObject({
+      name: 'WordpressError',
+      code: 'invalid_url',
+    });
+  });
+
   it('builds a provider account id from the normalized base and user id', () => {
     expect(wordpressProviderAccountId('Example.com/blog/', 42)).toBe('https://example.com/blog:42');
     expect(() => wordpressProviderAccountId('https://example.com', '  ')).toThrow(WordpressError);
@@ -497,6 +507,55 @@ describe('credential and site checks', () => {
     const { deps } = mockDeps(async () => json({ name: 'Blog', home: 'http://example.com/', url: 'http://example.com' }));
     const info = await fetchWordpressSiteInfo(root, { username: 'a', password: 'b' }, deps);
     expect(info.home).toBe('https://example.com/blog');
+  });
+
+  it('truncates an over-long site name and falls back from an over-long home URL (#1419)', async () => {
+    const longHome = `https://example.com/${'a'.repeat(2100)}`;
+    const { deps } = mockDeps(async () => json({ name: ` ${'s'.repeat(500)} `, home: longHome }));
+    const info = await fetchWordpressSiteInfo(root, { username: 'a', password: 'b' }, deps);
+    expect(info.siteName).toBe('s'.repeat(200));
+    expect(info.home).toBe('https://example.com/blog');
+  });
+
+  it('truncates over-long user name and slug and refuses an over-long user id (#1419)', async () => {
+    const { deps } = mockDeps(async () =>
+      json({ id: 7, slug: 'l'.repeat(500), name: 'n'.repeat(500) }),
+    );
+    const user = await checkWordpressCredential(root, { username: 'a', password: 'b' }, deps);
+    expect(user.name).toBe('n'.repeat(200));
+
+    const slugOnly = mockDeps(async () => json({ id: 7, slug: 'l'.repeat(500), name: '' }));
+    const slugUser = await checkWordpressCredential(root, { username: 'a', password: 'b' }, slugOnly.deps);
+    expect(slugUser.name).toBe('l'.repeat(200));
+
+    const { deps: longIdDeps } = mockDeps(async () => json({ id: '1'.repeat(21), slug: 'a', name: 'A' }));
+    await expect(checkWordpressCredential(root, { username: 'a', password: 'b' }, longIdDeps)).rejects.toMatchObject({
+      code: 'invalid_response',
+    });
+
+    const { deps: atLimitDeps } = mockDeps(async () => json({ id: '1'.repeat(20), slug: 'a', name: 'A' }));
+    const atLimitUser = await checkWordpressCredential(root, { username: 'a', password: 'b' }, atLimitDeps);
+    expect(atLimitUser.id).toBe('1'.repeat(20));
+  });
+
+  it('keeps only https avatars of at most 2048 characters, falling through sizes (#1419)', async () => {
+    const { deps } = mockDeps(async () =>
+      json({
+        id: 7,
+        slug: 'a',
+        name: 'A',
+        avatar_urls: { '96': 'http://example.com/a-96.png', '24': 'https://example.com/a-24.png' },
+      }),
+    );
+    const user = await checkWordpressCredential(root, { username: 'a', password: 'b' }, deps);
+    expect(user.avatar).toBe('https://example.com/a-24.png');
+
+    const longAvatar = `https://example.com/${'a'.repeat(2100)}`;
+    const { deps: longDeps } = mockDeps(async () =>
+      json({ id: 7, slug: 'a', name: 'A', avatar_urls: { '96': longAvatar } }),
+    );
+    const longUser = await checkWordpressCredential(root, { username: 'a', password: 'b' }, longDeps);
+    expect(longUser.avatar).toBeUndefined();
   });
 
   it('tests a complete connection end to end using discovery, site info and users/me', async () => {

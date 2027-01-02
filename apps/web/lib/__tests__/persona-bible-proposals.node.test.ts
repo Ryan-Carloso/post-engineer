@@ -83,9 +83,9 @@ describe('proposalReason', () => {
     expect(proposalReason(TEST)).toBe(`A/B test ${TEST_ID}: "Question" won (clear)`);
   });
 
-  it('clamps a long winner name so the approved reason stays within 200 characters', () => {
+  it('clamps a long winner name so the reason stays within 200 characters', () => {
     const long: ExperimentTest = { ...TEST, variantB: { name: '"'.repeat(80), description: 'quotes' } };
-    const reason = `${proposalReason(long)}, approved by owner`;
+    const reason = proposalReason(long);
     expect(reason).toContain(JSON.stringify(`${'"'.repeat(50)}…`));
     expect(reason.length).toBeLessThanOrEqual(200);
   });
@@ -210,24 +210,23 @@ describe('approveProposal and rejectProposal', () => {
     vi.mocked(loadProposal).mockResolvedValue({ ...ROW, layer: 'core', changes: { summary: 'Ana asks questions' } });
   });
 
-  it('applies the change as the agent with the test reason marked as approved by the owner', async () => {
+  it('applies the change as the agent with the plain test reason; the origin records the approval', async () => {
     vi.mocked(decideProposal).mockResolvedValue({ kind: 'decided', row: { ...APPLIED, decided_by: 'owner' } });
     expect(await approveProposal(SUPABASE, USER, 'prop-1')).toMatchObject({ kind: 'decided', proposal: { decidedBy: 'owner' } });
     expect(decideProposal).toHaveBeenCalledWith(SUPABASE, USER, expect.objectContaining({
       decidedBy: 'owner',
       bible: { ...BIBLE, summary: 'Ana asks questions' },
-      reason: `${proposalReason(TEST)}, approved by owner`,
+      reason: proposalReason(TEST),
       evidencePostIds: ['post-1', 'post-2'],
     }));
   });
 
-  it('truncates a stored reason at the cap so the approved suffix still fits', async () => {
+  it('passes a stored reason at the cap verbatim, with no approval suffix', async () => {
     vi.mocked(loadProposal).mockResolvedValue({ ...ROW, layer: 'core', changes: { summary: 'Ana asks questions' }, reason: 'x'.repeat(200) });
     vi.mocked(decideProposal).mockResolvedValue({ kind: 'decided', row: { ...APPLIED, decided_by: 'owner' } });
     expect(await approveProposal(SUPABASE, USER, 'prop-1')).toMatchObject({ kind: 'decided' });
     const reason = vi.mocked(decideProposal).mock.calls[0]?.[2].reason;
-    expect(reason).toBe(`${'x'.repeat(181)}, approved by owner`);
-    expect(reason?.length).toBeLessThanOrEqual(200);
+    expect(reason).toBe('x'.repeat(200));
   });
 
   it('rejects without touching the bible', async () => {

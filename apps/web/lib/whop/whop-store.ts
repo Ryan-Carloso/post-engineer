@@ -271,6 +271,7 @@ export class WhopStore {
     personaIds: string[];
     postId?: string;
     sinceIso: string;
+    untilIso?: string;
     limit: number;
     offset?: number;
   }): Promise<WhopLedgerRow[]> {
@@ -285,6 +286,7 @@ export class WhopStore {
       ? query.limit(input.limit)
       : query.range(input.offset, input.offset + input.limit - 1);
     if (input.postId !== undefined) query = query.eq('post_id', input.postId);
+    if (input.untilIso !== undefined) query = query.lt('created_at', input.untilIso);
     const { data, error } = await query;
     if (error) throw error;
     return (data === null ? [] : data) as WhopLedgerRow[];

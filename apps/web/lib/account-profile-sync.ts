@@ -3,7 +3,7 @@ import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccount
 import { decryptTokens } from './token-crypto';
 import { PROFILE_SOURCES, type FetchedProfile, type ProfileSource } from './account-profile-sources';
 import { pictureUrlExpiresAt } from './account-display-diagnostics';
-import { classifyAccountBreak } from './account-break';
+import { classifyAccountBreak, isEmailNotVerified } from './account-break';
 import { reportProfileFetched, reportProfileFetchFailed } from './account-profile-telemetry';
 import { logger } from './logger';
 import { notifyAccountBreak } from './owner-alert-mail';
@@ -40,10 +40,19 @@ export interface AccountProfileSyncOptions {
   tokensById?: ReadonlyMap<string, string>;
 }
 
-function preloadedAccessToken(encrypted: string | undefined): string | undefined {
+function preloadedAccessToken(
+  encrypted: string | undefined,
+  userId: string,
+  record: SocialAccountRecord,
+): string | undefined {
   if (encrypted === undefined) return undefined;
   try {
-    const token = decryptTokens(encrypted).access_token;
+    const token = decryptTokens(encrypted, {
+      purpose: 'social-account-tokens',
+      userId,
+      provider: record.provider,
+      accountId: record.providerAccountId,
+    }).access_token;
     return typeof token === 'string' && token !== '' ? token : undefined;
   } catch {
     return undefined;
@@ -116,7 +125,7 @@ function pictureIsDead(record: SocialAccountRecord, pictureKey: string, now: Dat
 function verifiedMetadata(stored: Record<string, unknown>, now: Date): Record<string, unknown> {
   const metadata: Record<string, unknown> = { ...stored, profileSyncedAt: now.toISOString() };
   delete metadata.profileSyncFailedAt;
-  delete metadata.profileSyncFailedReason;
+  if (!isEmailNotVerified(stored)) delete metadata.profileSyncFailedReason;
   return metadata;
 }
 
@@ -141,10 +150,11 @@ async function writeFailureMarker(
   signal?: AbortSignal,
 ): Promise<void> {
   if (signal?.aborted) return;
+  const unclassified = isEmailNotVerified(record.accountMetadata) ? 'email_not_verified' : errorName(error);
   const metadata = {
     ...record.accountMetadata,
     profileSyncFailedAt: now.toISOString(),
-    profileSyncFailedReason: classifyAccountBreak(error) ?? errorName(error),
+    profileSyncFailedReason: classifyAccountBreak(error) ?? unclassified,
   };
   try {
     await updateSocialAccountMetadata(supabase, userId, record.provider, record.providerAccountId, metadata);
@@ -181,7 +191,12 @@ async function probeStoredCredential(
     if (options.encryptedTokens === undefined) {
       await getSocialAccountTokens(supabase, userId, record.provider, record.providerAccountId);
     } else {
-      decryptTokens(options.encryptedTokens);
+      decryptTokens(options.encryptedTokens, {
+        purpose: 'social-account-tokens',
+        userId,
+        provider: record.provider,
+        accountId: record.providerAccountId,
+      });
     }
   } catch (error) {
     reportProfileFetchFailed(record.provider, 'sync', error);
@@ -247,7 +262,7 @@ async function fetchProfile(
   source: ProfileSource,
 ): Promise<FetchedProfile> {
   try {
-    const preloaded = preloadedAccessToken(options.tokensById?.get(record.id));
+    const preloaded = preloadedAccessToken(options.tokensById?.get(record.id), userId, record);
     return preloaded === undefined
       ? await source.fetch(supabase, userId, record)
       : await source.fetch(supabase, userId, record, preloaded);

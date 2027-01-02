@@ -273,18 +273,21 @@ export interface Database {
         client_name: string;
         redirect_uris: string[];
         created_at: string;
+        approved_at: string | null;
         };
         Insert: {
         client_id: string;
         client_name?: string;
         redirect_uris: string[];
         created_at?: string;
+        approved_at?: string | null;
         };
         Update: {
         client_id?: string;
         client_name?: string;
         redirect_uris?: string[];
         created_at?: string;
+        approved_at?: string | null;
         };
         Relationships: [];
       };
@@ -459,6 +462,8 @@ export interface Database {
         evidence_post_ids: string[] | null;
         restored_from: number | null;
         created_at: string;
+        origin: 'proposal_owner' | 'proposal_auto';
+        proposal_id: string | null;
         };
         Insert: {
         id?: string;
@@ -471,6 +476,8 @@ export interface Database {
         evidence_post_ids?: string[] | null;
         restored_from?: number | null;
         created_at?: string;
+        origin?: 'proposal_owner' | 'proposal_auto';
+        proposal_id?: string | null;
         };
         Update: {
         id?: string;
@@ -483,6 +490,8 @@ export interface Database {
         evidence_post_ids?: string[] | null;
         restored_from?: number | null;
         created_at?: string;
+        origin?: 'proposal_owner' | 'proposal_auto';
+        proposal_id?: string | null;
         };
         Relationships: [];
       };
@@ -1491,6 +1500,8 @@ export interface Database {
         metrics_alarm_version: number;
         metrics_alarm_set_at: string | null;
         comments_checked_at: string | null;
+        access_paused_at: string | null;
+        access_before_pause: string | null;
         };
         Insert: {
         id: string;
@@ -1503,6 +1514,8 @@ export interface Database {
         metrics_alarm_version?: number;
         metrics_alarm_set_at?: string | null;
         comments_checked_at?: string | null;
+        access_paused_at?: string | null;
+        access_before_pause?: string | null;
         };
         Update: {
         id?: string;
@@ -1515,6 +1528,8 @@ export interface Database {
         metrics_alarm_version?: number;
         metrics_alarm_set_at?: string | null;
         comments_checked_at?: string | null;
+        access_paused_at?: string | null;
+        access_before_pause?: string | null;
         };
         Relationships: [];
       };

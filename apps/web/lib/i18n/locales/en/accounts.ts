@@ -101,6 +101,7 @@ export const accountsI18nEn = {
   threespeakConnect: 'Connect with 3Speak',
   threespeakConnectError: 'Could not connect: check the username and the posting key.',
   threespeakCredentialRejected: '3Speak rejected this username or posting key — check both and try again.',
+  threespeakUnavailable: 'Could not reach Hive right now. Your username and posting key were not checked. Try again in a few minutes.',
   threespeakSecurityHint:
       'Your posting key is stored encrypted. Never paste your owner, active, or master password — only the posting key.',
   threespeakDisconnect: 'Disconnect',
@@ -149,6 +150,8 @@ export const accountsI18nEn = {
   disconnectCancel: 'Cancel',
   disconnectConfirm: 'Disconnect',
   disconnectError: 'Could not disconnect the account. Try again.',
+  disconnectPostsRemain: 'The account stays connected. Scheduled posts that {network} did not cancel: {count}. Try again, or delete them on {network} first.',
+  disconnectedPostsRemain: 'Account disconnected. Posts still scheduled on {network}: {count}. They go public unless you delete them there.',
   instagram: 'Instagram:',
   subscribers: '{count} subscribers',
   views: '{count} views',

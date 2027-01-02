@@ -134,6 +134,36 @@ describe('noticesFromOutcomes', () => {
     expect(providerFailures[0]?.detail).toContain('has_mana');
   });
 
+  it('presents a finished RC quota failure as needs-the-owner with done copy and no retry time', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: '3speak',
+        accountId: 'projeto-europa',
+        status: 'failed',
+        code: 'rc_quota',
+        requiresUser: true,
+        notice: 'stored sentence that must not be trusted',
+        retryAt: '2026-12-20T12:00:00.000Z',
+        detail: 'has_mana: Account: projeto-europa has 1 RC, needs 2 RC',
+      },
+    ]);
+    expect(userNotices).toEqual([]);
+    expect(providerFailures).toHaveLength(1);
+    expect(providerFailures[0]).toMatchObject({
+      provider: '3speak',
+      accountId: 'projeto-europa',
+      code: 'rc_quota',
+      status: 'failed',
+      requiresUser: true,
+    });
+    expect(providerFailures[0]?.notice).toContain('Automatic retries are finished');
+    expect(providerFailures[0]?.notice).toContain('power up HIVE');
+    expect(providerFailures[0]?.notice).not.toContain('will resume automatically');
+    expect(providerFailures[0]?.notice).not.toContain('stored sentence');
+    expect(providerFailures[0]?.nextRetryAt).toBeUndefined();
+    expect(providerFailures[0]?.detail).toContain('has_mana');
+  });
+
   it('forces requiresUser for publish_unknown even on legacy rows without the stored flag', () => {
     const notice = 'Fanvue may already have published this video, but the publish record was lost.';
     const { userNotices, providerFailures } = noticesFromOutcomes([
@@ -221,6 +251,18 @@ describe('noticesFromOutcomes', () => {
       expect(providerFailures[0]).toMatchObject({ code, requiresUser: true });
       for (const phrase of phrases) expect(providerFailures[0]?.notice).toContain(phrase);
     }
+  });
+
+  it('tells who can fix a Trial access refusal and where, and forces requiresUser', () => {
+    const said = 'Apps with Trial access may not create Pins in production';
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'pinterest', accountId: 'p1', status: 'failed', code: 'provider_app_trial', detail: said },
+    ]);
+    expect(userNotices).toHaveLength(1);
+    expect(userNotices[0]).toMatchObject({ code: 'provider_app_trial', requiresUser: true });
+    expect(userNotices[0]?.notice).toContain('Standard access');
+    expect(userNotices[0]?.notice).toContain('Pinterest developer portal');
+    expect(providerFailures[0]).toMatchObject({ requiresUser: true, detail: said });
   });
 
   it('presents a non-WordPress provider_unavailable failure without site URL guidance', () => {

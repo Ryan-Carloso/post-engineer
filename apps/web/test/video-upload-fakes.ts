@@ -11,6 +11,9 @@ export function fakeUploadStore(rows: VideoUploadRow[] = []): FakeStore {
     async listLiveUploadIds() {
       return new Set<string>();
     },
+    async isReferencedByPost() {
+      return false;
+    },
     async insertUpload(row) {
       map.set(row.id, { ...row });
       return { ...row };

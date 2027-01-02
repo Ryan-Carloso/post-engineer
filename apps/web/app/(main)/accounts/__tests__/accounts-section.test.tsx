@@ -541,6 +541,24 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(reportAccountDisconnectFailed).toHaveBeenCalledWith('youtube', 'rejected');
   });
 
+  it.each([
+    ['accounts.disconnectPostsRemain', { success: false, stillScheduled: ['slot-1', 'slot-2'] }, 1],
+    ['accounts.disconnectedPostsRemain', { success: true, stillScheduled: ['slot-1'] }, 0],
+  ])('says %s when the network keeps scheduled posts', async (message, result, reports) => {
+    const mutateAsync = vi.fn().mockResolvedValue(result);
+    vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
+    vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
+      data: { authenticated: true, accounts: [{ provider: 'youtube', recordId: 'r1', channelId: 'ch1', channelName: 'Ch1', connectedAt: 0, lastUsed: 0 }] },
+      isLoading: false,
+    });
+    render(<AccountsSection />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('youtube-disconnect-button'));
+    await screen.findByTestId('confirm-dialog');
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(screen.getByTestId('disconnect-error')).toHaveTextContent(message));
+    expect(reportAccountDisconnectFailed).toHaveBeenCalledTimes(reports);
+  });
+
   it('disconnects an Instagram account using its igUserId', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
     vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
@@ -885,6 +903,11 @@ describe('Facebook Pages accounts section', () => {
   it('3speak connect dialog shows the generic error when the failure is not a rejected credential', async () => {
     await submitThreespeakConnect(500, { success: false, error: 'boom' });
     expect(screen.getByTestId('threespeak-connect-error')).toHaveTextContent('accounts.threespeakConnectError');
+  });
+
+  it('3speak connect dialog does not blame the credential when Hive does not answer', async () => {
+    await submitThreespeakConnect(502, { success: false, code: 'THREESPEAK_UNAVAILABLE' });
+    expect(screen.getByTestId('threespeak-connect-error')).toHaveTextContent('accounts.threespeakUnavailable');
   });
 
   it('3speak connect dialog closes and refetches on success', async () => {

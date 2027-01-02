@@ -1,8 +1,10 @@
 import 'server-only';
 
-import type { NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { resolveOAuthCallbackAuth } from '@/lib/oauth-connect';
+import { oauthPopupResponse } from '@/lib/oauth-utils';
 import { sessionUserId } from '@/lib/oauth/session-user';
+import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 type CallbackProvider = Parameters<typeof resolveOAuthCallbackAuth>[4];
@@ -30,4 +32,24 @@ export async function readSocialCallback(
   );
   if (!auth.ok) return { ok: false, error: auth.error };
   return { ok: true, code, userId: auth.userId, viaMcp: auth.viaMcp, redirectUri: auth.redirectUri, codeVerifier: auth.codeVerifier };
+}
+
+const LIMITED_MESSAGE = 'Too many connection attempts. Wait a minute and try connecting again.';
+
+function limitedPopup(errorType: string, limited: NextResponse): NextResponse {
+  const popup = oauthPopupResponse(errorType, { error: LIMITED_MESSAGE });
+  const headers = new Headers(popup.headers);
+  limited.headers.forEach((value, name) => {
+    if (name !== 'content-type') headers.set(name, value);
+  });
+  return new NextResponse(popup.body, { status: limited.status, headers });
+}
+
+export async function limitSocialCallback(
+  request: NextRequest,
+  errorType: string,
+  profile: RateLimitProfile,
+): Promise<NextResponse | null> {
+  const limited = await applyRateLimit(request, profile);
+  return limited === null ? null : limitedPopup(errorType, limited);
 }

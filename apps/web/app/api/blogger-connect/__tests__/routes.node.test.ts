@@ -42,7 +42,10 @@ vi.mock('@/lib/account-profile-telemetry', () => ({
   reportProfileFetched: h.reportProfileFetched,
   reportProfileFetchFailed: h.reportProfileFetchFailed,
 }));
-vi.mock('@/lib/oauth/social-callback', () => ({ readSocialCallback: h.readSocialCallback }));
+vi.mock('@/lib/oauth/social-callback', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/oauth/social-callback')>()),
+  readSocialCallback: h.readSocialCallback,
+}));
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: h.requireSupabaseSession }));
 vi.mock('@/lib/blogger', () => ({
   buildBloggerAuthorizationUrl: h.buildBloggerAuthorizationUrl,

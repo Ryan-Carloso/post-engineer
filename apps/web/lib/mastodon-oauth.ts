@@ -149,6 +149,26 @@ export async function exchangeMastodonCode(
   return { accessToken, tokenType: tokenType === null ? 'Bearer' : tokenType };
 }
 
+const MAX_PROFILE_ID_LENGTH = 64;
+const MAX_PROFILE_USERNAME_LENGTH = 100;
+const MAX_PROFILE_ACCT_LENGTH = 512;
+const MAX_PROFILE_DISPLAY_NAME_LENGTH = 200;
+const MAX_PROFILE_AVATAR_URL_LENGTH = 2048;
+
+function truncateProfileText(value: string, max: number): string {
+  const points = Array.from(value);
+  return points.length <= max ? value : points.slice(0, max).join('');
+}
+
+function httpsAvatarOrNull(value: string | null): string | null {
+  if (value === null || value.length > MAX_PROFILE_AVATAR_URL_LENGTH) return null;
+  try {
+    return new URL(value).protocol === 'https:' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseProfile(host: string, body: Record<string, unknown>): MastodonProfile {
   const id = stringField(body, 'id');
   const username = stringField(body, 'username');
@@ -157,13 +177,20 @@ function parseProfile(host: string, body: Record<string, unknown>): MastodonProf
     throw new MastodonError('invalid_response', 'Mastodon returned an incomplete account profile.', 400);
   }
   const acct = acctRaw.includes('@') ? acctRaw : `${acctRaw}@${host}`;
+  if (
+    id.length > MAX_PROFILE_ID_LENGTH ||
+    username.length > MAX_PROFILE_USERNAME_LENGTH ||
+    acct.length > MAX_PROFILE_ACCT_LENGTH
+  ) {
+    throw new MastodonError('invalid_response', 'Mastodon returned an invalid account profile.', 400);
+  }
   const displayName = stringField(body, 'display_name');
   return {
     id,
     username,
     acct,
-    displayName: displayName === null ? username : displayName,
-    avatar: stringField(body, 'avatar'),
+    displayName: displayName === null ? username : truncateProfileText(displayName, MAX_PROFILE_DISPLAY_NAME_LENGTH),
+    avatar: httpsAvatarOrNull(stringField(body, 'avatar')),
   };
 }
 

@@ -381,6 +381,24 @@ describe('handleDevtoUpload', () => {
     expect(JSON.stringify(res)).not.toContain('echo ');
   });
 
+  it('carries what Dev.to said about a rejected article in the account detail', async () => {
+    recordFetch((url) =>
+      url === 'https://dev.to/api/images'
+        ? jsonResponse({ url: 'https://media2.dev.to/uploaded/cover.png' }, 201)
+        : jsonResponse({ error: 'Validation failed: Title is too long', status: 422 }, 422),
+    );
+    const res = await handleDevtoUpload(formData(), USER_ID);
+    expect(res.results).toEqual([
+      {
+        accountId: 'acct-1',
+        success: false,
+        error: 'Dev.to rejected the article (422).',
+        errorCode: 'content_rejected',
+        detail: 'Dev.to rejected the article (422). Validation failed: Title is too long',
+      },
+    ]);
+  });
+
   it('reports an account-level auth error thrown by the token lookup as a safe failure', async () => {
     vi.mocked(getSocialAccountTokens).mockRejectedValueOnce(new Error('Failed to load account token'));
     const res = await handleDevtoUpload(formData(), USER_ID);

@@ -7,6 +7,7 @@ import { findRepoRoot } from '@/test/repo-root';
 import { loadEnvFile, main, parseArgs, readEnv, run } from '../access.mjs';
 
 const SCRIPTS_ROOT = join(findRepoRoot(import.meta.url), 'apps', 'web', 'scripts');
+const BEFORE_UNTIL = () => new Date('2026-12-31T12:00:00Z');
 
 interface FakeErrors {
   upsert?: string;
@@ -94,6 +95,7 @@ describe('access CLI', () => {
     const granted = await run(['grant', '--email', 'a@b.c', '--until', '2098-01-01T00:00:00Z'], {
       supabase: { ...supabase, auth: { admin } },
       log,
+      now: BEFORE_UNTIL,
     });
     expect(granted).toEqual({ updated: 1 });
     expect(supabase.calls[0]).toEqual({
@@ -143,6 +145,7 @@ describe('access CLI', () => {
       run(['grant', '--email', 'a@b.c', '--until', '2098-01-01T00:00:00Z'], {
         supabase: { ...supabase, auth: { admin } },
         log,
+        now: BEFORE_UNTIL,
       }),
     ).rejects.toThrow(/stored access_until 2099-01-01T00:00:00\+00:00 does not match requested 2098-01-01T00:00:00\.000Z/);
     expect(log).not.toHaveBeenCalled();
@@ -179,6 +182,7 @@ describe('access CLI', () => {
       run(['grant', '--email', 'a@b.c', '--until', '2098-01-01T00:00:00Z'], {
         supabase: { ...supabase, auth: { admin } },
         log: () => {},
+        now: BEFORE_UNTIL,
       }),
     ).rejects.toThrow(/no profile for a@b\.c/);
   });
@@ -190,6 +194,7 @@ describe('access CLI', () => {
       run(['grant', '--email', 'a@b.c', '--until', '2098-01-01T00:00:00Z'], {
         supabase: { ...supabase, auth: { admin } },
         log: () => {},
+        now: BEFORE_UNTIL,
       }),
     ).rejects.toThrow(/grant failed: write down/);
   });

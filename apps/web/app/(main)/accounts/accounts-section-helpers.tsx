@@ -8,6 +8,7 @@ import {
   type DisconnectableProvider,
   type DisconnectAccountResult,
 } from '@/lib/api';
+import { PROVIDER_LABELS } from '@/lib/account-options';
 import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { useI18n } from '@/lib/i18n/provider';
 
@@ -59,6 +60,18 @@ export function useDisconnectFlow(provider: DisconnectableProvider): {
   return { disconnectError, onDisconnect, dialog };
 }
 
+function disconnectMessage(
+  t: ReturnType<typeof useI18n>['t'],
+  provider: DisconnectableProvider,
+  result: DisconnectAccountResult,
+): string | null {
+  if (result.stillScheduled !== undefined) {
+    const posts = { network: PROVIDER_LABELS[provider], count: result.stillScheduled.length };
+    return t(result.success ? 'accounts.disconnectedPostsRemain' : 'accounts.disconnectPostsRemain', posts);
+  }
+  return result.success ? null : t('accounts.disconnectError');
+}
+
 async function handleDisconnect(
   t: ReturnType<typeof useI18n>['t'],
   disconnect: { mutateAsync: (input: { providerAccountId: string }) => Promise<DisconnectAccountResult> },
@@ -70,8 +83,9 @@ async function handleDisconnect(
     const result = await disconnect.mutateAsync({ providerAccountId });
     if (!result.success) {
       reportAccountDisconnectFailed(provider, 'rejected');
-      onError(t('accounts.disconnectError'));
     }
+    const message = disconnectMessage(t, provider, result);
+    if (message !== null) onError(message);
   } catch {
     reportAccountDisconnectFailed(provider, 'threw');
     onError(t('accounts.disconnectError'));

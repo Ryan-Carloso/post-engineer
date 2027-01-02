@@ -12,6 +12,9 @@ export const accountI18nPt = {
   signOutAllDevicesCancel: 'Cancelar',
   signOutAllDevicesError:
     'Não foi possível encerrar as sessões. Tente novamente — os outros dispositivos continuam com sessão ativa.',
+  revokeAccessHint: 'As chaves de API e os apps conectados continuam ativos, mesmo depois de sair ou trocar a senha. Um app desconectado pode manter o acesso por até 1 hora.',
+  revokeAccessOption: 'Revogar também todas as chaves de API e desconectar todos os apps',
+  revokeAccessError: 'Não foi possível encerrar o acesso das chaves de API e dos apps, então você continua na conta. Tente de novo.',
   deleteSectionHint: 'Apaga a conta e tudo o que está nela.',
   deleteOpen: 'Apagar conta',
   deleteTitle: 'Apagar sua conta?',

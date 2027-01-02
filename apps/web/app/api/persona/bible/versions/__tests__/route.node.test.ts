@@ -36,6 +36,8 @@ function versionRow(version: number, overrides: Record<string, unknown> = {}) {
   return {
     version,
     author: version % 2 === 0 ? 'agent' : 'owner',
+    origin: version === 3 ? 'rollback' : 'direct',
+    proposal_id: null,
     reason: version === 1 ? 'initial' : null,
     evidence_post_ids: version === 2 ? [POST_ID] : null,
     restored_from: version === 3 ? 1 : null,
@@ -126,13 +128,13 @@ describe('GET /api/persona/bible/versions', () => {
     expect(ListPersonaBibleVersionsResponseSchema.safeParse(body).success).toBe(true);
     expect(body.nextBefore).toBeNull();
     expect(body.versions).toEqual([
-      { version: 3, author: 'owner', reason: null, evidencePostIds: null, restoredFrom: 1, createdAt: '2026-12-03T10:00:00.000Z', bible: { version: 1, tone: 'tone 3' } },
-      { version: 2, author: 'agent', reason: null, evidencePostIds: [POST_ID], restoredFrom: null, createdAt: '2026-12-02T10:00:00.000Z', bible: { version: 1, tone: 'tone 2' } },
-      { version: 1, author: 'owner', reason: 'initial', evidencePostIds: null, restoredFrom: null, createdAt: '2026-12-01T10:00:00.000Z', bible: { version: 1, tone: 'tone 1' } },
+      { version: 3, author: 'owner', origin: 'rollback', proposalId: null, reason: null, evidencePostIds: null, restoredFrom: 1, createdAt: '2026-12-03T10:00:00.000Z', bible: { version: 1, tone: 'tone 3' } },
+      { version: 2, author: 'agent', origin: 'direct', proposalId: null, reason: null, evidencePostIds: [POST_ID], restoredFrom: null, createdAt: '2026-12-02T10:00:00.000Z', bible: { version: 1, tone: 'tone 2' } },
+      { version: 1, author: 'owner', origin: 'direct', proposalId: null, reason: 'initial', evidencePostIds: null, restoredFrom: null, createdAt: '2026-12-01T10:00:00.000Z', bible: { version: 1, tone: 'tone 1' } },
     ]);
     expect(tables).toEqual(['persona_bible_versions']);
     expect(calls).toEqual([
-      ['select', 'version, author, reason, evidence_post_ids, restored_from, created_at, bible'],
+      ['select', 'version, author, origin, proposal_id, reason, evidence_post_ids, restored_from, created_at, bible'],
       ['eq', 'persona_id', PERSONA_ID],
       ['eq', 'user_id', USER_ID],
       ['order', 'version', { ascending: false }],
@@ -196,6 +198,22 @@ describe('GET /api/persona/bible/versions', () => {
     expect(await json(res)).toMatchObject({ code: 'PERSONA_NOT_FOUND' });
   });
 
+  it('strips the legacy approved suffix only from an owner-approved proposal version', async () => {
+    setup({
+      rows: [
+        versionRow(3, { author: 'agent', origin: 'proposal_owner', proposal_id: POST_ID, reason: 'A/B test t3 won (clear), approved by owner', restored_from: null }),
+        versionRow(2, { author: 'agent', origin: 'proposal_auto', proposal_id: POST_ID, reason: 'A/B test t2 won (clear), approved by owner' }),
+        versionRow(1, { reason: 'initial, approved by owner' }),
+      ],
+    });
+    const body = await json(await GET(getRequest(`?personaId=${PERSONA_ID}`)));
+    expect(body.versions).toMatchObject([
+      { origin: 'proposal_owner', proposalId: POST_ID, reason: 'A/B test t3 won (clear)' },
+      { origin: 'proposal_auto', proposalId: POST_ID, reason: 'A/B test t2 won (clear), approved by owner' },
+      { origin: 'direct', proposalId: null, reason: 'initial, approved by owner' },
+    ]);
+  });
+
   it('answers 500 when the list fails or a stored version is invalid', async () => {
     setup({ listError: { code: 'XX000', message: 'boom' } });
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);
@@ -204,6 +222,8 @@ describe('GET /api/persona/bible/versions', () => {
     setup({ rows: [versionRow(1, { author: 'robot' })] });
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);
     setup({ rows: [versionRow(1, { restored_from: 0 })] });
+    expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);
+    setup({ rows: [versionRow(1, { origin: 'approved' })] });
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);
   });
 });

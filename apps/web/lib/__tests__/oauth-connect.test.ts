@@ -66,6 +66,40 @@ describe('oauth-connect', () => {
     expect(store.rows.has(hashOAuthState('raw-state-abc'))).toBe(false);
   });
 
+  it('storeOAuthState + consumeOAuthState round-trips the encrypted context', async () => {
+    const { storeOAuthState, consumeOAuthState } = await import('@/lib/oauth-connect');
+    const store = makeStore();
+    await storeOAuthState(store as never, {
+      state: 'raw-state-ctx',
+      userId: 'user-1',
+      provider: 'mastodon',
+      nonce: 'nonce-ctx',
+      redirectUri: REDIRECT,
+      encryptedContext: { instance: 'mastodon.example', client_id: 'cid-1' },
+    });
+    const consumed = await consumeOAuthState(store as never, 'raw-state-ctx', 'user-1');
+    expect(consumed?.provider).toBe('mastodon');
+    expect(consumed?.context).toEqual({ instance: 'mastodon.example', client_id: 'cid-1' });
+  });
+
+  it('consumeOAuthState drops an undecryptable encrypted context instead of failing', async () => {
+    const { storeOAuthState, consumeOAuthState, hashOAuthState } = await import('@/lib/oauth-connect');
+    const store = makeStore();
+    await storeOAuthState(store as never, {
+      state: 'raw-state-corrupt',
+      userId: 'user-1',
+      provider: 'mastodon',
+      nonce: 'nonce-corrupt',
+      redirectUri: REDIRECT,
+      encryptedContext: { instance: 'mastodon.example' },
+    });
+    const row = store.rows.get(hashOAuthState('raw-state-corrupt'));
+    if (row) row.encrypted_context = 'v2.bad.bad.bad';
+    const consumed = await consumeOAuthState(store as never, 'raw-state-corrupt', 'user-1');
+    expect(consumed?.provider).toBe('mastodon');
+    expect(consumed?.context).toBeUndefined();
+  });
+
   it('consumeOAuthState returns null for expired state and cleans the row', async () => {
     const { storeOAuthState, consumeOAuthState, hashOAuthState } = await import('@/lib/oauth-connect');
     const store = makeStore();
