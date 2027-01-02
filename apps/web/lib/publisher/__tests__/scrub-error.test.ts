@@ -48,8 +48,8 @@ describe('scrubErrorText', () => {
     expect(scrubbed.length).toBeLessThanOrEqual(100);
   });
 
-  it('keeps only the tail when the first line alone exceeds the budget', () => {
-    expect(scrubErrorText('a'.repeat(50), 10)).toBe('a'.repeat(10));
+  it('keeps the head and the tail when a single line exceeds the budget', () => {
+    expect(scrubErrorText('a'.repeat(50), 10)).toBe('aaa\n…\naaaa');
   });
 
   it('returns short text unchanged', () => {
